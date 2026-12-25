@@ -1050,7 +1050,7 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
     "default": "mp3", "value": "opus", "origin": "config", "min": null, "max": null, "others": false, "needs": null,
     "words": "download format audio downloads new songs mp3 opus flac",
     "choices": [{"value": "mp3", "label": "MP3", "usable": true, "here": true, "why": "", "danger": ""}]}],
- "parts": [{"name": "folders", "label": "Where your library is", "command": "musicctl library", "words": "..."}],
+ "parts": [{"name": "folders", "label": "Folders of your library", "command": "musicctl library", "words": "..."}],
  "groups": [{"name": "Downloads", "sections": [{"title": "New songs", "items": ["download.format", "..."]}]}],
  "secrets": [{"key": "lastfm.api_key", "label": "Last.fm API key", "set": true, "origin": "environment", "...": ""}],
  "lists": {

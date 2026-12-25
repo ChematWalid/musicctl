@@ -91,6 +91,13 @@ fn sides(theme: &Value) -> Vec<bool> {
         .collect()
 }
 
+/// Only its sizes decide what fits, so the others are the same in a small window.
+fn has_own_shape(theme: &Value) -> bool {
+    let usual = crate::look::Look::default().values;
+    let sizes = ["corners", "row_height", "control_height", "text_size"];
+    theme["name"] == "musicctl" || sizes.iter().any(|size| theme["values"][size] != usual[*size])
+}
+
 fn side_name(dark: bool) -> &'static str {
     if dark { "dark" } else { "light" }
 }
@@ -100,6 +107,7 @@ fn look_at_the_rest(harness: &mut Harness<Gui>, name: &str) {
     harness.app.page = Page::Tracks;
     harness.app.browse.select([1]);
     harness.settle();
+    picture(harness, &format!("{name}-rows"));
     harness.app.shared.send(Box::new(|model, ui| {
         let text = "Their songs stay in the library.";
         model.shared.ask(ui, "Delete the playlist Mix?", text, "Delete", |_, _| {});
@@ -109,9 +117,11 @@ fn look_at_the_rest(harness: &mut Harness<Gui>, name: &str) {
     picture(harness, &format!("{name}-dialog"));
     harness.click(Role::Button, "Cancel");
     harness.app.model.show_setting("gui.theme");
+    harness.leave();
     harness.settle();
     harness.advance(Duration::from_secs(1));
     picture(harness, &format!("{name}-look"));
+    harness.app.settings = crate::screens::settings::Settings::default();
 }
 
 #[test]
@@ -132,6 +142,7 @@ fn every_page_can_be_looked_at_in_every_theme() {
     let wanted = std::env::var("MUSICCTL_THEMES").unwrap_or_default();
     let all: Value = serde_json::from_str(THEMES).unwrap();
     let mut harness = full_window();
+    let sizes = [((1200, 760), 1.0, "usual"), ((900, 480), 1.0, "small"), ((1200, 760), 1.6, "large")];
     for theme in all["themes"].as_array().unwrap() {
         let name = theme["name"].as_str().unwrap();
         if !wanted.is_empty() && !wanted.split(',').any(|it| it == name) {
@@ -139,9 +150,7 @@ fn every_page_can_be_looked_at_in_every_theme() {
         }
         for dark in sides(theme) {
             harness.ctx.set_system_dark(dark);
-            for (size, large, kind) in
-                [((1200, 760), 1.0, "usual"), ((900, 480), 1.0, "small"), ((1200, 760), 1.6, "large")]
-            {
+            for &(size, large, kind) in &sizes[..if has_own_shape(theme) { 3 } else { 1 }] {
                 harness.resize(size.0, size.1);
                 harness.ctx.set_system_text_scale(large);
                 wear(&mut harness, theme);

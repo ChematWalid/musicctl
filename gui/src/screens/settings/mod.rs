@@ -34,26 +34,23 @@ impl Settings {
         header(ui, "Settings", "Changes are saved at once. What has a button “Save” waits for it.");
         loaded(ui, &model.shared.options, |_, _| {});
         let Some(options) = &model.shared.options.value else { return };
-        let shown = &mut model.settings.shown;
-        open_sought(shown, options);
+        open_sought(&mut model.settings.shown, options);
         let names: Vec<_> = options.groups.iter().map(|group| group.name.clone()).collect();
+        let list = grown(&ui.theme(), size::SETTING_GROUPS);
         if has_room(ui, width) {
             ui.row().fill().gap(space::PAGE).children(|ui| {
-                let list = ui.column().w(grown(&ui.theme(), size::SETTING_GROUPS)).h_fill().gap(space::SMALL);
-                let key = list.children(|ui| {
-                    let key = setting_search(ui, &mut shown.words);
-                    ui.scroll()
-                        .fill()
-                        .gap(space::HAIR)
-                        .children(|ui| choose(ui, shown, |ui, open| group_list(ui, &names, open)));
+                let side = ui.column().w(list).h_fill().gap(space::SMALL);
+                let key = side.children(|ui| {
+                    let key = setting_search(ui, &mut model.settings.shown.words);
+                    ui.scroll().fill().gap(space::HAIR).children(|ui| choose(ui, model, &names, group_list));
                     key
                 });
                 ui.column().fill().children(|ui| self.page(ui, model, key));
             });
         } else {
             let key = ui.row().w_fill().gap(space::SMALL).children(|ui| {
-                choose(ui, shown, |ui, open| group_choice(ui, &names, open));
-                setting_search(ui, &mut shown.words)
+                choose(ui, model, &names, group_choice);
+                setting_search(ui, &mut model.settings.shown.words)
             });
             self.page(ui, model, key);
         }
@@ -89,9 +86,15 @@ impl Settings {
 }
 
 /// Lets the user choose another group, which ends a search and what one led to.
-fn choose(ui: &mut Ui<'_>, shown: &mut Shown, draw: impl FnOnce(&mut Ui<'_>, &mut String)) {
+fn choose(
+    ui: &mut Ui<'_>,
+    model: &mut Model,
+    names: &[String],
+    draw: fn(&mut Ui<'_>, &[String], &mut String),
+) {
+    let shown = &mut model.settings.shown;
     let before = shown.group.clone();
-    draw(ui, &mut shown.group);
+    draw(ui, names, &mut shown.group);
     if shown.group != before {
         shown.words.clear();
         shown.sought = None;

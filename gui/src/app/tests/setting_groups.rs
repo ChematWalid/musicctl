@@ -23,7 +23,7 @@ fn settings(size: (u32, u32), large: f32) -> (Arc<Fake>, Harness<Gui>) {
     answer(&client, "library show", folders);
     harness.resize(size.0, size.1);
     harness.ctx.set_system_text_scale(large);
-    harness.click(Role::Link, "Settings");
+    harness.app.page = Page::Settings;
     wait(&mut harness, |gui| gui.shared.options.value.is_some());
     (client, harness)
 }
@@ -92,7 +92,8 @@ fn every_setting_and_part_has_its_place_in_its_group() {
             assert!(known.wanted(item).is_some(), "{item}");
             let named = |role: &Role| harness.all(*role).iter().any(|it| it.name() == Some(&setting.label));
             let own = setting.kind == Kind::Number && setting.value.is_null();
-            if !roles(setting.kind).iter().any(named) && !(own && shows(&harness, "Choose it yourself")) {
+            let own = own && harness.find(Role::CheckBox, "Choose it yourself").is_some();
+            if !roles(setting.kind).iter().any(named) && !own {
                 left.push(item.clone());
             }
         }

@@ -235,11 +235,16 @@ fn out_of_reach(harness: &mut Harness<Gui>, page: Page) -> BTreeSet<String> {
 fn the_keyboard_reaches_every_control_of_every_group_of_the_settings() {
     let (_client, mut harness) = filled();
     show(&mut harness, Page::Settings);
+    harness.app.themes.filter.words = "Paper".into();
     let groups = harness.app.shared.options.value.as_ref().unwrap().groups.clone();
     for group in groups {
         super::settings::open_group(&mut harness, &group.name);
         let mut left = controls(&harness);
-        let reached = by_tab(&mut harness);
+        let mut reached = by_tab(&mut harness);
+        if group.has("gui.theme") {
+            super::settings::open_group(&mut harness, &group.name);
+            reached.extend(by_arrows(&mut harness));
+        }
         if reached.contains("ComboBox Days with a new playlist") {
             left.remove("Button Clear");
         }

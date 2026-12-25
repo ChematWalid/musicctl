@@ -995,34 +995,27 @@
     }
    ],
    "corrected": {
-    "light.warning": "#ce7d0c",
-    "light.success": "#5aa137",
     "light.quiet_text": "#596474",
+    "light.accent": "#a44604",
     "light.error": "#c21c1c",
     "light.border": "#dadfe4",
-    "light.accent": "#a44604"
+    "light.success": "#5aa137",
+    "light.warning": "#ce7d0c"
    },
    "corrections": [
-    {
-     "side": "light",
-     "key": "light.warning",
-     "label": "Signs of warnings",
-     "was": "#f29718",
-     "now": "#ce7d0c"
-    },
-    {
-     "side": "light",
-     "key": "light.success",
-     "label": "Signs that something worked",
-     "was": "#6cbf43",
-     "now": "#5aa137"
-    },
     {
      "side": "light",
      "key": "light.quiet_text",
      "label": "Quiet text",
      "was": "#828e9f",
      "now": "#596474"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#fa8532",
+     "now": "#a44604"
     },
     {
      "side": "light",
@@ -1040,10 +1033,17 @@
     },
     {
      "side": "light",
-     "key": "light.accent",
-     "label": "Accent",
-     "was": "#fa8532",
-     "now": "#a44604"
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#6cbf43",
+     "now": "#5aa137"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#f29718",
+     "now": "#ce7d0c"
     }
    ],
    "keeps": false
@@ -1639,33 +1639,26 @@
     }
    ],
    "corrected": {
-    "light.warning": "#ba7618",
-    "light.success": "#3d9829",
     "light.quiet_text": "#55586e",
+    "light.accent": "#7113eb",
     "light.error": "#b20d30",
-    "light.accent": "#7113eb"
+    "light.success": "#3d9829",
+    "light.warning": "#ba7618"
    },
    "corrections": [
-    {
-     "side": "light",
-     "key": "light.warning",
-     "label": "Signs of warnings",
-     "was": "#df8e1d",
-     "now": "#ba7618"
-    },
-    {
-     "side": "light",
-     "key": "light.success",
-     "label": "Signs that something worked",
-     "was": "#40a02b",
-     "now": "#3d9829"
-    },
     {
      "side": "light",
      "key": "light.quiet_text",
      "label": "Quiet text",
      "was": "#5c5f77",
      "now": "#55586e"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#8839ef",
+     "now": "#7113eb"
     },
     {
      "side": "light",
@@ -1676,10 +1669,17 @@
     },
     {
      "side": "light",
-     "key": "light.accent",
-     "label": "Accent",
-     "was": "#8839ef",
-     "now": "#7113eb"
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#40a02b",
+     "now": "#3d9829"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#df8e1d",
+     "now": "#ba7618"
     }
    ],
    "keeps": false
@@ -2137,24 +2137,24 @@
     }
    ],
    "corrected": {
-    "dark.accent": "#c5a0fa",
     "dark.quiet_text": "#a8b1cc",
+    "dark.accent": "#c5a0fa",
     "dark.error": "#ff7575"
    },
    "corrections": [
-    {
-     "side": "dark",
-     "key": "dark.accent",
-     "label": "Accent",
-     "was": "#bd93f9",
-     "now": "#c5a0fa"
-    },
     {
      "side": "dark",
      "key": "dark.quiet_text",
      "label": "Quiet text",
      "was": "#6272a4",
      "now": "#a8b1cc"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#bd93f9",
+     "now": "#c5a0fa"
     },
     {
      "side": "dark",
@@ -2611,22 +2611,15 @@
     }
    ],
    "corrected": {
-    "light.warning": "#b38000",
     "light.text": "#556269",
-    "light.success": "#319b73",
     "light.quiet_text": "#566269",
+    "light.accent": "#546730",
     "light.error": "#ca0c08",
     "light.border": "#dfdbc6",
-    "light.accent": "#546730"
+    "light.success": "#319b73",
+    "light.warning": "#b38000"
    },
    "corrections": [
-    {
-     "side": "light",
-     "key": "light.warning",
-     "label": "Signs of warnings",
-     "was": "#dfa000",
-     "now": "#b38000"
-    },
     {
      "side": "light",
      "key": "light.text",
@@ -2636,17 +2629,17 @@
     },
     {
      "side": "light",
-     "key": "light.success",
-     "label": "Signs that something worked",
-     "was": "#35a77c",
-     "now": "#319b73"
-    },
-    {
-     "side": "light",
      "key": "light.quiet_text",
      "label": "Quiet text",
      "was": "#708089",
      "now": "#566269"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#93b259",
+     "now": "#546730"
     },
     {
      "side": "light",
@@ -2664,10 +2657,17 @@
     },
     {
      "side": "light",
-     "key": "light.accent",
-     "label": "Accent",
-     "was": "#93b259",
-     "now": "#546730"
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#35a77c",
+     "now": "#319b73"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#dfa000",
+     "now": "#b38000"
     }
    ],
    "keeps": false
@@ -3533,34 +3533,27 @@
     }
    ],
    "corrected": {
-    "light.warning": "#be6600",
-    "light.success": "#6c854c",
     "light.quiet_text": "#535363",
+    "light.accent": "#5f4a7f",
     "light.error": "#a63040",
     "light.border": "#cfc797",
-    "light.accent": "#5f4a7f"
+    "light.success": "#6c854c",
+    "light.warning": "#be6600"
    },
    "corrections": [
-    {
-     "side": "light",
-     "key": "light.warning",
-     "label": "Signs of warnings",
-     "was": "#cc6d00",
-     "now": "#be6600"
-    },
-    {
-     "side": "light",
-     "key": "light.success",
-     "label": "Signs that something worked",
-     "was": "#6f894e",
-     "now": "#6c854c"
-    },
     {
      "side": "light",
      "key": "light.quiet_text",
      "label": "Quiet text",
      "was": "#545464",
      "now": "#535363"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#624c83",
+     "now": "#5f4a7f"
     },
     {
      "side": "light",
@@ -3578,10 +3571,17 @@
     },
     {
      "side": "light",
-     "key": "light.accent",
-     "label": "Accent",
-     "was": "#624c83",
-     "now": "#5f4a7f"
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#6f894e",
+     "now": "#6c854c"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#cc6d00",
+     "now": "#be6600"
     }
    ],
    "keeps": false
@@ -4293,18 +4293,11 @@
     }
    ],
    "corrected": {
-    "dark.strong_border": "#566178",
     "dark.accent": "#95c7d5",
-    "dark.error": "#d8a0a5"
+    "dark.error": "#d8a0a5",
+    "dark.strong_border": "#566178"
    },
    "corrections": [
-    {
-     "side": "dark",
-     "key": "dark.strong_border",
-     "label": "Strong borders",
-     "was": "#4c566a",
-     "now": "#566178"
-    },
     {
      "side": "dark",
      "key": "dark.accent",
@@ -4318,6 +4311,13 @@
      "label": "Errors",
      "was": "#bf616a",
      "now": "#d8a0a5"
+    },
+    {
+     "side": "dark",
+     "key": "dark.strong_border",
+     "label": "Strong borders",
+     "was": "#4c566a",
+     "now": "#566178"
     }
    ],
    "keeps": false
@@ -4438,24 +4438,24 @@
     }
    ],
    "corrected": {
-    "dark.accent": "#7abcf2",
     "dark.quiet_text": "#b0b6c2",
+    "dark.accent": "#7abcf2",
     "dark.error": "#e68a91"
    },
    "corrections": [
-    {
-     "side": "dark",
-     "key": "dark.accent",
-     "label": "Accent",
-     "was": "#61afef",
-     "now": "#7abcf2"
-    },
     {
      "side": "dark",
      "key": "dark.quiet_text",
      "label": "Quiet text",
      "was": "#abb2bf",
      "now": "#b0b6c2"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#61afef",
+     "now": "#7abcf2"
     },
     {
      "side": "dark",
@@ -4861,24 +4861,24 @@
     }
    ],
    "corrected": {
-    "dark.accent": "#d2a8ee",
     "dark.quiet_text": "#b1b7d8",
+    "dark.accent": "#d2a8ee",
     "dark.error": "#ff7990"
    },
    "corrections": [
-    {
-     "side": "dark",
-     "key": "dark.accent",
-     "label": "Accent",
-     "was": "#c792ea",
-     "now": "#d2a8ee"
-    },
     {
      "side": "dark",
      "key": "dark.quiet_text",
      "label": "Quiet text",
      "was": "#929ac9",
      "now": "#b1b7d8"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#c792ea",
+     "now": "#d2a8ee"
     },
     {
      "side": "dark",
@@ -5281,25 +5281,18 @@
     }
    ],
    "corrected": {
-    "light.warning": "#b98b00",
-    "light.success": "#2ba654",
+    "light.accent": "#c30053",
     "light.error": "#d40600",
-    "light.accent": "#c30053"
+    "light.success": "#2ba654",
+    "light.warning": "#b98b00"
    },
    "corrections": [
     {
      "side": "light",
-     "key": "light.warning",
-     "label": "Signs of warnings",
-     "was": "#cf9c00",
-     "now": "#b98b00"
-    },
-    {
-     "side": "light",
-     "key": "light.success",
-     "label": "Signs that something worked",
-     "was": "#2dae58",
-     "now": "#2ba654"
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#ff1277",
+     "now": "#c30053"
     },
     {
      "side": "light",
@@ -5310,10 +5303,17 @@
     },
     {
      "side": "light",
-     "key": "light.accent",
-     "label": "Accent",
-     "was": "#ff1277",
-     "now": "#c30053"
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#2dae58",
+     "now": "#2ba654"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#cf9c00",
+     "now": "#b98b00"
     }
    ],
    "keeps": false
@@ -5751,25 +5751,25 @@
     }
    ],
    "corrected": {
-    "light.warning": "#c77c15",
     "light.quiet_text": "#615d77",
+    "light.accent": "#276780",
     "light.error": "#95485e",
-    "light.accent": "#276780"
+    "light.warning": "#c77c15"
    },
    "corrections": [
-    {
-     "side": "light",
-     "key": "light.warning",
-     "label": "Signs of warnings",
-     "was": "#ea9d34",
-     "now": "#c77c15"
-    },
     {
      "side": "light",
      "key": "light.quiet_text",
      "label": "Quiet text",
      "was": "#797593",
      "now": "#615d77"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#286983",
+     "now": "#276780"
     },
     {
      "side": "light",
@@ -5780,10 +5780,10 @@
     },
     {
      "side": "light",
-     "key": "light.accent",
-     "label": "Accent",
-     "was": "#286983",
-     "now": "#276780"
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#ea9d34",
+     "now": "#c77c15"
     }
    ],
    "keeps": false
@@ -6006,23 +6006,23 @@
     }
    ],
    "corrected": {
-    "dark.border": "#343468",
-    "dark.error": "#f38785"
+    "dark.error": "#f38785",
+    "dark.border": "#343468"
    },
    "corrections": [
-    {
-     "side": "dark",
-     "key": "dark.border",
-     "label": "Borders",
-     "was": "#25254b",
-     "now": "#343468"
-    },
     {
      "side": "dark",
      "key": "dark.error",
      "label": "Errors",
      "was": "#f16e6b",
      "now": "#f38785"
+    },
+    {
+     "side": "dark",
+     "key": "dark.border",
+     "label": "Borders",
+     "was": "#25254b",
+     "now": "#343468"
     }
    ],
    "keeps": false
@@ -6192,24 +6192,24 @@
     }
    ],
    "corrected": {
-    "dark.accent": "#6ab2e4",
     "dark.quiet_text": "#a1adad",
+    "dark.accent": "#6ab2e4",
     "dark.error": "#e97e7c"
    },
    "corrections": [
-    {
-     "side": "dark",
-     "key": "dark.accent",
-     "label": "Accent",
-     "was": "#268bd2",
-     "now": "#6ab2e4"
-    },
     {
      "side": "dark",
      "key": "dark.quiet_text",
      "label": "Quiet text",
      "was": "#93a1a1",
      "now": "#a1adad"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#268bd2",
+     "now": "#6ab2e4"
     },
     {
      "side": "dark",
@@ -6469,33 +6469,26 @@
     }
    ],
    "corrected": {
-    "light.warning": "#ad8300",
-    "light.success": "#809300",
     "light.quiet_text": "#4f636a",
+    "light.accent": "#1b6497",
     "light.error": "#c12320",
-    "light.accent": "#1b6497"
+    "light.success": "#809300",
+    "light.warning": "#ad8300"
    },
    "corrections": [
-    {
-     "side": "light",
-     "key": "light.warning",
-     "label": "Signs of warnings",
-     "was": "#b58900",
-     "now": "#ad8300"
-    },
-    {
-     "side": "light",
-     "key": "light.success",
-     "label": "Signs that something worked",
-     "was": "#859900",
-     "now": "#809300"
-    },
     {
      "side": "light",
      "key": "light.quiet_text",
      "label": "Quiet text",
      "was": "#586e75",
      "now": "#4f636a"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#268bd2",
+     "now": "#1b6497"
     },
     {
      "side": "light",
@@ -6506,10 +6499,17 @@
     },
     {
      "side": "light",
-     "key": "light.accent",
-     "label": "Accent",
-     "was": "#268bd2",
-     "now": "#1b6497"
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#859900",
+     "now": "#809300"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#b58900",
+     "now": "#ad8300"
     }
    ],
    "keeps": false
@@ -7036,9 +7036,9 @@
    "corrected": {
     "light.text": "#2d4e9b",
     "light.quiet_text": "#425083",
+    "light.accent": "#653aa2",
     "light.error": "#992e2e",
-    "light.border": "#c2c6d8",
-    "light.accent": "#653aa2"
+    "light.border": "#c2c6d8"
    },
    "corrections": [
     {
@@ -7057,6 +7057,13 @@
     },
     {
      "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#7847bd",
+     "now": "#653aa2"
+    },
+    {
+     "side": "light",
      "key": "light.error",
      "label": "Errors",
      "was": "#c64343",
@@ -7068,13 +7075,6 @@
      "label": "Borders",
      "was": "#c4c8da",
      "now": "#c2c6d8"
-    },
-    {
-     "side": "light",
-     "key": "light.accent",
-     "label": "Accent",
-     "was": "#7847bd",
-     "now": "#653aa2"
     }
    ],
    "keeps": false

@@ -43,7 +43,7 @@ PARTS = (
     Part("closing", "When the GUI closes"),
     Part("counting", "Count what I listen to", "musicctl timer enable watch"),
     Part("daily", "Make a new playlist each day", "musicctl timer enable daily"),
-    Part("folders", "Where your library is", "musicctl library"),
+    Part("folders", "Folders of your library", "musicctl library"),
     Part("add_songs", "Add songs from a folder", "musicctl library add FOLDER"),
     Part("setup", "Run the setup again", "musicctl setup"),
     Part("logins", "Logins to services", "musicctl auth status"),
