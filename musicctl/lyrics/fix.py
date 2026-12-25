@@ -25,7 +25,7 @@ from ..core.progress import StepProgress, no_progress
 from ..errors import MusicctlError
 from ..smart.tags import read_tags
 from .cache import MissCache
-from .files import read, words_path, write, write_words
+from .files import embed, read, words_path, write, write_words
 from .sources import LYRIC_SOURCES, FetchedLyrics, LyricSource, TrackQuery
 
 log = logging.getLogger("musicctl")
@@ -164,7 +164,7 @@ class Pipeline:
             self.report.embedded += self._change(
                 path,
                 lambda: state_of(path) == "fixable",
-                lambda: write(path, read(path).lines, self.playlists),
+                lambda: embed(path, self.playlists),
             )
 
     def lines(self, path: Path, state: str) -> None:
