@@ -544,7 +544,7 @@ updates/gui.py unpack 3
 updates/installing.py _restart_services 1
 updates/programs.py needed 1
 updates/programs.py run 2
-updates/release.py newest 1
+updates/release.py _asked 1
 updates/source.py _told 1
 updates/source.py read 1
 updates/source.py save 1
