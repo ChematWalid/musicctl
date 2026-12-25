@@ -92,7 +92,13 @@ impl UpdateView<'_> {
             let keys = ui.canvas(Sizing::FILL, height).keys(&KEYS).rounded(theme.radius);
             let keys = keys.aria_role(Role::Document).aria_label(NOTES).pointer_events_none().paint(|_| {});
             ui.focus_on_open(&keys);
-            let area = ui.scroll().scrollbar(Scrollbar::Auto).fill().px(space::MEDIUM).py(space::SMALL).gap(space::SMALL);
+            let area = ui
+                .scroll()
+                .scrollbar(Scrollbar::Auto)
+                .fill()
+                .px(space::MEDIUM)
+                .py(space::SMALL)
+                .gap(space::SMALL);
             let ((), area) = area.children_with_response(|ui| match self.update.notes.trim() {
                 "" => drop(ui.text("Nothing was written about this version.").muted().w_fill()),
                 text => notes(ui, text),

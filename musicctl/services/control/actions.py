@@ -158,6 +158,29 @@ def settled(control: Control, action: str, before: Status, value: float = 0.0) -
     return now
 
 
+def _everyone(cfg: MusicConfig) -> list[Control]:
+    """Every known player, also of other libraries. An mpv is only seen when musicctl started it, or with mpv-mpris."""
+    started = started_players(cfg, every_library=True)
+    controls: list[Control] = [MpvControl(cfg, p) for p in started if p.player == "mpv"]
+    try:
+        controls += on_bus(cfg, "", started)
+    except MusicctlError as exc:
+        log.info("Of the players, only an mpv started by musicctl is seen. %s", exc)
+    return controls
+
+
+def anything_plays(cfg: MusicConfig) -> bool:
+    """Whether a known player plays. One that does not answer counts as playing: nobody knows that it does not."""
+    for control in _everyone(cfg):
+        try:
+            if control.status().state == "playing":
+                return True
+        except MusicctlError as exc:
+            log.info("%s may be playing: %s", control.name, exc)
+            return True
+    return False
+
+
 def pause_others(cfg: MusicConfig, keep: Collection[int] = ()) -> None:
     """
     Pause every known player that plays, so that two never sound at once; none is closed.
@@ -168,13 +191,7 @@ def pause_others(cfg: MusicConfig, keep: Collection[int] = ()) -> None:
     Args:
         keep: `Control.pid` of players to leave alone.
     """
-    started = started_players(cfg, every_library=True)
-    controls: list[Control] = [MpvControl(cfg, p) for p in started if p.player == "mpv"]
-    try:
-        controls += on_bus(cfg, "", started)
-    except MusicctlError as exc:
-        log.info("Only an mpv started by musicctl is paused. %s", exc)
-    for control in controls:
+    for control in _everyone(cfg):
         if control.pid in keep:
             continue
         try:

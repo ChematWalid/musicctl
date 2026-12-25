@@ -186,6 +186,12 @@ services/ytm_push.py _finish 1
 services/ytm_push.py _send 1
 tagging/edit.py undo_edit 1
 themes/editing.py _own 1
+updates/clone.py _fetch 1
+updates/clone.py prepare 1
+updates/clone.py put 1
+updates/installing.py _new 2
+updates/installing.py refuse_if_busy 2
+updates/installing.py wait_for_end 1
 
 # Message only: a search or filter is written wrongly: the message shows the place in it
 language/expr.py _term 6
@@ -275,9 +281,10 @@ commands/stats.py run 1
 commands/sync.py selected_sources 1
 commands/tag.py check 3
 commands/theme.py check 4
-commands/timer.py check 2
-commands/undo.py check 2
+commands/timer.py check 3
 commands/undo.py _undo_playlist 1
+commands/undo.py check 2
+commands/update.py check 2
 commands/wrapped.py _save 1
 commands/wrapped.py check 1
 core/positions.py position 1
@@ -293,6 +300,7 @@ themes/fields.py assigned 3
 themes/fields.py check 2
 themes/fields.py colour 1
 themes/store.py usable_name 1
+updates/source.py _another_place 1
 
 # Message only: a name, song or playlist is not there: the message has the nearest name
 commands/remove.py run 1
@@ -331,6 +339,7 @@ platform/posix/timers.py _systemctl 2
 platform/windows/timers.py _ask 2
 services/timers.py _or_instead 1
 services/timers.py enable 2
+updates/mode.py keep_together 1
 
 # Message only: a song was not surely found: nothing is guessed, and the page of the missing songs has the ways
 download/plain_words.py plain_words 1
@@ -435,6 +444,7 @@ platform/windows/players.py _job 1
 platform/windows/players.py read_output 1
 platform/windows/players.py start 2
 platform/windows/processes.py parents 1
+platform/windows/processes.py start_apart 1
 query/actions.py convert 1
 search.py _prepare 1
 services/accounts.py _ask_lastfm 1
@@ -451,6 +461,9 @@ settings/base.py _known 1
 sinks/http.py _send 1
 smart/rules.py _convert 2
 transcode.py parse_profile 1
+updates/memory.py _understood 2
+updates/release.py understood 1
+updates/source.py redirect_request 1
 
 # Message only: a program that is no part of the list of programs: the message says which one, or where to get it
 commands/browse.py run 1
@@ -522,3 +535,21 @@ sinks/audacious.py refresh 1
 sinks/cliamp.py refresh 1
 sinks/cliamp.py remove 1
 sinks/mpd.py refresh 1
+
+# Message only: an update of musicctl did not work: the version before stays, and the page for updates has the button to try again
+cli.py _after_a_broken_update 1
+updates/clone.py _folder 1
+updates/files.py get 1
+updates/gui.py unpack 3
+updates/installing.py _restart_services 1
+updates/programs.py needed 1
+updates/programs.py run 2
+updates/release.py newest 1
+updates/source.py _told 1
+updates/source.py read 1
+updates/source.py save 1
+updates/swap.py written_for 1
+updates/with_uv.py make_environment 1
+updates/with_uv.py put 1
+updates/with_uv.py put_gui 1
+updates/with_uv.py receipt 1

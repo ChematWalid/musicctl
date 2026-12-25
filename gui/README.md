@@ -11,7 +11,7 @@ On Linux, download `musicctl-gui-*-linux.tar.gz` from the [releases](https://git
 (x86-64, glibc 2.28 or later), unpack it and run `./install.sh` inside. It needs no Rust. Install
 `musicctl` itself too (see the main README).
 
-To update, do the same with the new release: `./install.sh` says which version it replaces, and
+To update, `musicctl update` does all of it. By hand, do the same with the new release: `./install.sh` says which version it replaces, and
 `uv tool install --force ./musicctl-*.whl` replaces `musicctl`, which has to be of the same version. A GUI that is open is not disturbed; close
 it and open it again. `./install.sh --older` goes back to an older version. `musicctl-gui --version` says which one you
 have. On Windows the new installer does all of it.

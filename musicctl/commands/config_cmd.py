@@ -33,6 +33,7 @@ from ..settings.describe import as_text, options
 from ..settings.search import narrowed
 from ..smart.rules import rules_from_config
 from ..ui.prompt import confirm
+from ..updates import mode as updates
 from . import config_secret
 from .base import CommandSpec, Context, register
 
@@ -108,6 +109,12 @@ def rewrite_config(ctx: Context, change: Callable[[str], str]) -> MusicConfig:
     return rewrite(ctx.cfg, path, change, ctx.dry_run, ctx.args.lock_timeout)
 
 
+FOLLOWS: dict[str, tuple[Callable[[MusicConfig, Any], None], Any]] = {
+    updates.SETTING: (updates.follow, updates.ASK)
+}
+"""What the system has to do as a setting says, with the default. Where it refuses, the setting stays as it was."""
+
+
 def _change(ctx: Context, path: Path) -> int:
     """`config set KEY VALUE` and `config unset KEY`."""
     args = ctx.args
@@ -134,6 +141,9 @@ def _change(ctx: Context, path: Path) -> int:
         new = set_key(text, key, value)
         if key[0] == "smart":
             rules_from_config(config_from_dict(tomllib.loads(new)).section("smart"))
+        if name in FOLLOWS and not ctx.dry_run:
+            follow, default = FOLLOWS[name]
+            follow(ctx.cfg, default if value is None else value)
         return new
 
     rewrite_config(ctx, edit)

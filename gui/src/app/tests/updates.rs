@@ -144,7 +144,10 @@ fn the_dialog_shows_what_is_new_and_its_buttons_are_in_sight() {
     pictures(&mut harness, "update-dialog", |harness| {
         for name in ["Skip this version", "Later", "Update now"] {
             let (button, window) = (harness.get(Role::Button, name).rect(), harness.app.window.state.size);
-            assert!(button.bottom() <= window.1 && button.right() <= window.0, "{name}: {button:?} {window:?}");
+            assert!(
+                button.bottom() <= window.1 && button.right() <= window.0,
+                "{name}: {button:?} {window:?}"
+            );
         }
     });
     harness.click(Role::Button, "Later");
@@ -269,8 +272,12 @@ fn a_dialog_that_was_closed_asks_before_the_restart() {
 #[test]
 fn it_waits_for_what_runs_and_says_what_that_is() {
     let (client, mut harness) = looked(update(json!({"ready": true})));
-    answer(&client, "activity", json!([{"at": "2026-01-02T03:04:05+00:00", "id": "9", "origin": "timer",
-        "command": "sync", "title": "Sync everything", "seconds": 2.0, "state": "running"}]));
+    answer(
+        &client,
+        "activity",
+        json!([{"at": "2026-01-02T03:04:05+00:00", "id": "9", "origin": "timer",
+        "command": "sync", "title": "Sync everything", "seconds": 2.0, "state": "running"}]),
+    );
     harness.app.shared.activity.reload();
     wait(&mut harness, |gui| gui.shared.at_work(None).is_some());
     see(&mut harness);
@@ -292,7 +299,11 @@ fn what_is_typed_is_named_before_it_is_lost() {
     let (client, mut harness) = start_smart();
     answer(&client, CHECK, update(json!({"ready": true, "mode": "auto"})));
     look(&mut harness);
-    harness.app.model.smart.write(crate::state::smart::Rule { name: "Rap".into(), ..Default::default() }, false);
+    harness
+        .app
+        .model
+        .smart
+        .write(crate::state::smart::Rule { name: "Rap".into(), ..Default::default() }, false);
     harness.app.model.smart.draft.as_mut().unwrap().rule.limit = 7;
     harness.app.model.settings.drafts.texts.insert("paths.songs".into(), "/new".into());
     until(&mut harness, READY);
@@ -349,13 +360,19 @@ fn by_itself_it_is_downloaded_and_put_in_place_when_the_gui_closes() {
 
 #[test]
 fn nothing_is_put_in_place_at_the_end_unless_it_comes_by_itself() {
-    for found in [json!({"ready": true}), json!({"mode": "auto", "ready": true, "skipped": true}), json!({"mode": "off"})]
-    {
+    for found in [
+        json!({"ready": true}),
+        json!({"mode": "auto", "ready": true, "skipped": true}),
+        json!({"mode": "off"}),
+    ] {
         let (client, mut harness) = looked(update(found.clone()));
         harness.app.model.window.state.when_closed = Some(WhenClosed::Stop);
         assert!(harness.app.close_requested(WindowId::MAIN));
         let calls = calls(&client);
-        assert!(calls.iter().all(|line| !line.starts_with("apart") && line != "update get"), "{found}: {calls:?}");
+        assert!(
+            calls.iter().all(|line| !line.starts_with("apart") && line != "update get"),
+            "{found}: {calls:?}"
+        );
     }
 }
 
@@ -388,8 +405,16 @@ fn the_page_has_one_clear_line_for_each_state() {
         entry["at"].clone()
     };
     for (name, changes, words) in [
-        ("newest", json!({"is_newer": false, "checked": recently}), "This is the newest version. Last checked: 12 minutes ago."),
-        ("never", json!({"is_newer": false, "newest": "", "checked": ""}), "Not looked for a newer version yet."),
+        (
+            "newest",
+            json!({"is_newer": false, "checked": recently}),
+            "This is the newest version. Last checked: 12 minutes ago.",
+        ),
+        (
+            "never",
+            json!({"is_newer": false, "newest": "", "checked": ""}),
+            "Not looked for a newer version yet.",
+        ),
         ("newer", json!({}), NEW),
         ("skipped", json!({"skipped": true}), "musicctl 0.9.0 is there. You skipped it."),
         ("comes", json!({"mode": "auto", "ready": true}), "It is put in place when you close the GUI."),
@@ -430,7 +455,7 @@ fn the_choice_is_saved_and_followed_at_once() {
     let (client, mut harness) = page(update(json!({"checked": ""})));
     let looks = *client.looks.lock().unwrap();
     answer(&client, CHECK, update(json!({"mode": "auto"})));
-    harness.click(Role::ComboBox, "New versions");
+    harness.click(Role::ComboBox, "New versions of musicctl");
     harness.settle();
     harness.click(Role::ListBoxOption, "Update by itself");
     draw_until(&mut harness, "another look", |_| *client.looks.lock().unwrap() > looks);

@@ -92,7 +92,8 @@ impl Updates {
 
     /// Whether the files are here.
     pub fn is_ready(&self) -> bool {
-        self.getting.is_none() && self.now.value.as_ref().is_some_and(|update| update.is_newer && update.ready)
+        self.getting.is_none()
+            && self.now.value.as_ref().is_some_and(|update| update.is_newer && update.ready)
     }
 
     /// Looks at once: something about it changed.

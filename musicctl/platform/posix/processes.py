@@ -11,6 +11,8 @@ from typing import Any
 
 STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
 """What ends a command in order."""
+LONGEST_NAME = 15
+"""Linux cuts the names of processes there."""
 
 
 def identity(pid: int) -> str:
@@ -31,6 +33,25 @@ def identity(pid: int) -> str:
 def low_priority() -> dict[str, Any]:
     """Options of `Popen` for a program that runs when nothing else wants to."""
     return {"preexec_fn": lambda: os.nice(19)}
+
+
+def running(program: str) -> list[int]:
+    """The processes of this user whose program is called `program`."""
+    found = []
+    for folder in Path("/proc").glob("[0-9]*"):
+        with suppress(OSError):
+            name = (folder / "comm").read_text(encoding="utf-8", errors="replace").rstrip("\n")
+            if name == program[:LONGEST_NAME] and folder.stat().st_uid == os.getuid():
+                found.append(int(folder.name))
+    return found
+
+
+def start_apart(command: list[str], folder: Path) -> int:
+    """Start a program in `folder` that goes on when this one ends, and return its number."""
+    nothing = subprocess.DEVNULL
+    return subprocess.Popen(
+        command, cwd=folder, stdin=nothing, stdout=nothing, stderr=nothing, start_new_session=True
+    ).pid
 
 
 class Family:
