@@ -71,9 +71,8 @@ def selection(args: argparse.Namespace) -> expr.Predicate | None:
     where, fields = expr.parse(args.where), expr.field_options(args)
     if args.playlists or args.names:
         if args.playlist or args.where or fields:
-            raise UsageError(
-                "--playlists and --names list playlists: they take no playlist and no filter for songs."
-            )
+            option = "--names" if args.names else "--playlists"
+            raise UsageError(f"{option} lists playlists: it takes no playlist and no filter for songs.")
         if args.sort and args.sort not in PLAYLIST_SORTERS:
             raise UsageError(f"Playlists cannot be sorted by {args.sort} ({', '.join(PLAYLIST_SORTERS)}).")
         return None
