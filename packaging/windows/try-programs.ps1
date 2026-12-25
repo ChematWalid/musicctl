@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
 Goes the ways of the page "Programs" of the installer: a winget that fails, Cancel in between, a repair, a silent
-installation. With -Winget the real one then installs all four, and a song plays.
+installation. With -Winget the real one is then taken away: all four are installed without it, and a song plays.
 .DESCRIPTION
 Only for a machine that has winget, but no musicctl and none of the programs: CI.
 .EXAMPLE
@@ -103,6 +103,12 @@ function Set-FailingWinget([int]$Seconds) {
     $env:PATH = "$env:RUNNER_TEMP\no-internet;$realPath"
 }
 
+function Remove-Winget {
+    <# .SYNOPSIS
+    A Windows without winget, as some people have it. Windows Server does not let App Installer itself go. #>
+    Remove-Item "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
+    Assert (-not (Get-Command winget -ErrorAction SilentlyContinue)) "winget is gone"
+}
 function Open-Guide {
     <# .SYNOPSIS
     The first start after the installer, which has run musicctl already. #>
@@ -140,6 +146,7 @@ function Install-All {
     [void](New-Item -ItemType Directory -Force "$env:APPDATA\mpv")
     Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
     $env:PATH = "$([Environment]::GetEnvironmentVariable('Path', 'User'));$([Environment]::GetEnvironmentVariable('Path', 'Machine'))"
+    foreach ($name in "mpv", "ffmpeg") { $env:PATH += ";$env:LOCALAPPDATA\musicctl\programs\$name" }
     $songs = "$env:RUNNER_TEMP\songs"
     [void](New-Item -ItemType Directory -Force $songs)
     ffmpeg -v error -f lavfi -i "sine=duration=60" -metadata "title=Lanterns" -metadata "artist=Mira Vale" "$songs\Lanterns.mp3"
@@ -201,7 +208,9 @@ Send-Key "{ENTER}"
 Close-Setup
 
 $env:PATH = $realPath
+if ($Winget) { Remove-Winget }
 Open-ProgramsPage $Setup
+if ($Winget) { Assert ((Get-Line "mpv").Text -notlike "*cannot be installed*") "mpv can be installed without winget" }
 Assert (-not (Test-Ticked "yt-dlp")) "what was unticked is not ticked by itself"
 Assert (Test-Ticked "mpv") "what was cancelled is"
 Save-Picture "programs-5-again"

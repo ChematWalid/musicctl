@@ -19,7 +19,7 @@ from ..ops.library import folders
 from ..ops.library.adding import songs_in
 from ..platform import folders as places
 from ..platform.drives import free_space
-from ..platform.programs import INSTALLERS, find_program
+from ..platform.programs import INSTALLERS, UNATTENDED, find_program
 from ..smart.context import EvalContext
 from . import daily, suggestions, timers
 from .accounts import account_status
@@ -53,17 +53,24 @@ class Program:
 
 
 _SYSTEMS = ("pacman", "apt", "dnf", "zypper", "brew")
+ITSELF = "musicctl"
+"""The one of `INSTALLERS` that is always there."""
 TOOLS = {
-    "uv": {"winget": "astral-sh.uv"} | dict.fromkeys(("pacman", "dnf", "brew"), "uv"),
+    "uv": {"winget": "astral-sh.uv", "powershell": "uv"} | dict.fromkeys(("pacman", "dnf", "brew"), "uv"),
     "pipx": {"apt": "pipx"},
 }
 """Those of `INSTALLERS` that may have to be installed first, with their own packages."""
+TOOL_PAGES = {
+    "uv": "https://docs.astral.sh/uv/getting-started/installation/",
+    "pipx": "https://pipx.pypa.io/stable/installation/",
+}
+"""Where each of `TOOLS` tells how to install it."""
 
 PROGRAMS = {
     "mpv": Program(
         "playing",
         "https://mpv.io/installation/",
-        {"winget": "shinchiro.mpv"} | dict.fromkeys(_SYSTEMS, "mpv"),
+        {"winget": "shinchiro.mpv", "musicctl": "mpv"} | dict.fromkeys(_SYSTEMS, "mpv"),
         partial(find_bin, "mpv"),
     ),
     "yt-dlp": Program(
@@ -84,7 +91,7 @@ PROGRAMS = {
     "ffmpeg": Program(
         "converting new songs, and reading their length",
         "https://ffmpeg.org/download.html",
-        {"winget": "Gyan.FFmpeg", "dnf": "ffmpeg-free"}
+        {"winget": "Gyan.FFmpeg", "musicctl": "ffmpeg", "dnf": "ffmpeg-free"}
         | dict.fromkeys(("pacman", "apt", "zypper", "brew"), "ffmpeg"),
         find_ffmpeg,
         title="FFmpeg",
@@ -156,9 +163,14 @@ def install_steps(packages: dict[str, str]) -> list[str]:
     return []
 
 
+def asks(steps: list[str]) -> str:
+    """The first of `install_steps` that asks for a password, so that only the user can start it ("": none does)."""
+    return next((step for step in steps if step.split()[0] not in UNATTENDED), "")
+
+
 def _install_command(packages: dict[str, str]) -> str:
     for installer, command in INSTALLERS.items():
-        if installer in packages and find_program(installer):
+        if installer in packages and (installer == ITSELF or find_program(installer)):
             return command.format(packages[installer])
     return ""
 
@@ -171,13 +183,15 @@ def programs() -> list[dict[str, Any]]:
             path = program.find()
         except MusicctlError:
             path = ""
+        steps = [] if path else install_steps(program.packages)
         found.append(
             {
                 "name": name,
                 "title": program.title or name,
                 "found": bool(path),
                 "purpose": program.purpose,
-                "steps": [] if path else install_steps(program.packages),
+                "steps": steps,
+                "installs": bool(steps) and not asks(steps),
                 "update": update_command(path, program.packages) if path and program.ages else None,
                 "page": program.page,
             }

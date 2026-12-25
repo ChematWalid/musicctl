@@ -24,6 +24,10 @@ has a licence of its own. “Cancel” stops after the present one. When one can
 musicctl itself is installed all the same. What you unticked is not ticked again by a later installer. Removing musicctl
 leaves the programs.
 
+Without winget they come from their makers: mpv and FFmpeg from their releases on GitHub, into
+`%LOCALAPPDATA%\musicctl\programs`, and yt-dlp and spotDL with uv, whose installer is run first. When that does not work,
+the page says why.
+
 Later, or in a terminal:
 
 ```powershell
@@ -47,6 +51,12 @@ spotDL, for Spotify, YouTube Music and recommendations, comes with [uv](https://
 ```powershell
 winget install --id astral-sh.uv
 uv tool install spotdl
+```
+
+Without winget, `musicctl setup --install mpv ffmpeg` gets those two, and this gets uv:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
 ## A new version

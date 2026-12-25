@@ -137,7 +137,7 @@ jobs:
           pattern: windows-installer*
           path: setups
           merge-multiple: true
-      - name: The page of the installer, with the real winget
+      - name: The page of the installer, on a Windows without winget
         run: >
           packaging/windows/try-programs.ps1 -Setup (Get-Item setups/*-windows-setup.exe).FullName
           -LargeText (Resolve-Path setups/setup-large-text.exe).Path -Winget

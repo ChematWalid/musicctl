@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import re
+import shlex
 import subprocess
 from dataclasses import dataclass, field
 
 from ..core import jobs
 from ..errors import MusicctlError
 from ..platform.programs import UNATTENDED, find_program
-from .setup import PROGRAMS, TOOLS, Program, install_steps
+from .fetching import fetch
+from .setup import ITSELF, PROGRAMS, TOOL_PAGES, Program, asks, install_steps
 
 _LETTERS = re.compile(r"[^\W\d_]{2}")
 """What a line of a progress bar does not have."""
@@ -65,17 +67,22 @@ def _offer(name: str, program: Program) -> Offer:
     steps = install_steps(program.packages)
     if by_hand := _by_hand(steps, program.page):
         return Offer(name, title, "impossible", f"{text} {by_hand}", steps)
-    brings = next((tool for tool in TOOLS if len(steps) > 1 and tool in program.packages), "")
+    brings = _tool(steps[1]) if len(steps) > 1 else ""
     also = f" It brings {brings}, which it needs." if brings else ""
     return Offer(name, title, "needed", text + also, steps, brings)
+
+
+def _tool(step: str) -> str:
+    """The program that a line of `install_steps` starts."""
+    return step.split()[0]
 
 
 def _by_hand(steps: list[str], page: str) -> str:
     """What the user has to do ("" when musicctl can do it): a package manager that asks for a password is not started."""
     if not steps:
         return f"It cannot be installed from here. See {page}"
-    asks = next((step for step in steps if step.split()[0] not in UNATTENDED), "")
-    return f"Install it in a terminal: {asks}" if asks else ""
+    step = asks(steps)
+    return f"Install it in a terminal: {step}" if step else ""
 
 
 def install(name: str) -> Installed:
@@ -84,15 +91,28 @@ def install(name: str) -> Installed:
     if is_there(program):
         return Installed(name, "")
     steps = install_steps(program.packages)
-    problem = _by_hand(steps, program.page) or next(filter(None, map(_run, steps)), "")
+    problem = _by_hand(steps, program.page) or _run_all(steps)
     if is_there(program):
         return Installed(name, "")
     return Installed(name, problem or "It was installed, but musicctl does not find it.")
 
 
+def _run_all(steps: list[str]) -> str:
+    """Carry out `install_steps` up to the first that does not work, and return why ("" if all did)."""
+    for number, step in enumerate(steps, 1):
+        if problem := _run(step):
+            if number == len(steps):
+                return problem
+            needed = _tool(steps[number])
+            return f"It needs {needed}, which could not be installed. {problem} See {TOOL_PAGES[needed]}"
+    return ""
+
+
 def _run(step: str) -> str:
     """Carry out a line of `install_steps`, and return why it did not work ("" if it did)."""
-    tool, *words = step.split()
+    tool, *words = shlex.split(step)
+    if tool == ITSELF:
+        return fetch(words[-1])
     path = find_program(tool)
     if path is None:
         return f"{tool} is not there."

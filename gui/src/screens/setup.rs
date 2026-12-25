@@ -161,10 +161,15 @@ pub fn show_adding(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, foun
     }
 }
 
+/// What a program is for that is installed from the guide.
+const SETTING_UP: &str = "Setting up musicctl";
+
 fn needs(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: &Found) {
-    let missing = found.programs.iter().filter(|program| !program.found).count();
-    let about = if missing == 0 {
+    let mut missing = found.programs.iter().filter(|program| !program.found).peekable();
+    let about = if missing.peek().is_none() {
         "All programs that musicctl uses are here."
+    } else if missing.all(|program| program.installs) {
+        "Some things need other programs, which you can install here. All the rest works without them."
     } else {
         "Some things need other programs. Run their commands one after the other, each in a new terminal, then \
          check again. All the rest works without them."
@@ -176,7 +181,13 @@ fn needs(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: &
     {
         shared.later(ui, |model, ui| model.play_wanted(ui));
     }
-    match programs(ui, &found.programs, around.setup.now.loading) {
+    let installing = shared.waiting.holds(SETTING_UP);
+    match programs(ui, &found.programs, around.setup.now.loading, installing) {
+        Some(ProgramEvent::Install(name)) => shared.later(ui, |model, ui| {
+            model.wait_for_program(ui, name, SETTING_UP.into(), Vec::new(), |model, _, _, _| {
+                model.setup.now.reload();
+            });
+        }),
         Some(ProgramEvent::Copy(command)) => copy(ui, &command, "Copied the command"),
         Some(ProgramEvent::OpenPage(page)) => shared.open_url(ui, page),
         Some(ProgramEvent::CheckAgain) => shared.later(ui, |model, ui| model.check_programs(ui)),

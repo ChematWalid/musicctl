@@ -8,6 +8,8 @@ from pathlib import Path
 if sys.platform == "win32":
     from .windows.programs import (
         CLIPBOARD,
+        DOWNLOADED,
+        DOWNLOADS,
         EDITOR,
         INSTALLERS,
         SEARCH,
@@ -23,6 +25,8 @@ if sys.platform == "win32":
 else:
     from .posix.programs import (
         CLIPBOARD,
+        DOWNLOADED,
+        DOWNLOADS,
         EDITOR,
         INSTALLERS,
         SEARCH,
@@ -38,6 +42,8 @@ else:
 
 __all__ = [
     "CLIPBOARD",
+    "DOWNLOADED",
+    "DOWNLOADS",
     "EDITOR",
     "INSTALLERS",
     "SPOTDL_PROGRAMS",
