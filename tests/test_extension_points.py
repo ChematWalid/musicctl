@@ -84,6 +84,7 @@ def test_every_builtin_command_is_registered() -> None:
         "theme",
         "timer",
         "unpin",
+        "update",
         "watch",
         "wrapped",
     }
@@ -131,6 +132,7 @@ def test_lock_free_commands_are_marked() -> None:
         "stats",
         "theme",
         "timer",
+        "update",
         "watch",
         "wrapped",
     }

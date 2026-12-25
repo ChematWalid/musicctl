@@ -10,7 +10,7 @@ from pathlib import Path
 from .. import __version__
 from ..core.progress import StepProgress
 from ..errors import MusicctlError
-from ..platform.files import read_bytes, remove, remove_tree
+from ..platform.files import read_bytes, remove, remove_tree, replace
 from . import memory, source
 from .release import File, Release
 from .versions import is_version
@@ -50,7 +50,7 @@ def get(state_dir: Path, release: Release, names: Collection[str], progress: Ste
 
     Raises:
         NotReachedError: If they do not arrive.
-        MusicctlError: If one is not what was released. It is deleted.
+        MusicctlError: If one is not what was released.
     """
     folder = place(state_dir, release.version)
     forget_others(state_dir, release.version, __version__)
@@ -60,15 +60,18 @@ def get(state_dir: Path, release: Release, names: Collection[str], progress: Ste
     folder.mkdir(parents=True, exist_ok=True)
     sums, total, before = _sums(release.version), sum(release.files[name].size for name in missing), 0
     for name in missing:
-        file, target = release.files[name], folder / name
+        file, part = release.files[name], folder / f"{name}.part"
 
-        def among_all(done: int, _size: int, detail: str, before: int = before) -> None:
-            progress(before + done, total, detail)
+        def among_all(done: int, _size: int, _name: str, name: str = name, before: int = before) -> None:
+            progress(before + done, total, name)
 
-        source.save(source.file_address(release.version, name), target, file.size, among_all)
-        if sums.get(name) != file.sha256 or not _is_checked(target, file):
-            remove(target)
-            raise MusicctlError(f"{name} is another file than it should be. Nothing was installed.")
+        try:
+            source.save(source.file_address(release.version, name), part, file.size, among_all)
+            if sums.get(name) != file.sha256 or not _is_checked(part, file):
+                raise MusicctlError(f"{name} is another file than it should be. Nothing was installed.")
+            replace(part, folder / name)
+        finally:
+            remove(part, missing_ok=True)
         before += file.size
     return folder
 

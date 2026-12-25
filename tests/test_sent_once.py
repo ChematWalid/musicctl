@@ -39,22 +39,34 @@ def whole_request(connection: socket.socket) -> bytes:
 
 @contextmanager
 def server_that_answers(answer: bytes) -> Iterator[tuple[str, list[bytes]]]:
-    """Its address and the requests that reached it; each is cut off after `answer`."""
+    """
+    Its address and the requests that reached it; each is cut off after `answer`.
+
+    Its thread ends before the socket is closed: one that still waits there would take the connections of the next
+    server whose socket gets the same number.
+    """
     requests: list[bytes] = []
+    ended = threading.Event()
     with socket.create_server(("127.0.0.1", 0)) as server:
 
         def serve() -> None:
             while True:
-                try:
-                    connection, _ = server.accept()
-                except OSError:
+                connection, _ = server.accept()
+                if ended.is_set():
+                    connection.close()
                     return
                 with connection:
                     requests.append(whole_request(connection))
                     connection.sendall(answer)
 
-        threading.Thread(target=serve, daemon=True).start()
-        yield f"http://127.0.0.1:{server.getsockname()[1]}", requests
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.getsockname()[1]}", requests
+        finally:
+            ended.set()
+            socket.create_connection(server.getsockname()).close()
+            thread.join()
 
 
 def status(code: int) -> bytes:
