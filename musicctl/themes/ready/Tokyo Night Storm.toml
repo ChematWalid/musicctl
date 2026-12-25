@@ -1,0 +1,25 @@
+name = "Tokyo Night Storm"
+format = 1
+about = "Tokyo Night under clouds: lighter and bluer, with violet lights."
+family = "Tokyo Night"
+source = "https://github.com/tokyo-night/tokyo-night-vscode-theme"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#24283b"
+surface = "#292e42"
+shelf = "#1f2335"
+text = "#c0caf5"
+quiet_text = "#a9b1d6"
+accent = "#bb9af7"
+error = "#f7768e"
+muted = "#30364e"
+button = "#3b4261"
+border = "#3b4261"
+strong_border = "#545c7e"
+success = "#9ece6a"
+warning = "#e0af68"
+hint = "#c0caf5"
+hint_text = "#24283b"

@@ -1,0 +1,25 @@
+name = "Tokyo Night"
+format = 1
+about = "The blue lights of a city on a nearly black night."
+family = "Tokyo Night"
+source = "https://github.com/tokyo-night/tokyo-night-vscode-theme"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#1a1b26"
+surface = "#1f2335"
+shelf = "#16161e"
+text = "#c0caf5"
+quiet_text = "#a9b1d6"
+accent = "#7aa2f7"
+error = "#f7768e"
+muted = "#292e42"
+button = "#3b4261"
+border = "#3b4261"
+strong_border = "#545c7e"
+success = "#9ece6a"
+warning = "#e0af68"
+hint = "#c0caf5"
+hint_text = "#1a1b26"

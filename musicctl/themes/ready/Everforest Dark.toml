@@ -1,0 +1,25 @@
+name = "Everforest Dark"
+format = 1
+about = "A forest after rain: soft green on grey moss."
+family = "Everforest"
+source = "https://github.com/sainnhe/everforest"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#272e33"
+surface = "#2e383c"
+shelf = "#1e2326"
+text = "#d3c6aa"
+quiet_text = "#9da9a0"
+accent = "#a7c080"
+error = "#e67e80"
+muted = "#374145"
+button = "#414b50"
+border = "#414b50"
+strong_border = "#7a8478"
+success = "#83c092"
+warning = "#dbbc7f"
+hint = "#d3c6aa"
+hint_text = "#272e33"

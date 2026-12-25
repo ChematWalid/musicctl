@@ -1,0 +1,25 @@
+name = "Solarized Dark"
+format = 1
+about = "Deep teal with even, measured colours."
+family = "Solarized"
+source = "https://github.com/altercation/solarized"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#002b36"
+surface = "#05333f"
+shelf = "#00212b"
+text = "#eee8d5"
+quiet_text = "#93a1a1"
+accent = "#268bd2"
+error = "#dc322f"
+muted = "#0d3a46"
+button = "#1b444f"
+border = "#1f4751"
+strong_border = "#586e75"
+success = "#859900"
+warning = "#b58900"
+hint = "#eee8d5"
+hint_text = "#002b36"

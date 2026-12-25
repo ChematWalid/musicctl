@@ -1,0 +1,25 @@
+name = "Kanagawa Dragon"
+format = 1
+about = "Nearly black, with the dusty colours of an old print."
+family = "Kanagawa"
+source = "https://github.com/rebelot/kanagawa.nvim"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#181616"
+surface = "#242323"
+shelf = "#0d0c0c"
+text = "#c5c9c5"
+quiet_text = "#a6a69c"
+accent = "#c4b28a"
+error = "#c4746e"
+muted = "#282727"
+button = "#393836"
+border = "#393836"
+strong_border = "#625e5a"
+success = "#87a987"
+warning = "#ff9e3b"
+hint = "#c5c9c5"
+hint_text = "#181616"

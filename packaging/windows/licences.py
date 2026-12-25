@@ -10,6 +10,7 @@ from pathlib import Path
 NAMES = ("LICENSE", "LICENCE", "COPYING", "NOTICE")
 CRATES = Path.home() / ".cargo/registry/src"
 FONTS = Path("gui/assets/fonts/OFL.txt")
+THEMES = Path("musicctl/themes/ready/LICENCES.md")
 
 
 def of_python() -> Iterator[tuple[str, Path]]:
@@ -25,6 +26,7 @@ def of_the_window() -> Iterator[tuple[str, Path]]:
         if file.is_file() and file.name.upper().startswith(NAMES):
             yield file.parent.name, file
     yield "Fonts", FONTS
+    yield "Themes", THEMES
 
 
 def main() -> None:
