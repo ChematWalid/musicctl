@@ -80,6 +80,8 @@ pub const THEMES: &str = include_str!("tests/themes.json");
 #[derive(Default)]
 pub struct Fake {
     pub calls: Mutex<Vec<String>>,
+    /// How often it was asked for the themes.
+    pub themes_read: Mutex<usize>,
     /// What the jobs among them are called.
     pub titles: Mutex<Vec<String>>,
     /// The searches among what it is asked.
@@ -184,6 +186,7 @@ impl Client for Fake {
         {
             self.calls.lock().unwrap().push(line.clone());
         }
+        *self.themes_read.lock().unwrap() += usize::from(line == "theme list");
         let result = self.result(&line);
         if self.held.lock().unwrap().as_ref() == Some(&line) {
             *self.waits.lock().unwrap() += 1;

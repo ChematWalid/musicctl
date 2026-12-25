@@ -444,3 +444,24 @@ fn the_key_for_the_usual_look_works_in_front_of_a_dialog() {
     press_usual_look(&mut harness);
     assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use -- musicctl"]);
 }
+
+#[test]
+fn the_themes_are_read_once_after_a_slow_change_and_not_during_it() {
+    let (client, mut harness) = start();
+    reload(&client, &mut harness, listing(|_| {}));
+    shuffle_slowly(&client, &mut harness);
+    let before = *client.themes_read.lock().unwrap();
+    harness.app.themes.list.reload();
+    for _ in 0..50 {
+        harness.frame();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(*client.themes_read.lock().unwrap(), before);
+    *client.held.lock().unwrap() = None;
+    draw_until(&mut harness, "the themes", |harness| {
+        let list = &harness.app.themes.list;
+        !list.is_new() && !list.loading
+    });
+    harness.settle();
+    assert_eq!(*client.themes_read.lock().unwrap(), before + 1);
+}
