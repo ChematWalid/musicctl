@@ -18,6 +18,7 @@ use super::overview::Look;
 use super::sidebar::SidebarState;
 use super::sorting::Order;
 use super::themes::Draft;
+use crate::fonts::Fonts;
 use crate::look::Look as Worn;
 use crate::nav::Page;
 use crate::platform::folders;
@@ -60,6 +61,8 @@ pub struct WindowState {
     pub left_playing: Option<String>,
     /// What the GUI wears, so that the first frame has the right colours before musicctl answers.
     pub look: Worn,
+    /// The fonts that the user chose. They are needed before musicctl can answer.
+    pub fonts: Fonts,
     /// A theme that is made and not saved.
     pub theme_draft: Option<Draft>,
     /// The looks that were said to have colours which are hard to see.
@@ -97,6 +100,7 @@ impl Default for WindowState {
             guide: 0,
             left_playing: None,
             look: Worn::default(),
+            fonts: Fonts::default(),
             theme_draft: None,
             colours_told: Vec::new(),
             version: String::new(),
@@ -279,6 +283,7 @@ mod tests {
             guide: 3,
             left_playing: Some("mpv".into()),
             look: Worn { theme: "Night".into(), brightness: Brightness::Dark, ..Worn::default() },
+            fonts: Fonts { font: "Noto Sans".into(), ..Fonts::default() },
             theme_draft: Some(draft),
             colours_told: vec!["Night: text".into()],
             version: "0.0.9".into(),

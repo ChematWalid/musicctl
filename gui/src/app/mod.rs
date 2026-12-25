@@ -9,6 +9,7 @@ mod look;
 mod navigation;
 mod remedies;
 mod remember;
+mod restart;
 #[cfg(test)]
 pub mod tests;
 mod tint;
@@ -19,6 +20,7 @@ use std::sync::mpsc::Receiver;
 
 use cpui::{App, Bitmap, Locale, Options, Ui, Window as WindowId};
 
+use crate::fonts::Worn;
 use crate::look::Look;
 use crate::nav::{Page, keymap};
 use crate::platform::settings::{counts_to_twelve, wants_no_motion};
@@ -36,6 +38,7 @@ use crate::screens::stats::year::YearPage;
 use crate::screens::tracks::Tracks;
 use crate::screens::upkeep::Upkeep;
 use crate::state::client::Client;
+use crate::state::fonts::at_start;
 use crate::state::message::forget_messages;
 use crate::state::model::Model;
 use crate::state::notice::Notice;
@@ -44,10 +47,16 @@ use crate::state::window::{Window, WindowState};
 use crate::theme::{self, Tint, size};
 
 /// The GUI with what `window` remembers, and how it opens.
-pub fn opened(client: Arc<dyn Client>, window: Window) -> (Options, Gui) {
+///
+/// With `other_settings` than usual, those of the last time say nothing about the fonts.
+pub fn opened(client: Arc<dyn Client>, mut window: Window, other_settings: bool) -> (Options, Gui) {
     let still = wants_no_motion();
-    let options = options(&window.state, still);
-    (options, Gui { still, ..Gui::new(client, window) })
+    window.state.fonts = at_start(&client, &window.state.fonts, other_settings);
+    let worn = Worn::of(&window.state.fonts);
+    let options = options(&window.state, still).fonts(theme::fonts(&worn.fonts));
+    let mut gui = Gui { still, ..Gui::new(client, window) };
+    gui.shared.fonts = worn;
+    (options, gui)
 }
 
 /// How the window opens: as `state` says it was. On a desktop that is `still`, nothing moves.
@@ -64,7 +73,6 @@ fn options(state: &WindowState, still: bool) -> Options {
         .min_size(size::WINDOW_MIN.0, size::WINDOW_MIN.1)
         .themes(themes[0], themes[1])
         .appearance(state.look.brightness.appearance())
-        .fonts(theme::fonts())
 }
 
 /// English, as the window is, with the clock of the user's system.
@@ -90,6 +98,8 @@ pub struct Gui {
     worn: (Look, Tint),
     /// The desktop asks for no motion.
     still: bool,
+    /// The program is to start again when this one has ended.
+    pub again: restart::Again,
     keys: keys::Keys,
     hold: dragging::Hold,
     /// Why the last action failed.
@@ -126,6 +136,7 @@ impl Gui {
             tint: tint::Fade::default(),
             worn,
             still: false,
+            again: restart::Again::default(),
             keys: keys::Keys::default(),
             hold: dragging::Hold::default(),
             error: Notice::new("error"),
@@ -179,6 +190,7 @@ impl App for Gui {
         while let Ok(task) = self.inbox.try_recv() {
             task(&mut self.model, ui);
         }
+        theme::measure_font(ui);
         self.shared.questions.in_front = dialogs::is_any_open(ui);
         self.shared.refusals.in_sight = false;
         self.follow_names();
@@ -189,6 +201,7 @@ impl App for Gui {
         self.begin_dragging(ui);
         self.keys(ui);
         self.look_keys(ui);
+        self.restart_key(ui);
         self.model.follow_themes(ui);
         self.take_colour(ui);
         self.layout(ui);

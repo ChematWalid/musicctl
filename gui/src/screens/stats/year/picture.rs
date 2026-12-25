@@ -4,6 +4,7 @@ use cpui::{App, Bitmap, ClipboardImage, Color, Context, FileDialog, Gradient, Of
 
 use super::tell;
 use crate::components::menus::known::Known;
+use crate::fonts::Fonts;
 use crate::state::client::Client;
 use crate::state::covers::Covers;
 use crate::state::likes::Likes;
@@ -22,11 +23,12 @@ pub struct Card {
     covers: Covers,
     likes: Likes,
     lyrics: SongLyrics,
+    fonts: Fonts,
 }
 
 impl Card {
     /// `chapter` in the colours that it has on the page.
-    pub fn of(ui: &Ui<'_>, year: i32, chapter: &Chapter, colours: [Color; 2]) -> Card {
+    pub fn of(ui: &Ui<'_>, year: i32, chapter: &Chapter, colours: [Color; 2], fonts: &Fonts) -> Card {
         Card {
             year,
             chapter: chapter.clone(),
@@ -35,13 +37,14 @@ impl Card {
             covers: Covers::default(),
             likes: Likes::default(),
             lyrics: SongLyrics::default(),
+            fonts: fonts.clone(),
         }
     }
 
     /// The PNG file. It finds where the covers are, then the covers, and is made with all of them.
     pub fn png(mut self, client: &dyn Client) -> Result<Vec<u8>, String> {
         let (width, height) = picture::SIZE;
-        let target = Offscreen::with_fonts(width, height, picture::SCALE, &theme::fonts());
+        let target = Offscreen::with_fonts(width, height, picture::SCALE, &theme::fonts(&self.fonts));
         let mut target = target.map_err(|error| error.to_string())?;
         let mut context = Context::new(self.theme);
         loop {

@@ -169,6 +169,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   hard to see is drawn a little lighter or darker, which the GUI says once; **Keep my colours** leaves them. In the
   editor the GUI itself shows each change at once, on every page. Close it and the theme from before is back, and what
   you changed waits as a draft. Ctrl+Z there undoes the last field. Drop a theme file on the GUI to import it. Ctrl+Shift+T brings the usual look back.
+  Above the themes are the **fonts**: one for all texts and one for titles, whatever theme is on. Type to find one of those that
+  are installed; a line below shows how it looks. The GUI has it from its next start on: **Restart now** does that, and the music goes on.
 - **Settings**: groups at the left, or a choice of them where a small window has no room, and a field that finds a
   setting by words, also by those that people use for it. A result opens the group at the setting. The groups come from
   `musicctl config options`; the guide [lists them](../docs/GUIDE.md#the-settings). There are: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
@@ -210,7 +212,7 @@ Keys (`?` or F1 lists them in the window; single letters do nothing while you ty
 | Shift+F10 | The menu of what has the keyboard |
 | I, Ctrl+Z | Details of the song, undo the last change |
 | Ctrl+F, `/` | Search |
-| Ctrl+Shift+T | The usual look, if you cannot read a theme |
+| Ctrl+Shift+T | The usual look, if you cannot read a theme or a font |
 | Ctrl+1 to Ctrl+5, Q, Ctrl+, | Home, Library, Playlists, Discover, Now playing; Up next; Settings |
 | Alt+←, Ctrl+B | Back, narrow or wide sidebar |
 | Ctrl+Enter | Run a query |
@@ -255,6 +257,7 @@ pictures are kept with each run (`linux-gui-pictures`, `windows-gui-pictures`).
 | `src/nav.rs` | the pages and how they are grouped in the sidebar (`NAV`), and the commands with their keys: names that all of the above use |
 | `src/colour.rs` | perceptual colours: contrast, and the accent of a cover |
 | `src/look.rs` | what a theme says, as musicctl gives it |
+| `src/fonts.rs` | which fonts are chosen, which the GUI started with, and why one is not on |
 | `src/theme.rs` | makes the colours and sizes of CPUI from that, and has names for all distances and widths |
 | `src/text.rs` | times, counts and keys as people read them |
 
@@ -314,6 +317,11 @@ Library logic belongs in musicctl, not here. Tests use a fake `Client` and CPUI'
 
 The font is [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License 1.1,
 `assets/fonts/OFL.txt`), cut down to Latin letters and renamed. Other scripts use the desktop's fonts.
+A font of the user comes before these. CPUI takes fonts only at the start, so `state/fonts/` finds out what is chosen before the
+window opens (it asks musicctl only when the settings were changed since the last time) and draws the sample of another font
+beside the window. Any font has to fit: give what has words in it a width with `theme::grown`, which knows the text size and how wide the font is,
+or let it take the room it needs in a `flow`. `app/tests/fonts.rs` goes through all pages with a wide font.
+`MUSICCTL_PICTURES=FOLDER MUSICCTL_FONTS="DejaVu Sans,Noto Serif" cargo test in_these_fonts` makes pictures of them.
 
 The toolkit is [CPUI](https://github.com/DEEIX-AI/cpui) (Apache-2.0), pinned to 0.4.0. It is young,
 and its 0.x minor versions may break the API: read its changelog before upgrading.

@@ -31,6 +31,7 @@ use super::refused::Refusals;
 use super::smart::Unsaved;
 use super::trail::Scrolled;
 use super::waiting::Waiting;
+use crate::fonts::Worn;
 use crate::look::Look;
 
 /// Runs on the UI thread in a later frame.
@@ -104,6 +105,8 @@ pub struct Shared {
     pub dragged: Option<Dragged>,
     /// What the GUI wears now, also while a theme is made.
     pub look: Look,
+    /// The fonts that it started with.
+    pub fonts: Worn,
     /// How far the page is scrolled.
     pub scrolled: Scrolled,
 }
@@ -144,6 +147,7 @@ impl Shared {
             reading: Reading::default(),
             dragged: None,
             look: Look::default(),
+            fonts: Worn::default(),
             scrolled: Scrolled::default(),
         };
         (shared, inbox)

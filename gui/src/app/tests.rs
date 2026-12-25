@@ -7,6 +7,7 @@ use cpui_test::{Harness, Role, Setup};
 use serde_json::{Value, json};
 
 mod all_playlists;
+mod any_font;
 mod basics;
 mod clickable;
 mod clickable_pages;
@@ -16,6 +17,7 @@ mod days_that_go;
 mod dragging;
 mod features;
 mod fetch_lyrics;
+mod fonts;
 mod gallery;
 mod gaps;
 mod home;
@@ -307,7 +309,13 @@ fn idle(gui: &Gui) -> bool {
 
 /// A window that shows "Mix".
 pub fn start() -> (Arc<Fake>, Harness<Gui>) {
-    start_with(Setup::new().theme(theme::light(Tint::default())))
+    start_with(usual())
+}
+
+/// The colours and the fonts that the GUI has at first.
+pub fn usual() -> Setup {
+    let fonts = theme::fonts(&crate::fonts::Fonts::default());
+    Setup::new().theme(theme::light(Tint::default())).fonts(fonts)
 }
 
 /// The day is fixed, as Home is another one around the end of a year.

@@ -17,7 +17,7 @@ use crate::state::covers::Art;
 use crate::state::library::Source;
 use crate::state::picked::Picked;
 use crate::text::count_plays;
-use crate::theme::{DISPLAY, growth, size, space, text};
+use crate::theme::{DISPLAY, size, space, spread, text};
 
 /// What was asked of a name or cover in the statistics, or on the page of an artist.
 #[derive(Clone, Debug, PartialEq)]
@@ -145,7 +145,7 @@ fn row(ui: &mut Ui<'_>, rank: &Rank, (share, first): (f32, bool), known: Known<'
             }
         }
         ui.column().w_fill().gap(space::TIGHT).children(|ui| {
-            let tight = ui.window_size().0 / growth(&ui.theme()) < size::WINDOW_MIN.0;
+            let tight = ui.window_size().0 / spread(&ui.theme()) < size::WINDOW_MIN.0;
             let line = if tight { ui.column() } else { ui.row().gap(space::SMALL).items_baseline() };
             line.w_fill().children(|ui| {
                 event = names(ui, rank).or(event.take());

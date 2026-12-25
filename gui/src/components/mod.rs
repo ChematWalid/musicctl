@@ -33,6 +33,7 @@ pub mod fade_edge;
 pub mod filter_menu;
 pub mod filter_notice;
 pub mod first_steps;
+pub mod font_choice;
 pub mod header;
 pub mod library_tabs;
 pub mod like_button;

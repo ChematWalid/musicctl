@@ -6,7 +6,7 @@ use cpui::{IconName, Ui};
 use super::empty::empty_with;
 use super::pressable::Pressable;
 use crate::state::setting_groups::Found;
-use crate::theme::{grown, size, space};
+use crate::theme::{grown_by_text, size, space};
 
 /// `enter` puts the keyboard on the first one. Returns the one that was chosen.
 pub fn setting_results<'a>(
@@ -28,7 +28,7 @@ pub fn setting_results<'a>(
     }
     let count = if found.len() == 1 { "1 setting".to_owned() } else { format!("{} settings", found.len()) };
     ui.text(&count).muted().text_sm();
-    let height = grown(&ui.theme(), size::TWO_LINES) + space::MEDIUM;
+    let height = grown_by_text(&ui.theme(), size::TWO_LINES) + space::MEDIUM;
     let mut chosen = None;
     ui.column().w_fill().gap(space::HAIR).children(|ui| {
         for (i, it) in found.iter().enumerate() {

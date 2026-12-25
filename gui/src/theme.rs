@@ -6,9 +6,12 @@
 //! What a theme can change comes from its [`Look`], and [`themed`] is the only place that makes a [`Theme`] from one.
 //! The accent may be that of the cover that plays, which is made readable here.
 
-use cpui::{Color, FontKind, FontSet, FontSpec, FontStack, Theme};
+use std::cell::Cell;
+
+use cpui::{Color, Font, FontKind, FontSet, FontSpec, FontStack, Theme, Ui};
 
 use crate::colour::{Lab, Palette, contrast, readable};
+use crate::fonts::Fonts;
 use crate::look::{Accent, Look, Side};
 
 /// Least contrast of text (WCAG 2.2 AA).
@@ -26,12 +29,16 @@ pub const DISPLAY: FontKind = FontKind::Custom(0);
 /// Archivo for Latin letters (`assets/fonts`), the desktop's own fonts for all others.
 ///
 /// Without a font for Arabic, the first one with such letters would be taken, whatever it looks like.
-pub fn fonts() -> FontSet {
+///
+/// Those of the user come first, and these have the letters that they lack.
+pub fn fonts(own: &Fonts) -> FontSet {
+    let first = |name: &str| (!name.is_empty()).then(|| FontSpec::Name(name.to_owned()));
     let mut fonts = FontSet::default();
     let text = FontSpec::Bytes(include_bytes!("../assets/fonts/Text.ttf"));
-    fonts.ui = vec![text, FontSpec::Name("Noto Sans Arabic".into())];
+    fonts.ui =
+        first(&own.font).into_iter().chain([text, FontSpec::Name("Noto Sans Arabic".into())]).collect();
     let display = FontSpec::Bytes(include_bytes!("../assets/fonts/Display.ttf"));
-    fonts.add(FontStack::proportional(vec![display]));
+    fonts.add(FontStack::proportional(first(&own.title_font).into_iter().chain([display]).collect()));
     fonts
 }
 
@@ -330,9 +337,34 @@ pub fn growth(theme: &Theme) -> f32 {
     theme.font_size / size::USUAL_TEXT
 }
 
-/// `width` of what has words in it, with the text size of the theme and the system.
+thread_local! {
+    /// How much wider words are than in the usual font. Here, as the theme of the toolkit has no place for it.
+    static WIDER: Cell<f32> = const { Cell::new(1.0) };
+}
+
+/// Notes how wide the font is that the GUI has. For the start of every frame.
+pub fn measure_font(ui: &Ui<'_>) {
+    let width = ui.font_system().measure(Font::ui(size::USUAL_TEXT), WORDS);
+    WIDER.set((width / WORDS_WIDTH).max(1.0));
+}
+
+/// Letters as often as English has them, and how wide they are in the usual font at the usual size.
+const WORDS: &str = "What is played now, and the songs that come after it in the list of today";
+const WORDS_WIDTH: f32 = 426.4;
+
+/// How much more width words take than usual, by the text size and the font.
+pub fn spread(theme: &Theme) -> f32 {
+    growth(theme) * WIDER.get()
+}
+
+/// `width` of what has words in it, with the text size of the theme and the system, and the font.
 pub fn grown(theme: &Theme, width: f32) -> f32 {
-    width * growth(theme)
+    width * spread(theme)
+}
+
+/// `height` of lines of words, with the text size of the theme and the system.
+pub fn grown_by_text(theme: &Theme, height: f32) -> f32 {
+    height * growth(theme)
 }
 
 /// The height of a row with a cover and two lines of words: as much higher or lower than usual as other rows are.
@@ -504,6 +536,8 @@ pub mod size {
     pub const CARD_WORDS: f32 = 62.0;
     pub const SIDEBAR_ROW: f32 = 40.0;
     pub const TRACK_ROW: f32 = 56.0;
+    /// A line in a font, and one below it in letters that many fonts lack.
+    pub const FONT_SAMPLE: (f32, f32) = (340.0, 64.0);
     /// The least width of the card of a theme, the picture on it, and the line below.
     pub const THEME_CARD: f32 = 220.0;
     pub const THEME_PREVIEW: f32 = 120.0;
@@ -709,6 +743,13 @@ mod tests {
     }
 
     /// Black is all that can be read on such a page, though it counts as dark.
+    #[test]
+    fn a_font_is_compared_with_the_usual_one() {
+        let usual = cpui::FontSystem::new(&fonts(&Fonts::default())).unwrap();
+        let width = usual.measure(Font::ui(size::USUAL_TEXT), WORDS);
+        assert!((width - WORDS_WIDTH).abs() < 0.5, "{width}");
+    }
+
     #[test]
     fn the_accent_of_a_cover_goes_the_way_that_can_be_read() {
         let mut look = Look::default();
