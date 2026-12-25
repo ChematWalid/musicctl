@@ -7,25 +7,54 @@ from dataclasses import asdict
 from typing import Any
 
 from ..core.config import MusicConfig
-from .fields import FIELDS, accent
-from .readable import Unreadable, corrected, unreadable
-from .store import BRIGHTNESS, OF_THEME, PRESENT, Theme, chosen, folder, named, ready, themes, why_unusable
+from .fields import FIELDS, Values, accent
+from .readable import Unreadable, corrected, corrections, unreadable
+from .store import (
+    BRIGHTNESS,
+    OF_THEME,
+    PRESENT,
+    Theme,
+    chosen,
+    folder,
+    keeps,
+    named,
+    ready,
+    themes,
+    why_unusable,
+)
+from .tags import tags
 
 
-def described(theme: Theme) -> dict[str, Any]:
-    """One theme with all of its values, and what is hard to read in it."""
+def worn(values: Values, keep: bool) -> Values:
+    """The values as they are drawn: with colours that can be read, unless the user wants to `keep` theirs."""
+    return values if keep else {**values, **corrected(values)}
+
+
+def described(theme: Theme, keep: bool = False) -> dict[str, Any]:
+    """
+    One theme with all of its values, and what is hard to read in it.
+
+    `unreadable` is about its own colours, and `corrections` are what is drawn instead unless the user wants to `keep`
+    them.
+    """
     values, usable = theme.values, not theme.problem
     return {
         "name": theme.name,
         "about": theme.said.about,
         "own": theme.own,
         "copied_from": theme.said.copied_from,
+        "family": theme.said.family,
+        "source": theme.said.source,
+        "licence": theme.said.licence,
+        "tags": tags(theme.said.tags, values) if usable else [],
         "stamp": theme.stamp,
         "problem": theme.problem,
         "values": values,
         "unknown": list(theme.said.unknown),
         "unreadable": [asdict(pair) for pair in unreadable(values)] if usable else [],
         "corrected": corrected(values) if usable else {},
+        "corrections": [asdict(it) for it in corrections(values)] if usable else [],
+        "keeps": keep,
     }
 
 
@@ -62,9 +91,13 @@ def look(cfg: MusicConfig, found: Sequence[Theme]) -> dict[str, Any]:
     except ValueError as exc:
         problems.append(f"gui.accent {exc}.")
         colour = OF_THEME
+    keep = keeps(cfg, theme.name)
+    values = worn(theme.values, keep)
     return {
         "theme": theme.name,
-        "values": theme.values,
+        "values": values,
+        "corrections": [] if keep else [asdict(it) for it in corrections(theme.values)],
+        "unreadable": [asdict(pair) for pair in unreadable(values)],
         "brightness": brightness,
         "accent": colour,
         "problem": " ".join(problems),
@@ -79,8 +112,18 @@ def listing(cfg: MusicConfig) -> dict[str, Any]:
         "present": PRESENT,
         "folder": str(folder(cfg)),
         "fields": fields(),
-        "themes": [described(theme) for theme in found],
+        "themes": [described(theme, keeps(cfg, theme.name)) for theme in found],
     }
+
+
+def told(theme: Theme, keep: bool) -> str:
+    """What musicctl draws in other colours, and what stays hard to read, for people."""
+    lines = []
+    if not keep and (found := corrections(theme.values)):
+        lines.append("      These are drawn a little lighter or darker, so that you can see them:")
+        lines += [f"        {it.label} ({it.side}): {it.now} for {it.was}" for it in found]
+        lines.append(f'      `musicctl theme use "{theme.name}" --keep-colours` keeps them as they are.')
+    return "\n".join([*lines, *filter(None, [in_words(unreadable(worn(theme.values, keep)))])])
 
 
 def in_words(pairs: Sequence[Unreadable]) -> str:

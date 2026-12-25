@@ -18,9 +18,11 @@ FORMAT = 1
 ENDING = ".toml"
 MAX_BYTES = 64 * 1024
 MAX_FIELDS = 200
+MAX_TAGS = 10
 MAX_WORDS = 200
 """The most letters of a text about a theme."""
-ABOUT = ("name", "format", "about", "copied_from")
+TEXTS = ("name", "about", "copied_from", "family", "source", "licence")
+ABOUT = ("format", "tags", *TEXTS)
 """What a file says besides the fields."""
 
 
@@ -31,6 +33,9 @@ class Said:
 
     Attributes:
         values: The fields that it changes.
+        family: What it has in common with others, such as `Catppuccin`.
+        source: Where its colours are from, and the `licence` of that.
+        tags: Which kinds of theme it is, such as `pink`.
         unknown: Fields that this version does not know, as a newer one may write them.
         document: All of it.
     """
@@ -39,6 +44,10 @@ class Said:
     name: str = ""
     about: str = ""
     copied_from: str = ""
+    family: str = ""
+    source: str = ""
+    licence: str = ""
+    tags: tuple[str, ...] = ()
     unknown: tuple[str, ...] = ()
     document: dict[str, Any] = field(default_factory=dict)
 
@@ -85,9 +94,14 @@ def parse(data: bytes) -> Said:
                 raise ValueError(f"{key} {exc}") from exc
     if wrong := next((side for side in SIDES if not isinstance(document.get(side, {}), dict)), ""):
         raise ValueError(f"{wrong} must be a table with colours")
-    texts = {name: words(document.get(name)) for name in ("name", "about", "copied_from")}
+    texts = {name: words(document.get(name)) for name in TEXTS}
     unknown = tuple(words(key) for key in said if key not in BY_KEY and key not in ABOUT)
-    return Said(values, **texts, unknown=unknown, document=document)
+    return Said(values, **texts, tags=_tags(document.get("tags")), unknown=unknown, document=document)
+
+
+def _tags(value: object) -> tuple[str, ...]:
+    found = value if isinstance(value, list) else []
+    return tuple(filter(None, map(words, found[:MAX_TAGS])))
 
 
 def words(value: object) -> str:
@@ -103,7 +117,7 @@ def why_not(exc: ValueError | UnreadableError) -> str:
     return "it is no text in UTF-8" if isinstance(exc, UnicodeDecodeError) else str(exc)
 
 
-def document(about: Mapping[str, str], values: Values) -> str:
+def document(about: Mapping[str, str | list[str]], values: Values) -> str:
     """The text of a file that says `values`, and what it is `about` where that is known."""
     data: dict[str, Any] = {"name": about["name"], "format": FORMAT}
     data |= {name: text for name, text in about.items() if text}

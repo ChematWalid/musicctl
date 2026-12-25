@@ -13,13 +13,32 @@ from .changes import BYTES, Place, apply
 from .fields import Values
 from .file import ENDING, Said, document, parse, read, text_of, why_not
 from .readable import corrected
-from .store import Theme, chosen, find, folder, named, ready, themes, usable_name
+from .store import Theme, chosen, find, folder, keeps, kept, named, ready, themes, usable_name
 
 
-def use(place: Place, name: str) -> Theme:
-    """Turn the theme `name` on."""
+def _keeping(place: Place, name: str, keep: bool) -> dict[str, Any]:
+    """The setting with the themes that keep their colours, with `name` or without it; {} if that is so already."""
+    if keeps(place.cfg, name) == keep:
+        return {}
+    others = [it for it in kept(place.cfg) if it.casefold() != name.casefold()]
+    return {"keep_colours": [*others, name] if keep else others or None}
+
+
+def use(place: Place, name: str, brightness: str = "", keep: bool | None = None) -> Theme:
+    """
+    Turn the theme `name` on.
+
+    Args:
+        brightness: Which side of it, for this and every other theme; "" leaves that as it is.
+        keep: Whether its colours stay where they are hard to read; None leaves that as it is.
+    """
     theme = find(place.cfg, name)
-    apply(place, {}, theme.name, switches=True)
+    chosen: dict[str, Any] = {"theme": theme.name}
+    if brightness:
+        chosen["brightness"] = brightness
+    if keep is not None:
+        chosen |= _keeping(place, theme.name, keep)
+    apply(place, {}, chosen)
     return theme
 
 
@@ -35,6 +54,11 @@ def drafted(place: Place, name: str, values: Values, readable: bool = False) -> 
 def is_free(place: Place, name: str) -> bool:
     """Whether no theme has this name."""
     return named(themes(place.cfg), name) is None
+
+
+def _credit(said: Said) -> dict[str, str | list[str]]:
+    """Where its colours are from: that goes with them."""
+    return {"family": said.family, "source": said.source, "licence": said.licence}
 
 
 def _free_name(place: Place, name: str) -> str:
@@ -80,7 +104,7 @@ def _made(place: Place, name: str, text: str, turn_on: bool = False, was: str = 
     """Write the theme `name`, once `text` is known to be one, and turn it on if wanted."""
     data, file = text.encode(), f"{name}{ENDING}"
     said = parse(data)
-    apply(place, {file: data.decode(BYTES)}, name, switches=turn_on, was=was)
+    apply(place, {file: data.decode(BYTES)}, {"theme": name} if turn_on else None, was)
     return Theme(name, True, folder(place.cfg) / file, said)
 
 
@@ -112,7 +136,12 @@ def copy(place: Place, source: str, name: str, wish: Wish) -> Theme:
     draft, present = drafted(place, source, wish.values, wish.readable), ready()[0].said.values
     usable = _free_name(place, name)
     own = {key: value for key, value in draft.values.items() if value != present[key]}
-    return _made(place, usable, document({"name": usable, "copied_from": draft.name}, own), wish.turn_on)
+    return _made(
+        place,
+        usable,
+        document({"name": usable, "copied_from": draft.name, **_credit(draft.said)}, own),
+        wish.turn_on,
+    )
 
 
 def rename(place: Place, name: str, new: str) -> str:
@@ -123,14 +152,19 @@ def rename(place: Place, name: str, new: str) -> str:
         usable = _free_name(place, new)
     if usable != theme.name:
         files = {f"{usable}{ENDING}": read(theme.path.resolve()).decode(BYTES), theme.path.name: None}
-        apply(place, files, usable, switches=_is_on(place, theme))
+        chosen: dict[str, Any] = {"theme": usable} if _is_on(place, theme) else {}
+        if keeps(place.cfg, theme.name):
+            others = [it for it in kept(place.cfg) if it.casefold() != theme.name.casefold()]
+            chosen["keep_colours"] = [*others, usable]
+        apply(place, files, chosen)
     return usable
 
 
 def delete(place: Place, name: str) -> Theme:
     """Delete a theme of the user. If it is on, the present look is."""
     theme = _own(place, name)
-    apply(place, {theme.path.name: None}, switches=_is_on(place, theme))
+    chosen: dict[str, Any] = {"theme": None} if _is_on(place, theme) else {}
+    apply(place, {theme.path.name: None}, chosen | _keeping(place, theme.name, False))
     return theme
 
 
@@ -159,10 +193,19 @@ def bring(place: Place, file: Path, name: str = "") -> Theme:
     """
     said = offered(file)
     usable = _free_name(place, name or said.name or file.stem)
-    made = _made(place, usable, document({"name": usable, "about": said.about}, said.values))
+    made = _made(
+        place,
+        usable,
+        document(
+            {"name": usable, "about": said.about, **_credit(said), "tags": list(said.tags)}, said.values
+        ),
+    )
     return replace(made, said=said)
 
 
 def shared(theme: Theme) -> str:
     """The text of a file for other computers: it says every field, as the present look may be another one there."""
-    return document({"name": theme.name, "about": theme.said.about}, theme.values)
+    return document(
+        {"name": theme.name, "about": theme.said.about, **_credit(theme.said), "tags": list(theme.said.tags)},
+        theme.values,
+    )

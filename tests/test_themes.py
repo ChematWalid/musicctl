@@ -19,7 +19,8 @@ from musicctl.core.config import MusicConfig
 from musicctl.themes import fields, readable, store
 from musicctl.themes.fields import BY_KEY, FIELDS, Values
 from musicctl.themes.file import MAX_BYTES, parse
-from musicctl.themes.store import PRESENT, folder, ready
+from musicctl.themes.store import PRESENT, READY, folder, ready
+from musicctl.themes.tags import COLOURFUL, PINK
 
 type Run = Callable[..., Any]
 
@@ -71,6 +72,22 @@ def test_the_present_look_says_every_field_and_the_others_have_a_reason() -> Non
     assert len({it.said.about for it in ready()}) == len(ready()) > 3
 
 
+@pytest.mark.parametrize("name", [it.name for it in ready()])
+def test_a_ready_made_theme_says_whose_colours_it_has(name: str) -> None:
+    """One with a source has its licence too, and the notice of that project is in the package."""
+    [it] = [it for it in ready() if it.name == name]
+    assert bool(it.said.source) == bool(it.said.licence)
+    assert not it.said.source or it.said.source in (READY / "LICENCES.md").read_text(encoding="utf-8")
+    assert set(it.said.tags) <= {*fields.SIDES, PINK, COLOURFUL}
+    sides = [side for side in fields.SIDES if it.values["sides"] in ("both", side)]
+    assert [tag for tag in it.said.tags if tag in fields.SIDES] in ([], sides)
+
+
+def test_the_installer_for_windows_has_what_the_package_reads() -> None:
+    build = (READY.parents[2] / "packaging" / "windows" / "build.ps1").read_text(encoding="utf-8")
+    assert "musicctl/themes/ready;musicctl/themes/ready" in build
+
+
 @pytest.mark.parametrize("key", BY_KEY)
 def test_a_file_written_by_hand_changes_each_field(run: Run, place: Path, key: str) -> None:
     now = ready()[0].values
@@ -78,7 +95,7 @@ def test_a_file_written_by_hand_changes_each_field(run: Run, place: Path, key: s
     (place / "Mine.toml").write_text(as_file({key: wanted}), encoding="utf-8")
     found = theme(run, "Mine")
     assert found["values"] == {**now, key: wanted} and not found["problem"]
-    run("theme", "use", "mine")
+    run("theme", "use", "mine", "--keep-colours")
     look = run("theme", "list")["look"]
     assert (look["theme"], look["values"][key], look["problem"]) == ("Mine", wanted, "")
 
@@ -311,8 +328,10 @@ def test_a_backup_brings_the_themes_back(run: Run, place: Path, tmp_path: Path) 
 
 @pytest.mark.parametrize("name", [it.name for it in ready()])
 def test_the_ready_made_themes_can_be_read(name: str) -> None:
+    """Those with the colours of others are corrected like any theme; those of musicctl need none."""
     [it] = [it for it in ready() if it.name == name]
-    assert readable.unreadable(it.values) == [] and readable.corrected(it.values) == {}
+    changes = readable.corrected(it.values)
+    assert readable.unreadable({**it.values, **changes}) == [] and (it.said.source or changes == {})
 
 
 def test_high_contrast_has_seven_to_one() -> None:
@@ -366,12 +385,77 @@ def test_only_what_is_hard_to_read_changes_and_as_little_as_needed() -> None:
 def test_a_theme_in_one_colour_is_allowed_said_and_corrected(run: Run) -> None:
     grey = [f"--set={key}=#777777" for key, field in BY_KEY.items() if field.kind in ("colour", "accent")]
     run("theme", "save", "Grey", "--from", PRESENT, *grey)
-    run("theme", "use", "Grey")
-    found = theme(run, "Grey")
+    file = Path(run("theme", "check", "Grey")["theme"]["name"])
+    done = run("theme", "use", "Grey")
+    assert "Quiet text" in [it["label"] for it in done["corrections"]]
+    look, found = run("theme", "list")["look"], theme(run, "Grey")
+    assert look["values"] == {**found["values"], **found["corrected"]} and not look["unreadable"]
+    assert set(found["values"].values()) >= {"#777777"} and file.name == "Grey", "the file stays as it is"
     assert "Quiet text on the sidebar and the player bar" in [pair["words"] for pair in found["unreadable"]]
     run("theme", "save", "Grey", "--readable")
     after = theme(run, "Grey")
     assert not after["unreadable"] and after["values"] == {**found["values"], **found["corrected"]}
+
+
+def test_the_user_can_keep_their_colours(run: Run) -> None:
+    run("theme", "save", "Grey", "--from", PRESENT, "--set", "dark.quiet_text=#444444")
+    assert not run("theme", "use", "Grey", "--keep-colours")["corrections"]
+    look = run("theme", "list")["look"]
+    assert look["values"]["dark.quiet_text"] == "#444444" and look["unreadable"] and not look["corrections"]
+    run("theme", "rename", "Grey", "Fog")
+    assert theme(run, "Fog")["keeps"]
+    run("theme", "delete", "Fog")
+    assert run("config", "show")["gui"].get("keep_colours") is None
+    run("undo", "--theme")
+    assert theme(run, "Fog")["keeps"] and run("theme", "list")["look"]["theme"] == "Fog"
+    run("theme", "use", "Fog", "--correct-colours")
+    look = run("theme", "list")["look"]
+    assert [it["key"] for it in look["corrections"]] == ["dark.quiet_text"] and not look["unreadable"]
+    run("undo", "--theme")
+    assert theme(run, "Fog")["keeps"]
+
+
+def test_the_command_says_what_it_corrects(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+    def said(*args: str) -> str:
+        capsys.readouterr()
+        assert main(["-c", str(cfg.path), "theme", *args]) == 0
+        return capsys.readouterr().out
+
+    grey = "--set=dark.quiet_text=#444444"
+    said("save", "Grey", "--from", PRESENT, grey)
+    assert "Quiet text (dark): #" in said("use", "Grey") and "--keep-colours" in said("use", "Grey")
+    assert "Quiet text (dark): #" in said("list")
+    said("use", PRESENT)
+    assert "Corrected: quiet text" in said("list")
+    kept = said("use", "Grey", "--keep-colours")
+    assert "Quiet text on the page is hard to read (dark)" in kept and "Quiet text (dark)" not in kept
+
+
+def test_a_side_is_chosen_with_the_theme(run: Run) -> None:
+    run("theme", "use", "Paper", "--brightness", "dark")
+    look = run("theme", "list")["look"]
+    assert (look["theme"], look["brightness"]) == ("Paper", "dark")
+    run("undo", "--theme")
+    look = run("theme", "list")["look"]
+    assert (look["theme"], look["brightness"]) == (PRESENT, "desktop")
+
+
+def test_a_theme_is_found_by_its_kind(run: Run) -> None:
+    run("theme", "save", "Rose", "--from", "Black", "--set", "dark.accent=#ff7ac0")
+    run("theme", "save", "Sea", "--from", "Black", "--set", "dark.background=#002b46")
+    assert theme(run, "Rose")["tags"] == ["dark", PINK] and theme(run, "Sea")["tags"] == ["dark", COLOURFUL]
+    assert theme(run, PRESENT)["tags"] == ["light", "dark"]
+
+
+def test_credit_goes_with_the_colours(run: Run, tmp_path: Path) -> None:
+    text = 'family = "Fog"\nsource = "https://a.example"\nlicence = "MIT"\ntags = ["dark", "pink", 3]\n'
+    (tmp_path / "Theirs.toml").write_text(text, encoding="utf-8")
+    run("theme", "import", str(tmp_path / "Theirs.toml"))
+    run("theme", "save", "Mine", "--from", "Theirs", "--set", "corners=2")
+    for name in ("Theirs", "Mine"):
+        found = theme(run, name)
+        assert (found["family"], found["source"], found["licence"]) == ("Fog", "https://a.example", "MIT")
+    assert theme(run, "Theirs")["tags"] == ["light", "dark", "pink"]
 
 
 def test_options_that_do_not_belong_together_are_refused(run: Run) -> None:
@@ -399,10 +483,11 @@ def test_the_guide_has_every_field_and_theme() -> None:
     for field in FIELDS:
         limits = [value for value, _ in field.choices] or [str(field.min), str(field.max)] * (field.max > 0)
         assert field.label in rows[field.name] and all(it in rows[field.name] for it in limits), field.name
-    assert [it.name for it in ready() if f"**{it.name}**: {it.said.about}" not in guide] == []
 
 
-def test_the_gui_is_built_with_the_themes_that_there_are(run: Run) -> None:
+def test_the_gui_knows_the_present_look_and_is_tested_with_all_themes(run: Run) -> None:
     """After a change: `musicctl --json theme list` in an empty home, its `data` with an empty `folder`."""
-    file = Path(__file__).parent.parent / "gui" / "assets" / "themes.json"
-    assert json.loads(file.read_text(encoding="utf-8")) == {**run("theme", "list"), "folder": ""}
+    gui, found = Path(__file__).parent.parent / "gui", {**run("theme", "list"), "folder": ""}
+    tested = json.loads((gui / "src" / "app" / "tests" / "themes.json").read_text(encoding="utf-8"))
+    built = json.loads((gui / "assets" / "look.json").read_text(encoding="utf-8"))
+    assert tested == found and built == found["look"]

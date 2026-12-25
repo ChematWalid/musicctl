@@ -802,27 +802,35 @@ musicctl config set gui.brightness dark       # or light, or desktop: as the des
 musicctl config set gui.accent "#1a7f5a"      # or cover: that of the cover that plays; or theme: as the theme says
 ```
 
-- **musicctl**: Quiet greys, so that the covers bring the colour.
-- **Black**: Pure black for OLED screens, where black pixels are off.
-- **High contrast**: All text at 7 to 1 or more, and an edge around everything.
-- **Living room**: Large and dim, to read and use from the sofa.
-- **Paper**: Larger text on warm paper, and little blue light in the evening: for reading lyrics.
-- **Studio**: More songs at once, and no colour but that of the covers.
+There are quiet and colourful ones, light, dark and pink, among them palettes that many people know from their editor,
+with their authors in [LICENCES.md](../musicctl/themes/ready/LICENCES.md). One that is light and dark follows the
+desktop; `--brightness` chooses a side:
+
+```sh
+musicctl theme use "Paper" --brightness dark
+```
 
 These stay as they are. A copy is yours:
 
 ```sh
 musicctl theme save "Night" --from "Black" --set corners=0 --set dark.text=#e0d8c8 --use
 musicctl theme save "Night" --set row_height=28     # change it later
-musicctl theme check "Night"                        # what is hard to read
-musicctl theme save "Night" --readable              # change that, and only that
+musicctl theme check "Night"                        # what is hard to read, and what is drawn instead
+musicctl theme save "Night" --readable              # write that into the file too
 musicctl theme rename "Night" "Evening"
 musicctl theme delete "Evening"
 ```
 
-Colours that make text hard to read are allowed: musicctl says so, and `--readable` (in the GUI “Make it readable”)
-moves the lightness of the text just as far as needed. If you cannot read the GUI at all, press Ctrl+Shift+T there or
-run `musicctl theme use musicctl`.
+**What is hard to see is corrected.** Where a theme makes texts, borders of controls, the ring of the keyboard or
+selected rows hard to see, musicctl draws those colours a little lighter or darker, just as far as needed, and says
+which. The file stays as it is. To have your colours all the same, use “Keep my colours” in the GUI, or:
+
+```sh
+musicctl theme use "Night" --keep-colours       # and it says what stays hard to see
+musicctl theme use "Night" --correct-colours    # the other way round
+```
+
+If you cannot read the GUI at all, press Ctrl+Shift+T there or run `musicctl theme use musicctl`.
 
 **To share a theme**, and to use one from somebody else:
 

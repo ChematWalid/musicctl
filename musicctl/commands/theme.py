@@ -15,7 +15,7 @@ from ..themes.changes import Place
 from ..themes.fields import Values, assigned, label
 from ..themes.file import ENDING
 from ..themes.readable import unreadable
-from ..themes.store import Theme, find, usable_name
+from ..themes.store import BRIGHTNESS, Theme, find, keeps, usable_name
 from .base import CommandSpec, Context, register
 
 TITLES = {
@@ -32,6 +32,7 @@ TITLES = {
 ALLOWED = {
     "list": {"names"},
     "check": {"set", "name"},
+    "use": {"brightness", "keep_colours", "correct_colours"},
     "save": {"set", "source", "readable", "use", "was"},
     "rename": {"other"},
     "export": {"output"},
@@ -56,6 +57,17 @@ def configure(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--readable", action="store_true", help="save: change colours that are hard to read")
     p.add_argument("--use", action="store_true", help="save: turn it on too")
+    p.add_argument(
+        "--brightness", choices=list(BRIGHTNESS), help="use: which side, for this and every other theme"
+    )
+    p.add_argument(
+        "--keep-colours", action="store_true", help="use: leave its colours, also where they are hard to read"
+    )
+    p.add_argument(
+        "--correct-colours",
+        action="store_true",
+        help="use: draw what is hard to read a little lighter or darker",
+    )
     p.add_argument("--was", default="", metavar="STAMP", help="save: only if the file is still this one")
     p.add_argument("--name", default="", help="import: the name that it gets; check: whether it is free")
     p.add_argument("-o", "--output", type=Path, help="export: file, folder, or '-' for stdout (default: .)")
@@ -65,10 +77,15 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
     """Raises `UsageError` for a name that is missing, and for options of another action."""
     given = {name for name in set().union(*ALLOWED.values()) if getattr(args, name)}
     if wrong := sorted(given - ALLOWED.get(args.action, set())):
-        options = ", ".join({"source": "--from", "other": "a second name"}.get(it, f"--{it}") for it in wrong)
+        options = ", ".join(
+            {"source": "--from", "other": "a second name"}.get(it, f"--{it.replace('_', '-')}")
+            for it in wrong
+        )
         raise UsageError(f"`theme {args.action}` does not take {options}.")
     if (args.theme is None) != (args.action == "list"):
         raise UsageError(f"Use `theme {args.action}{'' if args.action == 'list' else ' NAME'}`.")
+    if args.keep_colours and args.correct_colours:
+        raise UsageError("Use either `--keep-colours` or `--correct-colours`.")
     if args.action == "rename" and not args.other:
         raise UsageError("Use `theme rename NAME NEW`.")
 
@@ -81,8 +98,9 @@ def _values(ctx: Context) -> Values:
     return dict(map(assigned, ctx.args.set))
 
 
-def _with_warning(text: str, theme: Theme) -> str:
-    return "\n".join(filter(None, [text, describe.in_words(unreadable(theme.values))]))
+def _with_warning(ctx: Context, text: str, theme: Theme, keep: bool | None = None) -> str:
+    keep = keeps(ctx.cfg, theme.name) if keep is None else keep
+    return "\n".join(filter(None, [text, describe.told(theme, keep)]))
 
 
 def _list(ctx: Context) -> None:
@@ -96,11 +114,14 @@ def _list(ctx: Context) -> None:
         on = "*" if theme["name"] == found["look"]["theme"] else " "
         about = f"cannot be used: {theme['problem']}" if theme["problem"] else theme["about"]
         lines.append(f"{on} {theme['name']}{'' if theme['own'] else ' (of musicctl)'}  {about}".rstrip())
-        if theme["unreadable"]:
-            lines.append(describe.in_words(unreadable(theme["values"])))
+        if on == "*":
+            lines.append(describe.told(find(ctx.cfg, theme["name"]), theme["keeps"]))
+        elif theme["corrections"]:
+            changed = ", ".join(sorted({it["label"].lower() for it in theme["corrections"]}))
+            lines.append(f"      {'Hard to see, and kept' if theme['keeps'] else 'Corrected'}: {changed}")
     if found["look"]["problem"]:
         lines.append(found["look"]["problem"])
-    ctx.out.emit(found, "\n".join(lines))
+    ctx.out.emit(found, "\n".join(filter(None, lines)))
 
 
 def _check(ctx: Context) -> None:
@@ -111,13 +132,18 @@ def _check(ctx: Context) -> None:
         name = usable_name(ctx.args.name)
         data |= {"name": name, "free": editing.is_free(_place(ctx), name)}
     lines = [f"  {label(key)}: {value} can be read" for key, value in data["theme"]["corrected"].items()]
-    text = "\n".join([_with_warning(theme.name, theme), *lines])
+    text = "\n".join([theme.name, describe.in_words(unreadable(theme.values)), *lines])
     ctx.out.emit(data, text if lines else f"All of '{theme.name}' can be read.")
 
 
 def _use(ctx: Context) -> None:
-    theme = editing.use(_place(ctx), ctx.args.theme)
-    ctx.out.emit({"theme": theme.name}, _with_warning(f"The theme is '{theme.name}'.", theme))
+    args = ctx.args
+    keep = True if args.keep_colours else False if args.correct_colours else None
+    theme = editing.use(_place(ctx), args.theme, args.brightness or "", keep)
+    if keep is None:
+        keep = keeps(ctx.cfg, theme.name)
+    data = {"theme": theme.name, "corrections": [] if keep else describe.described(theme)["corrections"]}
+    ctx.out.emit(data, _with_warning(ctx, f"The theme is '{theme.name}'.", theme, keep))
 
 
 def _save(ctx: Context) -> None:
@@ -129,7 +155,7 @@ def _save(ctx: Context) -> None:
         theme = editing.change(place, args.theme, wish, args.was)
     ctx.out.emit(
         {"theme": theme.name, "file": str(theme.path)},
-        _with_warning(f"Saved '{theme.name}' in {theme.path}", theme),
+        _with_warning(ctx, f"Saved '{theme.name}' in {theme.path}", theme),
     )
 
 
@@ -170,7 +196,7 @@ def _import(ctx: Context) -> None:
     if left_out:
         text += f"\nLeft out, as this musicctl does not know it: {', '.join(left_out)}"
     data = {"theme": theme.name, "left_out": left_out, "about": describe.described(theme)}
-    ctx.out.emit(data, _with_warning(text, theme))
+    ctx.out.emit(data, _with_warning(ctx, text, theme))
 
 
 RUN: dict[str, Callable[[Context], None]] = {

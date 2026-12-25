@@ -52,6 +52,14 @@ LOOK = [
         others=True,
         parse=lambda text: text if text == OF_THEME else accent(text),
     ),
+    Setting(
+        "gui.keep_colours",
+        "lines",
+        "Themes that keep their colours",
+        [],
+        "What is hard to read in these is not corrected.",
+        advanced=True,
+    ),
 ]
 PLAYING = [
     Setting("play.player", "choice", "Player", "", choices=choices.player_or_first),
