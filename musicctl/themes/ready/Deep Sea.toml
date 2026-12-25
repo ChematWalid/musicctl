@@ -1,0 +1,25 @@
+name = "Deep Sea"
+format = 1
+about = "Dark blue water, and what glows in it."
+family = "Deep Sea"
+source = "https://github.com/ChematWalid/musicctl"
+licence = "MIT"
+tags = ["dark", "colourful"]
+sides = "dark"
+
+[dark]
+background = "#0a2440"
+surface = "#103154"
+shelf = "#061a31"
+text = "#e6f3ff"
+quiet_text = "#9fc0de"
+accent = "#4fd8e6"
+error = "#ffaaa2"
+muted = "#183e66"
+button = "#1e4873"
+border = "#1a4069"
+strong_border = "#4b7fb0"
+success = "#5fe0ae"
+warning = "#ffc861"
+hint = "#e6f3ff"
+hint_text = "#0a2440"

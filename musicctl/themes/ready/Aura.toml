@@ -1,0 +1,25 @@
+name = "Aura"
+format = 1
+about = "Violet light on near black."
+family = "Aura"
+source = "https://github.com/daltonmenezes/aura-theme"
+licence = "MIT"
+tags = ["dark", "colourful"]
+sides = "dark"
+
+[dark]
+background = "#15141b"
+surface = "#1f1d2c"
+shelf = "#110f18"
+text = "#edecee"
+quiet_text = "#adacae"
+accent = "#a277ff"
+error = "#ff6767"
+muted = "#29263c"
+button = "#3b334b"
+border = "#2e2b38"
+strong_border = "#6d6d6d"
+success = "#61ffca"
+warning = "#ffca85"
+hint = "#edecee"
+hint_text = "#15141b"

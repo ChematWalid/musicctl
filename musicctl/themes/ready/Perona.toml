@@ -1,0 +1,25 @@
+name = "Perona"
+format = 1
+about = "Dusky plum with bubblegum pink: pink for the night."
+family = "Perona"
+source = "https://github.com/sailorfe/perona.nvim"
+licence = "MIT"
+tags = ["dark", "pink"]
+sides = "dark"
+
+[dark]
+background = "#261720"
+surface = "#331f2b"
+shelf = "#31212a"
+text = "#ffebf7"
+quiet_text = "#eac3da"
+accent = "#ed82c2"
+error = "#f5a3a3"
+muted = "#3f2735"
+button = "#48323f"
+border = "#48323f"
+strong_border = "#896c7d"
+success = "#a3c4f5"
+warning = "#e28d8d"
+hint = "#ffebf7"
+hint_text = "#261720"

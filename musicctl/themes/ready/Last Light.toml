@@ -1,0 +1,25 @@
+name = "Last Light"
+format = 1
+about = "Orange over a violet evening: a warm sunset."
+family = "Last Light"
+source = "https://github.com/ChematWalid/musicctl"
+licence = "MIT"
+tags = ["dark", "colourful"]
+sides = "dark"
+
+[dark]
+background = "#3a1a3c"
+surface = "#4b2346"
+shelf = "#2a1233"
+text = "#fff0e2"
+quiet_text = "#e0b7b8"
+accent = "#ffa552"
+error = "#ffaba6"
+muted = "#592b4e"
+button = "#683355"
+border = "#5e2f50"
+strong_border = "#a5607c"
+success = "#a5d977"
+warning = "#ffd45e"
+hint = "#fff0e2"
+hint_text = "#3a1a3c"

@@ -1,0 +1,25 @@
+name = "Gruvbox Light"
+format = 1
+about = "Cream and dark earth colours, as on an old poster."
+family = "Gruvbox"
+source = "https://github.com/morhetz/gruvbox"
+licence = "MIT"
+tags = ["light"]
+sides = "light"
+
+[light]
+background = "#fbf1c7"
+surface = "#f9f5d7"
+shelf = "#f2e5bc"
+text = "#3c3836"
+quiet_text = "#665c54"
+accent = "#076678"
+error = "#9d0006"
+muted = "#ebdbb2"
+button = "#ebdbb2"
+border = "#d5c4a1"
+strong_border = "#a89984"
+success = "#79740e"
+warning = "#b57614"
+hint = "#3c3836"
+hint_text = "#fbf1c7"

@@ -1,0 +1,25 @@
+name = "Hanami"
+format = 1
+about = "Pastel petals with plum text: the softest of the pink ones."
+family = "Hanami"
+source = "https://github.com/ChematWalid/musicctl"
+licence = "MIT"
+tags = ["light", "pink"]
+sides = "light"
+
+[light]
+background = "#fcf1f4"
+surface = "#fff9fa"
+shelf = "#f6e2e8"
+text = "#4b2f3c"
+quiet_text = "#75535f"
+accent = "#a03763"
+error = "#9e280b"
+muted = "#f1d8e0"
+button = "#edcfd9"
+border = "#ecd0d9"
+strong_border = "#c08b9d"
+success = "#3f7d55"
+warning = "#a86414"
+hint = "#4b2f3c"
+hint_text = "#fcf1f4"

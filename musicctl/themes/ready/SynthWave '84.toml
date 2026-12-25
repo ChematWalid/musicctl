@@ -1,0 +1,25 @@
+name = "SynthWave '84"
+format = 1
+about = "Neon pink and cyan on violet: the eighties at night."
+family = "SynthWave '84"
+source = "https://github.com/robb0wen/synthwave-vscode"
+licence = "MIT"
+tags = ["dark", "colourful", "pink"]
+sides = "dark"
+
+[dark]
+background = "#262335"
+surface = "#2a2139"
+shelf = "#241b2f"
+text = "#ffffff"
+quiet_text = "#b6b1b1"
+accent = "#ff7edb"
+error = "#f97e72"
+muted = "#302744"
+button = "#463465"
+border = "#34294f"
+strong_border = "#614d85"
+success = "#72f1b8"
+warning = "#fede5d"
+hint = "#ffffff"
+hint_text = "#262335"

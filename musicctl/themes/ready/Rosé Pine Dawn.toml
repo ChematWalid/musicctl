@@ -1,0 +1,25 @@
+name = "Rosé Pine Dawn"
+format = 1
+about = "Rosy paper with muted pine green: calm in the morning."
+family = "Rosé Pine"
+source = "https://github.com/rose-pine/rose-pine-palette"
+licence = "MIT"
+tags = ["light"]
+sides = "light"
+
+[light]
+background = "#faf4ed"
+surface = "#fffaf3"
+shelf = "#f2e9e1"
+text = "#464261"
+quiet_text = "#797593"
+accent = "#286983"
+error = "#b4637a"
+muted = "#f4ede8"
+button = "#dfdad9"
+border = "#dfdad9"
+strong_border = "#9893a5"
+success = "#56949f"
+warning = "#ea9d34"
+hint = "#464261"
+hint_text = "#faf4ed"
