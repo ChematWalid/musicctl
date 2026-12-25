@@ -47,7 +47,7 @@ $Debugger = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
 $PatienceSeconds = 90
 $SecondsUntilNothingMoves = 1
 $LeftDown, $LeftUp, $Maximised = 2, 4, 3
-$Roles = @{ "link" = "ControlType.Hyperlink"; "page tab" = "ControlType.TabItem" }
+$Roles = @{ "link" = "ControlType.Hyperlink"; "page tab" = "ControlType.TabItem"; "button" = "ControlType.Button" }
 
 function Wait-For([string]$What, [scriptblock]$Look) {
     $end = (Get-Date).AddSeconds($PatienceSeconds)
