@@ -168,6 +168,14 @@ def put_back(batch: Batch, tracks_dir: Path) -> Restored:
     return done
 
 
+def put_back_some(batch: Batch, songs: Sequence[str], tracks_dir: Path) -> None:
+    """The same for these `songs` alone, with their lyrics; the others stay in the trash. Raises `OSError`."""
+    lyrics = {extra.name for song in songs for extra in _lyrics(batch.folder / song)}
+    move_back(replace_fields(batch, files=(*songs, *lyrics.intersection(batch.files))), tracks_dir)
+    if not any((batch.folder / name).is_file() for name in batch.files):
+        close(batch, Restored())
+
+
 def move_back(batch: Batch, tracks_dir: Path) -> Restored:
     """The first half of `put_back`: the list stays, so what else belongs to it can still be done. Raises `OSError`."""
     done = Restored()

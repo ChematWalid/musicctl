@@ -24,7 +24,7 @@ from ..services.daily_cleanup import DELETE, is_spared, is_undecided, why_it_sta
 from ..services.daily_runs import Leaving, Made, Runs
 from .day_facts import Facts
 from .playlists import delete
-from .trash import Batch, batches, discard, empty, put_back, songs_in
+from .trash import Batch, batches, discard, empty, put_back, put_back_some, songs_in
 
 log = logging.getLogger("musicctl")
 
@@ -194,15 +194,21 @@ def bring_back(cfg: MusicConfig, playlist: str, files: Iterable[str], dry_run: b
     """
     Move songs back that went with `playlist`, when it gets `files` again; returns those that are back.
 
+    Of what went with another playlist only those of `files` come back that the library does not have.
+
     Raises:
         OSError: If one cannot be moved; the same call then does the rest.
     """
-    wanted, back = set(files), []
+    wanted: set[str] = set(files)
+    back: list[str] = []
     waiting = {file for day in daily_runs.load(cfg.state_dir).undecided for file in day.files}
     if not dry_run and wanted & waiting:
         daily_runs.give_to_library(cfg.state_dir, wanted & waiting)
     for batch in _of_days(cfg):
-        if batch.playlist != playlist or wanted.isdisjoint(batch.songs):
+        if wanted.isdisjoint(batch.songs):
+            continue
+        if batch.playlist != playlist:
+            back += _bring_back_some(cfg, batch, wanted.difference(back), dry_run)
             continue
         there = songs_in(batch)
         if not dry_run:
@@ -213,6 +219,14 @@ def bring_back(cfg: MusicConfig, playlist: str, files: Iterable[str], dry_run: b
             there = [file for file in there if file not in taken]
         back += there
     return back
+
+
+def _bring_back_some(cfg: MusicConfig, batch: Batch, wanted: Collection[str], dry_run: bool) -> list[str]:
+    songs = [name for name in songs_in(batch) if name in wanted and not (cfg.tracks_dir / name).exists()]
+    if songs and not dry_run:
+        daily_runs.give_to_library(cfg.state_dir, songs)
+        put_back_some(batch, songs, cfg.tracks_dir)
+    return songs
 
 
 def let_earlier_go(

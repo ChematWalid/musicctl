@@ -154,6 +154,19 @@ def test_what_undo_brought_back_never_goes_again(week: Week) -> None:
     assert week.files >= OLD and week.trashed == NEW
 
 
+def test_undo_of_another_playlist_brings_back_only_its_song(week: Week) -> None:
+    week.first()
+    song = str(week.cfg.tracks_dir / TIDE)
+    assert run(week.sandbox, "-q", "add", song, "-p", "Gym", "--no-refresh") == 0
+    assert run(week.sandbox, "-q", "remove", TIDE, "-p", "Gym", "--no-refresh") == 0
+    assert week.next("-q") == 0 and TIDE in week.trashed
+    assert run(week.sandbox, "-q", "undo", "Gym", "--no-refresh") == 0
+    assert week.files == NEW | {TIDE, LYRICS} and week.trashed == {HARBOUR, EMBER}
+    assert TIDE in daily_runs.read(week.cfg.state_dir).spared
+    assert week.undo() == 0
+    assert week.files == OLD | NEW | {LYRICS} and not week.trashed
+
+
 def test_an_earlier_version_brings_the_songs_back_too(week: Week) -> None:
     week.first()
     assert week.next("-q") == 0
