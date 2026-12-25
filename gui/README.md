@@ -168,7 +168,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   your own also change, rename and delete. The arrows go from card to card. Every change can be undone. What a theme makes
   hard to see is drawn a little lighter or darker, which the GUI says once; **Keep my colours** leaves them. In the
   editor the GUI itself shows each change at once, on every page. Close it and the theme from before is back, and what
-  you changed waits as a draft. Drop a theme file on the GUI to import it. Ctrl+Shift+T brings the usual look back.
+  you changed waits as a draft. Ctrl+Z there undoes the last field. Drop a theme file on the GUI to import it. Ctrl+Shift+T brings the usual look back.
 - **Settings**: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
   on which days, from what, and whether their songs go again), “Count what I listen to”
   (a service of systemd that notes what players play, also while the GUI is closed; in a terminal:

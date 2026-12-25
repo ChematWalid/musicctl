@@ -52,12 +52,13 @@ impl Settings {
             (Tab::Phone, "Phone"),
             (Tab::More, "Advanced"),
         ];
-        ui.tabs(&mut self.tab, &tabs).line();
+        ui.tabs(&mut self.tab, &tabs).line().aria_label("Settings");
         ui.key(self.tab as u8, |ui| {
-            ui.scroll().fill().gap(space::LARGE).children(|ui| match self.tab {
-                Tab::Look => look::show(ui, model),
-                _ => self.content(ui, model),
-            });
+            if self.tab == Tab::Look {
+                look::show(ui, model);
+            } else {
+                ui.scroll().fill().gap(space::LARGE).children(|ui| self.content(ui, model));
+            }
         });
     }
 

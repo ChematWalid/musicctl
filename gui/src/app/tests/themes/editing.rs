@@ -48,8 +48,11 @@ fn changes_are_seen_at_once_and_closing_brings_back_the_theme_from_before() {
     assert!(calls(&client).is_empty(), "nothing was saved");
 
     assert!(shows(&harness, "Your theme “Paper 2” is not saved yet."));
+    let card = |harness: &Harness<Gui>| harness.focused().and_then(|it| it.name().map(str::to_owned));
+    assert_eq!(card(&harness).as_deref(), Some(paper()), "where the editor was opened");
     harness.click(Role::Button, "Go on with your theme");
     harness.settle();
+    assert_eq!(card(&harness).as_deref(), Some("Name of the theme"));
     assert_ne!(harness.ctx.theme().background, usual.background);
 }
 
@@ -179,7 +182,9 @@ fn a_colour_is_typed_and_the_warning_is_beside_it() {
     checked(&client, unreadable("#aaaaaa", "#eeeeee"), json!({"light.quiet_text": "#555555"}), true);
     harness.click(Role::ComboBox, "Quiet text");
     harness.settle();
-    let typed = harness.all(Role::TextInput).pop().unwrap().center();
+    let is_of_page = |name: &str| name.ends_with("as a number") || name == "Name of the theme";
+    let fields = harness.all(Role::TextInput).into_iter();
+    let typed = fields.filter(|it| !it.name().is_some_and(is_of_page)).next_back().unwrap().center();
     harness.click_at(typed);
     harness.shortcut(cpui::Shortcut::command('a'));
     harness.type_text("#aaaaaa");
@@ -244,4 +249,162 @@ fn another_draft_is_not_forgotten_without_a_question() {
     harness.click(Role::Button, "Cancel");
     harness.settle();
     assert_eq!(harness.app.window.state.theme_draft.as_ref().unwrap().base, "Paper");
+}
+
+fn draft(harness: &Harness<Gui>) -> &crate::state::themes::Draft {
+    harness.app.window.state.theme_draft.as_ref().unwrap()
+}
+
+#[test]
+fn a_draft_of_a_theme_that_is_gone_is_saved_whole() {
+    let (client, mut harness) = start();
+    let all = mine(&[("text_size", 17.into())], json!([]), json!({}));
+    open_editor(&client, &mut harness, all, "Mine", "Change");
+    corners(&mut harness);
+    harness.click(Role::Button, "Close");
+    harness.settle();
+    reload(&client, &mut harness, listing(|_| {}));
+    harness.click(Role::Button, "Go on with your theme");
+    harness.settle();
+    answer(&client, "theme save", json!({"theme": "Mine"}));
+    harness.click(Role::Button, "Save");
+    let lines = until_called(&client, &mut harness, "theme save");
+    assert!(lines[0].starts_with("theme save --use --correct-colours --from=musicctl --set="), "{lines:?}");
+    for part in ["--set=corners=16", "--set=text_size=17", "--set=light.background=#", "-- Mine"] {
+        assert!(lines[0].contains(part), "{part}: {lines:?}");
+    }
+}
+
+#[test]
+fn a_typed_name_and_the_choice_about_colours_are_work_too() {
+    let (client, mut harness) = start();
+    open_editor(&client, &mut harness, listing(|_| {}), "Paper", "Copy and change");
+    harness.click(Role::TextInput, "Name of the theme");
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text("My evening");
+    harness.settle();
+    harness.click(Role::Button, "Close");
+    harness.settle();
+    assert_eq!(draft(&harness).name, "My evening");
+    let mut kept = draft(&harness).clone();
+    (kept.name, kept.keep) = (kept.named.clone(), !kept.kept);
+    assert!(kept.is_changed());
+}
+
+#[test]
+fn what_is_changed_while_it_is_saved_is_not_lost() {
+    let (client, mut harness) = start();
+    open_editor(&client, &mut harness, listing(|_| {}), "Paper", "Copy and change");
+    corners(&mut harness);
+    answer(&client, "theme save", json!({"theme": "Paper 2", "stamp": "s2"}));
+    let line = "theme save --use --correct-colours --from=Paper --set=corners=16 -- Paper 2";
+    *client.held.lock().unwrap() = Some(line.into());
+    harness.click(Role::Button, "Save");
+    draw_until(&mut harness, "saving", |harness| harness.app.shared.editing);
+    harness.click(Role::Slider, "Size of text");
+    harness.key(Key::End);
+    harness.settle();
+    *client.held.lock().unwrap() = None;
+    until(&mut harness, "Saved the theme Paper 2");
+    assert!(harness.app.themes.editing && draft(&harness).own);
+    assert_eq!(draft(&harness).options(), ["--set=text_size=18"]);
+    assert_eq!((draft(&harness).base.as_str(), draft(&harness).stamp.as_str()), ("Paper 2", "s2"));
+}
+
+#[test]
+fn a_draft_is_thrown_away_only_after_a_question() {
+    let (client, mut harness) = start();
+    open_editor(&client, &mut harness, listing(|_| {}), "Paper", "Copy and change");
+    corners(&mut harness);
+    harness.click(Role::Button, "Close");
+    harness.settle();
+    harness.click(Role::Button, "Throw it away");
+    harness.settle();
+    assert!(harness.app.window.state.theme_draft.is_some());
+    assert!(shows(&harness, "It is not saved, and this cannot be undone."));
+    harness.click(Role::Button, "Cancel");
+    harness.settle();
+    assert!(harness.app.window.state.theme_draft.is_some());
+}
+
+#[test]
+fn the_key_for_undo_is_for_the_fields_and_never_for_a_playlist() {
+    let (client, mut harness) = start();
+    harness.app.shared.send(Box::new(|model, ui| model.shared.shuffle_playlist(ui, "Mix")));
+    until_called(&client, &mut harness, "shuffle");
+    open_editor(&client, &mut harness, listing(|_| {}), "Paper", "Copy and change");
+    let radius = harness.ctx.theme().radius;
+    corners(&mut harness);
+    calls(&client);
+    for _ in 0..3 {
+        harness.shortcut(cpui::Shortcut::command('z'));
+        harness.settle();
+    }
+    assert_eq!(harness.ctx.theme().radius, radius);
+    assert!(!draft(&harness).is_changed());
+    assert!(calls(&client).iter().all(|line| line.starts_with("theme ")), "no playlist was changed");
+}
+
+#[test]
+fn a_theme_with_one_side_has_a_button_for_the_other() {
+    let (client, mut harness) = start();
+    open_editor(&client, &mut harness, listing(|_| {}), "Black", "Copy and change");
+    assert!(harness.find(Role::RadioButton, "Light").is_none() && harness.ctx.theme().is_dark());
+    harness.click(Role::Button, "Add a light side");
+    harness.settle();
+    assert!(!harness.ctx.theme().is_dark());
+    assert!(harness.find(Role::RadioButton, "Light").is_some());
+    assert_eq!(draft(&harness).options(), ["--set=sides=both"]);
+}
+
+#[test]
+fn a_check_that_failed_is_told_and_the_last_answer_stays() {
+    let (client, mut harness) = start();
+    open_editor(&client, &mut harness, listing(|_| {}), "Paper", "Copy and change");
+    checked(&client, unreadable("#aaaaaa", "#eeeeee"), json!({}), false);
+    corners(&mut harness);
+    draw_until(&mut harness, "checked", |harness| harness.app.themes.checked.taken);
+    let why = "The library is locked";
+    let refused = json!({"ok": false, "data": null, "meta": {"warnings": []},
+        "error": {"type": "LockError", "message": why, "exit_code": 2}});
+    client.answers.lock().unwrap().insert(0, ("theme check".into(), refused));
+    harness.key(Key::Home);
+    until(&mut harness, why);
+    let found = &harness.app.themes.checked;
+    assert!(found.taken && !found.unreadable.is_empty());
+}
+
+#[test]
+fn a_number_is_typed_and_one_out_of_range_changes_nothing() {
+    let (client, mut harness) = start();
+    open_editor(&client, &mut harness, listing(|_| {}), "Paper", "Copy and change");
+    harness.click(Role::TextInput, "Size of text as a number");
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text("17");
+    harness.settle();
+    harness.type_text("0");
+    harness.settle();
+    assert_eq!(draft(&harness).values["text_size"], 17, "170 is too much");
+    assert!(harness.find(Role::Button, "Increase").is_none(), "nothing without a name of its own");
+}
+
+#[test]
+fn a_small_window_shows_the_head_colours_and_cards_without_scrolling() {
+    let (client, mut harness) = start();
+    open_look(&client, &mut harness, listing(|_| {}));
+    harness.resize(900, 480);
+    harness.settle();
+    picture(&harness, "themes-small");
+    let bar = harness.get(Role::Button, "Now playing").rect().y;
+    let card = harness.get(Role::Button, "Theme musicctl").rect();
+    assert!(card.y + size::THEME_PREVIEW / 2.0 < bar, "{card:?}, the bar is at {bar}");
+    open_editor(&client, &mut harness, listing(|_| {}), "Paper", "Copy and change");
+    harness.resize(900, 480);
+    harness.settle();
+    picture(&harness, "themes-editor-small");
+    assert!(harness.get(Role::ComboBox, "Page").rect().bottom() < bar);
+    let save = harness.get(Role::Button, "Save").rect();
+    harness.scroll_at(harness.get(Role::ComboBox, "Page").center(), 0.0, 2000.0);
+    harness.settle();
+    assert_eq!(harness.get(Role::Button, "Save").rect(), save, "it stays");
 }

@@ -5,9 +5,9 @@ use cpui::{IconName, Key, Response, Sizing, Ui};
 
 use super::menus::{Menu, Spot, menu_button, menu_on};
 use super::theme_preview::theme_preview;
-use crate::look::{Brightness, Look, Side};
+use crate::look::{Brightness, Side};
 use crate::state::themes::Theme;
-use crate::theme::{self, Tint, grown, size, space};
+use crate::theme::{grown, size, space};
 
 /// Enter turns it on, and the others go to another card.
 const KEYS: [Key; 8] =
@@ -56,7 +56,7 @@ impl ThemeCard<'_> {
             });
             (area, more)
         });
-        ui.tooltip(&whole, &self.theme.about);
+        ui.tooltip(&whole, format_args!("{} {}", self.theme.about, self.theme.credit()));
         let button = menu_button(ui, &more, || self.menu());
         let chosen = if button.open {
             button.event
@@ -76,16 +76,21 @@ impl ThemeCard<'_> {
         let area = if self.tab_stop { area.keys(&KEYS) } else { area };
         let area = area.rounded(radius).pointer_events_none().aria_role(Role::Button);
         let area = area.aria_label(format_args!("Theme {}", self.theme.name));
-        area.aria_description(format_args!("{state}{} {}", self.kind(), self.theme.about)).paint(|_| {})
+        area.aria_description(format_args!(
+            "{state}{} {} {}",
+            self.kind(),
+            self.theme.about,
+            self.theme.credit()
+        ))
+        .paint(|_| {})
     }
 
     fn picture(&self, ui: &mut Ui<'_>) {
-        let look = Look { values: self.theme.worn(), ..Look::default() };
-        let theme = theme::themed(&look, look.worn(self.side), Tint::default());
+        let (theme, shelf) = self.theme.drawn(self.side);
         let t = ui.theme();
         let edge = if self.on { t.accent } else { t.border };
         let frame = ui.stack().w_fill().overflow_hidden().rounded(t.radius).border(1, edge);
-        frame.children(|ui| theme_preview(ui, theme, theme::shelf(&look, &theme)));
+        frame.children(|ui| theme_preview(ui, theme, shelf));
     }
 
     /// Returns the button for the menu.

@@ -15,7 +15,7 @@ from ..themes.changes import Place
 from ..themes.fields import Values, assigned, label
 from ..themes.file import ENDING
 from ..themes.readable import unreadable
-from ..themes.store import BRIGHTNESS, Theme, find, keeps, usable_name
+from ..themes.store import BRIGHTNESS, Theme, find, keeps, themes, usable_name
 from .base import CommandSpec, Context, register
 
 TITLES = {
@@ -152,6 +152,11 @@ def _use(ctx: Context) -> None:
     ctx.out.emit(data, _with_warning(ctx, f"The theme is '{theme.name}'.", theme, keep))
 
 
+def _stamp(ctx: Context, name: str) -> str:
+    """That of the file as it is now; empty when nothing was written."""
+    return next((theme.stamp for theme in themes(ctx.cfg) if theme.name == name), "")
+
+
 def _save(ctx: Context) -> None:
     args, place = ctx.args, _place(ctx)
     wish = editing.Wish(_values(ctx), args.readable, args.use, _keep(ctx))
@@ -160,7 +165,7 @@ def _save(ctx: Context) -> None:
     else:
         theme = editing.change(place, args.theme, wish, args.was)
     ctx.out.emit(
-        {"theme": theme.name, "file": str(theme.path)},
+        {"theme": theme.name, "file": str(theme.path), "stamp": _stamp(ctx, theme.name)},
         _with_warning(ctx, f"Saved '{theme.name}' in {theme.path}", theme, _keep(ctx)),
     )
 

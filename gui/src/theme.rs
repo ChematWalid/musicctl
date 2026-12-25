@@ -16,7 +16,7 @@ pub const READABLE: f32 = 4.5;
 /// The same for text of 24 pixels and more.
 pub const READABLE_LARGE: f32 = 3.0;
 /// How strongly the accent tints a selected row; CPUI's tables have the same.
-const SELECTED: f32 = 0.14;
+pub const SELECTED: f32 = 0.14;
 /// The accent when nothing plays and for grey covers: a petrol blue.
 const HOUSE: Color = Color::hex(0x17657d);
 
@@ -235,20 +235,21 @@ fn vivid(l: f32, dark: bool) -> f32 {
     l.clamp(low, high)
 }
 
+/// How well an accent can be read at least: a little better than it must be, as a lighter one also lightens the rows
+/// that it tints. musicctl counts on that too.
+const ACCENT_READS: f32 = 4.6;
+
 /// The accent of a cover as vivid as a sign needs it, then readable on all of `backs`.
-///
-/// The accent is a little more readable than it must be, as a lighter one also lightens the rows that it
-/// tints.
 fn fitted(theme: &Theme, accent: Lab, backs: &[Color]) -> Color {
     let dark = theme.is_dark();
     let chroma = (accent.chroma() * 1.25).clamp(0.11, 0.2);
-    readable(Lab::lch(vivid(accent.l, dark), chroma, accent.hue()), backs, READABLE + 0.1, dark)
+    readable(Lab::lch(vivid(accent.l, dark), chroma, accent.hue()), backs, ACCENT_READS, dark)
 }
 
 /// The colour `own` of the user, lighter or darker where that is needed on `backs`.
 fn readable_accent(own: Color, backs: &[Color], dark: bool) -> Color {
     let lab = Lab::of(own);
-    readable(Lab { l: vivid(lab.l, dark), ..lab }, backs, READABLE + 0.1, dark)
+    readable(Lab { l: vivid(lab.l, dark), ..lab }, backs, ACCENT_READS, dark)
 }
 
 /// Sets `accent`, its states, and the text on it.
@@ -700,6 +701,28 @@ mod tests {
             (name.clone(), Look { theme: name, values, ..Look::default() })
         };
         list["themes"].as_array().unwrap().iter().map(look).collect()
+    }
+
+    /// Black is all that can be read on such a page, though it counts as dark.
+    #[test]
+    fn the_accent_of_a_cover_goes_the_way_that_can_be_read() {
+        let mut look = Look::default();
+        for (key, colour) in [
+            ("background", "#ff00ff"),
+            ("surface", "#ff00ff"),
+            ("muted", "#ff33ff"),
+            ("shelf", "#ff33ff"),
+            ("text", "#000000"),
+            ("quiet_text", "#000000"),
+        ] {
+            for side in ["light", "dark"] {
+                look.values.insert(format!("{side}.{key}"), colour.into());
+            }
+        }
+        for theme in themes(&look, Tint::default(), false) {
+            let found = contrast(theme.accent, theme.background);
+            assert!(found >= READABLE, "{found}");
+        }
     }
 
     #[test]

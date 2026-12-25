@@ -252,6 +252,8 @@ mod tests {
     #[test]
     fn it_is_read_as_it_was_written() {
         let path = file("round");
+        let mut draft = Draft::default();
+        (draft.base, draft.own) = ("Night".into(), true);
         let mut window = Window::load(Some(path.clone()));
         assert_eq!(window.state, WindowState::default());
         window.state = WindowState {
@@ -277,7 +279,7 @@ mod tests {
             guide: 3,
             left_playing: Some("mpv".into()),
             look: Worn { theme: "Night".into(), brightness: Brightness::Dark, ..Worn::default() },
-            theme_draft: Some(Draft { base: "Night".into(), own: true, ..Draft::default() }),
+            theme_draft: Some(draft),
             colours_told: vec!["Night: text".into()],
             version: "0.0.9".into(),
             other: Map::from_iter([("weather".to_owned(), Value::from(1))]),

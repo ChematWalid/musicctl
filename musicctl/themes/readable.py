@@ -22,7 +22,7 @@ FOR_EDGES = 1.75
 FOR_LINES = 1.15
 """For lines between parts."""
 FOR_LIGHT = 1.1
-"""For the light under the pointer and behind what is open, which is large."""
+"""For the light under the pointer and behind what is open, which is large, and the empty part of the bars of the player."""
 TINT = 0.14
 """How strongly the accent tints a selected row."""
 COVER_LIGHTEST, COVER_DARKEST = "#d0d0d0", "#555555"
@@ -50,7 +50,7 @@ class Pair:
 
 
 PAIRS = (
-    Pair("muted", ("background",), FOR_LIGHT),
+    Pair("muted", ("background", "shelf"), FOR_LIGHT),
     Pair("accent", (*PLAIN, SELECTED)),
     Pair("text", (*GROUNDS, SELECTED)),
     Pair("quiet_text", (*PLAIN, SELECTED)),
