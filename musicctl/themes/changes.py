@@ -84,24 +84,26 @@ def _choose(place: Place, chosen: Chosen) -> None:
         rewrite(place.cfg, settings(place.cfg), change, timeout=place.timeout)
 
 
-def _write(files: Mapping[Path, str | None], place: Place, chosen: Chosen) -> None:
+def _write(files: Mapping[str, str | None], place: Place, chosen: Chosen) -> None:
     """
     New files come first and old ones go last, so that the theme that is on is there all the time.
 
-    One that only gets other capitals goes first: on some disks both names are the same file.
+    One that only gets other capitals goes first: on some disks both names are the same file. So no path is a key
+    here: those of Windows are equal then.
     """
-    new = {path.name.casefold() for path, text in files.items() if text is not None}
-    old = [path for path, text in files.items() if text is None]
-    for path in old:
-        if path.name.casefold() in new:
-            remove(path, missing_ok=True)
-    for path, text in files.items():
+    there = folder(place.cfg)
+    new = {name.casefold() for name, text in files.items() if text is not None}
+    old = [name for name, text in files.items() if text is None]
+    for name in old:
+        if name.casefold() in new:
+            remove(there / name, missing_ok=True)
+    for name, text in files.items():
         if text is not None:
-            atomic_write_bytes(path.resolve(), text.encode(BYTES), lasting=True)
+            atomic_write_bytes((there / name).resolve(), text.encode(BYTES), lasting=True)
     _choose(place, chosen)
-    for path in old:
-        if path.name.casefold() not in new:
-            remove(path, missing_ok=True)
+    for name in old:
+        if name.casefold() not in new:
+            remove(there / name, missing_ok=True)
 
 
 def apply(
@@ -123,8 +125,7 @@ def apply(
     """
     if place.dry_run:
         return
-    paths = {folder(place.cfg) / name: text for name, text in files.items()}
-    before = {path.name: _kept(path) for path in paths}
+    before = {name: _kept(folder(place.cfg) / name) for name in files}
     for name, text in before.items():
         if was and text is not None and stamp(text.encode(BYTES)) != was:
             raise UsageError(
@@ -135,7 +136,7 @@ def apply(
     record = {"files": before, "chosen": {name: now.get(name) for name in chosen or {}}}
     try:
         atomic_write_text(place.cfg.state_dir / LAST, json.dumps(record))
-        _write(paths, place, chosen or {})
+        _write(files, place, chosen or {})
     except OSError as exc:
         raise UnusableFileError(f"Cannot write the theme: {exc}", folder(place.cfg)) from exc
 

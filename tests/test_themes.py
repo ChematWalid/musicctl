@@ -184,6 +184,19 @@ def test_a_theme_that_was_changed_meanwhile_is_not_overwritten(run: Run, place: 
     assert theme(run, "Night")["values"]["corners"] == 1
 
 
+def test_a_theme_that_gets_other_capitals_is_kept_where_paths_ignore_them(
+    run: Run, place: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As on Windows, where such paths are equal."""
+    run("theme", "save", "Evening", "--from", "Black", "--set", "corners=1")
+    monkeypatch.setattr(type(place), "__eq__", lambda one, two: str(one).casefold() == str(two).casefold())
+    monkeypatch.setattr(type(place), "__hash__", lambda path: hash(str(path).casefold()))
+    run("theme", "rename", "Evening", "EVENING")
+    assert os.listdir(place) == ["EVENING.toml"]
+    run("undo", "--theme")
+    assert os.listdir(place) == ["Evening.toml"]
+
+
 def test_undo_takes_each_change_back_and_does_it_again(run: Run, place: Path) -> None:
     def state() -> tuple[str, dict[str, str]]:
         files = {path.name: path.read_text(encoding="utf-8") for path in place.iterdir()}
