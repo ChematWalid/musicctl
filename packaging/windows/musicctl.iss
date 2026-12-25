@@ -2,6 +2,7 @@
   #error Give the version: iscc /DVersion=1.2.3
 #endif
 #define Id "02BF0DEA-22D2-46E1-A098-4E45B859AF69"
+#define Mutex "musicctl-setup"
 
 [Setup]
 AppId={{{#Id}}
@@ -17,6 +18,7 @@ DefaultDirName={autopf}\musicctl
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\musicctl-gui.exe
 ChangesEnvironment=yes
+SetupMutex={#Mutex}
 CloseApplications=force
 RestartApplications=no
 SourceDir=..\..
@@ -38,7 +40,7 @@ Type: files; Name: "{app}\is-*.tmp"
 Type: filesandordirs; Name: "{app}\_internal"
 Type: files; Name: "{app}\is-*.tmp"
 Type: filesandordirs; Name: "{app}\old-version"
-Type: filesandordirs; Name: "{app}\former-version"
+Type: files; Name: "{app}\old-version-is-replaced"
 
 [Files]
 Source: "build\windows\musicctl\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
@@ -102,14 +104,13 @@ begin
     'into your documents first.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES);
 end;
 
+#include "old-version.pas"
+#include "tasks.pas"
+
 procedure EndWhatRuns;
-var
-  Folder: String;
 begin
-  Folder := ExpandConstant('{app}');
-  StringChangeEx(Folder, '''', '''''', True);
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-    '-NoProfile -Command "' + FmtMessage(EndAndCountGuis, [Folder, SecondsForUnfinishedWork]) + '"',
+    '-NoProfile -Command "' + FmtMessage(EndAndCountGuis, [Quoted(ExpandConstant('{app}')), SecondsForUnfinishedWork]) + '"',
     '', SW_HIDE, ewWaitUntilTerminated, GuisBefore) then
     GuisBefore := 0;
 end;
@@ -128,9 +129,6 @@ begin
       '"musicctl backup" in a terminal says why. To go back without a backup, uninstall musicctl first: your ' +
       'music and your settings stay.';
 end;
-
-#include "old-version.pas"
-#include "tasks.pas"
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
