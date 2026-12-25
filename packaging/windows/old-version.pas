@@ -1,20 +1,23 @@
 { The version before is kept beside the new one until that is complete. A setup that fails, or that is ended, so leaves
   a musicctl that works: PutBackOldVersion runs at its end, or in the safety task of tasks.pas. Inno Setup comes to
-  ssPostInstall only after the section Run, whose first entry turns the tasks on: the old version is forgotten before. }
+  ssPostInstall only after the section Run, whose first entry turns the tasks on: the old version is forgotten before.
+  From the moment that the file IsReplaced is there the new version is complete, and the old one is only deleted. What
+  could not be put back stays for another time, and the script ends with 1. }
 const
   PartsOfAVersion = '_internal|musicctl.exe|musicctl-gui.exe';
   OldVersion = 'old-version';
-  FormerVersion = 'former-version';
+  IsReplaced = 'old-version-is-replaced';
   TriesToMove = 20;
   MillisecondsBetweenTries = 500;
   PutBackOldVersion =
-    '$old = ''%1\%2''; if (Test-Path -LiteralPath $old) { ' +
+    '$old = ''%1\%2''; $replaced = ''%1\%3''; if (Test-Path -LiteralPath $replaced) { ' +
+    'Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue; ' +
+    'if (-not (Test-Path -LiteralPath $old)) { Remove-Item -LiteralPath $replaced -Force } ' +
+    '} elseif (Test-Path -LiteralPath $old) { ' +
     '@(Get-ChildItem -LiteralPath $old) | ForEach-Object { $place = [IO.Path]::Combine(''%1'', $_.Name); ' +
     'Remove-Item -LiteralPath $place -Recurse -Force -ErrorAction SilentlyContinue; ' +
-    '[IO.Directory]::Move($_.FullName, $place) }; [IO.Directory]::Delete($old) }; ';
-
-var
-  NewVersionIsComplete: Boolean;
+    '[IO.Directory]::Move($_.FullName, $place) }; ' +
+    'if (@(Get-ChildItem -LiteralPath $old).Count) { exit 1 }; [IO.Directory]::Delete($old) }; ';
 
 function InApp(Name: String): String;
 begin
@@ -47,8 +50,9 @@ var
   Parts: TArrayOfString;
   I: Integer;
 begin
-  DelTree(InApp(FormerVersion), True, True, True);
   Result := CreateDir(InApp(OldVersion));
+  if Result then
+    DeleteFile(InApp(IsReplaced));
   Parts := StringSplit(PartsOfAVersion, ['|'], stAll);
   for I := 0 to GetArrayLength(Parts) - 1 do
     Result := Result and IsMovedAside(Parts[I]);
@@ -56,9 +60,9 @@ end;
 
 procedure ForgetOldVersion;
 begin
-  NewVersionIsComplete := True;
-  if IsMoved(OldVersion, FormerVersion) then
-    DelTree(InApp(FormerVersion), True, True, True)
-  else if not DelTree(InApp(OldVersion), True, True, True) then
+  SaveStringToFile(InApp(IsReplaced), '', False);
+  if DelTree(InApp(OldVersion), True, True, True) then
+    DeleteFile(InApp(IsReplaced))
+  else
     Log('Files of the version before are still in ' + InApp(OldVersion));
 end;
