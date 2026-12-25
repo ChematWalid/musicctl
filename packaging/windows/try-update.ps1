@@ -110,7 +110,7 @@ function Assert-Installed([string]$Version, [string]$After) {
     Assert-Works $Version $After
     Assert ((Get-Version) -eq $Version) "Windows lists $Version after $After"
     Assert (@(Get-Process musicctl-gui).Count -eq 1) "one GUI is open after $After"
-    Assert (@(Get-ChildItem $app -Filter "*-version").Count -eq 0) "nothing of another version is left after $After"
+    Assert (@(Get-ChildItem $app -Filter "old-version*").Count -eq 0) "nothing of another version is left after $After"
     Assert ((Get-Process mpv).Id -eq $player) "the music went on during $After"
     Assert-Kept $After
 }

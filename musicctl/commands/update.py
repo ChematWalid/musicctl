@@ -81,7 +81,7 @@ def describe(now: dict[str, Any], notes: bool = True) -> str:
             lines[-1] = f"This is musicctl {now['installed']}. Nobody has looked for a newer version yet."
         return "\n".join(lines)
     skipped = " (skipped)" if now["skipped"] else ""
-    lines.append(f"musicctl {now['newest']} is there{skipped}. This is {now['installed']}.")
+    lines.append(f"musicctl {now['newest']} is available{skipped}. This is {now['installed']}.")
     if notes and now["notes"]:
         lines += ["", now["notes"], ""]
     lines += [now["url"], now["why_not"] or "`musicctl update` puts it in place."]

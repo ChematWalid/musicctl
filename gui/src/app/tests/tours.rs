@@ -118,7 +118,13 @@ fn is_named(harness: &Harness<Gui>, wanted: &str) -> bool {
 
 /// Does the steps of `part`, as the tours do them.
 fn go(harness: &mut Harness<Gui>, part: &str) {
-    let mut tour: serde_json::Map<String, Value> = serde_json::from_str(UPDATE).unwrap();
+    go_as(harness, part, NEXT);
+}
+
+/// The same with `version` as the one that the tours make.
+fn go_as(harness: &mut Harness<Gui>, part: &str, version: &str) {
+    let tour = UPDATE.replace(NEXT, version);
+    let mut tour: serde_json::Map<String, Value> = serde_json::from_str(&tour).unwrap();
     let steps: Vec<Vec<String>> = serde_json::from_value(tour.remove(part).unwrap()).unwrap();
     for step in steps {
         let name = &step[1];
@@ -130,6 +136,12 @@ fn go(harness: &mut Harness<Gui>, part: &str) {
                 harness.click(kind, name);
             }
             "shows" => draw_until(harness, name, |harness| is_named(harness, name)),
+            "key" => {
+                assert_eq!(name, "enter");
+                harness.settle();
+                harness.key(cpui::Key::Enter);
+                harness.settle();
+            }
             what => assert_eq!(what, "picture"),
         }
     }
@@ -142,7 +154,7 @@ fn the_tour_of_an_update_finds_its_way_past_a_broken_file() {
         answer(&client, "config options", options(&[]));
         answer(&client, "update check", update(&json!({})));
         harness.resize(size.0, size.1);
-        let why = format!("musicctl-{NEXT}-py3-none-any.whl is another file than it should be.");
+        let why = format!("musicctl-{NEXT}-py3-none-any.whl is damaged, or not the file that was released.");
         let error = json!({"type": "MusicctlError", "message": &why, "exit_code": 1});
         let broken = json!({"ok": false, "data": null, "error": error, "meta": {"warnings": []}});
         client.answers.lock().unwrap().insert(0, ("update get".into(), broken));
@@ -165,11 +177,11 @@ fn the_tour_of_an_update_goes_on_after_one_that_failed() {
 }
 
 #[test]
-fn the_tour_of_an_update_knows_the_message_of_the_new_version() {
+fn the_tour_of_an_update_reads_what_is_new_and_closes_it() {
     let before = json!({"page": "stats", "version": "0.0.9"});
-    let (path, _, harness) = super::basics::restart("tour-updated", &before);
-    let tour: Value = serde_json::from_str(UPDATE).unwrap();
-    let wanted = tour["updated"][0][1].as_str().unwrap();
-    assert!(wanted.contains(NEXT) && is_named(&harness, &wanted.replace(NEXT, VERSION)), "{wanted}");
+    let now = update(&json!({"newest": VERSION, "is_newer": false}));
+    let (path, _, mut harness) = super::updated::first_start("tour", &before, now, Value::Null);
+    go_as(&mut harness, "updated", VERSION);
+    assert!(!is_named(&harness, "What is new in musicctl"));
     std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }

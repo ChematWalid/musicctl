@@ -182,11 +182,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   The group **Phone** turns on that a music app on the phone plays from this computer (`musicctl phone on|off|status`), says
   what to type into the app, makes a password (shown once), and says which app was here last.
   The group **Updates** says which version this is and whether there is a newer one (`musicctl update`). A newer one is
-  told by a message, once a day. “See” shows what is new, with **Update now**, **Later** and **Skip this version**.
+  told by a message, once a day. “See” asks, with **Update now**, **Later** and
+  **Skip this version**; “What is new” there unfolds the notes.
   “Update now” downloads it, closes the GUI, and opens it again as the new version; music that plays goes on. While a
   sync, a download or a change runs it says which, and waits for it if you want. What is typed and not saved is named
-  before. With “Update by itself” it is put in place when you close the GUI. If an update fails, the old version opens
-  and says why.
+  before. With “Update by itself” it is put in place when you close the GUI and no music plays. If an update fails, the old version opens
+  and says why. After an update the GUI shows once what is new in it; “What is new in this version” in this group shows it again.
 - **Activity** (songs that a run could not download are one line that opens the list with their results; only what
   failed is red):
   what musicctl did and does now, from the GUI, terminals and timers, with the cover

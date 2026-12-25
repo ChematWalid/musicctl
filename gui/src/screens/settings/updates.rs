@@ -6,6 +6,7 @@ use crate::components::update_state::{StateEvent, UpdateState};
 use crate::nav::Command;
 use crate::state::model::Model;
 use crate::state::news::VERSION;
+use crate::state::updates::Look;
 
 pub fn version(ui: &mut Ui<'_>, model: &mut Model) {
     let Model { shared, updates, .. } = model;
@@ -23,11 +24,9 @@ pub fn version(ui: &mut Ui<'_>, model: &mut Model) {
         comes_at_the_end: updates.comes_at_the_end(),
     };
     match state.show(ui) {
-        Some(StateEvent::Look) => model.look_for_update(ui, true),
-        Some(StateEvent::Show) => {
-            let has_notes = now.value.as_ref().is_some_and(|it| it.is_newer || !it.notes.is_empty());
-            ui.trigger(if has_notes { Command::SeeUpdate } else { Command::News });
-        }
+        Some(StateEvent::Look) => model.look_for_update(ui, Look::ByHand),
+        Some(StateEvent::Offer) => ui.trigger(Command::SeeUpdate),
+        Some(StateEvent::Notes) => model.show_release(ui),
         Some(StateEvent::Cancel) => model.cancel_update(ui),
         None => {}
     }

@@ -78,6 +78,21 @@ function Assert-TasksRun {
     $running = 4
     foreach ($task in $steady) { [void](Wait-For $task { (Get-Task $task).State -eq $running }) }
 }
+Add-Type -Namespace Native -Name Held -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process);'
+function Test-NothingComesBetween {
+    <# .SYNOPSIS
+    A setup is held while it replaces the files: neither another one nor the safety task touches them. #>
+    Assert (Test-Path "$app\old-version") "the setup is held in the middle"
+    $parts = @(Get-ChildItem "$app\old-version" -Name)
+    Assert ((Get-SetupCode $Next "second.log") -ne 0) "a second setup ends at once"
+    Assert (Select-String "currently running" "second.log" -Quiet) "its log says why"
+    $notYet, $runs, $waits = 267011, 267009, 267045
+    [void](Start-ScheduledTask $safety)
+    [void](Wait-For "the end of the safety task" { (Get-ScheduledTaskInfo $safety).LastTaskResult -notin $notYet, $runs, $waits })
+    Assert ([bool](Get-Task $safety)) "the safety task comes again"
+    Assert (-not (Test-TasksAreOn)) "the tasks are still off"
+    Assert (-not (Compare-Object $parts @(Get-ChildItem "$app\old-version" -Name))) "the old version is still kept"
+}
 function Get-UserPath { @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ }) }
 function Get-Own { @(Get-Process musicctl, musicctl-gui -ErrorAction SilentlyContinue) }
 function Assert([bool]$Holds, [string]$What) {
@@ -177,6 +192,7 @@ Send-Key "{ENTER}"
 Join-Window "musicctl-gui"
 Wait-Shown "Updated to musicctl"
 Save-Picture "9-new-version"
+if (Find-Place "What is new in musicctl") { Send-Key "{ESC}" }
 Wait-Shown "Find a setting"
 Wait-Shown "Pause"
 Assert ((Get-Version) -eq "99.0.0") "Windows lists the new version"
@@ -229,6 +245,8 @@ musicctl player stop
 $cutOff = "is-CUTOFF.tmp"
 [void](Start-Process $Next -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$PWD\cut-off.log`"")
 [void](Wait-For "the files to be replaced" { Test-Path "$app\old-version" })
+Get-Process "musicctl-*-setup*" | ForEach-Object { [void][Native.Held]::NtSuspendProcess($_.Handle) }
+Test-NothingComesBetween
 Get-Process "musicctl-*-setup*" | Stop-Process -Force
 Assert (-not (Test-TasksAreOn)) "a setup that was ended could not turn the tasks on"
 [void](Start-ScheduledTask $safety)
