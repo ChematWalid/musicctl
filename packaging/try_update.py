@@ -143,8 +143,8 @@ def try_clone(files: Path, version: str, folder: Path) -> None:
     with releases(files, version, broken=True):
         refused = computer.tried("musicctl", "update", "--yes")
     print(refused.stdout, refused.stderr)
-    if not refused.returncode or not refused.stderr.strip():
-        raise RuntimeError("A broken file was taken, or nothing says why it was not")
+    if not refused.returncode or f"musicctl-gui-{version}" not in refused.stderr:
+        raise RuntimeError("A broken file was taken, or nothing says that it is one")
     computer.has(present)
     if git(clone, "rev-parse", "HEAD") != before:
         raise RuntimeError("The clone is another one after a broken file")
