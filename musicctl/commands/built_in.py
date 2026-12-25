@@ -53,6 +53,7 @@ BUILT_IN: dict[str, tuple[str, ...]] = {
     "timer": ("timer",),
     "undo": ("undo",),
     "unpin": ("unpin",),
+    "update": ("update",),
     "watch": ("watch",),
     "wrapped": ("wrapped",),
 }

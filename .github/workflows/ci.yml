@@ -66,6 +66,7 @@ jobs:
       - run: uv sync --group dev
       - run: uv run ruff check .
       - run: uv run mypy musicctl
+      - run: uv run mypy packaging/*.py gui/click-through .github/related.py
       - run: uv run pytest
   wasm-plugin:
     needs: related

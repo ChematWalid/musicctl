@@ -74,3 +74,7 @@
 - Rebuild smart playlists, fill missing genres, check library health:
 
 `musicctl {{smart refresh|tag genres|doctor --fix}}`
+
+- Put a newer version of musicctl in place, or only look whether there is one:
+
+`musicctl update {{now|check}}`

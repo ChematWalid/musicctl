@@ -64,6 +64,8 @@ pub struct WindowState {
     pub theme_draft: Option<Draft>,
     /// The looks that were said to have colours which are hard to see.
     pub colours_told: Vec<String>,
+    /// The newer version that was told of last, and when, in seconds since 1970.
+    pub update_told: Option<(String, f64)>,
     /// The version that was here last.
     pub version: String,
     /// What a newer version wrote: it is still there when that one is back.
@@ -99,6 +101,7 @@ impl Default for WindowState {
             look: Worn::default(),
             theme_draft: None,
             colours_told: Vec::new(),
+            update_told: None,
             version: String::new(),
             other: Map::new(),
         }
@@ -281,6 +284,7 @@ mod tests {
             look: Worn { theme: "Night".into(), brightness: Brightness::Dark, ..Worn::default() },
             theme_draft: Some(draft),
             colours_told: vec!["Night: text".into()],
+            update_told: Some(("0.9.0".into(), 7.5)),
             version: "0.0.9".into(),
             other: Map::from_iter([("weather".to_owned(), Value::from(1))]),
         };

@@ -176,6 +176,12 @@ def enable(task: Task, at: str | None) -> None:
     _ask(task, CREATE + (RUN if task.steady else ""), text)
 
 
+def restart(task: Task) -> None:
+    """End a steady task and start it again. Raises `MusicctlError` if the Task Scheduler does not do it."""
+    disable(task)
+    enable(task, None)
+
+
 def disable(task: Task) -> None:
     """
     Turn a task off, and remove it if musicctl made it, else put it back as it was. Raises `MusicctlError` if Windows refuses.

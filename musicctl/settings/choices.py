@@ -31,6 +31,9 @@ from ..services.ytmusic import PRIVACY_CHOICES
 from ..themes.fields import COVER
 from ..themes.store import BRIGHTNESS, OF_THEME
 from ..themes.store import themes as all_themes
+from ..updates.kinds import present as present_kind
+from ..updates.mode import AUTO
+from ..updates.mode import MODES as UPDATE_MODES
 from .base import Choice
 
 LABELS = {
@@ -200,3 +203,12 @@ def brightness(cfg: MusicConfig) -> list[Choice]:
 def accents(cfg: MusicConfig) -> list[Choice]:
     """Where the accent comes from, besides a colour."""
     return [Choice(OF_THEME, "As the theme says"), Choice(COVER, "From the cover that plays")]
+
+
+def update_modes(cfg: MusicConfig) -> list[Choice]:
+    """Who looks for new versions of musicctl. It cannot update by itself where it cannot update at all."""
+    why = present_kind().lasting_problem()
+    return [
+        Choice(mode, label, not (mode == AUTO and why), why=why if mode == AUTO else "")
+        for mode, label in UPDATE_MODES.items()
+    ]

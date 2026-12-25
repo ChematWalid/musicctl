@@ -29,6 +29,7 @@ TERMINAL_ONLY = {
     "config edit": "it opens an editor in the terminal",
     "player toggle": "its button knows which of `pause` and `resume` it is",
     "phone password": "the server has a method for it, so that the password comes in no log",
+    "update now": "the GUI looks, shows what is new and asks by itself, and then runs `update install`",
     "config migrate": "it is for the files of an older program",
 }
 """Commands, and actions of commands, that the window leaves out on purpose."""

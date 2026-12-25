@@ -64,6 +64,7 @@ mod themes;
 mod tools;
 mod tours;
 mod updated;
+mod updates;
 mod waiting;
 mod ways;
 mod year;
@@ -84,6 +85,8 @@ pub struct Fake {
     pub calls: Mutex<Vec<String>>,
     /// How often it was asked for the themes.
     pub themes_read: Mutex<usize>,
+    /// How often it was asked whether it is time to look for a newer version.
+    pub looks: Mutex<usize>,
     /// What the jobs among them are called.
     pub titles: Mutex<Vec<String>>,
     /// The searches among what it is asked.
@@ -180,6 +183,7 @@ impl Client for Fake {
             "phone status",
             "theme list",
             "theme check",
+            "update check",
         ];
         if line.contains("| play")
             || line.contains("| add -- ")
@@ -188,6 +192,7 @@ impl Client for Fake {
         {
             self.calls.lock().unwrap().push(line.clone());
         }
+        *self.looks.lock().unwrap() += usize::from(line == "update check --if-due");
         *self.themes_read.lock().unwrap() += usize::from(line == "theme list");
         let result = self.result(&line);
         if self.held.lock().unwrap().as_ref() == Some(&line) {
@@ -235,6 +240,10 @@ impl Client for Fake {
     fn phone_password(&self) -> Result<Value, String> {
         self.calls.lock().unwrap().push("a new password for the phone".into());
         Ok(json!({"user": "musicctl", "password": phone::MADE}))
+    }
+    fn start_apart(&self, args: &[String]) -> Result<(), String> {
+        self.calls.lock().unwrap().push(format!("apart: {}", args.join(" ")));
+        self.refuses.lock().unwrap().clone().map_or(Ok(()), Err)
     }
     fn cancel(&self, _: &JobId) -> Result<(), String> {
         Ok(())

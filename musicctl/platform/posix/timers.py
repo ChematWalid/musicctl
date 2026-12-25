@@ -178,6 +178,11 @@ def enable(task: Task, at: str | None) -> None:
         _systemctl("restart", unit)
 
 
+def restart(task: Task) -> None:
+    """End a steady task and start it again. Raises `MusicctlError` if systemd does not do it."""
+    _systemctl("restart", _files(task)[-1].name)
+
+
 def disable(task: Task) -> None:
     """
     Turn a task off, and remove its units if musicctl wrote them. Raises `MusicctlError` if systemd refuses.

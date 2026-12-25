@@ -12,7 +12,6 @@ from ..history.base import DEFAULT as ALL_PLAYS
 from ..history.listenbrainz import API as LISTENBRAINZ
 from ..lyrics.fix import DEFAULT_LINE_SOURCES, DEFAULT_WORD_SOURCES
 from ..lyrics.transcribe import WHISPER_CLI
-from ..services import phone
 from ..services.daily import MAX_SIZE, DailySettings
 from ..services.daily_cleanup import DELETE
 from ..services.player import PLAYERS
@@ -26,8 +25,10 @@ from . import choices
 from .base import Needs, Setting
 from .downloads import DOWNLOADS
 from .groups import GROUPS, Section
+from .phone import PHONE
 from .sinks import sink_settings
 from .syncing import FOLDERS, SYNC
+from .updating import UPDATES
 
 LOOK = [
     Setting(
@@ -187,27 +188,6 @@ HOME = [
         "Not set: the GUI asks.",
     ),
 ]
-PHONE = [
-    Setting(
-        "phone.reach",
-        "choice",
-        "How the phone gets here",
-        phone.DEFAULTS.reach,
-        "With Tailscale, only this computer itself is asked, and Tailscale brings it to your phone.",
-        choices=choices.phone_reach,
-    ),
-    Setting(
-        "phone.port",
-        "number",
-        "Port",
-        phone.DEFAULTS.port,
-        "A part of the address. Only needed when another program has the same one.",
-        advanced=True,
-        min=phone.PORTS[0],
-        max=phone.PORTS[-1],
-    ),
-    Setting("phone.user", "text", "User name for the app", phone.DEFAULTS.user, advanced=True),
-]
 OTHER = [
     Setting(
         "library.liked",
@@ -261,7 +241,20 @@ OTHER = [
 
 def definitions() -> dict[str, Setting]:
     """All settings by their key, with those of the players and services that are there now."""
-    known = [LOOK, PLAYING, PLAYS, DOWNLOADS, DAILY, HOME, SYNC, PHONE, OTHER, FOLDERS, sink_settings()]
+    known = [
+        LOOK,
+        PLAYING,
+        PLAYS,
+        DOWNLOADS,
+        DAILY,
+        HOME,
+        SYNC,
+        PHONE,
+        UPDATES,
+        OTHER,
+        FOLDERS,
+        sink_settings(),
+    ]
     return {setting.key: setting for settings in known for setting in settings}
 
 

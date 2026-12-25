@@ -65,7 +65,7 @@ module = ["musicctl.core.lock", "musicctl.core.manifest", "musicctl.registry", "
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["spotapi", "spotapi.*", "ytmusicapi", "ytmusicapi.*", "spotdl", "spotdl.*", "arabic_reshaper", "arabic_reshaper.*", "winrt.*"]
+module = ["spotapi", "spotapi.*", "ytmusicapi", "ytmusicapi.*", "spotdl", "spotdl.*", "arabic_reshaper", "arabic_reshaper.*", "winrt.*", "gi", "gi.*", "PyInstaller.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

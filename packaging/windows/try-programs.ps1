@@ -5,7 +5,7 @@ installation. With -Winget the real one is then taken away: all four are install
 .DESCRIPTION
 Only for a machine that has winget, but no musicctl and none of the programs: CI.
 .EXAMPLE
-try-programs.ps1 -Setup musicctl-VERSION-windows-setup.exe -LargeText setup-large-text.exe
+try-programs.ps1 -Setup musicctl-VERSION-windows-setup.exe -LargeText large-text/setup.exe
 #>
 param(
     [Parameter(Mandatory)] [string]$Setup,
