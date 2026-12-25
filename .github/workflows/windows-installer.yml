@@ -1,6 +1,10 @@
 name: Windows installer
 on:
   workflow_call:
+    inputs:
+      programs:
+        type: string
+        default: '["with winget"]'
 jobs:
   installer:
     runs-on: windows-latest
@@ -19,9 +23,19 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-installer-large-text
-          path: build/next/setup-large-text.exe
+          name: windows-installer-next
+          path: build/next/*.exe
           if-no-files-found: error
+  try:
+    needs: installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{windows-installer,windows-installer-next}"
+          path: setups
+          merge-multiple: true
       - run: |
           C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-ffmpeg
           "C:\msys64\ucrt64\bin" >> $env:GITHUB_PATH
@@ -41,8 +55,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - run: >
-          packaging/windows/try.ps1 -Released build/released/setup.exe -Next build/next/setup.exe
-          -Setup (Get-Item dist/*-windows-setup.exe).FullName
+          packaging/windows/try.ps1 -Released build/released/setup.exe -Next setups/setup.exe
+          -Setup (Get-Item setups/*-windows-setup.exe).FullName
         shell: powershell
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -54,22 +68,26 @@ jobs:
   programs:
     needs: installer
     runs-on: windows-latest
+    strategy:
+      matrix:
+        programs: ${{ fromJSON(inputs.programs) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: windows-installer*
+          pattern: "{windows-installer,windows-installer-next}"
           path: setups
           merge-multiple: true
-      - name: The page that installs programs, with a winget that fails
+      - name: The page that installs programs, with a winget that fails, or then without one
         run: >
           packaging/windows/try-programs.ps1 -Setup (Get-Item setups/*-windows-setup.exe).FullName
           -LargeText (Resolve-Path setups/setup-large-text.exe).Path
+          -Winget:('${{ matrix.programs }}' -eq 'without winget')
         shell: powershell
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: windows-programs-pictures
+          name: windows-programs-pictures ${{ matrix.programs }}
           path: |
             pictures
             *.log

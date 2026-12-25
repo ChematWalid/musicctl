@@ -40,3 +40,28 @@ cd gui && cargo fmt --check && cargo clippy --all-targets --locked -- -D warning
 Tests that need `mpv`, `ffmpeg` or `luajit` are skipped where those are missing. Commits have
 [conventional](https://www.conventionalcommits.org) titles, such as `fix(player): keep the volume`. The
 snapshots in `tests/golden/` change only on purpose.
+
+## What runs on GitHub
+
+A change starts only what is related to it; `AREAS` in `.github/related.py` says which file belongs to what. A file that
+it does not know, such as a workflow, `pyproject.toml` or `packaging/`, starts everything. Jobs that are left out are
+shown as skipped.
+
+| Only | Runs |
+|---|---|
+| Documents (`.md`) | the Python tests that name a document |
+| The GUI | its own tests, the real GUI on Linux and Windows, the installer, and the Python tests that name `gui/` |
+| Python | everything but the tests of the GUI in Rust |
+
+On Windows the Python tests are shared by three jobs, see `tests/parts.py`. A new test needs no entry anywhere.
+
+**Everything, before a release.** The commit that gets the tag needs a complete run of its own; that one was green after
+only a part of the jobs says too little. The run is of the newest commit of the branch or tag that is named:
+
+```sh
+gh workflow run ci.yml --ref main
+gh run list --workflow ci.yml --event workflow_dispatch --commit "$(git rev-parse origin/main)"
+```
+
+For an older commit, push a branch that ends there and name that one. The trial with a real app on Android stays apart:
+`gh workflow run phone.yml`.

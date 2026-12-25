@@ -1,13 +1,6 @@
 name: Real GUI on Linux
 on:
-  push:
-    branches: [main]
-    paths: ["gui/**", "musicctl/**", "pyproject.toml", "uv.lock", "README.md", ".github/workflows/gui-linux.yml"]
-  pull_request:
-    paths: ["gui/**", "musicctl/**", "pyproject.toml", "uv.lock", "README.md", ".github/workflows/gui-linux.yml"]
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  workflow_call:
 jobs:
   real:
     runs-on: ubuntu-24.04
