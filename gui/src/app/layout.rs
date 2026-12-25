@@ -1,10 +1,11 @@
 //! What is where in the window, and what the pieces around the page do.
 
-use cpui::{Edges, Ui};
+use cpui::Ui;
 
 use super::Gui;
 use crate::args;
 use crate::components::dialogs::{confirm, prompt};
+use crate::components::messages::messages;
 use crate::components::player_bar::{PlayerBar, PlayerEvent};
 use crate::components::program_dialog::{ProgramOffer, program_dialog};
 use crate::components::queue_list::{Direction, MoveKeys};
@@ -23,7 +24,7 @@ use crate::screens::tracks::Songs;
 use crate::state::asked::SongAction;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
-use crate::state::message::message;
+use crate::state::message::{hide_toasts, message};
 use crate::state::model::Model;
 use crate::state::picked::copy;
 use crate::state::questions::{PROMPT, QUESTION};
@@ -41,16 +42,19 @@ impl Gui {
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
         self.name_back();
         self.model.shared.follow_dialog(ui);
-        ui.set_toast_insets(Edges { bottom: size::PLAYER_BAR, ..Edges::default() });
+        hide_toasts(ui);
         ui.column().fill().children(|ui| {
             ui.row().fill().children(|ui| {
                 let width = ui.window_size().0 - self.sidebar(ui);
                 let padding = if matches!(self.page, Page::Playing | Page::Year) { 0.0 } else { space::PAGE };
-                ui.column().fill().overflow_hidden().p(padding).gap(space::MEDIUM).children(|ui| {
-                    let tint = self.tint(ui);
-                    self.content(ui, width, tint);
+                ui.column().fill().children(|ui| {
+                    ui.column().fill().overflow_hidden().p(padding).gap(space::MEDIUM).children(|ui| {
+                        let tint = self.tint(ui);
+                        self.content(ui, width, tint);
+                    });
                     self.error(ui);
                     say_why_fixed(ui, &self.model.browse, &mut self.tracks.drag_refused);
+                    messages(ui, self.shared.questions.in_front);
                 });
                 self.follow_wish(ui);
                 if self.page == Page::Tracks && !self.model.search.is_on(&self.model.browse) {

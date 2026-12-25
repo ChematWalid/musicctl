@@ -385,6 +385,86 @@ fn choose_in(harness: &mut Harness<Gui>, name: &str, item: &str) {
     harness.frame();
 }
 
+fn shuffle_slowly(client: &Fake, harness: &mut Harness<Gui>) {
+    *client.held.lock().unwrap() = Some("shuffle -- Mix".into());
+    harness.app.shared.send(Box::new(|model, ui| model.shared.shuffle_playlist(ui, "Mix")));
+    draw_until(harness, "the shuffle", |harness| harness.app.shared.editing);
+}
+
+fn press_usual_look(harness: &mut Harness<Gui>) {
+    harness.shortcut(cpui::Shortcut::parse("mod-shift-t").unwrap());
+    harness.frame();
+}
+
+fn was_called(client: &Fake, line: &str) -> bool {
+    client.calls.lock().unwrap().iter().any(|call| call == line)
+}
+
+#[test]
+fn a_change_of_the_themes_does_not_end_another_that_still_runs() {
+    let (client, mut harness) = start();
+    answer(&client, "theme use", json!({"theme": "musicctl"}));
+    shuffle_slowly(&client, &mut harness);
+    press_usual_look(&mut harness);
+    draw_until(&mut harness, "the usual look", |harness| shows(harness, "The theme is musicctl"));
+    assert!(harness.app.shared.editing, "the shuffle still runs");
+    harness.advance(crate::state::patience::PATIENCE);
+    harness.frame();
+    harness.frame();
+    harness.click(Role::Button, "Cancel the change");
+    wait(&mut harness, idle);
+    assert!(shows(&harness, "Cancelled. Nothing was changed."));
+}
+
+#[test]
+fn the_key_for_the_usual_look_comes_last_when_another_theme_is_on_its_way() {
+    let (client, mut harness) = start();
+    let usual = background(&harness);
+    open_look(&client, &mut harness, listing(|_| {}));
+    *client.held.lock().unwrap() = Some("theme use -- Paper".into());
+    harness.click(Role::Button, paper());
+    draw_until(&mut harness, "Paper", |_| was_called(&client, "theme use -- Paper"));
+    press_usual_look(&mut harness);
+    assert_eq!(background(&harness), usual, "at once");
+    assert!(!was_called(&client, "theme use -- musicctl"));
+    *client.held.lock().unwrap() = None;
+    let lines = until_called(&client, &mut harness, "theme use -- musicctl");
+    assert_eq!(lines, ["theme use -- Paper", "theme use -- musicctl"]);
+    assert_eq!(background(&harness), usual);
+}
+
+#[test]
+fn the_key_for_the_usual_look_works_in_front_of_a_dialog() {
+    let (client, mut harness) = start();
+    harness.app.shared.send(Box::new(|model, ui| {
+        model.shared.prompt(ui, "New playlist", "Name", "", "Create", |_, _, _| {});
+    }));
+    harness.settle();
+    press_usual_look(&mut harness);
+    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use -- musicctl"]);
+}
+
+#[test]
+fn the_themes_are_read_once_after_a_slow_change_and_not_during_it() {
+    let (client, mut harness) = start();
+    reload(&client, &mut harness, listing(|_| {}));
+    shuffle_slowly(&client, &mut harness);
+    let before = *client.themes_read.lock().unwrap();
+    harness.app.themes.list.reload();
+    for _ in 0..50 {
+        harness.frame();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(*client.themes_read.lock().unwrap(), before);
+    *client.held.lock().unwrap() = None;
+    draw_until(&mut harness, "the themes", |harness| {
+        let list = &harness.app.themes.list;
+        !list.is_new() && !list.loading
+    });
+    harness.settle();
+    assert_eq!(*client.themes_read.lock().unwrap(), before + 1);
+}
+
 #[test]
 fn larger_buttons_do_not_cover_the_seek_bar() {
     let (client, mut harness) = start();

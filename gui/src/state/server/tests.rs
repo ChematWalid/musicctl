@@ -80,7 +80,7 @@ fn reply(result: &str) -> Option<String> {
 /// Where nothing listens. A port that was free a moment ago may belong to the server of another test by now.
 const NOBODY: &str = "http://127.0.0.1:1";
 
-const CAPABLE: &str = r#"{"methods": {"start": "a command"}}"#;
+const CAPABLE: &str = r#"{"methods": {"cancel_request": "a command"}}"#;
 
 #[test]
 fn the_server_is_started_used_and_stopped() {

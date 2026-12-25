@@ -14,8 +14,10 @@ from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager, suppress
 from contextvars import ContextVar
 from pathlib import Path
+from typing import IO
 
 from ..platform.files import remove
+from .bringing import keep, names_kept
 from .copying import place
 from .lock import DOWNLOADS_FILENAME, library_lock
 
@@ -28,11 +30,18 @@ class _Turn:
         self._held = held
         self._lock = library_lock(state_dir, timeout=timeout, filename=DOWNLOADS_FILENAME)
         self.taken = False
+        self._state_dir = state_dir
+        self._names: IO[str] | None = None
 
     def take(self) -> None:
         if not self.taken:
             self._held.enter_context(self._lock)
             self.taken = True
+
+    def keep(self, name: str) -> None:
+        if self._names is None:
+            self._names = self._held.enter_context(names_kept(self._state_dir))
+        keep(self._names, name)
 
 
 _turn: ContextVar[_Turn | None] = ContextVar("musicctl_turn", default=None)
@@ -62,6 +71,12 @@ def take_turn() -> None:
     """Wait until nobody else downloads, and keep others from it until the end of `may_download`."""
     if turn := _turn.get():
         turn.take()
+
+
+def keep_song(name: str) -> None:
+    """No sync deletes the song `name` until the end of `may_download`. Say it before the song is copied."""
+    if turn := _turn.get():
+        turn.keep(name)
 
 
 @contextmanager

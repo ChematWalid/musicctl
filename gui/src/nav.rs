@@ -5,7 +5,7 @@ mod keys;
 use cpui::IconName;
 use serde::{Deserialize, Serialize};
 
-pub use self::keys::{Group, KEYS, KeyLine, keymap, with_key};
+pub use self::keys::{Group, KEYS, KeyLine, USUAL_LOOK, keymap, with_key};
 
 /// What the middle of the window shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

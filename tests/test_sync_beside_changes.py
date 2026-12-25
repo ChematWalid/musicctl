@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +20,7 @@ from musicctl.server import Service
 from musicctl.sources import SOURCES
 from musicctl.sources.base import RemoteTrack
 from musicctl.sources.spotify import download as spotify_download
+from tests.conftest import wait_for
 from tests.test_sync_engine import FakeSource, remote
 
 
@@ -78,6 +82,89 @@ def test_only_songs_that_were_there_before_are_pruned(
     mine.write_bytes(b"mine")
     assert sync(MIX, [["import", str(mine)]], "--prune-orphans")["ok"]
     assert {p.name for p in cfg.tracks_dir.iterdir()} == {"Alpha - One.mp3", "Zeta - New.mp3", mine.name}
+
+
+IMPORT = """
+import sys, time
+from pathlib import Path
+from musicctl.cli import main
+from musicctl.download import resolver
+
+copy = resolver.link_or_copy
+
+def slow(src, dst):
+    copy(src, dst)
+    Path(sys.argv[1]).touch()
+    while Path(sys.argv[1]).exists():
+        time.sleep(0.02)
+
+resolver.link_or_copy = slow
+sys.exit(main(sys.argv[2:]))
+"""
+
+
+@contextmanager
+def importing(sandbox: Path, *args: str) -> Iterator[subprocess.Popen[bytes]]:
+    """`musicctl import` in a process of its own, which has copied a song and does not go on before the end."""
+    copied = sandbox / "copied"
+    cmd = [sys.executable, "-c", IMPORT, str(copied), "-c", str(sandbox / "config.toml"), "--json", "import"]
+    with subprocess.Popen([*cmd, *args], stdout=subprocess.DEVNULL) as proc:
+        try:
+            wait_for(copied.exists, lambda: proc.poll() is None)
+            yield proc
+        finally:
+            copied.unlink()
+
+
+@pytest.fixture
+def mine(cfg: MusicConfig, tmp_path: Path) -> list[Path]:
+    """Two songs to import; the library has the first one already, as after an import that was killed."""
+    folder = tmp_path / "mine"
+    folder.mkdir()
+    songs = [folder / "Gamma - Three.mp3", folder / "Mine - Söng.mp3"]
+    songs[0].write_bytes((cfg.tracks_dir / songs[0].name).read_bytes())
+    songs[1].write_bytes(b"mine")
+    return songs
+
+
+def in_library(cfg: MusicConfig) -> set[str]:
+    return {path.name for path in cfg.tracks_dir.iterdir()}
+
+
+SYNCED = {"Alpha - One.mp3", "Zeta - New.mp3"}
+
+
+def test_a_sync_leaves_what_a_running_import_has_brought(
+    cfg: MusicConfig, sandbox: Path, mine: list[Path], sync: Callable[..., dict[str, Any]]
+) -> None:
+    """Songs that no playlist uses, and that no import brings, are deleted all the same."""
+    names = [path.name for path in mine]
+    with importing(sandbox, *map(str, mine), "-p", "Own") as proc:
+        assert sync(MIX, [], "--prune-orphans")["ok"]
+        assert in_library(cfg) == {*SYNCED, *names}
+    assert proc.returncode == 0
+    assert files(cfg, "Own") == names
+
+
+def test_what_a_killed_import_left_is_deleted(
+    cfg: MusicConfig, sandbox: Path, mine: list[Path], sync: Callable[..., dict[str, Any]]
+) -> None:
+    with importing(sandbox, *map(str, mine), "-p", "Own") as proc:
+        proc.kill()
+        proc.wait()
+        assert mine[1].name in in_library(cfg)
+        assert sync(MIX, [], "--prune-orphans")["ok"]
+    assert in_library(cfg) == SYNCED and all(path.exists() for path in mine)
+
+
+def test_what_an_import_brought_without_a_playlist_is_deleted_by_a_later_sync(
+    cfg: MusicConfig, sandbox: Path, mine: list[Path], sync: Callable[..., dict[str, Any]]
+) -> None:
+    with importing(sandbox, *map(str, mine)):
+        pass
+    assert mine[1].name in in_library(cfg)
+    assert sync(MIX, [], "--prune-orphans")["ok"]
+    assert in_library(cfg) == SYNCED
 
 
 def test_a_library_whose_disk_goes_during_the_downloads_keeps_its_playlists(

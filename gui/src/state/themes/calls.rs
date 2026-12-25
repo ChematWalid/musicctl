@@ -15,8 +15,6 @@ use crate::args;
 use crate::look::{Brightness, Look, OF_THEME};
 use crate::nav::Command;
 
-/// What the error is called when another theme has the name.
-const TAKEN: &str = "NameTakenError";
 const ENDING: &str = "toml";
 
 fn way(keep: bool) -> &'static str {
@@ -38,12 +36,14 @@ impl Shared {
         next: &'static str,
         then: impl FnOnce(&mut Model, &mut Ui<'_>, Option<&Value>) + Send + 'static,
     ) {
-        self.editing = true;
+        self.hold();
+        self.changing.themes += 1;
         self.call(
             ui,
             move |client| client.command(&args),
             move |model, ui, result| {
-                model.shared.editing = false;
+                model.shared.release();
+                model.shared.changing.themes -= 1;
                 model.themes.list.reload();
                 model.shared.options.reload();
                 let result = result.map_err(Problem::from).and_then(Envelope::worked);
@@ -92,58 +92,7 @@ impl Shared {
 
     pub fn choose_theme_file(&mut self, ui: &mut Ui<'_>) {
         let dialog = FileDialog::open_file().title("Import a theme");
-        self.choose(ui, dialog, |model, ui, files| model.shared.import_theme(ui, &files[0], None));
-    }
-
-    /// Takes the theme in `file` over, without turning it on. If there is one of that name, it asks for another `name`.
-    pub fn import_theme(&mut self, ui: &Ui<'_>, file: &Path, name: Option<&str>) {
-        let named = name.map(|name| format!("--name={name}"));
-        let shown = file.display().to_string();
-        let args: Vec<_> =
-            [args!["theme", "import"], named.into_iter().collect(), args!["--", shown.as_str()]].concat();
-        let (file, asks) = (file.to_owned(), name.is_none());
-        self.editing = true;
-        self.call(
-            ui,
-            move |client| client.command(&args),
-            move |model, ui, result| {
-                model.shared.editing = false;
-                model.themes.list.reload();
-                let is_taken = |e: &Envelope| e.error.as_ref().is_some_and(|why| why.kind == TAKEN);
-                if asks && result.as_ref().is_ok_and(is_taken) {
-                    let typed = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-                    let title = "There is a theme of that name already";
-                    model.shared.prompt(
-                        ui,
-                        title,
-                        "Name for this one",
-                        typed,
-                        "Import",
-                        move |model, ui, name| {
-                            model.shared.import_theme(ui, &file, Some(&name));
-                        },
-                    );
-                    return;
-                }
-                match result.map_err(Problem::from).and_then(Envelope::worked) {
-                    Ok(envelope) => model.shared.imported(ui, &envelope.data),
-                    Err(error) => model.shared.error = Some(error),
-                }
-            },
-        );
-    }
-
-    fn imported(&mut self, ui: &mut Ui<'_>, data: &Value) {
-        self.undo = Some(Undo::Themes);
-        let name = data["theme"].as_str().unwrap_or_default();
-        let toast = message(ui, format_args!("Imported the theme {name}. It is not on yet.")).success();
-        let toast = toast.action("Undo", Command::Undo).key("edit");
-        let left_out: Vec<_> =
-            data["left_out"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-        if !left_out.is_empty() {
-            toast
-                .description(format_args!("Left out, as musicctl does not know it: {}", left_out.join(", ")));
-        }
+        self.choose(ui, dialog, |model, ui, files| model.import_themes(ui, files));
     }
 }
 
@@ -157,8 +106,17 @@ impl Model {
     }
 
     /// Goes back to the present look, whatever is on. A draft stays, but is not worn.
+    ///
+    /// It is worn at once. While another change of the themes runs, musicctl hears of it after that one: which of two
+    /// comes last is not sure.
     pub fn use_present_look(&mut self, ui: &Ui<'_>) {
         let Look { theme: name, values, .. } = Look::default();
+        self.themes.usual_waits = self.shared.changing.themes > 0;
+        if self.themes.usual_waits {
+            self.themes.editing = false;
+            self.wear(name, values);
+            return;
+        }
         self.use_theme(ui, &Theme { name, values, ..Theme::default() });
     }
 

@@ -126,11 +126,12 @@ fn spread_out(harness: &mut Harness<Gui>) {
     harness.settle();
 }
 
-/// Presses the button that is nearest to `text`.
+/// Presses the button that is nearest to `text`. The toast for screen readers is beside the window.
 fn press_beside(harness: &mut Harness<Gui>, text: &str) {
     let texts = [Role::Label, Role::Alert, Role::Status].into_iter().flat_map(|role| harness.all(role));
     let is_it = |it: &str| it.contains(text);
     let y = texts
+        .filter(|it| it.center().0 < 1200.0)
         .filter(|it| [it.name(), it.node.value()].into_iter().flatten().any(is_it))
         .map(|it| it.center().1)
         .last()

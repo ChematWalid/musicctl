@@ -19,7 +19,7 @@ use crate::state::shared::Shared;
 use crate::theme::{self, motion, size, space};
 
 /// The sidebar over the page of a narrow window.
-const OVER: &str = "sidebar";
+pub(super) const OVER: &str = "sidebar";
 
 impl Gui {
     /// The sidebar, beside the page or over it. Returns how much room it takes from the page.
@@ -86,8 +86,8 @@ impl Gui {
         let Model { shared, browse, page, player, window, overview, .. } = &mut self.model;
         let state = &window.state;
         let badge = Badge { running: shared.running(), failed: shared.failed_since(state.failures_seen) };
-        let Shared { playlists, covers, editing, patience, dragged, offline, jobs, .. } = shared;
-        let slow = patience.is_over(ui, *editing);
+        let Shared { playlists, covers, editing, changing, patience, dragged, offline, jobs, .. } = shared;
+        let slow = patience.is_over(ui, *editing).then(|| changing.call_off());
         let known = playlists.value.as_deref().unwrap_or_default();
         let plays = player.source();
         let playing = match &plays {
@@ -134,6 +134,7 @@ impl Gui {
             }
             SidebarEvent::Now(NowEvent::Show) => self.go(ui, Page::Activity),
             SidebarEvent::Now(NowEvent::Cancel(number)) => self.shared.cancel(ui, number),
+            SidebarEvent::Now(NowEvent::CallOff) => self.shared.call_off_change(ui),
             SidebarEvent::Drop(target) => self.shared.drop_on(ui, SongAction::Add(target)),
             SidebarEvent::Nav(NavEvent::Toggle(group)) => self.window.state.sidebar.toggle(group),
             SidebarEvent::Open(name) => self.open(ui, Source::Playlist(name)),

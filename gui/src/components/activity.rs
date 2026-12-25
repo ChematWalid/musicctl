@@ -1,6 +1,6 @@
 //! What ran, a card for each run.
 
-use cpui::{IconName, Ui};
+use cpui::{Button, Element, IconName, Ui};
 
 use super::cover::cover;
 use super::facts::facts;
@@ -24,13 +24,13 @@ use crate::theme::{size, space};
 const FEW: usize = 2;
 
 pub fn cancel_button(ui: &mut Ui<'_>, job: &Job) -> bool {
-    let text = if job.cancelled { "Cancelling…" } else { "Cancel" };
-    ui.button(text)
-        .outline()
-        .small()
-        .aria_label(format_args!("Cancel {}", job.title))
-        .disabled(!job.can_cancel())
-        .clicked()
+    let name = format!("Cancel {}", job.title);
+    calling_off(ui, job.cancelled).aria_label(name).disabled(!job.can_cancel()).clicked()
+}
+
+/// The button that ends some work, or says that this was `asked` for.
+pub fn calling_off<'u, 'a>(ui: &'u mut Ui<'a>, asked: bool) -> Element<'u, 'a, Button> {
+    ui.button(if asked { "Cancelling…" } else { "Cancel" }).outline().small().disabled(asked)
 }
 
 pub enum ItemEvent {

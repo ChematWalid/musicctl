@@ -83,5 +83,19 @@
       ["shows", "Genres that you like"],
       ["keep", "nobody-settings"]
     ]
+  },
+  {
+    "part": "Something that needs a program that is missing, which is offered and not wanted now",
+    "steps": [
+      ["click", "Settings", "link"],
+      ["click", "Accounts", "page tab"],
+      ["click", "Log in to YouTube Music"],
+      ["shows", "“Log in to YouTube Music” needs spotDL*"],
+      ["shows", "Install spotDL"],
+      ["picture", "nobody-program-1-offered"],
+      ["click", "Not now"],
+      ["shows", "Log in to YouTube Music"],
+      ["picture", "nobody-program-2-not-now"]
+    ]
   }
 ]

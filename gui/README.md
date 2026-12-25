@@ -185,7 +185,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   of the playlist or song it was about. “Try again” does the same once more, also for a list of songs. Work of this
   window also has its progress, results and log; the sidebar shows what runs, and cancels it.
 
-What went wrong is said on the page where it happened, until you close the message or leave the page.
+A change of a playlist that takes longer than a second is in the sidebar as “Working on it…”, with **Cancel**. It is made
+completely or not at all, and a message says which: once it has begun, it is too late to cancel. So it is for a login
+and a timer from the start: they do not wait for the library.
+
+What went wrong is said on the page where it happened, until you close the message or leave the page. A message is below
+the page, which gets lower for it, so it covers nothing.
 
 Keys (`?` or F1 lists them in the window; single letters do nothing while you type):
 
@@ -222,6 +227,7 @@ one, and leaves that running.
 
 ## Missing
 
+- The Menu key of the keyboard (beside the right Ctrl): CPUI, up to 0.4.3, does not pass it on. Use Shift+F10.
 - Players that need a terminal: use mpv, VLC or Audacious, not cliamp.
 - `musicctl browse` (fzf), shell completion, and the lyrics view of the terminal: use a terminal.
 - Cancelling work that another place started: cancel it there.
@@ -269,10 +275,10 @@ is where the events of musicctl go.
 
 `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one over `musicctl
 serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read,
-`reading.rs` how far musicctl is with the files of the library, `changes.rs` runs changes with undo, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
+`reading.rs` how far musicctl is with the files of the library, `changes.rs` runs changes with undo, `changing.rs` the one that runs now and how it is cancelled, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
 the log of every place (by day, repeated runs as one, what can be done again; a job knows its entry by the id that
 `start` returns), `questions.rs` the
-dialogs, `notice.rs` messages that stay, `suggestions.rs` songs to try and what is done with each, `daily.rs`
+dialogs, `message.rs` short messages (`components/messages.rs` draws them), `notice.rs` those of which one shows at a time, `suggestions.rs` songs to try and what is done with each, `daily.rs`
 the playlist of each day and its timer, `home.rs` the rows of Home: how one looks depends on its `kind`, not on its
 name, so a new row in `musicctl/services/home.py` needs no change here. `browse/` is the list on the screen: what is selected, playing
 it, editing it, and the order kept for each list. `sorting.rs` has the table of orders; the test there

@@ -46,9 +46,9 @@ impl Shared {
             let typed = name.clone();
             let read = move |client: &dyn Client| stored_name(client, &typed);
             let file = file.clone();
-            model.shared.editing = true;
+            model.shared.hold();
             model.shared.call(ui, read, move |model, ui, result| {
-                model.shared.editing = false;
+                model.shared.release();
                 match result {
                     Ok(name) => {
                         model.shared.close_prompt(ui);

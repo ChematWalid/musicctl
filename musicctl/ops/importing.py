@@ -9,6 +9,7 @@ from pathlib import Path, PurePath
 from typing import Any
 
 from ..core.config import MusicConfig
+from ..core.downloading import keep_song
 from ..core.fsutil import leads_to, on_another_computer
 from ..core.lock import LibraryBusyError
 from ..core.merged import merged_files
@@ -151,6 +152,8 @@ def resolve_ref(
     found = find_in_library(cfg, ref, local)
     if found is not None:
         report.in_library += 1
+        if not options.dry_run:
+            keep_song(found.name)
         return _result(found, ref, reused=True)
 
     if local is not None:

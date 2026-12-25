@@ -1,5 +1,6 @@
 //! The themes, which one is on, and the one that is being made.
 
+mod arriving;
 mod calls;
 mod draft;
 mod filter;
@@ -9,6 +10,7 @@ use std::sync::OnceLock;
 use cpui::{Color, Ui};
 use serde::Deserialize;
 
+use self::arriving::Arriving;
 pub use self::calls::is_theme;
 pub use self::draft::{Checked, Draft};
 pub use self::filter::{Filter, Kind};
@@ -176,6 +178,9 @@ pub struct Themes {
     pub focus: Option<Focus>,
     /// The accent for every theme was chosen, and is saved when the pointer lets go.
     pub accent_waits: bool,
+    /// The usual look is worn, and musicctl hears of it when the change of now has ended.
+    usual_waits: bool,
+    arriving: Arriving,
 }
 
 impl Themes {
@@ -188,9 +193,14 @@ impl Themes {
 }
 
 impl Model {
-    /// Reads the themes when they may be others, and puts on what is to be worn. For the start of every frame.
+    /// Reads the themes when they may be others and nothing is being changed, and puts on what is to be worn. For the
+    /// start of every frame.
     pub fn follow_themes(&mut self, ui: &mut Ui<'_>) {
-        if self.themes.list.is_new() && !self.themes.list.loading {
+        if self.themes.usual_waits {
+            self.use_present_look(ui);
+        }
+        let changes = self.shared.editing || self.themes.accent_waits;
+        if self.themes.list.is_new() && !self.themes.list.loading && !changes {
             let request = self.themes.list.begin();
             let read = |client: &dyn super::client::Client| client.command(&args!["theme", "list"]);
             self.shared.call(ui, read, move |model, ui, result| {
@@ -198,6 +208,7 @@ impl Model {
                 model.tell_corrections(ui);
             });
         }
+        self.follow_arriving(ui);
         self.check_draft(ui);
         let down = ui.input().down;
         let (themes, state) = (&self.themes, &self.window.state);

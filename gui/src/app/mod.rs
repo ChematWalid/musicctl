@@ -1,5 +1,6 @@
 //! The window: its state, and what happens in each frame.
 
+mod dialogs;
 mod dragging;
 mod errors;
 mod keys;
@@ -35,7 +36,7 @@ use crate::screens::stats::year::YearPage;
 use crate::screens::tracks::Tracks;
 use crate::screens::upkeep::Upkeep;
 use crate::state::client::Client;
-use crate::state::message::place_messages;
+use crate::state::message::forget_messages;
 use crate::state::model::Model;
 use crate::state::notice::Notice;
 use crate::state::shared::Task;
@@ -162,6 +163,7 @@ impl App for Gui {
             self.started = true;
             let own = self.shared.look.word("motion") == "none";
             self.still = (ui.theme().motion == 0.0 && !own) || wants_no_motion();
+            forget_messages();
             ui.set_keymap(keymap());
             ui.set_locale(locale());
             self.shared.listen(ui);
@@ -170,6 +172,7 @@ impl App for Gui {
         while let Ok(task) = self.inbox.try_recv() {
             task(&mut self.model, ui);
         }
+        self.shared.questions.in_front = dialogs::is_any_open(ui);
         self.shared.refusals.in_sight = false;
         self.follow_names();
         self.refresh(ui);
@@ -188,7 +191,6 @@ impl App for Gui {
         self.follow_trail();
         self.shared.load_covers(ui);
         self.remember(ui);
-        place_messages(ui);
     }
 
     fn close_requested(&mut self, _: WindowId) -> bool {

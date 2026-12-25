@@ -15,6 +15,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..core.bringing import being_brought
 from ..core.config import MusicConfig
 from ..core.downloading import take_turn
 from ..core.lock import Changing
@@ -263,7 +264,8 @@ class SyncEngine:
         """
         Delete audio no playlist references (pins of deleted ones count), and drop their index entries.
 
-        What came during this sync stays: somebody may be about to put it into a playlist.
+        What came during this sync stays, and what a running command brings: somebody may be about to put it into
+        a playlist.
         """
         try:
             spared = never_pruned(self.cfg.state_dir, self.store.exists)
@@ -271,7 +273,9 @@ class SyncEngine:
             log.warning("No song is deleted, since any may be of a daily playlist. %s", exc)
             return
         used = used_files(self.store, self._after) | spared | (self._names() - self._at_start)
-        found = orphans(self.cfg.tracks_dir, used)
+        unused = orphans(self.cfg.tracks_dir, used)
+        used |= being_brought(self.cfg.state_dir)
+        found = [path for path in unused if path.name not in used]
         report.orphans_pruned += len(found)
         if options.dry_run:
             what = f"delete {count(len(found), 'song')} that no playlist uses, for good"

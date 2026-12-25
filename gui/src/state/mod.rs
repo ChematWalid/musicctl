@@ -5,6 +5,7 @@ pub mod activity;
 pub mod asked;
 pub mod browse;
 pub mod changes;
+pub mod changing;
 pub mod client;
 pub mod collections;
 pub mod config;

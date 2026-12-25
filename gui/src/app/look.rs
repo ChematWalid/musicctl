@@ -1,16 +1,17 @@
 //! What is said about the look of the GUI on every page, and the way back from one that nobody can read.
 
-use cpui::Ui;
+use cpui::{Shortcut, Ui};
 
 use super::Gui;
 use crate::components::look_notice::{LookEvent, look_problem, unreadable_notice};
-use crate::nav::Command;
+use crate::nav::{Command, USUAL_LOOK};
 
 impl Gui {
     /// The key for the usual look, and the button of the message about colours. On every page, also while somebody
-    /// types.
+    /// types or a dialog is open, where the toolkit has no commands.
     pub(super) fn look_keys(&mut self, ui: &Ui<'_>) {
-        if ui.action(Command::UsualLook) {
+        let pressed = Shortcut::parse(USUAL_LOOK).is_some_and(|key| ui.shortcut_pressed(key));
+        if pressed || ui.action(Command::UsualLook) {
             self.model.use_present_look(ui);
         }
         if ui.action(Command::KeepColours) {

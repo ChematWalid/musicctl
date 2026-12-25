@@ -1,6 +1,6 @@
 # `musicctl` & `spotify-sync` — Technical Specification
 
-**Version:** `0.2.1`  
+**Version:** `0.3.0`  
 **Language:** Python 3.12.7 or newer, without 3.13.0 (stdlib + `spotdl`/`yt-dlp`/`ytmusicapi`/`ffmpeg` CLI/venv integrations)  
 **Entry points:**
 - `~/.local/bin/musicctl`
@@ -494,7 +494,8 @@ JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
 - **Methods** (named parameters only; batches and notifications work):
   - `capabilities {}`: version, methods, commands, pipeline stages with usage, filter fields. `refused` lists what is not available here: `*` or `true` for everything, otherwise values of the `action` argument.
   - `query {"pipeline": str, "dry_run": bool = false, "refresh": bool = true}`: run a program (`query`), usually one pipeline.
-  - `command {"args": [str, ...]}`: run any command line without `musicctl`, e.g. `["list", "Liked"]`.
+  - `command {"args": [str, ...], "request": str = ""}`: run any command line without `musicctl`, e.g. `["list", "Liked"]`. `request` is a name that the client makes up to cancel it by; two that run cannot have the same.
+  - `cancel_request {"request": str}`: returns `{"request", "cancelled"}`. A `command` is cancelled only where it waits for a lock and holds none yet, so its change is made completely or not at all; only files that `import` or `add` copied from outside the library stay in it. One that takes no lock, such as `auth`, `timer` or `export`, is always finished. `cancelled: true` means that it was asked in time, `false` that its change has begun or that it has ended. What became of it is in the answer to the `command` itself: `JobCancelled` as below, or its result.
   - `start {"args": [str, ...], "title": str = ""}`: the same in the background; returns `{"job": int, "entry": str}` at once. `entry` is the `id` that the run gets in `activity`, if it is recorded there; `title` is what it is called there, in place of the one of the command. For a pipeline use `["query", "list Liked | tag gain"]`.
   - `cancel {"job": int}`: returns `{"job", "running"}`; `running: false` means it had already finished. An unknown job is error `-32602`.
   - `jobs {}`: running jobs and the last 20 finished ones, oldest first: `[{"job", "running", "progress": {"done", "total", "message"} | null, "envelope": {...} | null}]`. Arguments are not repeated, because they may hold a login.
