@@ -1,10 +1,24 @@
 //! Backups of playlists and settings.
 
 use cpui::{FileDialog, IconName, Ui};
+use serde_json::Value;
 
 use crate::args;
 use crate::components::section::section;
+use crate::state::job_report::report;
+use crate::state::message::message;
 use crate::state::shared::Shared;
+
+/// Names the themes of the backup that this version cannot read.
+fn tell_left_out(ui: &mut Ui<'_>, data: &Value) {
+    let themes: Vec<_> =
+        data["themes_not_used"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    if !themes.is_empty() {
+        let text =
+            format!("{}. They are still in the backup: a newer musicctl may read them.", themes.join("; "));
+        message(ui, "Some themes were not restored").warning().description(text).persistent();
+    }
+}
 
 #[derive(Default)]
 pub struct Backup {
@@ -43,7 +57,11 @@ impl Backup {
                     args.extend(args!["--", file.as_str()]);
                     let text = format!("Replaces your playlists and settings with those in {file}.");
                     model.shared.ask(ui, "Restore this backup?", text, "Restore", |model, ui| {
-                        model.shared.run(ui, "Restore", args);
+                        model.shared.start(ui, "Restore", args, |model, ui, result| {
+                            let data = result.as_ref().map_or(Value::Null, |it| it.data.clone());
+                            report(model, ui, "Restore", result);
+                            tell_left_out(ui, &data);
+                        });
                     });
                 });
             }
