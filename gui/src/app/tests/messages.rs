@@ -2,6 +2,8 @@
 
 use super::features::{answer, until};
 use super::*;
+use crate::nav::Command;
+use crate::state::message::message;
 
 const SIZES: [(u32, u32); 2] = [(1200, 760), (900, 480)];
 const SONGS: usize = 40;
@@ -114,4 +116,71 @@ fn a_message_is_read_out_and_its_toast_is_not_seen() {
         panic!("not read out")
     };
     assert!(toast.rect().x >= SIZES[0].0 as f32);
+}
+
+fn numbered(harness: &mut Harness<Gui>, count: usize) {
+    harness.app.shared.send(Box::new(move |_, ui| {
+        for i in 1..=count {
+            message(ui, format!("Message {i}")).action("Undo", Command::Undo);
+        }
+    }));
+    harness.frame();
+    harness.frame();
+}
+
+fn seen(harness: &Harness<Gui>) -> Vec<usize> {
+    (1..=6).filter(|i| shows(harness, &format!("Message {i}"))).collect()
+}
+
+/// What a screen reader is told now.
+fn said(harness: &Harness<Gui>) -> std::collections::BTreeSet<String> {
+    let toasts = harness.all(Role::Status).into_iter().filter(|it| it.node.live().is_some());
+    toasts.filter_map(|it| it.name().map(str::to_owned)).collect()
+}
+
+/// Lets the time of those that are seen run out.
+fn let_go(harness: &mut Harness<Gui>) {
+    harness.advance(Duration::from_secs(9));
+    harness.settle();
+}
+
+#[test]
+fn every_one_of_many_messages_is_seen_and_read_out() {
+    let (_, mut harness) = start();
+    numbered(&mut harness, 6);
+    for pair in [[5, 6], [3, 4], [1, 2]] {
+        assert_eq!(seen(&harness), pair);
+        let said = said(&harness);
+        assert!(pair.iter().all(|i| said.contains(&format!("Message {i}"))), "{pair:?}: {said:?}");
+        harness.advance(Duration::from_millis(8200));
+        harness.frame();
+        harness.frame();
+    }
+    assert!(seen(&harness).is_empty());
+}
+
+#[test]
+fn the_time_of_a_message_stands_still_behind_a_dialog() {
+    let (_, mut harness) = start();
+    numbered(&mut harness, 1);
+    harness.app.shared.send(Box::new(|model, ui| model.shared.ask(ui, "Really?", "", "Yes", |_, _| {})));
+    harness.settle();
+    let_go(&mut harness);
+    let_go(&mut harness);
+    harness.click(Role::Button, "Cancel");
+    harness.settle();
+    assert_eq!(seen(&harness), [1]);
+    harness.get(Role::Button, "Undo");
+    let_go(&mut harness);
+    assert!(seen(&harness).is_empty());
+}
+
+#[test]
+fn a_low_window_shows_one_message_at_a_time() {
+    let mut harness = at_the_end(SIZES[1]);
+    numbered(&mut harness, 2);
+    assert_eq!(seen(&harness), [2]);
+    picture(&harness, "message-one-of-two-in-a-low-window");
+    let_go(&mut harness);
+    assert_eq!(seen(&harness), [1]);
 }

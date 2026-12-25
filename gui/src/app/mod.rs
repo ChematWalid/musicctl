@@ -1,5 +1,6 @@
 //! The window: its state, and what happens in each frame.
 
+mod dialogs;
 mod dragging;
 mod errors;
 mod keys;
@@ -171,6 +172,7 @@ impl App for Gui {
         while let Ok(task) = self.inbox.try_recv() {
             task(&mut self.model, ui);
         }
+        self.shared.questions.in_front = dialogs::is_any_open(ui);
         self.shared.refusals.in_sight = false;
         self.follow_names();
         self.refresh(ui);

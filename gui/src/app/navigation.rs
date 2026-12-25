@@ -19,7 +19,7 @@ use crate::state::shared::Shared;
 use crate::theme::{self, motion, size, space};
 
 /// The sidebar over the page of a narrow window.
-const OVER: &str = "sidebar";
+pub(super) const OVER: &str = "sidebar";
 
 impl Gui {
     /// The sidebar, beside the page or over it. Returns how much room it takes from the page.

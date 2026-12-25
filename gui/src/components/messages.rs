@@ -8,12 +8,14 @@ use crate::theme::{size, space};
 
 /// As many are seen; the older ones come back when these are closed.
 const SEEN: usize = 2;
+/// In a window that is lower than this only one is seen: two leave too little of the page.
+const LOW: f32 = 600.0;
 const CLOSE: &str = "Close the message";
 
-pub fn messages(ui: &mut Ui<'_>) {
-    follow_messages(ui, |ui, all| {
-        let older = all.len().saturating_sub(SEEN);
-        let seen = &mut all[older..];
+/// `behind` says that a dialog is in front of them.
+pub fn messages(ui: &mut Ui<'_>, behind: bool) {
+    let room = if ui.window_size().1 < LOW { 1 } else { SEEN };
+    follow_messages(ui, room, behind, |ui, seen| {
         if seen.is_empty() {
             return Vec::new();
         }
@@ -49,7 +51,7 @@ fn card(ui: &mut Ui<'_>, message: &mut Message) -> bool {
         (any(|it| it.clicked()), any(|it| it.focused()))
     });
     if card.hovered() || focused {
-        message.hold(ui);
+        message.hold();
     }
     closed
 }

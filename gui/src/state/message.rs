@@ -2,7 +2,7 @@
 //!
 //! They take room instead of covering what is below them, so the GUI draws them itself: CPUI does not tell where its
 //! toasts are, nor when one goes. Only a toast is read out by a screen reader when it comes, so each message is one
-//! too, outside of what is seen.
+//! too, outside of what is seen, once somebody can see it.
 
 use std::cell::RefCell;
 use std::fmt::Display;
@@ -13,7 +13,7 @@ use cpui::{Action, Edges, Tone, Ui};
 
 const LASTS: Duration = Duration::from_secs(4);
 const LASTS_WITH_ACTION: Duration = Duration::from_secs(8);
-/// The toast for screen readers.
+/// The toasts for screen readers, with the key of the message.
 const SPOKEN: &str = "spoken";
 const SPOKEN_FOR: Duration = Duration::from_secs(1);
 
@@ -33,13 +33,35 @@ pub struct Message {
     pub action: Option<(String, Press)>,
     /// `None` stays until it is closed.
     lasts: Option<Duration>,
+    /// What is left of that while its time does not run.
+    left: Option<Duration>,
     until: Option<Duration>,
+    spoken: bool,
 }
 
 impl Message {
     /// It does not go while somebody is at it.
-    pub fn hold(&mut self, ui: &Ui<'_>) {
-        self.until = self.lasts.map(|lasts| ui.elapsed() + lasts);
+    pub fn hold(&mut self) {
+        (self.left, self.until) = (self.lasts, None);
+    }
+
+    /// Its time `runs` only while somebody can see it and press its button.
+    fn count(&mut self, now: Duration, runs: bool) {
+        if !runs {
+            self.left = self.until.take().map(|until| until.saturating_sub(now)).or(self.left);
+        } else if self.until.is_none() {
+            self.until = self.left.map(|left| now + left);
+        }
+    }
+
+    fn speak(&mut self, ui: &mut Ui<'_>) {
+        if std::mem::replace(&mut self.spoken, true) {
+            return;
+        }
+        let spoken = ui.toast(&self.title).tone(self.tone).key((SPOKEN, self.key)).duration(SPOKEN_FOR);
+        if !self.description.is_empty() {
+            spoken.description(&self.description);
+        }
     }
 }
 
@@ -59,7 +81,9 @@ pub fn message<'u, 'a>(ui: &'u mut Ui<'a>, text: impl Display) -> Toast<'u, 'a> 
         tone: Tone::Neutral,
         action: None,
         lasts: Some(LASTS),
+        left: None,
         until: None,
+        spoken: false,
     };
     Toast { ui, made: Some(made) }
 }
@@ -109,13 +133,7 @@ impl Toast<'_, '_> {
 impl Drop for Toast<'_, '_> {
     fn drop(&mut self) {
         let Some(mut made) = self.made.take() else { return };
-        made.hold(self.ui);
-        let spoken = self.ui.toast(&made.title).tone(made.tone).key(SPOKEN).duration(SPOKEN_FOR);
-        if !made.description.is_empty() {
-            drop(spoken.description(&made.description));
-        } else {
-            drop(spoken);
-        }
+        made.hold();
         MESSAGES.with_borrow_mut(|all| {
             all.retain(|it| it.key != made.key);
             all.push(made);
@@ -138,7 +156,7 @@ pub fn close_message(ui: &mut Ui<'_>, key: impl Hash) {
         all.len() < before
     });
     if closed {
-        ui.close_toast(SPOKEN);
+        ui.close_toast((SPOKEN, key));
         ui.request_repaint();
     }
 }
@@ -154,15 +172,30 @@ pub fn hide_toasts(ui: &mut Ui<'_>) {
     ui.set_toast_insets(Edges { left, ..Edges::default() });
 }
 
-/// Has the messages of now drawn. `draw` returns the keys of those that were closed.
-pub fn follow_messages(ui: &mut Ui<'_>, draw: impl FnOnce(&mut Ui<'_>, &mut [Message]) -> Vec<u64>) {
+/// Has the newest messages drawn, as many as there is `room` for. The older ones wait, and `behind` a dialog all do.
+///
+/// `draw` returns the keys of those that were closed.
+pub fn follow_messages(
+    ui: &mut Ui<'_>,
+    room: usize,
+    behind: bool,
+    draw: impl FnOnce(&mut Ui<'_>, &mut [Message]) -> Vec<u64>,
+) {
     let now = ui.elapsed();
     let mut all = MESSAGES.take();
     all.retain(|it| it.until.is_none_or(|until| until > now));
-    let closed = draw(ui, &mut all);
+    let older = all.len().saturating_sub(room);
+    for (i, message) in all.iter_mut().enumerate() {
+        let is_seen = i >= older && !behind;
+        message.count(now, is_seen);
+        if is_seen {
+            message.speak(ui);
+        }
+    }
+    let closed = draw(ui, &mut all[older..]);
     if !closed.is_empty() {
         all.retain(|it| !closed.contains(&it.key));
-        ui.close_toast(SPOKEN);
+        closed.iter().for_each(|key| ui.close_toast((SPOKEN, *key)));
         ui.request_repaint();
     }
     if let Some(next) = all.iter().filter_map(|it| it.until).min() {

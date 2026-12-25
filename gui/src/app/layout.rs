@@ -54,7 +54,7 @@ impl Gui {
                     });
                     self.error(ui);
                     say_why_fixed(ui, &self.model.browse, &mut self.tracks.drag_refused);
-                    messages(ui);
+                    messages(ui, self.shared.questions.in_front);
                 });
                 self.follow_wish(ui);
                 if self.page == Page::Tracks && !self.model.search.is_on(&self.model.browse) {
