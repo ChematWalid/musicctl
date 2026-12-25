@@ -105,9 +105,9 @@ def _why(exc: Exception) -> str:
         if exc.code in TOO_MANY:
             return "it answers nobody from this network for now. Try again in an hour"
         return f"it answers {exc.code} {exc.reason}"
-    if isinstance(exc, urllib.error.URLError):
-        return f"{exc.reason}. Is this computer online"
-    return f"{exc or type(exc).__name__}. Is this computer online"
+    reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+    said = getattr(reason, "strerror", None) or reason
+    return f"{said or type(exc).__name__}. Is this computer online"
 
 
 @contextmanager

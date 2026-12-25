@@ -48,19 +48,20 @@ def make_environment(itself: Path, version: str, more: dict[Path, Path]) -> None
     if said.strip() != f"musicctl {version}" or read(new) is None:
         raise MusicctlError(f"What uv installed is not musicctl {version}. Nothing was changed.")
     swap.written_for(new, {new: swap.environment(), scripts: now.scripts["musicctl"].parent, **more})
+    swap.settle_new_environment()
 
 
 def prepare(folder: Path, version: str) -> None:
     """Make and try all of the new version, from the files in `folder`. Raises `MusicctlError`."""
-    unpack_gui(folder, version)
-    make_environment(folder / WHEEL.format(version), version, {})
+    with swap.new_stage():
+        unpack_gui(folder, version)
+        make_environment(folder / WHEEL.format(version), version, {})
 
 
 def unpack_gui(folder: Path, version: str) -> None:
-    """Begin with an empty stage, and have the GUI of `folder` in it, if one is installed."""
-    stage = swap.empty_stage()
+    """Have the GUI of `folder` in the stage, if one is installed. Raises `MusicctlError`."""
     for archive in gui.archives(version):
-        gui.unpack(folder / archive, stage, version)
+        gui.unpack(folder / archive, swap.stage(), version)
 
 
 def put_gui(version: str) -> None:

@@ -77,12 +77,13 @@ def prepare(folder: Path, version: str) -> None:
     if why := problem():
         raise MusicctlError(why)
     commit = _fetch(version)
-    with_uv.unpack_gui(folder, version)
     source, packed = swap.stage() / SOURCE, swap.stage() / "source.tar"
-    _git("archive", "--format=tar", f"--output={packed}", commit)
-    with tarfile.open(packed) as code:
-        code.extractall(source, filter="data")
-    with_uv.make_environment(source, version, {source: _folder()})
+    with swap.new_stage():
+        with_uv.unpack_gui(folder, version)
+        _git("archive", "--format=tar", f"--output={packed}", commit)
+        with tarfile.open(packed) as code:
+            code.extractall(source, filter="data")
+        with_uv.make_environment(source, version, {source: _folder()})
 
 
 def put(folder: Path, version: str, open_gui: bool) -> str:

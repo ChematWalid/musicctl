@@ -17,7 +17,12 @@ SAVED = "musicctl-gui.before"
 
 def archives(version: str) -> list[str]:
     """The file of a release with the GUI; none when no GUI is installed."""
-    return [GUI_ARCHIVE.format(version)] if gui().is_file() else []
+    return [GUI_ARCHIVE.format(version)] if files() else []
+
+
+def files() -> list[Path]:
+    """The installed GUI; none when there is none."""
+    return [gui()] if gui().is_file() else []
 
 
 def _version_of(program: Path) -> str:
