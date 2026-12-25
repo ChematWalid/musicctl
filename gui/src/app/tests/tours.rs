@@ -143,10 +143,11 @@ fn the_tour_of_an_update_finds_its_way_past_a_broken_file() {
         answer(&client, "update check", update(&json!({})));
         harness.resize(size.0, size.1);
         let why = format!("musicctl-{NEXT}-py3-none-any.whl is another file than it should be.");
-        let error = json!({"type": "MusicctlError", "message": why, "exit_code": 1});
+        let error = json!({"type": "MusicctlError", "message": &why, "exit_code": 1});
         let broken = json!({"ok": false, "data": null, "error": error, "meta": {"warnings": []}});
         client.answers.lock().unwrap().insert(0, ("update get".into(), broken));
         go(&mut harness, "broken");
+        assert!(shows(&harness, &why), "the picture of the tour has the reason");
         answer(&client, "update get", update(&json!({"ready": true})));
         go(&mut harness, "update");
         super::features::until_called(&client, &mut harness, "apart: update install");

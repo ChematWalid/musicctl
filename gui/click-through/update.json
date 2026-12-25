@@ -9,7 +9,7 @@
     ["shows", "Skip this version"],
     ["picture", "update-2-asked"],
     ["click", "Update now"],
-    ["shows", "musicctl-99.0.0-*"],
+    ["shows", "Try again"],
     ["picture", "update-3-broken-file"]
   ],
   "update": [
