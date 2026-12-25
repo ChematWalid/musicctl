@@ -59,7 +59,7 @@ rare ones last:
 
 | Group | What is in it |
 | --- | --- |
-| **Appearance** | Theme |
+| **Appearance** | Light, dark and accent · Fonts · Theme |
 | **Playback** | Playing music · What you listen to |
 | **Recommendations** | What you like · New playlist each day |
 | **Library** | Your library · Add songs from a folder · Setup · Paths of the folders |
@@ -854,6 +854,21 @@ musicctl theme use "Night" --correct-colours    # the other way round
 ```
 
 If you cannot read the GUI at all, press Ctrl+Shift+T there or run `musicctl theme use musicctl`.
+
+**The font** is a setting and no part of a theme. Settings → Appearance has one for all texts and one for titles, with every
+installed font that can write Latin letters, and shows how it looks. The same in a terminal:
+
+```sh
+musicctl config options font                  # the fonts that you can choose
+musicctl config set gui.font "Noto Sans"
+musicctl config set gui.title_font "Noto Serif"
+musicctl config unset gui.font                # the usual one
+```
+
+It holds from the next start of the GUI on; “Restart now” is beside the choice, and the music goes on meanwhile. Letters that a font
+does not have, such as Arabic or Japanese ones, come from the usual fonts. So do all letters when the font is damaged or not
+installed any more, and the page says so. Ctrl+Shift+T brings the usual font back too, like
+`musicctl theme use musicctl --usual-fonts`.
 
 **To share a theme**, and to use one from somebody else:
 

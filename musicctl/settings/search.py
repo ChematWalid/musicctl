@@ -11,6 +11,8 @@ CALLED = {
     "gui.theme": "look appearance design skin colours colors dark mode darkmode night import editor",
     "gui.brightness": "dark mode darkmode night light mode day look appearance",
     "gui.accent": "colours colors highlight look appearance",
+    "gui.font": "typeface letters text family typography look appearance",
+    "gui.title_font": "typeface letters headings headlines typography look appearance",
     "gui.keep_colours": "colors contrast accessibility readable",
     "play.player": "mpv vlc program application sound",
     "closing": "close quit exit background tray keep playing stop",

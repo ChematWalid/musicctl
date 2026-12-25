@@ -9,6 +9,10 @@ state_dir = "~/.local/state/musicctl"
 [play]
 # player = "mpv"                         # mpv | cliamp | vlc | audacious (default: the first one installed)
 
+[gui]
+# font = "Noto Sans"                     # an installed font for all texts, from the next start of the GUI on (default: none, so the usual one)
+# title_font = "Noto Serif"              # the same for titles
+
 [library]
 # liked = "Liked"                        # the playlist of liked songs (default: Liked, Liked Songs or Favourites)
 

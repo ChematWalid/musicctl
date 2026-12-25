@@ -32,6 +32,7 @@ class Choice:
         here: Whether it can work on this system at all.
         why: Why it is not usable.
         danger: What to confirm before it is chosen.
+        about: What to know about it once it is chosen.
     """
 
     value: str
@@ -40,6 +41,7 @@ class Choice:
     here: bool = True
     why: str = ""
     danger: str = ""
+    about: str = ""
 
 
 @dataclass(frozen=True)

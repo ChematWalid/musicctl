@@ -7,6 +7,7 @@ from dataclasses import asdict
 from typing import Any
 
 from ..core.config import MusicConfig
+from . import fonts
 from .fields import FIELDS, Values, accent
 from .readable import Unreadable, corrected, corrections, unreadable
 from .store import (
@@ -109,6 +110,7 @@ def listing(cfg: MusicConfig) -> dict[str, Any]:
     found = themes(cfg)
     return {
         "look": look(cfg, found),
+        "fonts": fonts.worn(cfg),
         "present": PRESENT,
         "folder": str(folder(cfg)),
         "fields": fields(),

@@ -504,8 +504,9 @@ def test_the_guide_has_every_field_and_theme() -> None:
 
 
 def test_the_gui_knows_the_present_look_and_is_tested_with_all_themes(run: Run) -> None:
-    """After a change: `musicctl --json theme list` in an empty home, its `data` with an empty `folder`."""
+    """After a change: `musicctl --json theme list` in an empty home, its `data` with an empty `folder`, `settings` and `stamp`."""
     gui, found = Path(__file__).parent.parent / "gui", {**run("theme", "list"), "folder": ""}
+    found["fonts"] |= {"settings": "", "stamp": ""}
     tested = json.loads((gui / "src" / "app" / "tests" / "themes.json").read_text(encoding="utf-8"))
     built = json.loads((gui / "assets" / "look.json").read_text(encoding="utf-8"))
     assert tested == found and built == found["look"]

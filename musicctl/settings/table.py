@@ -20,51 +20,14 @@ from ..services.daily_from import parse as parse_basis
 from ..services.player import PLAYERS
 from ..tagging.fill import COVER_API
 from ..tagging.musicbrainz import API as MUSICBRAINZ
-from ..themes.fields import accent
-from ..themes.store import OF_THEME, PRESENT
 from . import choices
 from .base import Needs, Setting
 from .downloads import DOWNLOADS
 from .groups import GROUPS, Section
+from .look import LOOK
 from .sinks import sink_settings
 from .syncing import FOLDERS, SYNC
 
-LOOK = [
-    Setting(
-        "gui.theme",
-        "choice",
-        "Theme",
-        PRESENT,
-        "The look of the GUI.",
-        choices=choices.themes,
-    ),
-    Setting(
-        "gui.brightness",
-        "choice",
-        "Light or dark",
-        "desktop",
-        "A theme that is only light or only dark stays so.",
-        choices=choices.brightness,
-    ),
-    Setting(
-        "gui.accent",
-        "choice",
-        "Accent",
-        OF_THEME,
-        "Or a colour like #1a7f5a. It is made lighter or darker where it could not be read.",
-        choices=choices.accents,
-        others=True,
-        parse=lambda text: text if text == OF_THEME else accent(text),
-    ),
-    Setting(
-        "gui.keep_colours",
-        "lines",
-        "Themes that keep their colours",
-        [],
-        "What is hard to read in these is not corrected.",
-        advanced=True,
-    ),
-]
 PLAYING = [
     Setting("play.player", "choice", "Player", "", choices=choices.player_or_first),
 ]
