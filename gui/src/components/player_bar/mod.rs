@@ -60,15 +60,6 @@ pub enum PlayerEvent {
     Drop,
 }
 
-/// The buttons that are always in it, and those of them that are beside the volume.
-const BUTTONS: f32 = 8.0;
-const BUTTONS_AT_THE_SIDE: f32 = 2.0;
-
-/// How much wider large text makes a button.
-fn grown_by(ui: &Ui<'_>) -> f32 {
-    (ui.theme().control_height_lg - size::HIT).max(0.0)
-}
-
 pub struct PlayerBar<'a> {
     pub now: &'a Playback,
     /// Seconds into the track, counted to now.
@@ -94,7 +85,7 @@ impl PlayerBar<'_> {
     /// The seek bar is drawn first, so that the buttons are above the part of it that reaches under them.
     pub fn show(&self, ui: &mut Ui<'_>) -> Option<PlayerEvent> {
         let PlayerBar { now, position, .. } = *self;
-        let narrow = ui.window_size().0 < size::PLAYER_BAR_FROM + BUTTONS * grown_by(ui);
+        let narrow = ui.window_size().0 < size::PLAYER_BAR_FROM;
         let (song, side) =
             if narrow { size::PLAYER_SIDES_NARROW } else { (size::PLAYER_SIDE, size::PLAYER_SIDE) };
         let mut event = None;
@@ -124,7 +115,6 @@ impl PlayerBar<'_> {
 
     /// What comes next, and the volume.
     fn side(&self, ui: &mut Ui<'_>, width: f32, narrow: bool) -> Option<PlayerEvent> {
-        let width = width + BUTTONS_AT_THE_SIDE * grown_by(ui);
         let row = ui.row().w(width).pr(space::SMALL).gap(space::TIGHT).items_center().justify_end();
         row.children(|ui| {
             let tip = with_key("Up next", Command::UpNext);

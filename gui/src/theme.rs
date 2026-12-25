@@ -341,7 +341,8 @@ pub fn track_row(theme: &Theme) -> f32 {
     even(size::TRACK_ROW * rows).max(size::TWO_LINES * growth(theme)).max(size::COVER_ROW + space::SNUG)
 }
 
-/// The height that the buttons of the player take above the seek bar: more where they are larger than usual, by the theme or by the size of the text.
+/// The height that the buttons of the player take above the seek bar: more where the theme or large text makes them
+/// larger than usual.
 pub fn transport(theme: &Theme) -> f32 {
     theme.control_height_lg.clamp(size::HIT, size::PLAYER_BAR - size::SEEK_ROW)
 }
