@@ -136,6 +136,21 @@ def test_a_song_that_was_added_again_stays(run: Run, cfg: MusicConfig, synced: F
     assert songs(cfg) == before
 
 
+@pytest.mark.parametrize("place", ["start", "2", "end"])
+def test_a_song_whose_move_was_the_last_change_stays(run: Run, cfg: MusicConfig, place: str) -> None:
+    """The snapshot of a move has the same songs, and not yet the pin."""
+    titles = {"One": "Alpha", "Two": "Beta", "Three": "Gamma", "Four": "Delta"}
+    source = FakeSource([remote(title, titles[title], "Mix", n) for n, title in enumerate(titles, start=1)])
+    sync(cfg, source)
+    moved = "Alpha - One" if place == "end" else "Gamma - Three"
+    assert run("add", moved, "-p", "Mix", "--at", place, "--move")[0] == 0
+    before = songs(cfg)
+    go_on_without(run, cfg, "local_additions.json")
+    source.tracks = [track for track in source.tracks if track.expected_stem != moved]
+    sync(cfg, source, prune_orphans=True)
+    assert songs(cfg) == before and f"{moved}.mp3" in files(cfg, "Mix")
+
+
 def test_without_a_snapshot_every_song_stays(run: Run, cfg: MusicConfig, synced: FakeSource) -> None:
     before = songs(cfg)
     for pins in (cfg.state_dir / "snapshots" / "Mix").glob("*.pins.json"):
