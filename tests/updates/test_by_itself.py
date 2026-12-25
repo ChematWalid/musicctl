@@ -17,12 +17,13 @@ from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
 from musicctl.core.lock import library_lock
 from musicctl.errors import MusicctlError
+from musicctl.platform.processes import identity
 from musicctl.services import timers
 from musicctl.services.control import actions
 from musicctl.services.control.state import Status
 from musicctl.settings.choices import update_modes
 from musicctl.updates import files, idle, memory
-from tests.conftest import executable
+from tests.conftest import executable, wait_for
 from tests.test_timer_watch import SYSTEMCTL
 from tests.updates.conftest import Ask
 from tests.updates.releases import NEW, Computer
@@ -193,7 +194,7 @@ def test_a_strange_answer_to_the_timer_is_no_failed_update(
 
 
 KILLED = """
-import sys, time
+import os, sys, time
 from pathlib import Path
 from musicctl.core.activity import ActivityLog
 from musicctl.core.lock import library_lock
@@ -201,7 +202,7 @@ from musicctl.errors import MusicctlError
 folder = Path(sys.argv[1])
 ActivityLog(folder).start("terminal", "musicctl sync", "Sync")
 with library_lock(folder):
-    print("ready", flush=True)
+    print(os.getpid(), flush=True)
     time.sleep(600)
 """
 
@@ -210,9 +211,11 @@ def test_a_program_that_was_killed_holds_nothing_up(cfg: MusicConfig) -> None:
     with subprocess.Popen(
         [sys.executable, "-c", KILLED, str(cfg.state_dir)], stdout=subprocess.PIPE, text=True
     ) as program:
-        assert program.stdout and program.stdout.readline() == "ready\n"
+        assert program.stdout
+        pid = int(program.stdout.readline())
         assert idle.what_runs(cfg) == "Sync"
         program.kill()
+    wait_for(lambda: not identity(pid))
     assert idle.what_runs(cfg) == ""
 
 
