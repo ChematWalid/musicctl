@@ -23,7 +23,7 @@ use crate::state::covers::Art;
 use crate::state::dragging::Dragged;
 use crate::state::library::{Playlist, Source};
 use crate::state::playlists::Target;
-use crate::theme::{size, space};
+use crate::theme::{self, size, space};
 
 /// How often the position is drawn again while music plays.
 const TICK: Duration = Duration::from_millis(500);
@@ -94,8 +94,8 @@ impl PlayerBar<'_> {
             let row = ui.row().w(song).gap(space::MEDIUM).items_center();
             event = row.children(|ui| self.song(ui));
             ui.column().w_fill().items_center().children(|ui| {
-                let controls =
-                    ui.column().w_fill().max_w(size::SEEK).h(size::HIT + size::SEEK_ROW).items_center();
+                let height = theme::transport(&ui.theme()) + size::SEEK_ROW;
+                let controls = ui.column().w_fill().max_w(size::SEEK).h(height).items_center();
                 controls.children(|ui| {
                     let row = ui.row().absolute().left(0).right(0).bottom(0).h(size::SEEK_ROW);
                     row.gap(space::SMALL).items_center().children(|ui| {
