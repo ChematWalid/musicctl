@@ -229,7 +229,7 @@ commands/config_cmd.py _init 1
 commands/config_cmd.py _migrate 2
 commands/config_cmd.py _parse_key 2
 commands/config_cmd.py edit 2
-commands/config_cmd.py run 2
+commands/config_cmd.py run 3
 commands/config_secret.py _asked 1
 commands/config_secret.py _read 1
 commands/config_secret.py refuse_value 2
