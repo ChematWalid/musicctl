@@ -598,10 +598,15 @@ fn start_song(setup: Setup, lines: Value, position: f64) -> (Arc<Fake>, Harness<
 }
 
 /// The player says that it plays `file` from `position`, which may be where it was already.
+///
+/// It says the same to whoever asks: the GUI does so at its start, and that answer may come after the event.
 fn play(client: &Fake, harness: &mut Harness<Gui>, file: &str, position: f64) {
     let before = harness.app.shared.heard;
-    client.say(json!({"type": "player", "player": "mpv", "state": "playing", "title": "Song",
-        "file": file, "position": position, "duration": 200.0, "can_seek": true}));
+    let mut now = json!({"player": "mpv", "state": "playing", "title": "Song", "file": file, "position": position,
+        "duration": 200.0, "can_seek": true});
+    features::answer(client, "player status", now.clone());
+    now["type"] = "player".into();
+    client.say(now);
     let is_heard = |gui: &Gui| {
         let now = &gui.player.now;
         gui.shared.heard > before

@@ -20,7 +20,9 @@
     ["picture", "update-4-failed"]
   ],
   "updated": [
+    ["shows", "What is new in musicctl 99.0.0"],
     ["shows", "Updated to musicctl 99.0.0"],
-    ["picture", "update-5-updated"]
+    ["picture", "update-5-updated"],
+    ["key", "enter"]
   ]
 }

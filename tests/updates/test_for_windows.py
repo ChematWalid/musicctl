@@ -152,7 +152,11 @@ def test_a_new_windows_gets_the_certificate_and_is_asked_again(
 @pytest.mark.parametrize(
     ("noted", "told"),
     [
-        (b"\xef\xbb\xbf5\r\n", "ended with 5."),
+        (
+            b"\xef\xbb\xbf5\r\n",
+            "The installer of musicctl 99.0.0 did not finish. Try again, or get it yourself: "
+            "https://github.com/ChematWalid/musicctl/releases/tag/v99.0.0\nIt ended with 5. What it did is in ",
+        ),
         (
             "\ufeffVirus gefunden: Zoë.\r\n".encode(),
             "Windows did not start the installer of musicctl 99.0.0: Virus",
@@ -169,5 +173,5 @@ def test_what_powershell_noted_is_told_with_the_way_by_hand(
     (folder / memory.ENDED).write_bytes(noted)
     known = memory.Known(attempt=memory.Attempt("99.0.0", "windows 999999999 1"))
     failed = memory.failure(tmp_path, known, "0.4.0")
-    assert told in failed and "start it yourself: https://github.com/" in failed
-    assert failed.endswith("/releases/tag/v99.0.0")
+    assert told in failed and "it yourself: https://github.com/" in failed
+    assert "/releases/tag/v99.0.0" in failed.splitlines()[0]

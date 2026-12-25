@@ -188,7 +188,9 @@ def failure(state_dir: Path, known: Known, installed: str) -> str:
     ended = (read_if_there(folder(state_dir) / ENDED, "replace") or "").strip("\ufeff\r\n ")
     if ended.lstrip("-").isdecimal():
         logs = folder(state_dir) / version
-        return f"The installer of musicctl {version} ended with {ended}. What it did is in {logs}. {_by_hand(version)}"
+        what_to_do = f"Try again, or get it yourself: {page(version)}"
+        for_help = f"It ended with {ended}. What it did is in {logs}."
+        return f"The installer of musicctl {version} did not finish. {what_to_do}\n{for_help}"
     if ended:
         return not_started(version, ended)
     stopped = f"The update to musicctl {version} was stopped before it was done. {installed} is still here."

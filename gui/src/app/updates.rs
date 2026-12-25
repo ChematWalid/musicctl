@@ -4,10 +4,13 @@ use cpui::Ui;
 
 use super::Gui;
 use crate::args;
+use crate::components::release_dialog::{ReleaseEvent, release_dialog};
 use crate::components::update_dialog::{Step, UpdateEvent, UpdateView};
 use crate::nav::Command;
 use crate::state::message::close_message;
-use crate::state::updates::UPDATE;
+use crate::state::model::Model;
+use crate::state::news::page;
+use crate::state::updates::{RELEASE, UPDATE};
 use crate::state::window::WhenClosed;
 
 impl Gui {
@@ -28,7 +31,9 @@ impl Gui {
     /// For every frame: the dialog, and the restart once everything is ready for it.
     pub(super) fn updates(&mut self, ui: &mut Ui<'_>) {
         self.model.follow_updates(ui);
+        self.release_dialog(ui);
         if ui.is_dialog_open(UPDATE) {
+            self.take_error();
             self.update_dialog(ui);
         }
         let updates = &self.model.updates;
@@ -37,9 +42,31 @@ impl Gui {
         }
     }
 
+    /// What the user did just before did not work: a message about it would wait behind the dialog, and be lost with the
+    /// restart.
+    fn take_error(&mut self) {
+        let Model { shared, updates, .. } = &mut self.model;
+        if let Some(why) = shared.error.take() {
+            (updates.problem, updates.wanted) = (Some(why), false);
+        }
+    }
+
+    fn release_dialog(&mut self, ui: &mut Ui<'_>) {
+        let updates = &self.model.updates;
+        let Some(release) = updates.release() else { return };
+        match release_dialog(ui, &release, updates.is_first_start) {
+            Some(ReleaseEvent::Close) => ui.close_dialog(RELEASE),
+            Some(ReleaseEvent::Read) => self.shared.open_url(ui, page()),
+            None => {}
+        }
+    }
+
     fn update_dialog(&mut self, ui: &mut Ui<'_>) {
         let updates = &self.model.updates;
-        let Some(update) = &updates.now.value else { return };
+        let Some(update) = updates.now.value.as_ref().filter(|update| update.is_newer) else {
+            ui.close_dialog(UPDATE);
+            return;
+        };
         let shared = &self.model.shared;
         let step = match updates.getting() {
             Some(job) if updates.wanted || shared.jobs.get(job).is_some_and(|job| job.cancelled) => {
