@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import platform
+from collections.abc import Sequence
 from pathlib import Path
 
 GUI_ARCHIVE = f"musicctl-gui-{{}}-{platform.machine()}-linux.tar.gz"
@@ -16,6 +17,6 @@ def gui() -> Path:
     return Path("~/.local/bin/musicctl-gui").expanduser()
 
 
-def setup_command(setup: Path, ended: Path, open_gui: bool) -> list[str]:
+def setup_command(setup: Path, ended: Path, open_gui: Sequence[str]) -> list[str]:
     """Only Windows has an installer."""
     raise NotImplementedError

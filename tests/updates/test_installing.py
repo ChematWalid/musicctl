@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -214,7 +215,12 @@ def test_it_waits_for_nobody_who_changes_the_library_and_says_who(
 
 @pytest.mark.parametrize("fails", [False, True])
 def test_it_waits_for_the_gui_and_opens_it_whatever_happened(
-    update: Ask, computer: Computer, github: GitHub, monkeypatch: pytest.MonkeyPatch, fails: bool
+    update: Ask,
+    computer: Computer,
+    cfg: MusicConfig,
+    github: GitHub,
+    monkeypatch: pytest.MonkeyPatch,
+    fails: bool,
 ) -> None:
     if fails:
         gui_whose_script(github, "exit 1")
@@ -223,8 +229,14 @@ def test_it_waits_for_the_gui_and_opens_it_whatever_happened(
     gui = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE)
     monkeypatch.setattr(installing.time, "sleep", lambda seconds: gui.communicate())
     assert update("install", "--after", str(gui.pid), "--open-gui")["ok"] is not fails
-    assert gui.poll() == 0 and opened == [[str(computer.gui)]]
+    assert gui.poll() == 0 and opened == [[str(computer.gui), "--config", str(cfg.path)]]
     assert computer.versions == (OLD if fails else BOTH_NEW)
+
+
+def test_the_gui_gets_the_config_only_when_there_is_another_one(tmp_path: Path, monkeypatch: Any) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert installing.gui_command(None) == [str(installing.gui())]
+    assert installing.gui_command(Path("mine.toml"))[1:] == ["--config", str(tmp_path / "mine.toml")]
 
 
 def test_a_gui_that_does_not_close_changes_nothing_and_is_told(
@@ -264,8 +276,9 @@ def test_now_asks_only_in_a_terminal(
 def setup(computer: Computer, monkeypatch: pytest.MonkeyPatch, cfg: MusicConfig) -> Path:
     """musicctl was installed by an installer; the next one is a script that says how it ends."""
 
-    def command(setup: Path, ended: Path, open_gui: bool) -> list[str]:
-        assert setup == memory.folder(cfg.state_dir) / NEW / SETUP and open_gui
+    def command(setup: Path, ended: Path, open_gui: Sequence[str]) -> list[str]:
+        assert setup == memory.folder(cfg.state_dir) / NEW / SETUP
+        assert open_gui == [str(computer.gui), "--config", str(cfg.path)]
         return [str(computer.programs / "sh"), "-c", f"read wait < {fifo}; echo 5 > {ended}"]
 
     fifo = computer.programs / "fifo"

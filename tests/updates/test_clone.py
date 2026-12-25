@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from musicctl import __version__
-from tests.conftest import REAL_PATH
+from tests.conftest import REAL_PATH, executable
 from tests.updates.conftest import Ask
 from tests.updates.releases import GUI, NEW, Computer, GitHub, packed
 
@@ -95,8 +95,59 @@ def test_what_is_not_as_github_has_it_is_left_alone(
     assert state(clone) == before and computer.versions == ("old", "old")
 
 
+HOOKS = ("post-merge", "reference-transaction", "post-index-change", "fsmonitor")
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        "merge.ff=false",
+        "merge.autoStash=true",
+        "pull.rebase=true",
+        "fetch.prune=true",
+        "fetch.pruneTags=true",
+        "branch.main.mergeOptions=--squash",
+        "branch.main.mergeOptions=--no-ff --no-commit",
+        "tag.gpgSign=true",
+        "core.hooksPath=HOOKS",
+        "",
+    ],
+)
+def test_hooks_and_settings_of_the_user_change_nothing(
+    update: Ask, computer: Computer, clone: Path, tmp_path: Path, setting: str
+) -> None:
+    hooks = tmp_path / "hooks" if "HOOKS" in setting else clone / ".git/hooks"
+    hooks.mkdir(exist_ok=True)
+    git(clone, "tag", "mine")
+    for name in HOOKS:
+        (hooks / name).write_text(f"#!/bin/sh\necho {name} >> '{tmp_path}/ran'\nexit 1\n")
+        executable(hooks / name)
+    git(clone, "config", "core.fsmonitor", str(hooks / "fsmonitor"))
+    if setting:
+        name, _, value = setting.replace("HOOKS", str(hooks)).partition("=")
+        git(clone, "config", name, value)
+    (tmp_path / "ran").unlink(missing_ok=True)
+    assert update("install")["data"]["done"]
+    assert not (tmp_path / "ran").exists()
+    git(clone, "config", "core.fsmonitor", "false")
+    assert git(clone, "rev-parse", "HEAD") == git(clone, "rev-parse", f"v{NEW}^{{commit}}")
+    assert git(clone, "status", "--porcelain") == "" and "mine" in git(clone, "tag").split()
+
+
+def test_who_wants_signed_commits_only_gets_no_other(update: Ask, computer: Computer, clone: Path) -> None:
+    git(clone, "config", "merge.verifySignatures", "true")
+    head = git(clone, "rev-parse", "HEAD")
+    assert "signature" in update("install")["error"]["message"]
+    assert (
+        git(clone, "rev-parse", "HEAD") == head
+        and computer.versions == ("old", "old")
+        and computer.left_over == []
+    )
+
+
+@pytest.mark.parametrize("ignored", [False, True])
 def test_a_file_that_would_be_overwritten_stays_and_all_is_as_before(
-    update: Ask, computer: Computer, clone: Path, tmp_path: Path
+    update: Ask, computer: Computer, clone: Path, tmp_path: Path, ignored: bool
 ) -> None:
     """git refuses the last step, when the command and the GUI are in place already."""
     work = tmp_path / "work"
@@ -107,6 +158,8 @@ def test_a_file_that_would_be_overwritten_stays_and_all_is_as_before(
     git(work, "tag", "-fam", NEW, f"v{NEW}")
     git(work, "push", "-qf", "origin", "main", f"v{NEW}")
     (clone / "mine").write_text("untracked")
+    if ignored:
+        (clone / ".git/info/exclude").write_text("mine\n")
     head = git(clone, "rev-parse", "HEAD")
     assert "mine" in update("install")["error"]["message"]
     assert (clone / "mine").read_text() == "untracked" and git(clone, "rev-parse", "HEAD") == head
