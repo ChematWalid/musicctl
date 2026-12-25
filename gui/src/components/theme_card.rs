@@ -40,10 +40,27 @@ pub enum ThemeEvent {
 }
 
 impl ThemeCard<'_> {
-    /// Returns what was asked, and what takes the keyboard.
+    /// Returns what was asked, and what takes the keyboard. Far out of sight it only has its place and its name, as
+    /// there are many.
     pub fn show(&self, ui: &mut Ui<'_>) -> (Option<ThemeEvent>, Response) {
+        let height = size::THEME_PREVIEW + grown(&ui.theme(), size::THEME_WORDS);
+        let was_near = ui.local("near", || true);
+        let (event, area) = if was_near || self.tab_stop {
+            self.whole(ui, height)
+        } else {
+            (None, ui.stack().w_fill().h(height).children(|ui| self.area(ui, height)))
+        };
+        let (rect, window) = (area.rect(), ui.window_size().1);
+        let is_near = rect.bottom() > -window && rect.y < 2.0 * window;
+        if is_near != was_near {
+            ui.local_mut("near", || true, |near| *near = is_near);
+            ui.request_repaint();
+        }
+        (event, area)
+    }
+
+    fn whole(&self, ui: &mut Ui<'_>, height: f32) -> (Option<ThemeEvent>, Response) {
         let t = ui.theme();
-        let height = size::THEME_PREVIEW + grown(&t, size::THEME_WORDS);
         let card = ui.stack().w_fill().h(height).rounded(t.radius);
         let light = t.muted;
         let card = if self.on { card.bg(light) } else { card.hover(move |style| style.bg(light)) };

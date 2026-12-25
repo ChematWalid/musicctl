@@ -183,8 +183,8 @@ fn a_colour_is_typed_and_the_warning_is_beside_it() {
     harness.click(Role::ComboBox, "Quiet text");
     harness.settle();
     let is_of_page = |name: &str| name.ends_with("as a number") || name == "Name of the theme";
-    let fields = harness.all(Role::TextInput).into_iter();
-    let typed = fields.filter(|it| !it.name().is_some_and(is_of_page)).next_back().unwrap().center();
+    let mut fields = harness.all(Role::TextInput).into_iter();
+    let typed = fields.rfind(|it| !it.name().is_some_and(is_of_page)).unwrap().center();
     harness.click_at(typed);
     harness.shortcut(cpui::Shortcut::command('a'));
     harness.type_text("#aaaaaa");

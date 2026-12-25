@@ -178,7 +178,7 @@ impl Draft {
 
     /// What to ask musicctl about it.
     fn question(&self) -> Vec<String> {
-        let name = Some(format!("--name={}", self.name)).filter(|_| !self.name.trim().is_empty());
+        let name = (!self.name.trim().is_empty()).then(|| format!("--name={}", self.name));
         [args!["theme", "check"], self.options(), name.into_iter().collect(), args!["--", self.base.as_str()]]
             .concat()
     }
