@@ -68,7 +68,9 @@ def get(state_dir: Path, release: Release, names: Collection[str], progress: Ste
         try:
             source.save(source.file_address(release.version, name), part, file.size, among_all)
             if sums.get(name) != file.sha256 or not _is_checked(part, file):
-                raise MusicctlError(f"{name} is another file than it should be. Nothing was installed.")
+                raise MusicctlError(
+                    f"{name} is damaged, or not the file that was released. Nothing was installed."
+                )
             replace(part, folder / name)
         finally:
             remove(part, missing_ok=True)

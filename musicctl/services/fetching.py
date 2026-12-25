@@ -26,7 +26,7 @@ def fetch(name: str) -> str:
             if problem := _download(url, archive):
                 return problem
             if hashlib.sha256(read_bytes(archive)).hexdigest() != sha256:
-                return f"{url} is another file than it should be. Nothing was installed."
+                return f"{url} is damaged, or not the file that was released. Nothing was installed."
             _unpack(archive, name, folder)
     except (OSError, zipfile.BadZipFile) as exc:
         return f"{name} could not be unpacked: {getattr(exc, 'strerror', None) or exc}"
