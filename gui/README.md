@@ -204,6 +204,7 @@ Keys (`?` or F1 lists them in the window; single letters do nothing while you ty
 | Shift+F10 | The menu of what has the keyboard |
 | I, Ctrl+Z | Details of the song, undo the last change |
 | Ctrl+F, `/` | Search |
+| Ctrl+Shift+T | The usual look, if you cannot read a theme |
 | Ctrl+1 to Ctrl+5, Q, Ctrl+, | Home, Library, Playlists, Discover, Now playing; Up next; Settings |
 | Alt+←, Ctrl+B | Back, narrow or wide sidebar |
 | Ctrl+Enter | Run a query |
