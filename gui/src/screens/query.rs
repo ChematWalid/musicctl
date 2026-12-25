@@ -1,15 +1,19 @@
 //! Pipelines typed by hand, with their result or the error as the server words it.
 
+mod examples;
+
 use std::collections::BTreeSet;
 
 use cpui::{IconName, Key, Ui};
 
+use self::examples::{EXAMPLES, examples};
+use crate::components::empty::empty;
 use crate::components::facts::facts;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::menus::menu_on;
 use crate::components::menus::song::SongMenu;
-use crate::components::option_row::option_row;
+use crate::components::own_keys::take_keys;
 use crate::components::query_reference::query_reference;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::nav::Command;
@@ -23,45 +27,11 @@ use crate::state::shared::Shared;
 use crate::text::count_tracks;
 use crate::theme::{size, space};
 
-struct Example {
-    text: &'static str,
-    /// What it does.
-    about: &'static str,
-    /// Whether it only shows something: then one click runs it.
-    harmless: bool,
-}
-
-const EXAMPLES: [Example; 5] = [
-    Example {
-        text: "from library sort by plays limit 20",
-        about: "The 20 songs you play most",
-        harmless: true,
-    },
-    Example {
-        text: "from library where plays:0 sort by added",
-        about: "Songs you have never played, the newest first",
-        harmless: true,
-    },
-    Example {
-        text: "from library where plays:0 | add \"Never played\"",
-        about: "Puts them into a playlist",
-        harmless: false,
-    },
-    Example {
-        text: "search love | play --background",
-        about: "Plays every song about love",
-        harmless: false,
-    },
-    Example {
-        text: "playlist create Mix; from library where year>=2020 limit 20 | add Mix",
-        about: "Makes a new playlist",
-        harmless: false,
-    },
-];
-
 #[derive(Default)]
 pub struct Query {
     text: String,
+    /// What was in the text box before an example took its place.
+    typed: Option<String>,
     selection: BTreeSet<usize>,
     cursor: Option<usize>,
     /// Whether the menu of the songs was open in the last pass.
@@ -110,12 +80,20 @@ impl Query {
             show_actions(ui, answer);
             if let Some(tracks) = &answer.tracks {
                 self.buttons(ui, shared, &query.asked, tracks);
-                self.table(ui, shared, player, &query.asked, tracks);
+                if tracks.is_empty() {
+                    let hint = "Change it above, or begin with an example.";
+                    empty(ui, IconName::Search, "Nothing matches this query", hint);
+                } else {
+                    self.table(ui, shared, player, &query.asked, tracks);
+                }
             }
         } else if !query.result.loading {
             ui.scroll().fill().gap(space::LARGE).children(|ui| {
-                if self.examples(ui) {
-                    self.run(ui, shared, query);
+                if let Some(example) = examples(ui) {
+                    self.write(example.text);
+                    if example.harmless {
+                        self.run(ui, shared, query);
+                    }
                 }
                 ui.text("Write steps with “|” between them, and whole queries with “;”.").muted().w_fill();
                 loaded(ui, &query.help, query_reference);
@@ -148,18 +126,30 @@ impl Query {
             run &= ready;
             let examples = ui.button("Examples").outline().response();
             ui.dropdown_menu(&examples).children(|ui| {
+                take_keys();
                 for example in &EXAMPLES {
                     if ui.menu_item(example.text).clicked() {
-                        self.text = example.text.into();
+                        self.write(example.text);
                     }
                 }
             });
+            if self.typed.is_some() && ui.button("Back to what I typed").ghost().clicked() {
+                self.text = self.typed.take().unwrap_or_default();
+            }
             if self.is_answered && ui.button("All words").outline().clicked() {
                 ui.trigger(Command::QueryWords);
             }
             ui.text("Steps that change a playlist can be undone from its “More” menu.").muted().text_sm();
         });
         run
+    }
+
+    /// Puts an example into the text box; what was typed there can be had back.
+    fn write(&mut self, example: &str) {
+        let before = std::mem::replace(&mut self.text, example.into());
+        if !before.trim().is_empty() && EXAMPLES.iter().all(|it| it.text != before) {
+            self.typed = Some(before);
+        }
     }
 
     /// The selected ones of `tracks`.
@@ -205,9 +195,6 @@ impl Query {
         asked: &str,
         tracks: &[Track],
     ) {
-        if tracks.is_empty() {
-            return;
-        }
         let table = TrackTable {
             tracks,
             numbered: false,
@@ -257,28 +244,6 @@ impl Query {
             shared.later(ui, move |model, ui| model.on_songs(ui, &picked, action));
         }
         self.menu = menu.open;
-    }
-
-    /// Returns whether one was chosen that runs at once.
-    ///
-    /// What changes or plays something is only written down, to be read first.
-    fn examples(&mut self, ui: &mut Ui<'_>) -> bool {
-        let mut run = false;
-        ui.column().w_fill().children(|ui| {
-            for &Example { text, about, harmless } in &EXAMPLES {
-                ui.key(text, |ui| {
-                    option_row(ui, about, text, |ui| {
-                        let name = if harmless { "Run" } else { "Write it" };
-                        let button = ui.button(name).outline().small();
-                        if button.aria_label(format_args!("{name}: {about}")).clicked() {
-                            self.text = text.into();
-                            run = harmless;
-                        }
-                    });
-                });
-            }
-        });
-        run
     }
 }
 
