@@ -16,6 +16,7 @@ mod days_that_go;
 mod dragging;
 mod features;
 mod fetch_lyrics;
+mod gallery;
 mod gaps;
 mod home;
 mod keys;
