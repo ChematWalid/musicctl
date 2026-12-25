@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use cpui::{FileDialog, Ui};
+use serde_json::Value;
 
 use super::super::envelope::Envelope;
 use super::super::message::message;
