@@ -16,7 +16,8 @@ function Start-Releases([switch]$Broken) {
     $options = @("$PSScriptRoot/../releases.py", (Split-Path $Next), $Newer, $Port)
     if ($Broken) { $options += "--broken" }
     $said = "$PWD\releases-$(Get-Date -Format HHmmss)"
-    $run = Start-Process (Get-Command python).Source -ArgumentList $options -WindowStyle Hidden -PassThru -RedirectStandardOutput "$said.log" -RedirectStandardError "$said-errors.log"
+    $python = Get-Item "$env:RUNNER_TOOL_CACHE\Python\3.12.*\x64\python.exe" | Select-Object -Last 1
+    $run = Start-Process $python.FullName -ArgumentList $options -WindowStyle Hidden -PassThru -RedirectStandardOutput "$said.log" -RedirectStandardError "$said-errors.log"
     [void]$run.Handle
     $why = @{ Last = "" }
     try {
