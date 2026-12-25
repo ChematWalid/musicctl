@@ -464,10 +464,10 @@ musicctl phone off
 
 In the GUI all of this is in Settings, tab Phone.
 
-**It was not tried with a real phone yet.** Tempus 4.35.0 was tried in an Android emulator on the same computer, so
-without Tailscale and without a network: it logged in, showed the songs, covers and playlists, played a song with a
-jump in it to its end and went on to the next one, and the like and the play arrived here. For Amperfy and Subtracks
-only the requests that they send were tried, taken from their sources.
+**It was tried with Tempus on a real Android phone in the network at home**, not through Tailscale yet, and not with an
+iPhone. In detail, Tempus 4.35.0 was tried in an Android emulator: it logged in, showed the songs, covers and playlists,
+played a song with a jump in it to its end and went on to the next one, and the like and the play arrived here. For
+Amperfy and Subtracks only the requests that they send were tried, taken from their sources.
 
 | App | Phone | To know |
 | --- | --- | --- |
@@ -1008,7 +1008,7 @@ To change one, `musicctl serve` has a method of its own. `command` and `start` r
  "addresses": ["http://127.0.0.1:8766"], "user": "musicctl", "has_password": true,
  "last_seen": {"at": "2026-12-24T18:30:00+00:00", "app": "Tempus"},
  "apps": [{"name": "Tempus", "system": "Android", "page": "https://github.com/eddyizm/tempus",
-           "tried": "emulator", "hint": ""}]}
+           "tried": "phone", "hint": ""}]}
 ```
 
 - `on`: the system runs it by itself. `running`: it answers now, whoever started it. `ok` is `null` while it is off.

@@ -69,7 +69,7 @@ class App:
 
 
 APPS = (
-    App("Tempus", "Android", "https://github.com/eddyizm/tempus", "emulator"),
+    App("Tempus", "Android", "https://github.com/eddyizm/tempus", "phone"),
     App(
         "Amperfy",
         "iPhone",

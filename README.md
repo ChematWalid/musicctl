@@ -83,7 +83,7 @@ Playlist files from other apps, and audio files for the library: `musicctl impor
 `musicctl phone on` lets a music app on the phone ([Tempus](https://github.com/eddyizm/tempus),
 [Amperfy](https://github.com/BLeeEZ/amperfy), [Subtracks](https://github.com/austinried/subtracks)) play your songs and
 playlists from this computer, through Tailscale or in the network at home. Likes and plays come back. It was tried
-with Tempus in an Android emulator, not with a real phone yet. How: [docs/GUIDE.md](docs/GUIDE.md#your-songs-on-the-phone).
+with Tempus on an Android phone in the network at home, not through Tailscale or with an iPhone yet. How: [docs/GUIDE.md](docs/GUIDE.md#your-songs-on-the-phone).
 
 ## YouTube Music and Metrolist
 
