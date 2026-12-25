@@ -19,6 +19,7 @@ from musicctl.lyrics.player import Playback, _from_state
 from musicctl.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
 from musicctl.lyrics.sources.netease import best_song, parse_yrc
 from musicctl.lyrics.words import Word, WordLine, estimate, parse_enhanced, render_enhanced, syllables
+from tests.fakes import FakeServer
 
 LRC = "[ar:x]\n[00:01.00]One\n[00:03.50][01:00.00]Chorus\n[00:05.25]<00:05.30>Word <00:05.60>level\n"
 
@@ -96,6 +97,23 @@ def test_fix_embeds_existing_and_fetches_missing(
     ]
     assert read(missing).uslt_synced and read(fixable).uslt_synced
     assert fix_mod.state_of(fixable) == "ready"
+
+
+@pytest.mark.parametrize("answer", [{"result": None}, {"result": "8f3a"}, ["x"], b"<p>h\xf4tel</p>"])
+def test_an_odd_answer_does_not_end_the_run(
+    tmp_path: Path,
+    cfg: MusicConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    fake: tuple[FakeServer, str],
+    answer: Any,
+) -> None:
+    server, url = fake
+    server.routes = {("GET", path): answer for path in ("/search/get", "/get", "/search")}
+    monkeypatch.setattr("musicctl.lyrics.sources.netease.API", url)
+    monkeypatch.setattr("musicctl.lyrics.sources.lrclib.API", url)
+    songs = [mp3(tmp_path), mp3(tmp_path, "Beta - Two.mp3")]
+    report = fix_mod.fix(cfg, songs, fix_mod.FixOptions(fetch_words=False))
+    assert report.states["missing"] == 2 and report.fetched == 0
 
 
 def test_embedding_leaves_the_lyrics_file_as_it_is(tmp_path: Path) -> None:

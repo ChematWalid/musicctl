@@ -124,6 +124,10 @@ def _ask(sources: list[LyricSource], query: TrackQuery, want_words: bool) -> Fet
             log.warning("%s lookup failed for %s - %s: %s", source.name, query.artist, query.title, exc)
             unreachable.append(source.name)
             continue
+        except (ValueError, TypeError, LookupError, AttributeError) as exc:
+            log.warning("%s gave an odd answer for %s - %s: %r", source.name, query.artist, query.title, exc)
+            unreachable.append(source.name)
+            continue
         if (want_words and found.words) or (not want_words and found.lines):
             return found
     if unreachable:
