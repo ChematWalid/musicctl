@@ -30,6 +30,7 @@ EVERYTHING = {"documents", "gui", "python"}
     [
         (["docs/GUIDE.md", "gui/README.md"], {"documents"}),
         (["gui/src/main.rs", "gui/Cargo.lock"], {"gui"}),
+        (["gui/src/app/tests/notes.md"], {"documents", "gui"}),
         (["musicctl/cli.py", "tests/conftest.py"], {"python"}),
         (["README.md", "gui/src/main.rs"], {"documents", "gui"}),
         (["musicctl/actions.py"], {"gui", "python"}),
