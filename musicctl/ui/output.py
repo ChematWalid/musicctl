@@ -94,6 +94,13 @@ class Output:
         elif not self.quiet:
             print(message)
 
+    def emit_text(self, payload: Any, text: str) -> None:
+        """Like `emit` for a text that programs read: printed as it is, also when quiet."""
+        if self.json_mode:
+            self.data = payload
+        else:
+            sys.stdout.write(text)
+
     def emit_plan(self, payload: Any, changes: Iterable[Planned], more: str = "") -> None:
         """Like `emit` in a dry run: the changes are the message, then `more`; and `would` in the envelope's `meta`."""
         would = list(changes)

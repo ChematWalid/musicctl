@@ -26,7 +26,7 @@ log = logging.getLogger("musicctl")
 
 DB_FILENAME = "search.db"
 BATCH = 200
-_VERSION = 2
+_VERSION = 3
 """Raise it when the tables change: an index of another version is rebuilt."""
 _SCHEMA = f"""
 BEGIN IMMEDIATE;
@@ -70,11 +70,20 @@ def _lyrics_text(lyrics: FileLyrics) -> str:
     return "\n".join(line.text for line in lyrics.lines if line.text) or lyrics.plain.strip()
 
 
+_WITHOUT_SPACES = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+"""Kana, and the characters of Chinese and Japanese."""
+
+
+def _apart(text: str) -> str:
+    """`text` with spaces where a language has none between words: there each character counts as a word."""
+    return _WITHOUT_SPACES.sub(r" \g<0> ", text)
+
+
 def match_expression(query: str) -> str:
     """FTS5 expression: every word must occur, `"quoted words"` as a phrase, the last word as a prefix."""
     terms = []
     for phrase, word in re.findall(r'"([^"]*)"|([^\s"]+)', fold(query)):
-        tokens = re.findall(r"\w+", phrase or word)
+        tokens = re.findall(r"\w+", _apart(phrase or word))
         if tokens:
             terms.append(f'"{" ".join(tokens)}"')
     prefix = "*" if terms and not query.rstrip().endswith('"') else ""
@@ -150,12 +159,12 @@ class SearchIndex:
             tags.title or (title if sep else path.stem),
             tags.artist or artist,
             tags.album,
-            tags.genre,
+            " ".join(tags.genres),
             lyrics,
         )
         db.execute(
             "INSERT INTO fts(rowid, title, artist, album, genre, lyrics) VALUES (?, ?, ?, ?, ?, ?)",
-            (rowid, *map(fold, texts)),
+            (rowid, *(_apart(fold(text)) for text in texts)),
         )
 
     def lyrics(self) -> dict[str, str]:

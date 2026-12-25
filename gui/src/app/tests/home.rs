@@ -248,7 +248,7 @@ fn old_songs_are_replaced_once_a_day_and_nothing_else_is() {
     hold(&client);
     harness.app.model.home.reload();
     until(&mut harness, "Found on");
-    job(&mut harness, |job| job.can_cancel());
+    job(&mut harness, |job| job.entry.is_some());
     assert_eq!(calls(&client), ["recommend --refresh-cache"]);
 
     let fresh = section("Recommended", "recommendations", &more);

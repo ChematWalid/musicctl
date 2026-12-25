@@ -1,0 +1,86 @@
+//! The dialog about a newer version, and closing the GUI for it.
+
+use cpui::Ui;
+
+use super::Gui;
+use crate::args;
+use crate::components::update_dialog::{Step, UpdateEvent, UpdateView};
+use crate::nav::Command;
+use crate::state::message::close_message;
+use crate::state::updates::UPDATE;
+
+impl Gui {
+    /// Where the buttons of messages about updates lead.
+    pub(super) fn follow_update_buttons(&mut self, ui: &mut Ui<'_>) {
+        let (sees, again) = (ui.action(Command::SeeUpdate), ui.action(Command::UpdateAgain));
+        let restarts = ui.action(Command::RestartForUpdate);
+        if !(sees || again || restarts) {
+            return;
+        }
+        close_message(ui, UPDATE);
+        ui.open_dialog(UPDATE);
+        if !sees && self.unsaved().is_empty() {
+            self.model.begin_update(ui);
+        }
+    }
+
+    /// For every frame: the dialog, and the restart once everything is ready for it.
+    pub(super) fn updates(&mut self, ui: &mut Ui<'_>) {
+        self.model.follow_updates(ui);
+        if ui.is_dialog_open(UPDATE) {
+            self.update_dialog(ui);
+        }
+        let updates = &self.model.updates;
+        if updates.wanted && updates.is_ready() && self.shared.at_work(None).is_none() {
+            self.restart_for_update(ui);
+        }
+    }
+
+    fn update_dialog(&mut self, ui: &mut Ui<'_>) {
+        let updates = &self.model.updates;
+        let Some(update) = &updates.now.value else { return };
+        let shared = &self.model.shared;
+        let step = match updates.getting() {
+            Some(job) if updates.wanted || shared.jobs.get(job).is_some_and(|job| job.cancelled) => {
+                Step::Gets(shared.jobs.get(job))
+            }
+            _ if updates.wanted => Step::Waits,
+            _ => Step::Asks,
+        };
+        let running = shared.at_work(updates.getting());
+        let unsaved = self.unsaved().join(", ");
+        let problem = updates.problem.as_ref();
+        let view = UpdateView { update, step, problem, running: running.as_deref(), unsaved: &unsaved };
+        match view.show(ui) {
+            Some(UpdateEvent::Begin) => self.model.begin_update(ui),
+            Some(UpdateEvent::Later) => ui.close_dialog(UPDATE),
+            Some(UpdateEvent::Skip) => {
+                self.model.skip_update(ui);
+                ui.close_dialog(UPDATE);
+            }
+            Some(UpdateEvent::Cancel) => self.model.cancel_update(ui),
+            None => {}
+        }
+    }
+
+    /// Closes the GUI for the update, which opens it again.
+    fn restart_for_update(&mut self, ui: &mut Ui<'_>) {
+        self.model.updates.wanted = false;
+        let pid = std::process::id().to_string();
+        let install = args!["update", "install", "--after", pid, "--open-gui"];
+        self.model.updates.problem = self.restart(ui, |gui| gui.model.shared.start_apart(&install));
+    }
+
+    /// Puts in place what came by itself, once the GUI is closed. What does not begin is offered at the next start.
+    pub(super) fn update_at_the_end(&self) {
+        if !self.model.updates.comes_at_the_end() {
+            return;
+        }
+        let pid = std::process::id().to_string();
+        if let Err(why) =
+            self.model.shared.start_apart(&args!["update", "install", "--if-idle", "--after", pid])
+        {
+            eprintln!("musicctl-gui: the update was not begun: {why}");
+        }
+    }
+}

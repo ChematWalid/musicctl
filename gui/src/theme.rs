@@ -373,10 +373,10 @@ pub fn track_row(theme: &Theme) -> f32 {
     even(size::TRACK_ROW * rows).max(size::TWO_LINES * growth(theme)).max(size::COVER_ROW + space::SNUG)
 }
 
-/// The height that the buttons of the player take above the seek bar: more where the theme has larger ones than usual.
+/// The height that the buttons of the player take above the seek bar: more where the theme or large text makes them
+/// larger than usual.
 pub fn transport(theme: &Theme) -> f32 {
-    let usual = Theme::light().with_text_scale(theme.text_scale).control_height_lg;
-    size::HIT + (theme.control_height_lg - usual).max(0.0)
+    theme.control_height_lg.clamp(size::HIT, size::PLAYER_BAR - size::SEEK_ROW)
 }
 
 /// Whether what moves all the time is wanted.
@@ -464,6 +464,12 @@ pub mod size {
     pub const WINDOW_MIN: (f32, f32) = (900.0, 480.0);
     /// Room for the title bar and the borders, which the system does not tell: those of Windows are the largest.
     pub const WINDOW_FRAME: (f32, f32) = (16.0, 40.0);
+    /// The same without a title bar.
+    pub const WINDOW_BORDERS: (f32, f32) = (16.0, 8.0);
+    /// Minimize, maximize and close, as Windows 11 has them.
+    pub const WINDOW_BUTTON: (f32, f32) = (46.0, 32.0);
+    /// What the space at the edge of a page leaves of their height.
+    pub const BELOW_BUTTONS: f32 = WINDOW_BUTTON.1 - super::space::PAGE;
     /// The sidebar at first, and how narrow and wide it can be made.
     pub const SIDEBAR: f32 = 232.0;
     pub const SIDEBAR_MIN: f32 = 180.0;
@@ -556,6 +562,9 @@ pub mod size {
     pub const TABLE_FRAME: f32 = 3.0;
     /// Least height and width of what is clicked, around controls that look smaller.
     pub const HIT: f32 = 40.0;
+
+    /// Least height of a link in a line of text.
+    pub const HIT_LINE: f32 = 24.0;
 
     /// A window narrower than this has narrow track details.
     pub const DETAILS_FROM: f32 = 1100.0;
@@ -665,6 +674,15 @@ pub mod size {
     pub const RESULT_MAX: f32 = 120.0;
     /// The list of earlier versions.
     pub const VERSIONS_MAX: f32 = 360.0;
+    /// The notes of a release: their least height, how far an arrow key moves them, and how far a point is below another.
+    pub const NOTES_MIN: f32 = 96.0;
+    pub const NOTES_LINE: f32 = 40.0;
+    pub const NOTES_STEP: f32 = 18.0;
+    /// What the dialog about a new version has above and below them, what a hint there needs, and what stays free around
+    /// the dialog.
+    pub const AROUND_NOTES: f32 = 170.0;
+    pub const NOTES_HINT: f32 = 70.0;
+    pub const AROUND_DIALOG: f32 = 56.0;
     /// What a dialog has above and below its fields, also an error, and what stays free around it.
     pub const AROUND_FIELDS: f32 = 250.0;
 }
@@ -725,6 +743,8 @@ mod tests {
                 for text in [t.accent, t.foreground, t.muted_foreground] {
                     assert_readable("Now playing", text, back, tint);
                 }
+                let sign = contrast(theme.foreground, back);
+                assert!(sign >= READABLE_LARGE, "the buttons of the window: {sign}, {tint:?}");
                 assert!(contrast(stage.unsung, back) >= READABLE_LARGE, "{tint:?}");
             }
         }

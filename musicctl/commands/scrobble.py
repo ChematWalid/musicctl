@@ -9,7 +9,8 @@ from dataclasses import asdict
 from ..core.lock import LibraryBusyError, library_lock
 from ..errors import EXIT_PARTIAL, UsageError
 from ..history.scrobble import scrobble
-from ..smart.refresh import configured_rules, refresh_rules
+from ..smart.refresh import refresh_rules
+from ..smart.rules import configured_rules
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
 

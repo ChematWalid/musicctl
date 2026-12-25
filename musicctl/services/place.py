@@ -275,8 +275,14 @@ def move(place: Place, ident: int, position: int) -> Place:
 
 def restored(place: Place, before: Place) -> Place:
     """`before`, as far as the song that plays now in `place` allows: it stays."""
-    songs = list(before.songs)
-    if place.current.id not in {s.id for s in songs}:
+    now, ident = replace(before, seconds=place.seconds, source=place.source), place.current.id
+    if ident not in {s.id for s in before.songs}:
+        songs, order, added = list(before.songs), list(before.order), dict(before.added)
         songs.insert(before.position, place.current)
-    now = replace(before, songs=tuple(songs), seconds=place.seconds, source=place.source)
-    return replace(now, position=now.at(place.current.id))
+        if ident in place.added:
+            added[ident] = place.added[ident]
+        else:
+            last = before.current.id
+            order.insert(order.index(last) + 1 if last in order else len(order), ident)
+        now = replace(now, songs=tuple(songs), order=tuple(order), added=added)
+    return replace(now, position=now.at(ident))

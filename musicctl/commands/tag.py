@@ -11,6 +11,7 @@ from ..tagging import GENRE_PROVIDERS
 from ..tagging.edit import FIELDS, checked, edit
 from ..tagging.fill import TAGGERS, TagRun, fill, library_files
 from ..tagging.genres import genres_per_song, tag_genres
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
 log = logging.getLogger("musicctl")
@@ -99,8 +100,8 @@ def run(ctx: Context) -> int:
     bar.finish("Genres done")
     verb = "would tag" if ctx.dry_run else "tagged"
     lines = [
-        f"{report.files_considered} files: {verb} {report.tagged}, already tagged {report.already_tagged}, "
-        f"no genre found {report.no_genre_found}, failed {report.failed} ({report.lookups} artist lookups)",
+        f"{count(report.files_considered, 'file')}: {verb} {report.tagged}, already tagged {report.already_tagged}, "
+        f"no genre found {report.no_genre_found}, failed {report.failed} ({count(report.lookups, 'artist lookup')})",
         *(f"  {e}" for e in report.examples),
     ]
     ctx.out.emit(asdict(report), "\n".join(lines))

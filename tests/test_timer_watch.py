@@ -15,6 +15,7 @@ import pytest
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.core.lock import library_lock, lock_holder
+from musicctl.errors import MusicctlError
 from musicctl.platform import timers as system
 from musicctl.platform.task import TaskState
 from musicctl.services import timers
@@ -165,3 +166,37 @@ def test_all_are_turned_off_at_once(
     assert main(["-c", str(cfg.path), "timer", "enable", "all"]) == 2
     installer = Path(__file__).parent.parent / "packaging" / "windows" / "musicctl.iss"
     assert re.findall(r"timer disable (\w+)", installer.read_text(encoding="utf-8")) == ["all"]
+
+
+def test_one_that_is_refused_keeps_no_other_on(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    off = []
+
+    def disable(task: Any) -> None:
+        if not off:
+            off.append("refused")
+            raise MusicctlError("systemd refused: the first")
+        off.append(task.name)
+
+    monkeypatch.setattr(system, "disable", disable)
+    monkeypatch.setattr(system, "state", lambda task: TaskState(enabled=False, own=False))
+    assert main(["-c", str(cfg.path), "timer", "disable", "all"]) == 1
+    assert off[1:] == [known.unit for known in timers.TIMERS.values()][1:]
+    assert "systemd refused: the first" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "words", [("timer", "disable", "all"), ("timer", "disable", "watch"), ("phone", "off")]
+)
+def test_all_can_be_turned_off_with_broken_settings(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch, words: tuple[str, ...]
+) -> None:
+    """The one that uninstalls musicctl on Windows may find them so."""
+    off = []
+    monkeypatch.setattr(system, "disable", lambda task: off.append(task.name))
+    monkeypatch.setattr(system, "state", lambda task: TaskState(enabled=False, own=False))
+    assert cfg.path
+    cfg.path.write_text(cfg.path.read_text() + "\nx = = 3\n")
+    assert main(["-c", str(cfg.path), *words]) == 0
+    assert off

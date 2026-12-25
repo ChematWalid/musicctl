@@ -25,6 +25,22 @@ def build_url(base: str, path: str, params: list[tuple[str, str]] | None = None)
     return f"{url}?{urllib.parse.urlencode(params)}" if params else url
 
 
+def _shown(url: str) -> str:
+    """`url` as it may be printed and logged: what follows the question mark can be a login. Raises `MusicctlError`."""
+    safe = url.split("?", 1)[0]
+    try:
+        parts = urllib.parse.urlsplit(url)
+        usable = parts.scheme in ("http", "https") and parts.hostname and "@" not in parts.netloc
+    except ValueError:
+        usable = False
+    if not usable or not url.isascii() or not url.isprintable() or " " in url:
+        place = safe.rpartition("@")[2]
+        raise MusicctlError(
+            f"This is not a web address that musicctl can use: {place}", action="edit_settings"
+        )
+    return safe
+
+
 class UnknownOutcomeError(MusicctlError):
     """The answer never came, so what was asked for may have been done."""
 
@@ -87,8 +103,9 @@ def get_bytes(url: str, headers: dict[str, str]) -> bytes | None:
     Raises:
         MusicctlError: On connection errors and other HTTP errors.
     """
+    safe_url = _shown(url)
     try:
-        return _send(urllib.request.Request(url, headers=headers), "GET", url.split("?", 1)[0])
+        return _send(urllib.request.Request(url, headers=headers), "GET", safe_url)
     except MusicctlError as exc:
         if isinstance(exc.__cause__, urllib.error.HTTPError) and exc.__cause__.code == 404:
             return None
@@ -113,6 +130,7 @@ def request_json(
         UnknownOutcomeError: If it may be done only once, and it is not known whether it was.
         MusicctlError: On connection errors, HTTP errors or invalid JSON.
     """
+    safe_url = _shown(url)
     data = json.dumps(body).encode() if body is not None else None
     if form is not None:
         data = urllib.parse.urlencode(form).encode()
@@ -122,11 +140,10 @@ def request_json(
     if data is not None:
         kind = "application/json" if form is None else "application/x-www-form-urlencoded"
         req.add_header("Content-Type", kind)
-    safe_url = url.split("?", 1)[0]
     raw = _send(req, method, safe_url, method not in HARMLESS_TWICE if once is None else once)
     if not raw:
         return None
     try:
         return json.loads(raw)
-    except json.JSONDecodeError as exc:
+    except ValueError as exc:
         raise MusicctlError(f"{method} {safe_url} returned invalid JSON: {exc}") from exc

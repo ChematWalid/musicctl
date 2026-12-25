@@ -53,12 +53,13 @@ pub struct SuggestionArt {
 
 /// For a table of [`suggestion_row`]s.
 pub fn suggestion_columns(theme: &Theme) -> [TableColumn<'static>; 5] {
+    let of = |title, width| TableColumn::new(title).w(grown(theme, width));
     [
-        TableColumn::new("Listen").w(size::COLUMN_BUTTON),
+        of("Listen", size::COLUMN_BUTTON),
         TableColumn::new("Title").w_fill(),
         TableColumn::new("Because of").w_fill(),
-        TableColumn::new("Length").w(grown(theme, size::COLUMN_LENGTH)),
-        TableColumn::new("Actions").w(size::COLUMN_SUGGESTION),
+        of("Length", size::COLUMN_LENGTH),
+        of("Actions", size::COLUMN_SUGGESTION),
     ]
 }
 

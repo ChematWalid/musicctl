@@ -11,7 +11,7 @@ On Linux, download `musicctl-gui-*-linux.tar.gz` from the [releases](https://git
 (x86-64, glibc 2.28 or later), unpack it and run `./install.sh` inside. It needs no Rust. Install
 `musicctl` itself too (see the main README).
 
-To update, do the same with the new release: `./install.sh` says which version it replaces, and
+To update, `musicctl update` does all of it. By hand, do the same with the new release: `./install.sh` says which version it replaces, and
 `uv tool install --force ./musicctl-*.whl` replaces `musicctl`, which has to be of the same version. A GUI that is open is not disturbed; close
 it and open it again. `./install.sh --older` goes back to an older version. `musicctl-gui --version` says which one you
 have. On Windows the new installer does all of it.
@@ -181,6 +181,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   and passwords of services: whether each is set, set another one, or remove it. A value is never shown again.
   The group **Phone** turns on that a music app on the phone plays from this computer (`musicctl phone on|off|status`), says
   what to type into the app, makes a password (shown once), and says which app was here last.
+  The group **Updates** says which version this is and whether there is a newer one (`musicctl update`). A newer one is
+  told by a message, once a day. “See” shows what is new, with **Update now**, **Later** and **Skip this version**.
+  “Update now” downloads it, closes the GUI, and opens it again as the new version; music that plays goes on. While a
+  sync, a download or a change runs it says which, and waits for it if you want. What is typed and not saved is named
+  before. With “Update by itself” it is put in place when you close the GUI. If an update fails, the old version opens
+  and says why.
 - **Activity** (songs that a run could not download are one line that opens the list with their results; only what
   failed is red):
   what musicctl did and does now, from the GUI, terminals and timers, with the cover
@@ -220,7 +226,7 @@ Keys (`?` or F1 lists them in the window; single letters do nothing while you ty
 Tab and the arrows reach the rest.
 
 The window follows the light or dark setting of the desktop, and nothing moves in it when animations are off at its start
-(`gsettings set org.gnome.desktop.interface enable-animations false`). Closing it ends running work. While music
+(`gsettings set org.gnome.desktop.interface enable-animations false`). Before closing ends running work, it asks. While music
 plays that it started, it asks whether to stop it or keep it playing; a window opened later takes that
 music over. The next start shows the same page, list and sidebar, in the same size
 (`~/.local/state/musicctl-gui/window.json`; deleting it only resets the window). Nothing plays by itself.
@@ -245,7 +251,8 @@ cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo
 ```
 
 The tests need no screen. In the CI the real GUI is also clicked through on Linux and Windows
-([click-through](click-through)): from the first start to a playing song, each page, closing and killing it. The
+([click-through](click-through)): from the first start to a playing song, each page, closing and killing it, and on
+Windows the buttons for the window and dragging it. The
 pictures are kept with each run (`linux-gui-pictures`, `windows-gui-pictures`).
 
 | Where | Holds |
@@ -276,6 +283,11 @@ finished call may change. A call gets the `Model` back, never a screen, so a scr
 typed and chosen in it (its tab, a form) and is given the parts of the model that it shows. `events.rs`
 is where the events of musicctl go.
 
+On Windows the GUI has no bar of the system (`platform/title_bar.rs` decides it, `Shared::own_bar` tells it). The three
+buttons are then at the top right, and pages and the sidebar begin `Shared::top()` lower. A page that draws up to its
+edges adds that itself. `app/tests/own_bar.rs` has the bar on Linux too, and fails when something on a page is under the
+buttons.
+
 `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one over `musicctl
 serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read,
 `reading.rs` how far musicctl is with the files of the library, `changes.rs` runs changes with undo, `changing.rs` the one that runs now and how it is cancelled, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
@@ -289,7 +301,9 @@ reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
 (`UPDATE_GOLDEN=1 uv run pytest tests/test_sorting.py`). The columns of a list are a table too:
 `components/track_columns.rs`. `overview.rs` is the page of all playlists; `playlist_order.rs` has its orders and
 `tests/golden/playlists.json` holds them to those of musicctl. Every number on it is counted by musicctl
-(`musicctl/core/playlist_info.py`). `window.rs` is what the window remembers: a new choice is one more field
+(`musicctl/core/playlist_info.py`). `updates/` is what
+the GUI knows of newer versions; `app/updates.rs` closes the GUI for one, and `components/notes.rs` draws the Markdown of
+a release. `window.rs` is what the window remembers: a new choice is one more field
 of `WindowState`, which `app/remember.rs` fills in.
 `covers/` gives the cover of a song as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.

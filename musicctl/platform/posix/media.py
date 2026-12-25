@@ -112,9 +112,15 @@ def bus_players(names: list[str]) -> list[BusPlayer]:
     return [p for p in found if p.name in names]
 
 
+ENDED_AFTER = 5.0
+"""Seconds until it is noticed that a monitor ended by itself."""
+
+
 def _terminate_when(stopped: threading.Event, proc: subprocess.Popen[bytes]) -> None:
-    stopped.wait()
-    proc.terminate()
+    while proc.poll() is None:
+        if stopped.wait(ENDED_AFTER):
+            proc.terminate()
+            return
 
 
 def monitor(wake: Callable[[], object], stopped: threading.Event) -> None:

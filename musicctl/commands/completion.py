@@ -9,11 +9,11 @@ Completers are attached here, by argument name, so new commands get them for fre
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
 import shtab
 
+from ..errors import UsageError
 from ..services.modes import MUTES
 from ..services.place import SHUFFLES, SOURCE_KINDS
 from ..services.player_settings import REPEATS
@@ -177,15 +177,15 @@ def run(ctx: Context) -> int:
     """Print or install the script."""
     text = script(ctx.args.shell)
     if not ctx.args.install:
-        sys.stdout.write(text)
+        ctx.out.emit_text({"shell": ctx.args.shell, "text": text}, text)
         return 0
     target = INSTALL_PATHS.get(ctx.args.shell)
     if target is None:
-        sys.stdout.write(text)
-        return 0
+        raise UsageError(f"--install knows no place for {ctx.args.shell}. Without it the script is printed.")
     target = target.expanduser()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(text, encoding="utf-8")
+    if not ctx.dry_run:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
     hint = "rm -f ~/.zcompdump* && exec zsh" if ctx.args.shell == "zsh" else "exec bash"
     ctx.out.emit({"installed": str(target)}, f"Installed {target}. Reload your shell: {hint}")
     return 0

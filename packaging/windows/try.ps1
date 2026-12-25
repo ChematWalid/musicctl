@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
 Goes the way of a user: installs the first release, follows its guide to a playing song, updates while the GUI is open,
-repairs, goes back to an older version, and uninstalls.
+repairs, goes back to an older version, lets that one update itself, and uninstalls.
 .DESCRIPTION
 Only for a machine that has no musicctl and no library: CI. mpv and ffmpeg have to be on the PATH.
 .EXAMPLE
-try.ps1 -Released build/released/setup.exe -Next build/next/setup.exe -Setup dist/musicctl-VERSION-windows-setup.exe
+try.ps1 -Released build/released/setup.exe -Next next/musicctl-99.0.0-windows-setup.exe -Setup dist/musicctl-VERSION-windows-setup.exe
 #>
 param(
     [Parameter(Mandatory)] [string]$Released,
@@ -15,6 +15,7 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 . $PSScriptRoot/window.ps1
+. $PSScriptRoot/try-update.ps1
 $app = "$env:LOCALAPPDATA\Programs\musicctl"
 $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\musicctl.lnk"
 $music = [Environment]::GetFolderPath("MyMusic")
@@ -72,6 +73,10 @@ function Assert-Tasks([string]$After) {
     Assert (Test-TasksAreOn) "the tasks are on after $After"
     Assert ((Get-Task $turnedOff).State -eq "Disabled") "the one that the user turned off is off after $After"
     Assert (-not (Get-ScheduledTask $safety -ErrorAction SilentlyContinue)) "nothing is left to do for them after $After"
+}
+function Assert-TasksRun {
+    $running = 4
+    foreach ($task in $steady) { [void](Wait-For $task { (Get-Task $task).State -eq $running }) }
 }
 function Get-UserPath { @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ }) }
 function Get-Own { @(Get-Process musicctl, musicctl-gui -ErrorAction SilentlyContinue) }
@@ -153,8 +158,8 @@ $player = (Get-Process mpv).Id
 $first = $window
 
 $starts = Start-TasksAllTheTime
-[void](Start-Process $Next)
-Join-Window "setup.tmp"
+[void](Start-Process $Next -ArgumentList "/LOG=`"$PWD\update.log`"")
+Join-Window "musicctl-*-setup.tmp"
 Wait-Shown "Update musicctl 0.1.0 to 99.0.0"
 Save-Picture "7-update"
 Send-Key "{ENTER}"
@@ -175,10 +180,10 @@ Save-Picture "9-new-version"
 Wait-Shown "Find a setting"
 Wait-Shown "Pause"
 Assert ((Get-Version) -eq "99.0.0") "Windows lists the new version"
+Assert-Works "99.0.0" "the update"
 Assert (-not (Test-Path "$app\_internal\of-the-older-version.txt")) "nothing of the older version is left"
 Assert (@(Get-UserPath | Where-Object { $_ -eq $app }).Count -eq 1) "the command is on the PATH once"
-$running = 4
-foreach ($task in $steady) { [void](Wait-For $task { (Get-Task $task).State -eq $running }) }
+Assert-TasksRun
 Assert-Kept "the update"
 
 $first = $window
@@ -191,12 +196,13 @@ Join-Window "musicctl-gui"
 Wait-Shown "Find a setting"
 Assert ((Get-Process mpv).Id -eq $player) "the music went on during the repair"
 Assert-Kept "the repair"
+Assert-Works "99.0.0" "the repair"
 
 Assert ((Get-SetupCode $Setup "older.log") -ne 0) "an older version is refused"
 Assert (-not $window.HasExited -and (Get-Version) -eq "99.0.0") "nothing happened then"
 
 $version = (Split-Path $Setup -Leaf) -replace "^musicctl-(.+)-windows-setup.exe$", '$1'
-[void](Start-Process $Setup)
+[void](Start-Process $Setup -ArgumentList "/LOG=`"$PWD\way-back.log`"")
 Join-Window "musicctl-*-setup.tmp"
 Wait-Shown "musicctl 99.0.0 is installed, and this one is older"
 Save-Picture "10-older"
@@ -210,30 +216,28 @@ Wait-Shown "musicctl $version is installed"
 Stop-StartingTasks
 Assert-Tasks "the way back"
 Assert ((Get-Version) -eq $version) "Windows lists the older version"
+Assert-Works $version "the way back"
 Assert (@(Get-ChildItem "$documents\musicctl-backup-99.0.0-*.zip").Count -eq 1) "a backup was made first"
 Send-Key "{ENTER}"
 Join-Window "musicctl-gui"
 Wait-Shown "Find a setting"
 Assert-Kept "the way back"
+Test-UpdateByItself $version
 $config = Get-Content -Raw "$settings\config.toml"
 musicctl player stop
 
 $cutOff = "is-CUTOFF.tmp"
-[void](Start-Process $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
-[void](Wait-For "the tasks to be off" { -not (Test-TasksAreOn) })
+[void](Start-Process $Next -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$PWD\cut-off.log`"")
+[void](Wait-For "the files to be replaced" { Test-Path "$app\old-version" })
 Get-Process "musicctl-*-setup*" | Stop-Process -Force
 Assert (-not (Test-TasksAreOn)) "a setup that was ended could not turn the tasks on"
 [void](Start-ScheduledTask $safety)
 [void](Wait-For "the tasks" { (Test-TasksAreOn) -and -not (Get-ScheduledTask $safety -ErrorAction SilentlyContinue) })
 Assert-Tasks "a setup that was ended"
+Assert-Works "99.0.0" "a setup that was ended"
 
-Remove-Item "$app\LICENSE.txt" -Force -ErrorAction SilentlyContinue
-[void](New-Item -ItemType Directory "$app\LICENSE.txt\in-the-way")
-Assert ((Get-SetupCode $Setup "failed.log") -ne 0) "a file that cannot be written ends the setup"
-Assert-Tasks "a failed setup"
-Remove-Item "$app\LICENSE.txt" -Recurse -Force
 Set-Content "$app\$cutOff" "A setup that was ended while it copied leaves this."
-Invoke-Setup $Setup "after-failure.log"
+Invoke-Setup $Next "after-failure.log"
 Assert (-not (Test-Path "$app\$cutOff")) "the next setup clears up after one that was ended"
 Open-Window "$app\musicctl-gui.exe"
 Wait-Shown "Find a setting"

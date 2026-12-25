@@ -119,7 +119,7 @@ mod tests {
     use super::*;
 
     /// What only the buttons of messages ask for.
-    const BY_BUTTON: [Command; 28] = [
+    const BY_BUTTON: [Command; 31] = [
         Command::Restart,
         Command::KeepColours,
         Command::OwnOrder,
@@ -142,6 +142,9 @@ mod tests {
         Command::UpdatePlayers,
         Command::Orphans,
         Command::News,
+        Command::SeeUpdate,
+        Command::UpdateAgain,
+        Command::RestartForUpdate,
         Command::AddSong,
         Command::Pushed,
         Command::Problems,

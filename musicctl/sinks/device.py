@@ -34,7 +34,7 @@ from ..platform.files import remove
 from ..platform.programs import find_program
 from ..transcode import TMP_PREFIX, Profile, convert, parse_profile
 from ..ui.plural import count
-from .base import SINKS, options
+from .base import SINKS, options, without_folder
 from .device_files import ConvertedFiles, CopiedFiles
 
 log = logging.getLogger("musicctl")
@@ -141,8 +141,10 @@ class DeviceSink:
     def refresh(self, cfg: MusicConfig, playlists: list[str], dry_run: bool) -> bool:
         """Convert new and changed tracks of `playlists`, then delete audio no device playlist uses."""
         root = self._dir(cfg)
-        if root is None or dry_run:
+        if dry_run:
             return False
+        if root is None:
+            return without_folder(self.name)
         if (root / "Tracks").resolve() == cfg.tracks_dir:
             log.error(
                 "[sinks.device] dir is the library itself (%s); choose another folder.",

@@ -3,7 +3,8 @@
 use cpui::Ui;
 
 use super::sought;
-use crate::components::font_choice::{FontSample, font_choice, restart_line};
+use crate::components::font_choice::{FontSample, font_choice};
+use crate::components::restart_line::restart_line;
 use crate::fonts::{TEXTS, TITLES};
 use crate::nav::Command;
 use crate::state::model::Model;
@@ -29,7 +30,7 @@ pub fn show(ui: &mut Ui<'_>, model: &mut Model) {
                 ui.key(&setting.key, |ui| sample(ui, model, setting, name));
             }
         });
-        if model.font_waits() && restart_line(ui, model.shared.editing) {
+        if model.font_waits() && restart_line(ui, "The next start has this font.", model.shared.editing) {
             ui.trigger(Command::Restart);
         }
     });
@@ -42,6 +43,6 @@ fn sample(ui: &mut Ui<'_>, model: &mut Model, setting: &Setting, name: &str) {
         return;
     }
     let sample = model.themes.samples.get(ui, &model.shared, name, chosen).as_ref();
-    let problem = model.shared.fonts.problem(&model.window.state.fonts, name);
+    let problem = model.shared.opened.fonts.problem(&model.window.state.fonts, name);
     FontSample { setting, sample, problem }.show(ui);
 }

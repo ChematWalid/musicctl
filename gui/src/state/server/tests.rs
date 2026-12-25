@@ -206,3 +206,18 @@ fn a_preview_and_the_music_below_it_end_with_the_window() {
     server.close().unwrap();
     assert_eq!(stops.load(Ordering::Relaxed), 2);
 }
+
+#[test]
+fn what_starts_apart_goes_on_without_the_gui_or_says_why_not() {
+    let fake = Fake::new("apart");
+    let server = fake.server();
+    server.start_apart(&args!["update", "install"]).unwrap();
+    server.close().unwrap();
+    let started = Instant::now();
+    while fake.starts() == 0 || fake.runs() {
+        assert!(started.elapsed() < Duration::from_secs(20), "it did not run to its end");
+        sleep(Duration::from_millis(10));
+    }
+    let missing = Server::new(fake.dir.join("nothing").into(), None);
+    assert!(missing.start_apart(&args!["update"]).unwrap_err().starts_with("Cannot run "));
+}

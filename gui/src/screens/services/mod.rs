@@ -38,6 +38,11 @@ impl Services {
         self.exchange.rename(old, new);
     }
 
+    /// Whether there are links that were not downloaded.
+    pub fn has_links(&self) -> bool {
+        self.download.has_links()
+    }
+
     pub fn show(
         &mut self,
         ui: &mut Ui<'_>,

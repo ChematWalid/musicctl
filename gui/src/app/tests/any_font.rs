@@ -29,7 +29,7 @@ const SHORT: usize = 12;
 const TOUCH: f32 = 2.0;
 
 /// The fixed-width font of CPUI's tests: its letters are as wide as those of the widest fonts for texts.
-fn wide() -> FontSet {
+pub fn wide() -> FontSet {
     let mut fonts = theme::fonts(&crate::fonts::Fonts::default());
     let own = cpui_test::fonts().mono;
     fonts.ui.splice(..0, own.iter().cloned());

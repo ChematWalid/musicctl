@@ -8,16 +8,23 @@ import stat
 import tomllib
 import zipfile
 from collections.abc import Callable
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 
 from musicctl.backup import scrub_config
+from musicctl.backup.state import parse_state
 from musicctl.cli import main
+from musicctl.core.favourites import load_favourites, set_favourites
 from musicctl.core.lock import library_lock
+from musicctl.core.manifest import load_manifest
 from musicctl.core.toml import dump_toml
 from musicctl.history import journal
 from musicctl.platform import folders
+from musicctl.services import daily_runs
+from musicctl.services.daily_runs import Leaving, Made, Runs
+from musicctl.services.suggestions import DISMISSED, load_unwanted
 from tests.conftest import on_linux, private
 
 SECRET_CONFIG = """
@@ -455,6 +462,8 @@ def test_watch_journal_is_merged_and_server_token_left_out(tmp_path: Path) -> No
 
     assert all(map(backup.layout.is_state, journal.FILENAMES))
     assert backup.layout.is_state("plays.jsonl") and not backup.layout.is_state("serve.json")
+    assert not backup.layout.is_state("library_folders.json")
+    assert not backup.layout.is_state("library_move.json")
     assert backup.layout.is_state("dismissed.json") and backup.layout.is_state("daily.json")
     assert not backup.layout.is_state("suggestions.json")
     one, two = (json.dumps({"played_at": day, "title": "T"}) for day in ("2026-01-01", "2026-01-02"))
@@ -463,4 +472,53 @@ def test_watch_journal_is_merged_and_server_token_left_out(tmp_path: Path) -> No
         state={"plays.jsonl": backup.state.parse_state("plays.jsonl", f"{one}\n{two}\nbad")}
     )
     backup.restore.write_state(tmp_path, archived)
-    assert (tmp_path / "plays.jsonl").read_text(encoding="utf-8").splitlines() == [one, two]
+    assert (tmp_path / "plays.jsonl").read_text(encoding="utf-8").split() == "\n".join([one, two]).split()
+
+
+def test_undo_after_a_restore_brings_the_pins_back_too(full: Path) -> None:
+    archive = backup(full)
+    assert run(full, "add", str(full / "Tracks/Gamma - Three.mp3"), "-p", "Liked", "--no-refresh") == 0
+    before = load_manifest(full / "state")
+    assert run(full, "restore", str(archive)) == 0
+    assert load_manifest(full / "state") != before
+    assert run(full, "undo", "Liked", "--no-refresh") == 0
+    assert load_manifest(full / "state")["Liked"] == before["Liked"]
+
+
+def test_what_daily_playlists_spared_since_the_backup_stays_spared(full: Path) -> None:
+    state, day = full / "state", date(2026, 12, 14)
+    older, newer = (Made("Monday", day + timedelta(week * 7), (), "", (), ("a.mp3",)) for week in (0, 1))
+    waiting = Leaving("Sunday", day, day, ("b.mp3",))
+    daily_runs.write(state, Runs((older,), frozenset({"old.mp3"})))
+    archive = backup(full)
+    daily_runs.write(state, Runs((newer,), frozenset({"new.mp3"}), (waiting,)))
+    assert run(full, "restore", str(archive)) == 0
+    assert daily_runs.read(state) == Runs((newer, older), frozenset({"old.mp3", "new.mp3"}), (waiting,))
+
+
+def test_a_backup_cannot_name_files_outside_the_library_for_the_trash(full: Path) -> None:
+    text = json.dumps(
+        {
+            "runs": [],
+            "spared": [],
+            "undecided": [
+                {"name": "x", "made_on": "2026-01-05", "until": "2026-01-12", "files": ["../../mine.mp3"]}
+            ],
+        }
+    )
+    with pytest.raises(ValueError, match="invalid song name"):
+        parse_state(daily_runs.FILENAME, text)
+
+
+def test_playlists_at_the_top_and_dismissed_songs_come_along(full: Path, tmp_path: Path) -> None:
+    state, new = full / "state", library(tmp_path / "new")
+    gone, other = ({"url": f"https://music.youtube.com/watch?v={name}", "label": name} for name in "ab")
+    assert run(full, "playlist", "pin", "Liked") == 0
+    (state / DISMISSED).write_text(json.dumps([gone]))
+    archive = backup(full)
+    (new / "st").mkdir()
+    set_favourites(new / "st", ["Mine"], True)
+    (new / "st" / DISMISSED).write_text(json.dumps([other]))
+    assert run(new, "restore", str(archive)) == 0
+    assert load_favourites(new / "st") == {"Liked", "Mine"}
+    assert load_unwanted(new / "st") == [other, gone]

@@ -269,6 +269,12 @@ cpui::actions! {
         Orphans = "orphans",
         /// Opens the web page about this version.
         News = "news",
+        /// Shows the newer version of musicctl.
+        SeeUpdate = "see-update",
+        /// Begins again with an update that did not work.
+        UpdateAgain = "update-again",
+        /// Puts the new version in place now.
+        RestartForUpdate = "restart-for-update",
         /// Shows where a song is added by its link.
         AddSong = "add-song",
         /// Shows what came of the last push to YouTube Music.

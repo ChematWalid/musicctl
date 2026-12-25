@@ -1,5 +1,5 @@
-{ The tasks of the timers do not start while the files are replaced. A task of its own turns them on again if this
-  setup cannot: it was ended, or the computer went off. }
+{ The tasks of the timers do not start while the files are replaced. A task of its own turns them on again, and puts the
+  version before back, if this setup cannot: it was ended, or the computer went off. }
 const
   SafetyTask = 'musicctl-after-setup';
   MinutesUntilSafety = '10';
@@ -12,14 +12,13 @@ const
     '$own = @(Get-ScheduledTask -TaskPath ''\'' | Where-Object { $_.State -ne ''Disabled'' -and ' +
     '($_.Actions | Where-Object { $_.CimClass.CimClassName -eq ''MSFT_TaskExecAction'' -and ' +
     '($_.Execute + $_.Arguments).IndexOf(''%1\'', [StringComparison]::OrdinalIgnoreCase) -ge 0 }) }); ' +
-    'if ($own) { ' +
     '$action = New-ScheduledTaskAction conhost.exe (''--headless powershell.exe -NoProfile -Command '' + ' +
     '[char]34 + ''%2'' + [char]34); ' +
     '$when = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(%4); ' +
     '$how = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; ' +
     '[void](Register-ScheduledTask ''%3'' -Action $action -Trigger $when -Settings $how ' +
-    '-Description ($own.TaskName -join [char]124)); ' +
-    '$own | Disable-ScheduledTask }';
+    '-Description ((@(''none'') + @($own | ForEach-Object TaskName)) -join [char]124)); ' +
+    '$own | Disable-ScheduledTask';
 
 var
   TasksAreOff: Boolean;
@@ -41,7 +40,8 @@ end;
 
 function TurnOnScript: String;
 begin
-  Result := FmtMessage(TurnOnTasks, [SafetyTask]);
+  Result := FmtMessage(PutBackOldVersion, [Quoted(ExpandConstant('{app}')), OldVersion]) +
+    FmtMessage(TurnOnTasks, [SafetyTask]);
 end;
 
 procedure HoldTasks;
@@ -54,9 +54,17 @@ end;
 
 procedure ReleaseTasks;
 begin
-  if TasksAreOff then
+  if TasksAreOff and NewVersionIsComplete then
+    RunPowerShell(FmtMessage(TurnOnTasks, [SafetyTask]))
+  else if TasksAreOff then
     RunPowerShell(TurnOnScript);
   TasksAreOff := False;
+end;
+
+procedure KeepNewVersion;
+begin
+  ForgetOldVersion;
+  ReleaseTasks;
 end;
 
 procedure DeinitializeSetup;

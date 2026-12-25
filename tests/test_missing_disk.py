@@ -19,7 +19,7 @@ type Run = Callable[..., tuple[int, str, str]]
 
 WORK_WITHOUT_SONGS = {
     "activity", "auth", "completion", "config", "doctor", "history", "library", "phone", "player",
-    "plugins", "query", "restore", "scrobble", "serve", "setup", "theme", "timer", "watch",
+    "plugins", "query", "restore", "scrobble", "serve", "setup", "theme", "timer", "update", "watch",
 }  # fmt: skip
 
 

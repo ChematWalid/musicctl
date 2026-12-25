@@ -18,7 +18,7 @@ from mutagen.id3 import ID3
 
 from ..core.fsutil import atomic_write_text
 from ..core.lock import brief_lock
-from ..core.naming import AUDIO_EXTENSIONS
+from ..core.naming import AUDIO_EXTENSIONS, is_text
 from ..core.progress import StepProgress, no_progress
 from ..platform.reading import read_json_if_there
 
@@ -43,6 +43,7 @@ class Tags:
 
     Attributes:
         artist: All of them, separated by commas.
+        genre: The first one; the others are in `more_genres`.
         bitrate: Average, kbit/s.
         track: Number on the disc.
     """
@@ -59,7 +60,13 @@ class Tags:
     track: int = 0
     artists: tuple[str, ...] = ()
     album_artist: str = ""
+    more_genres: tuple[str, ...] = ()
     mtime: float = 0.0
+
+    @property
+    def genres(self) -> tuple[str, ...]:
+        """All of them."""
+        return (self.genre, *self.more_genres) if self.genre else ()
 
 
 def read_tags(path: Path) -> Tags:
@@ -82,12 +89,13 @@ def read_tags(path: Path) -> Tags:
         found = _NUMBER.match(first(key))
         return int(found[0]) if found else 0
 
+    genres = tuple(dict.fromkeys(filter(None, (str(v).strip() for v in tags.get("genre") or []))))
     artists = _artists([str(value) for value in tags.get("artist") or []])
     year_match = _YEAR.search(first("date") or first("originaldate"))
     return Tags(
         artist=", ".join(artists),
         title=first("title"),
-        genre=first("genre"),
+        genre=genres[0] if genres else "",
         year=int(year_match.group(1)) if year_match else 0,
         duration=int(getattr(getattr(audio, "info", None), "length", 0) or 0),
         album=first("album"),
@@ -97,6 +105,7 @@ def read_tags(path: Path) -> Tags:
         track=number("tracknumber"),
         artists=artists,
         album_artist=first("albumartist"),
+        more_genres=genres[1:],
         mtime=mtime,
     )
 
@@ -140,6 +149,13 @@ def _id3_only(path: Path) -> Any:
         return {}
 
 
+def _has_usable_name(name: str) -> bool:
+    if is_text(name):
+        return True
+    log.warning("Left out, since its name has characters that are damaged (rename the file): %s", ascii(name))
+    return False
+
+
 class TagCache:
     """
     `<state_dir>/tags_cache.json`; entries are re-read when a file's mtime changes.
@@ -159,7 +175,7 @@ class TagCache:
         try:
             stored = read_json_if_there(self.path, {})
             return {
-                k: Tags(**v | {"artists": tuple(v["artists"])})
+                k: Tags(**v | {name: tuple(v[name]) for name in ("artists", "more_genres")})
                 for k, v in stored.items()
                 if len(v) == len(fields(Tags))
             }
@@ -189,7 +205,9 @@ class TagCache:
             with os.scandir(tracks_dir) as entries:
                 audio = (e for e in entries if os.path.splitext(e.name)[1].lower() in AUDIO_EXTENSIONS)
                 there = (e for e in audio if not e.is_symlink() or os.path.exists(e))
-                files = [(entry.name, entry.stat().st_mtime) for entry in there]
+                files = [
+                    (entry.name, entry.stat().st_mtime) for entry in there if _has_usable_name(entry.name)
+                ]
         result: dict[str, Tags] = {}
         saved = monotonic()
         try:

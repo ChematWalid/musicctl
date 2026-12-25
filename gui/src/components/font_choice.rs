@@ -50,11 +50,3 @@ impl FontSample<'_> {
         });
     }
 }
-
-/// Returns whether the GUI is to start again. `busy` while something is being saved.
-pub fn restart_line(ui: &mut Ui<'_>, busy: bool) -> bool {
-    ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
-        ui.text("The GUI has the font that you chose from its next start on. The music goes on meanwhile.");
-        ui.button("Restart now").primary().disabled(busy).clicked()
-    })
-}

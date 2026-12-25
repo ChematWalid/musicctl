@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from ..errors import UsageError
+from ..errors import EXIT_PARTIAL, UsageError
 from ..sinks import SINKS, Sink, is_enabled
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
@@ -36,7 +36,7 @@ def list_sinks(ctx: Context) -> int:
 
 
 def sync_sinks(ctx: Context) -> int:
-    """Export every playlist to the chosen sinks, then refresh them."""
+    """Export every playlist to the chosen sinks, then refresh them. Returns 1 when one that was named did not."""
     unknown = [n for n in ctx.args.only if n not in SINKS.names()]
     if unknown:
         raise UsageError(f"Unknown sink: {', '.join(unknown)} (known: {', '.join(SINKS.names())})")
@@ -55,7 +55,7 @@ def sync_sinks(ctx: Context) -> int:
         f"Pushed {count(len(names), 'playlist')}: "
         + ", ".join(f"{k}={'ok' if v else 'not refreshed'}" for k, v in result.items()),
     )
-    return 0
+    return EXIT_PARTIAL if ctx.args.only and not ctx.dry_run and not all(result.values()) else 0
 
 
 def run(ctx: Context) -> int:

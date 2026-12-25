@@ -84,6 +84,22 @@ def test_only_songs_that_were_there_before_are_pruned(
     assert {p.name for p in cfg.tracks_dir.iterdir()} == {"Alpha - One.mp3", "Zeta - New.mp3", mine.name}
 
 
+def test_a_song_of_another_process_is_not_pruned(
+    cfg: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """That one has ended, so nothing but the look at the beginning tells that the song is new."""
+    mine = tmp_path / "Mine - Song.mp3"
+    mine.write_bytes(b"mine")
+    words = [sys.executable, "-m", "musicctl", "-c", str(cfg.path), "import", str(mine)]
+
+    def happens() -> None:
+        subprocess.run(words, cwd=Path(__file__).parent.parent, check=True, capture_output=True)
+
+    monkeypatch.setitem(SOURCES._items, "fake", Busy(MIX, happens))
+    assert Service(cfg.path).command(["sync", "fake", "--prune-orphans"])["ok"]
+    assert mine.name in {path.name for path in cfg.tracks_dir.iterdir()}
+
+
 IMPORT = """
 import sys, time
 from pathlib import Path

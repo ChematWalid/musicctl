@@ -25,7 +25,7 @@ from ..core.progress import StepProgress, no_progress
 from ..errors import MusicctlError
 from ..smart.tags import read_tags
 from .cache import MissCache
-from .files import read, words_path, write, write_words
+from .files import embed, read, words_path, write, write_words
 from .sources import LYRIC_SOURCES, FetchedLyrics, LyricSource, TrackQuery
 
 log = logging.getLogger("musicctl")
@@ -124,6 +124,10 @@ def _ask(sources: list[LyricSource], query: TrackQuery, want_words: bool) -> Fet
             log.warning("%s lookup failed for %s - %s: %s", source.name, query.artist, query.title, exc)
             unreachable.append(source.name)
             continue
+        except (ValueError, TypeError, LookupError, AttributeError) as exc:
+            log.warning("%s gave an odd answer for %s - %s: %r", source.name, query.artist, query.title, exc)
+            unreachable.append(source.name)
+            continue
         if (want_words and found.words) or (not want_words and found.lines):
             return found
     if unreachable:
@@ -164,7 +168,7 @@ class Pipeline:
             self.report.embedded += self._change(
                 path,
                 lambda: state_of(path) == "fixable",
-                lambda: write(path, read(path).lines, self.playlists),
+                lambda: embed(path, self.playlists),
             )
 
     def lines(self, path: Path, state: str) -> None:

@@ -13,15 +13,7 @@ impl Model {
     /// Something that musicctl reported.
     pub fn event(&mut self, ui: &mut Ui<'_>, event: Event) {
         match event {
-            Event::Connected => {
-                self.shared.offline = None;
-                self.shared.covers.forget();
-                self.shared.likes.reload();
-                self.catch_up(ui);
-                self.daily.reload();
-                self.home.reload();
-                self.shared.control(ui, args!["status"]);
-            }
+            Event::Connected => self.connected(ui),
             Event::Lost(why) => {
                 self.shared.offline = Some(why);
                 self.lose_jobs(ui);
@@ -38,7 +30,10 @@ impl Model {
             Event::Reading { done, total } => {
                 self.shared.reading.hear(ui.elapsed(), Progress { done, total });
             }
-            Event::Missed => self.catch_up(ui),
+            Event::Missed => {
+                self.library_is_another();
+                self.catch_up(ui);
+            }
             Event::Player(now) => self.hear(ui, now),
             Event::Activity { entry } => {
                 if entry.state != RunState::Running {
@@ -48,6 +43,19 @@ impl Model {
             }
             Event::Unknown => {}
         }
+    }
+
+    /// Whatever happened while the server was away was not heard of.
+    fn connected(&mut self, ui: &mut Ui<'_>) {
+        if self.shared.offline.take().is_some() {
+            self.library_is_another();
+        }
+        self.shared.covers.forget();
+        self.shared.likes.reload();
+        self.catch_up(ui);
+        self.daily.reload();
+        self.home.reload();
+        self.shared.control(ui, args!["status"]);
     }
 
     /// Songs, tags or playlists are others: what shows them is read again.

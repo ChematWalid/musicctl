@@ -20,7 +20,7 @@ from musicctl.core.models import TrackResult
 from musicctl.core.tag_writing import open_tags, write_cover, write_gain
 from musicctl.errors import FileInUseError, MusicctlError, UsageError
 from musicctl.history.base import Play
-from musicctl.history.stats import plays_by_file
+from musicctl.history.stats import count_plays, played_files
 from musicctl.ops.likes import change
 from musicctl.phone.catalogue import read_catalogue
 from musicctl.smart.tags import TagCache, has_cover
@@ -229,7 +229,7 @@ def test_playlists_likes_and_plays_keep_the_song(cfg: MusicConfig) -> None:
     assert song.stat().st_mtime_ns // 1_000_000_000 == OLD // 1_000_000_000, "when it was added stays"
     assert [e.filename for e in app.store.load("Gym")] == [song.name]
     assert song.name in liked_files(app.store)
-    assert plays_by_file(plays, cfg.tracks_dir)[song.name].count == 2
+    assert count_plays(plays, played_files(plays, cfg.tracks_dir))[song.name].count == 2
     assert len(links) == 2
     assert all(link.samefile(song) for link in links), "the folders of the playlists have the new file"
     assert not [path for path in cfg.playlists_dir.rglob(".*") if path.is_file()]

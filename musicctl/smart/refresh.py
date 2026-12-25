@@ -8,11 +8,11 @@ from dataclasses import dataclass
 from ..core.config import MusicConfig
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
-from ..errors import MusicctlError, PlaylistNotFoundError, UsageError
+from ..errors import MusicctlError, PlaylistNotFoundError
 from ..ui.plural import count
 from .context import EvalContext
 from .engine import evaluate, to_entries
-from .rules import SmartRule, rules_from_config, same_name
+from .rules import SmartRule, same_name
 
 log = logging.getLogger("musicctl")
 
@@ -28,17 +28,6 @@ class RefreshResult:
 def refreshes_after_sync(cfg: MusicConfig) -> bool:
     """`[sync] refresh_smart`: whether a sync fills the smart playlists again (default on)."""
     return bool(cfg.section("sync").get("refresh_smart", True))
-
-
-def configured_rules(cfg: MusicConfig) -> list[SmartRule]:
-    """Rules from `[smart."<name>"]` tables. One that cannot be understood is left out, with a warning."""
-    rules = []
-    for name, table in cfg.section("smart").items():
-        try:
-            rules += rules_from_config({name: table})
-        except UsageError as exc:
-            log.warning("%s. This rule is left out.", exc)
-    return rules
 
 
 def _all_used(name: str, uses: dict[str, set[str]]) -> set[str]:

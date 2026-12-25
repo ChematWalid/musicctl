@@ -6,25 +6,10 @@ import logging
 from collections.abc import Collection, Sequence
 
 from ..core.store import PlaylistStore
-from .seeds import SEEDS, Basis, SeedSpec, as_seeds, listed, most_played, pick_seeds, resolve_seeds, start
+from .seed_spec import SeedSpec, parse
+from .seeds import SEEDS, Basis, as_seeds, listed, most_played, pick_seeds, resolve_seeds, start
 
 log = logging.getLogger("musicctl")
-
-MOST_PLAYED = "most played"
-KINDS = ("playlist", "artist", "genre")
-FORMS = f"{MOST_PLAYED}, {', '.join(f'{kind}:NAME' for kind in KINDS)}"
-
-
-def parse(lines: Sequence[str]) -> SeedSpec:
-    """`lines` such as `artist:Juno Reed`. Raises `ValueError` for one that means nothing."""
-    found: dict[str, list[str]] = {kind: [] for kind in KINDS}
-    for line in lines:
-        kind, _, name = line.partition(":")
-        if line != MOST_PLAYED:
-            if kind not in KINDS or not name.strip():
-                raise ValueError(f"{line!r} must be one of: {FORMS}")
-            found[kind].append(name.strip())
-    return SeedSpec(found["playlist"], [], MOST_PLAYED in lines, found["artist"], found["genre"])
 
 
 def _there(store: PlaylistStore, playlists: Sequence[str]) -> list[str]:

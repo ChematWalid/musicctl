@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from ..core.naming import AUDIO_EXTENSIONS, normalize_key
+from ..core.naming import AUDIO_EXTENSIONS, name_key
 from ..download.local import TrackIndex
 from .base import Play
 
@@ -57,19 +57,17 @@ def played_files(
     """
     merged = merged or {}
     there = set(os.listdir(tracks_dir)) if tracks_dir.is_dir() else set()
-    by_key = {normalize_key(Path(old).stem): kept for old, kept in merged.items()}
+    by_key = {name_key(Path(old).stem): kept for old, kept in merged.items()}
     for file in there:
         stem, suffix = os.path.splitext(file)
         if suffix.lower() in AUDIO_EXTENSIONS:
-            by_key[normalize_key(stem)] = file
+            by_key[name_key(stem)] = file
     names: list[str | None] = []
     credited = _Credited(there, merged)
     for play in plays:
         played = os.path.basename(play.path)
         played = merged.get(played, played)
-        names.append(
-            played if played in there else by_key.get(normalize_key(play.label)) or credited.find(play)
-        )
+        names.append(played if played in there else by_key.get(name_key(play.label)) or credited.find(play))
     return names
 
 
@@ -99,15 +97,8 @@ def files_of_labels(
     return played_files([first[label] for label in labels], tracks_dir, merged)
 
 
-def plays_by_file(
-    plays: list[Play], tracks_dir: Path, merged: Mapping[str, str] | None = None
-) -> dict[str, FilePlays]:
-    """Play count and last play of every library file that was played."""
-    return count_plays(plays, played_files(plays, tracks_dir, merged))
-
-
 def count_plays(plays: Iterable[Play], files: Iterable[str | None]) -> dict[str, FilePlays]:
-    """The same for plays whose files are known."""
+    """Play count and last play of every library file that was played, from `played_files` of the plays."""
     counts: Counter[str] = Counter()
     last: dict[str, datetime] = {}
     for play, name in zip(plays, files, strict=True):

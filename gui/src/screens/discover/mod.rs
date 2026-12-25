@@ -3,6 +3,7 @@
 mod add;
 mod asked;
 pub(super) mod daily;
+mod found_table;
 mod recommend;
 
 use cpui::Ui;
@@ -48,6 +49,11 @@ impl Discover {
     pub fn rename(&mut self, old: &str, new: &str) {
         let chosen = self.recommend.playlists.iter_mut().chain([&mut self.add.target]);
         rename(chosen, old, new);
+    }
+
+    /// Whether a song is typed that was not added.
+    pub fn has_song(&self) -> bool {
+        !self.add.song.trim().is_empty()
     }
 
     /// Shows where a song can be downloaded with its name filled in, or looks for what `wish` says.

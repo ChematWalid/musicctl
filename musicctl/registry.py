@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import difflib
 import logging
-from collections.abc import Callable, Iterable, Iterator
-from importlib.metadata import entry_points
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from importlib import import_module
 from typing import TypeVar
 
 from .errors import UnknownNameError
@@ -36,16 +36,21 @@ def nearest(name: str, names: Iterable[str]) -> str:
 class Registry[T]:
     """Ordered mapping of unique names to implementations of one extension point."""
 
-    def __init__(self, kind: str, entry_point_group: str) -> None:
+    def __init__(
+        self, kind: str, entry_point_group: str, built_in: Mapping[str, tuple[str, ...]] | None = None
+    ) -> None:
         """
         Args:
             kind: Human-readable name used in error messages (e.g. "sink").
             entry_point_group: Entry-point group scanned by `load_plugins()`.
+            built_in: The modules in the package of that name that register the built-ins, each with the names
+                of these. They are imported when they are needed.
         """
         self.kind = kind
         self.entry_point_group = entry_point_group
         self._items: dict[str, T] = {}
         self._plugins_loaded = False
+        self._modules = {name: module for module, names in (built_in or {}).items() for name in names}
 
     def register(self, name: str, item: T) -> T:
         """Register `item` under `name`. Raises `ValueError` on duplicate names."""
@@ -64,13 +69,23 @@ class Registry[T]:
 
     def get(self, name: str) -> T:
         """Return the implementation for `name`. Raises `UnknownNameError` with known names."""
-        self.load_plugins()
+        if self.is_built_in(name):
+            self._import(self._modules[name])
+        else:
+            self.load_plugins()
         try:
             return self._items[name]
         except KeyError:
             known = ", ".join(sorted(self._items)) or "none"
             hint = nearest(name, self._items)
             raise UnknownNameError(f"Unknown {self.kind} {name!r}{hint} (known: {known})") from None
+
+    def is_built_in(self, name: str) -> bool:
+        """Whether `name` is one that `built_in` named, which can be had without the others."""
+        return name in self._modules
+
+    def _import(self, module: str) -> None:
+        import_module(f"{self.entry_point_group}.{module}")
 
     def names(self) -> list[str]:
         """Registered names in registration order."""
@@ -88,13 +103,17 @@ class Registry[T]:
 
     def load_plugins(self) -> None:
         """
-        Import every entry point in `entry_point_group` once; plugins register on import.
+        Import what is built in, then every entry point in `entry_point_group` once; plugins register on import.
 
         A broken plugin must not break the command line: it is reported.
         """
         if self._plugins_loaded:
             return
+        for module in dict.fromkeys(self._modules.values()):
+            self._import(module)
         self._plugins_loaded = True
+        from importlib.metadata import entry_points
+
         for ep in entry_points(group=self.entry_point_group):
             try:
                 ep.load()

@@ -4,30 +4,29 @@ Composition root: builds the objects commands work with from a loaded config.
 This is the only place that wires layers together (store <- sinks), so commands and
 operations depend on interfaces, not on concrete players.
 
-Importing the packages of formats, histories, sources and genres registers what is built in.
+What only some commands need is imported when they ask for it: every command loads this module.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
+from typing import TYPE_CHECKING
 
-from . import formats as _formats  # noqa: F401
-from . import history as _history  # noqa: F401
-from . import sources as _sources  # noqa: F401
-from . import tagging as _tagging  # noqa: F401
 from .core.config import MusicConfig
 from .core.models import PlaylistEntry
 from .core.progress import StepProgress, no_progress
-from .core.store import Exporter, PlaylistStore
-from .remotes import REMOTES
-from .sinks import Sink, enabled_sinks
-from .smart.context import EvalContext
-from .smart.warm import WarmContext
+from .core.store import PlaylistStore
+
+if TYPE_CHECKING:
+    from .sinks import Sink
+    from .smart.context import EvalContext
+    from .smart.warm import WarmContext
 
 
 @dataclass(frozen=True)
 class App:
-    """Everything a command needs: config, the store, and the active sinks.
+    """Everything a command needs: config and the store.
 
     Attributes:
         warm: Library data kept between commands (set by `musicctl serve`).
@@ -36,14 +35,22 @@ class App:
 
     cfg: MusicConfig
     store: PlaylistStore
-    sinks: tuple[Sink, ...]
     warm: WarmContext | None = None
     interactive: bool = True
+
+    @cached_property
+    def sinks(self) -> tuple[Sink, ...]:
+        """The active sinks."""
+        from .sinks import enabled_sinks
+
+        return tuple(enabled_sinks(self.cfg))
 
     def context(self, progress: StepProgress = no_progress) -> EvalContext:
         """Tags, lyrics, plays and playlist membership for filters and searches."""
         if self.warm is not None:
             return self.warm.get(self.cfg, self.store, progress)
+        from .smart.context import EvalContext
+
         return EvalContext(self.cfg, self.store, progress=progress)
 
     def refresh(self, playlists: list[str], dry_run: bool = False, skip: str = "") -> dict[str, bool]:
@@ -57,6 +64,8 @@ class App:
 
     def remove_from_players(self, playlist: str, dry_run: bool = False) -> None:
         """Drop `playlist` from local players. On a service it stays: it may be the original that was pulled."""
+        from .remotes import REMOTES
+
         for sink in self.sinks:
             if sink.name not in REMOTES.names():
                 sink.remove(self.cfg, playlist, dry_run)
@@ -68,13 +77,10 @@ class App:
 
 def open_app(cfg: MusicConfig) -> App:
     """Build an `App`: enabled sinks become exporters of the playlist store."""
-    sinks = tuple(enabled_sinks(cfg))
 
-    def make_exporter(sink: Sink) -> Exporter:
-        def export(name: str, entries: list[PlaylistEntry], dry_run: bool) -> None:
+    def export(name: str, entries: list[PlaylistEntry], dry_run: bool) -> None:
+        for sink in app.sinks:
             sink.export(cfg, name, entries, dry_run)
 
-        return export
-
-    store = PlaylistStore(cfg, exporters=[make_exporter(s) for s in sinks])
-    return App(cfg=cfg, store=store, sinks=sinks)
+    app = App(cfg=cfg, store=PlaylistStore(cfg, exporters=[export]))
+    return app

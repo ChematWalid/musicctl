@@ -47,7 +47,8 @@ impl Gui {
         let width = size::RAIL + (wide - size::RAIL) * open;
         let (mut event, mut dragged) = (None, None);
         ui.stack().w(width).h_fill().overflow_hidden().children(|ui| {
-            event = self.draw_sidebar(ui, form, theme::shelf(&self.model.shared.look, &ui.theme()));
+            let shelf = theme::shelf(&self.shared.look, &ui.theme());
+            event = self.draw_sidebar(ui, form, (self.shared.top(), shelf));
             if window >= size::SIDEBAR_FROM {
                 dragged = edge(ui, width);
             }
@@ -74,7 +75,7 @@ impl Gui {
         let chosen = over
             .children(|ui| {
                 take_keys();
-                self.draw_sidebar(ui, SidebarForm::Full(wide), ui.theme().surface)
+                self.draw_sidebar(ui, SidebarForm::Full(wide), (0.0, ui.theme().surface))
             })
             .flatten();
         if chosen.as_ref().is_some_and(|event| !matches!(event, SidebarEvent::Nav(NavEvent::Toggle(_)))) {
@@ -94,7 +95,13 @@ impl Gui {
         window.state.sidebar.note_recent(known);
     }
 
-    fn draw_sidebar(&mut self, ui: &mut Ui<'_>, form: SidebarForm, back: Color) -> Option<SidebarEvent> {
+    /// It begins so much lower, on this colour.
+    fn draw_sidebar(
+        &mut self,
+        ui: &mut Ui<'_>,
+        form: SidebarForm,
+        (top, back): (f32, Color),
+    ) -> Option<SidebarEvent> {
         let Model { shared, browse, page, player, window, overview, .. } = &mut self.model;
         let state = &window.state;
         let badge = Badge { running: shared.running(), failed: shared.failed_since(state.failures_seen) };
@@ -108,6 +115,7 @@ impl Gui {
         };
         let props = SidebarProps {
             form,
+            top,
             back,
             page: *page,
             source: &browse.source,
@@ -140,6 +148,7 @@ impl Gui {
     fn on_sidebar(&mut self, ui: &mut Ui<'_>, event: SidebarEvent) {
         match event {
             SidebarEvent::Collapse => self.collapse(ui),
+            SidebarEvent::ReadAgain => self.shared.stale = true,
             SidebarEvent::Nav(NavEvent::Page(page)) => self.go(ui, page),
             SidebarEvent::Nav(NavEvent::Linger) => {
                 self.hold.over = self.hold.over.or(Some(Door::Playlists));
@@ -191,6 +200,7 @@ impl Gui {
     /// Goes where the buttons of messages lead.
     fn follow_messages(&mut self, ui: &mut Ui<'_>) {
         self.follow_remedies(ui);
+        self.follow_update_buttons(ui);
         if ui.action(Command::Accounts) {
             self.model.show_setting("logins");
         }

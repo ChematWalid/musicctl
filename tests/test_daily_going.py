@@ -11,7 +11,9 @@ from typing import Any
 
 import pytest
 
+from musicctl.cli import main
 from musicctl.core.config import MusicConfig
+from musicctl.core.manifest import pin_track
 from musicctl.core.merged import record_merged
 from musicctl.core.models import TrackResult
 from musicctl.core.stamps import FORMAT
@@ -152,6 +154,19 @@ def test_what_undo_brought_back_never_goes_again(week: Week) -> None:
     week.radio.now += timedelta(days=7)
     assert week.make("-q") == 0
     assert week.files >= OLD and week.trashed == NEW
+
+
+def test_undo_of_another_playlist_brings_back_only_its_song(week: Week) -> None:
+    week.first()
+    song = str(week.cfg.tracks_dir / TIDE)
+    assert run(week.sandbox, "-q", "add", song, "-p", "Gym", "--no-refresh") == 0
+    assert run(week.sandbox, "-q", "remove", TIDE, "-p", "Gym", "--no-refresh") == 0
+    assert week.next("-q") == 0 and TIDE in week.trashed
+    assert run(week.sandbox, "-q", "undo", "Gym", "--no-refresh") == 0
+    assert week.files == NEW | {TIDE, LYRICS} and week.trashed == {HARBOUR, EMBER}
+    assert TIDE in daily_runs.read(week.cfg.state_dir).spared
+    assert week.undo() == 0
+    assert week.files == OLD | NEW | {LYRICS} and not week.trashed
 
 
 def test_an_earlier_version_brings_the_songs_back_too(week: Week) -> None:
@@ -777,3 +792,14 @@ def test_the_setting_leads_to_the_counting_while_it_is_off(
     monkeypatch.setattr(choices.timers, "status", status)
     setting = find("recommend.daily_spare")
     assert setting and describe(setting, "", cfg)["action"] == action
+
+
+def test_doctor_names_only_songs_that_a_sync_may_delete(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pin_track(cfg.state_dir, "Deleted", "Alpha - One.mp3", "Alpha - One", 1)
+    daily_runs.give_to_library(cfg.state_dir, ["Beta - Two.mp3"])
+    capsys.readouterr()
+    main(["-c", str(cfg.path), "--json", "doctor", "--only", "orphans"])
+    [found] = json.loads(capsys.readouterr().out)["data"]["findings"]
+    assert found["message"] == "2 songs in no playlist: Delta - Four.mp3, Gamma - Three.mp3"

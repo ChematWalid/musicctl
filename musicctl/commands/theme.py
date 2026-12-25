@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -188,7 +187,8 @@ def _export(ctx: Context) -> None:
     theme = find(ctx.cfg, ctx.args.theme)
     output = ctx.args.output or Path(".")
     if str(output) == "-":
-        sys.stdout.write(editing.shared(theme))
+        text = editing.shared(theme)
+        ctx.out.emit_text({"theme": theme.name, "text": text}, text)
         return
     target = output.expanduser().resolve()
     if target.is_dir():

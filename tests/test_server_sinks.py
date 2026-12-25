@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -12,8 +13,10 @@ from musicctl.app import open_app
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.models import PlaylistEntry, TrackResult
+from musicctl.errors import MusicctlError
 from musicctl.ops.edit import add_track
 from musicctl.sinks.base import SINKS
+from musicctl.sinks.http import get_bytes, request_json
 from musicctl.sinks.remote_match import Candidate, pick_match
 from tests.fakes import FakeServer
 
@@ -74,6 +77,16 @@ def test_subsonic_updates_existing_playlist_and_reports_missing(
     assert SINKS.get("subsonic").refresh(cfg, ["Mix"], dry_run=False) is False
     create = next(r for r in server.requests if r[1] == "/rest/createPlaylist")
     assert create[2]["playlistId"] == ["p9"] and create[2]["songId"] == ["s1"]
+
+
+@pytest.mark.parametrize(
+    "url", ["music.example/navidrome", "https://music.example/my music", "https://me:hunter2@music.example"]
+)
+def test_a_wrong_address_shows_no_login(url: str) -> None:
+    for ask in (partial(request_json, "GET"), partial(get_bytes, headers={})):
+        with pytest.raises(MusicctlError, match=r"music\.example") as failed:
+            ask(f"{url}/rest/ping?u=me&t=hunter2&s=hunter2")
+        assert "hunter2" not in str(failed.value)
 
 
 def test_subsonic_api_error_is_reported_not_raised(

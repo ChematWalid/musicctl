@@ -6,6 +6,12 @@ tracks_dir = "~/Music/musicctl/Tracks"        # one copy of every audio file
 playlists_dir = "~/Music/musicctl/Playlists"  # <name>.m3u8 + a folder of links per playlist
 state_dir = "~/.local/state/musicctl"
 
+[gui]
+# theme = "musicctl"                     # `musicctl theme list` names them
+# brightness = "desktop"                 # desktop | light | dark
+# accent = "theme"                       # theme | cover | a colour like "#1a7f5a"
+# keep_colours = []                      # themes whose colours stay as they are, also where they are hard to read
+
 [play]
 # player = "mpv"                         # mpv | cliamp | vlc | audacious (default: the first one installed)
 
@@ -23,6 +29,7 @@ audio_providers = ["youtube-music", "youtube"]            # default: none (spotD
 lyrics_providers = ["synced", "musixmatch", "genius"]     # default: none (spotDL decides)
 extra_args = ["--generate-lrc"]                           # options for spotDL; default: none
 # cookies = "firefox"   # only when YouTube refuses downloads: a browser, or a file with cookies. It then sees your account
+# threads = 4                                             # downloads at the same time (default: spotDL decides)
 # restrict = "strict"                                     # characters in the file names of spotDL: strict | ascii (default: none, so all)
 
 [sync]
@@ -32,6 +39,7 @@ playlist_numbering = false
 sync_delete = true
 remove_deleted_playlists = false         # only ever removes playlists the source created
 prune_orphans = false                    # keeps tracks used by any playlist
+# refresh_smart = true                   # fill the smart playlists again after a sync
 
 [spotify]
 queries = ["https://open.spotify.com/user/<your-id>"]   # default: all-user-playlists (needs a login)
@@ -95,6 +103,9 @@ after_sync = true                        # embed/fetch timed lyrics for new down
 # whisper_model = "~/.local/share/whisper/ggml-small.bin"
 # whisper_cli = "whisper-cli"            # name on PATH, or path to the program
 
+[update]
+mode = "ask"                             # new versions of musicctl: ask (looks once a day) | auto (updates by itself) | off
+
 [plugins]
 enabled = true                           # run the *.py files in ~/.config/musicctl/plugins/
 
@@ -126,6 +137,10 @@ sort = "added"
 
 [sinks.audacious]
 enabled = false                          # Audacious overwrites playlists on exit: close it first
+# dir = "~/.config/audacious/playlists"
+
+[sinks.termusic]
+# config = "~/.config/termusic/server.toml"
 
 [sinks.folder]                           # VLC, mpv, Strawberry, Nuclear, Foobar2000...
 enabled = false
@@ -143,12 +158,14 @@ dir = "~/Sync/Phone/Music"               # default: none
 enabled = false
 url = "http://localhost:4533"            # default: none
 user = "me"                              # default: none
+# playlists = ["Liked", "Party"]            # default: all
 # password: secret "subsonic.password" (env MUSICCTL_SUBSONIC_PASSWORD or secrets.toml)
 
 [sinks.jellyfin]
 enabled = false
 url = "http://localhost:8096"            # default: none
 user_id = "<user guid>"                  # default: none
+# playlists = ["Liked", "Party"]            # default: all
 # API key: secret "jellyfin.token" (env MUSICCTL_JELLYFIN_TOKEN or secrets.toml)
 
 [sinks.ytmusic]                          # push to your YouTube Music account (Metrolist shows them)

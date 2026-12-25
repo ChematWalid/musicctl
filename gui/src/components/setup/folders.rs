@@ -23,6 +23,9 @@ pub enum FolderEvent {
     EmptyTrash(Trash),
 }
 
+/// Why what changes the place of the library cannot be used now.
+pub const WAITS: &str = "musicctl is working. Wait until that is done, or cancel it in Activity.";
+
 /// `busy` while something is being done with the library.
 pub fn folders(ui: &mut Ui<'_>, folders: &Folders, busy: bool) -> Option<FolderEvent> {
     let mut event = None;
@@ -53,6 +56,9 @@ pub fn folders(ui: &mut Ui<'_>, folders: &Folders, busy: bool) -> Option<FolderE
                 event = Some(FolderEvent::Use);
             }
         });
+        if busy {
+            ui.text(WAITS).muted().text_sm().w_fill();
+        }
         let about = "“Move” takes songs and playlists to another folder. “Use another folder” moves nothing: \
                      it opens a library that is there already, or begins an empty one.";
         ui.text(about).muted().text_sm().w_fill();

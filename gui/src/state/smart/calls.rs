@@ -75,16 +75,24 @@ impl Smart {
         self.rules.reload();
     }
 
-    /// What was written is saved.
-    fn saved(&mut self) {
-        self.draft = None;
+    /// The rule `sent` is saved. What was changed in it since stays in the editor.
+    fn saved(&mut self, sent: &Rule) {
         self.rules.reload();
+        if let Some(draft) = self.draft.take_if(|draft| draft.rule != *sent) {
+            self.draft = Some(draft.after_saving(sent));
+        } else {
+            self.draft = None;
+        }
     }
 
-    /// What was written cannot be saved.
-    fn refused(&mut self, error: Problem) {
-        if let Some(draft) = &mut self.draft {
-            draft.error = Some(error);
+    /// The rule `sent` cannot be saved. Returns why if it is not in the editor any more.
+    fn refused(&mut self, sent: &Rule, error: Problem) -> Option<Problem> {
+        match self.draft.as_mut().filter(|draft| draft.rule.name == sent.name) {
+            Some(draft) => {
+                draft.error = Some(error);
+                None
+            }
+            None => Some(error),
         }
     }
 }
@@ -181,15 +189,19 @@ impl Shared {
     /// The rule may be spelled as an older one that only differs in case.
     fn write_smart(&mut self, ui: &Ui<'_>, rule: &Rule) {
         let args = args!["smart", "save", format!("--rule={}", rule.json()), "--", rule.name.trim()];
-        let name = rule.name.trim().to_owned();
+        let (name, sent) = (rule.name.trim().to_owned(), rule.clone());
         self.change(ui, args, move |model, ui, result| {
             match result.map_err(Problem::from).and_then(Envelope::worked) {
                 Ok(saved) => {
                     let name = saved.data["name"].as_str().unwrap_or(&name).to_owned();
-                    model.smart.saved();
+                    model.smart.saved(&sent);
                     model.shared.rebuild_smart(ui, name);
                 }
-                Err(error) => model.smart.refused(error),
+                Err(error) => {
+                    if let Some(untold) = model.smart.refused(&sent, error) {
+                        model.shared.error = Some(untold);
+                    }
+                }
             }
         });
     }

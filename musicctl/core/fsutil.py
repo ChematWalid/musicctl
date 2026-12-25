@@ -18,6 +18,7 @@ __all__ = [
     "atomic_write_bytes",
     "atomic_write_text",
     "ensure_link",
+    "file_named",
     "keep_added_time",
     "leads_to",
     "link_or_copy",
@@ -62,6 +63,11 @@ def ensure_link(src: Path, dst: Path, link_mode: str, dry_run: bool = False) -> 
     return symlink(src, dst)
 
 
+def is_gone(path: Path) -> bool:
+    """Whether there is no such file. A link that leads to nothing is there: its disk may only be unplugged."""
+    return not path.is_file() and not path.is_symlink()
+
+
 def relative_path(path: Path | str, folder: Path) -> str:
     """`path` as it is written in a playlist in `folder`: with `/`, and whole when it is on another drive."""
     try:
@@ -84,6 +90,15 @@ def link_or_copy(src: Path, dst: Path) -> None:
         tmp = dst.with_name(f".{dst.name}.tmp")
         shutil.copy2(src, tmp)
         replace(tmp, dst)
+
+
+def file_named(text: str | Path) -> Path | None:
+    """The file that somebody names; None when there is none, also for a text that can be no name of a file."""
+    path = Path(os.path.expanduser(text))
+    try:
+        return path if path.is_file() else None
+    except (OSError, ValueError):
+        return None
 
 
 def leads_to(path: Path, endings: Collection[str]) -> Path | None:

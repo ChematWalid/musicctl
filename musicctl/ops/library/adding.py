@@ -142,7 +142,7 @@ def _bring(source: Path, target: Path, how: How, meter: Meter, sources: _Sources
     Another drive, or one without links, needs a copy.
     """
     if how == "link":
-        ensure_link(source, target, "hardlink")
+        ensure_link(source.resolve(), target, "hardlink")
         return
     if how == "copy" or source.is_symlink():
         proof = copy(source, target, meter.tick)

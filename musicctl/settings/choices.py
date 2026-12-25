@@ -24,14 +24,17 @@ from ..remotes import REMOTES
 from ..services import phone, timers
 from ..services.daily import MODES
 from ..services.daily_cleanup import DELETE, KEEP, SPARE
-from ..services.daily_from import MOST_PLAYED
 from ..services.player import PLAYERS
+from ..services.seed_spec import MOST_PLAYED
 from ..services.taste import GENRES
 from ..services.ytmusic import PRIVACY_CHOICES
 from ..themes import fonts as all_fonts
 from ..themes.fields import COVER
 from ..themes.store import BRIGHTNESS, OF_THEME
 from ..themes.store import themes as all_themes
+from ..updates.kinds import present as present_kind
+from ..updates.mode import AUTO
+from ..updates.mode import MODES as UPDATE_MODES
 from .base import Choice
 
 LABELS = {
@@ -213,3 +216,12 @@ def fonts(name: str) -> Callable[[MusicConfig], list[Choice]]:
         return [Choice("", "The usual font"), *there, *(gone if chosen else [])]
 
     return found
+
+
+def update_modes(cfg: MusicConfig) -> list[Choice]:
+    """Who looks for new versions of musicctl. It cannot update by itself where it cannot update at all."""
+    why = present_kind().lasting_problem()
+    return [
+        Choice(mode, label, not (mode == AUTO and why), why=why if mode == AUTO else "")
+        for mode, label in UPDATE_MODES.items()
+    ]

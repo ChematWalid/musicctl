@@ -16,12 +16,14 @@ KEPT_KEYS = 1 << 15
 """How many texts the comparisons remember: `musicctl serve` compares the same library again and again."""
 _UNSAFE_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _NOISE = re.compile(
-    r"\s*[\(\[](official|audio|lyrics?|video|hq|hd|(\d{4}\s+)?remaster(ed)?|feat\.?|ft\.?|featuring|\d+(?=[\)\]]))\b[^\)\]]*[\)\]]"
+    r"\s*[\(\[](official|audio|lyrics?|video|hq|hd|(\d{4}\s+)?remaster(ed)?|feat\.?|ft\.?|featuring|(19|20)\d\d(?=[\)\]]))\b[^\)\]]*[\)\]]"
     r"|\s+(feat|ft)\.\s[^\(\[]*"
     r"|\s+-\s+(\d{4}\s+)?remaster(ed)?\b.*$",
     re.IGNORECASE,
 )
 
+
+_COPY = re.compile(r"\s*[\(\[]\d{1,3}[\)\]]$")
 
 VERSIONS = re.compile(
     r"\b(live|remix|cover|sped[\s-]*up|slowed|instrumental|acoustic|karaoke|nightcore|reverb|demo|8d|extended"
@@ -44,6 +46,11 @@ def strip_noise(text: str) -> str:
     return _NOISE.sub(_versions_in, text).strip() or text
 
 
+def without_copy_number(stem: str) -> str:
+    """The name of a file without the number that a second download gets: "Song (1)". A title may have one too."""
+    return _COPY.sub("", stem) or stem
+
+
 def _versions_in(noise: re.Match[str]) -> str:
     """What stays of `noise`; the name of a guest, such as "Cover Drive", is no version."""
     words = [] if _GUEST.match(noise[0]) else [word[0] for word in _KEPT.finditer(noise[0])]
@@ -52,8 +59,12 @@ def _versions_in(noise: re.Match[str]) -> str:
 
 @lru_cache(maxsize=KEPT_KEYS)
 def normalize_key(text: str) -> str:
-    """Casefolded alphanumerics only; keeps non-Latin letters (Arabic, Japanese, Cyrillic...)."""
-    return _NOT_ALPHANUMERIC.sub("", text.casefold())
+    """
+    Casefolded alphanumerics only; keeps non-Latin letters (Arabic, Japanese, Cyrillic...).
+
+    A letter and its accent may be two characters, as in names from a Mac: they count as one.
+    """
+    return _NOT_ALPHANUMERIC.sub("", unicodedata.normalize("NFC", text).casefold())
 
 
 _SAME_LETTERS = str.maketrans({"\u0649": "\u064a", "\u0629": "\u0647", "\u0640": None})
@@ -73,6 +84,15 @@ def fold(text: str) -> str:
         return text.lower()
     decomposed = unicodedata.normalize("NFKD", text.casefold())
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).translate(_SAME_LETTERS)
+
+
+def is_text(name: str) -> bool:
+    """Whether the name of a file is text; one from an old disk or archive can have bytes that are none."""
+    try:
+        name.encode()
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def sort_text(text: str) -> str:

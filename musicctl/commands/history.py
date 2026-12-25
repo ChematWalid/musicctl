@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 
 from ..core.merged import merged_files
+from ..core.positions import at_least_one
 from ..errors import UsageError
 from ..history import DEFAULT, HISTORY
 from ..history.imported import import_files
@@ -30,7 +31,9 @@ def configure(p: argparse.ArgumentParser) -> None:
         help="The “Extended streaming history” that Spotify sends on request: the ZIP, or JSON files from it",
     )
     add_history_source(p)
-    p.add_argument("-l", "--limit", type=int, default=20, help="How many recent plays to show (default: 20)")
+    p.add_argument(
+        "-l", "--limit", type=at_least_one, default=20, help="How many recent plays to show (default: 20)"
+    )
 
 
 def _import(ctx: Context) -> int:

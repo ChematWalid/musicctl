@@ -6,7 +6,7 @@ use cpui::{Field, IconName, Key, Ui};
 use serde_json::Value;
 
 use crate::state::config::{Drafts, Numbers};
-use crate::state::options::{Kind, PathKind, Setting, pairs};
+use crate::state::options::{Kind, PathKind, Setting, pairs, typed_value};
 use crate::state::problem::Action;
 use crate::state::remedy::remedy;
 use crate::theme::{grown, size, space};
@@ -173,17 +173,13 @@ fn typed(ui: &mut Ui<'_>, setting: &Setting, drafts: &mut HashMap<String, String
         return None;
     }
     drafts.insert(setting.key.clone(), text.clone());
-    save.then(|| SettingEvent::Set(if lines { list(&text) } else { text.trim().into() }))
+    save.then(|| SettingEvent::Set(typed_value(&text, lines)))
 }
 
 /// One that this window cannot change, with its value.
 fn shown(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
     labelled(ui, setting).children(|ui| drop(ui.text(&setting.value).selectable()));
     None
-}
-
-fn list(text: &str) -> Value {
-    text.lines().map(str::trim).filter(|line| !line.is_empty()).collect()
 }
 
 fn texts(value: &Value) -> Vec<String> {

@@ -5,6 +5,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use cpui::{Date, Locale};
 use serde_json::Value;
 
+/// What is said and pressed wherever the GUI has to start again.
+pub const RESTARTS: &str = "The GUI closes and opens again. Music that plays goes on.";
+pub const RESTART: &str = "Restart now";
+
 const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /// `name`, cut after `most` letters: for controls that do not cut what they show.
@@ -29,11 +33,11 @@ pub fn grouped(count: u64) -> String {
 }
 
 pub fn count_tracks(count: usize) -> String {
-    format!("{count} song{}", if count == 1 { "" } else { "s" })
+    format!("{} song{}", grouped(count as u64), if count == 1 { "" } else { "s" })
 }
 
 pub fn count_plays(count: usize) -> String {
-    format!("{count} play{}", if count == 1 { "" } else { "s" })
+    format!("{} play{}", grouped(count as u64), if count == 1 { "" } else { "s" })
 }
 
 /// A long time, in words: "1 hour 5 min".

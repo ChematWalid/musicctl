@@ -1,9 +1,10 @@
-"""Audio files no playlist uses."""
+"""Audio files no playlist uses, and that a sync may delete."""
 
 from __future__ import annotations
 
 from ..app import App
-from ..core.naming import AUDIO_EXTENSIONS
+from ..services.daily_runs import never_pruned
+from ..sync.orphans import orphans, used_files
 from ..ui.plural import count
 from .base import CHECKS, Finding, NoFix
 
@@ -16,25 +17,16 @@ class OrphansCheck(NoFix):
 
     def run(self, app: App) -> list[Finding]:
         """One summary finding when orphans exist."""
-        tracks = app.cfg.tracks_dir
-        referenced = {e.filename for name in app.store.names() for e in app.store.load(name)}
-        orphans = (
-            sorted(
-                p.name
-                for p in tracks.iterdir()
-                if p.suffix.lower() in AUDIO_EXTENSIONS and p.name not in referenced
-            )
-            if tracks.is_dir()
-            else []
-        )
-        if not orphans:
+        kept = used_files(app.store, {}) | never_pruned(app.cfg.state_dir, app.store.exists)
+        found = [path.name for path in orphans(app.cfg.tracks_dir, kept)]
+        if not found:
             return []
-        preview = ", ".join(orphans[:3]) + ("..." if len(orphans) > 3 else "")
+        preview = ", ".join(found[:3]) + ("..." if len(found) > 3 else "")
         return [
             Finding(
                 self.name,
                 "info",
-                f"{count(len(orphans), 'song')} in no playlist: {preview}",
+                f"{count(len(found), 'song')} in no playlist: {preview}",
                 action="prune_orphans",
             )
         ]

@@ -1,8 +1,9 @@
 //! A theme among others: how it looks, its name, and what can be done with it.
 
 use cpui::accesskit::Role;
-use cpui::{IconName, Key, Response, Sizing, Ui};
+use cpui::{Font, FontWeight, IconName, Key, Response, Sizing, Ui};
 
+use super::cut_text::cut_text;
 use super::menus::{Menu, Spot, menu_button, menu_on};
 use super::theme_preview::theme_preview;
 use crate::look::{Brightness, Side};
@@ -119,7 +120,8 @@ impl ThemeCard<'_> {
                 ui.icon(IconName::Check).text_color(accent);
             }
             ui.column().w_fill().children(|ui| {
-                ui.text(&self.theme.name).font_medium().truncate();
+                let name = Font::ui(ui.theme().font_size).weight(FontWeight::MEDIUM);
+                cut_text(ui, &self.theme.name, name, |text| text.font_medium());
                 ui.text(self.kind()).muted().text_sm().truncate();
             });
             let more = ui.button(format_args!("More about {}", self.theme.name)).icon(IconName::More);

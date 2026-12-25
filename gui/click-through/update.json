@@ -1,0 +1,26 @@
+{
+  "broken": [
+    ["click", "Settings", "link"],
+    ["click", "Updates settings", "link"],
+    ["click", "Check for updates"],
+    ["shows", "musicctl 99.0.0 is*"],
+    ["picture", "update-1-found"],
+    ["click", "Update…"],
+    ["shows", "Skip this version"],
+    ["picture", "update-2-asked"],
+    ["click", "Update now"],
+    ["shows", "Try again"],
+    ["picture", "update-3-broken-file"]
+  ],
+  "update": [
+    ["click", "Try again"]
+  ],
+  "failed": [
+    ["shows", "musicctl was not updated"],
+    ["picture", "update-4-failed"]
+  ],
+  "updated": [
+    ["shows", "Updated to musicctl 99.0.0"],
+    ["picture", "update-5-updated"]
+  ]
+}

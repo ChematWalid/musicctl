@@ -144,6 +144,15 @@ def test_a_move_that_broke_off_before_the_old_file_went(run: Run, cfg: MusicConf
     assert not left.exists() and (cfg.tracks_dir / "Song.mp3").read_bytes() == b"mine"
 
 
+@pytest.mark.skipif(bool(no_symlinks()), reason="this user may not make symbolic links")
+def test_a_relative_link_can_be_linked(run: Run, cfg: MusicConfig, tmp_path: Path) -> None:
+    song(tmp_path / "real" / "x.mp3", "Foo", "Baz")
+    (tmp_path / "dl").mkdir()
+    (tmp_path / "dl" / "Foo - Baz.mp3").symlink_to(Path("..", "real", "x.mp3"))
+    assert run("library", "add", str(tmp_path / "dl"), "--link")[0] == 0
+    assert (cfg.tracks_dir / "Foo - Baz.mp3").is_file()
+
+
 def test_a_file_that_the_library_links_to_is_not_deleted(run: Run, cfg: MusicConfig, tmp_path: Path) -> None:
     used = song(tmp_path / "mine" / "Song.mp3", sound=b"mine")
     (cfg.tracks_dir / "Song.mp3").symlink_to(used)

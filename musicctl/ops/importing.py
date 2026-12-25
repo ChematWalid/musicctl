@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import filecmp
 import logging
+import os
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 from typing import Any
 
 from ..core.config import MusicConfig
 from ..core.downloading import keep_song
-from ..core.fsutil import leads_to, on_another_computer
+from ..core.fsutil import file_named, leads_to, on_another_computer
 from ..core.lock import LibraryBusyError
 from ..core.merged import merged_files
 from ..core.models import TrackResult
@@ -70,11 +71,11 @@ def _local_file(ref: TrackRef, base_dir: Path, named_by_user: bool = False) -> P
     """The song on this computer that `ref` names: None for any other file, and for what is not to be asked for."""
     if not ref.location or "://" in ref.location:
         return None
-    path = Path(from_uri(ref.location)).expanduser()
+    path = Path(os.path.expanduser(from_uri(ref.location)))
     if path.suffix.lower() not in AUDIO_EXTENSIONS or (on_another_computer(path) and not named_by_user):
         return None
-    path = path if path.is_absolute() else base_dir / path
-    return path if path.is_file() and leads_to(path, AUDIO_EXTENSIONS) else None
+    there = file_named(path if path.is_absolute() else base_dir / path)
+    return there if there and leads_to(there, AUDIO_EXTENSIONS) else None
 
 
 def _result(path: Path, ref: TrackRef, reused: bool) -> TrackResult:
@@ -92,9 +93,9 @@ def find_in_library(cfg: MusicConfig, ref: TrackRef, local: Path | None) -> Path
     name = PurePath(from_uri(ref.location)).name if ref.location and "://" not in ref.location else ""
     name = merged_files(cfg).get(name, name)
     same_name = cfg.tracks_dir / name
-    if name and same_name.is_file() and (local is None or filecmp.cmp(local, same_name, shallow=False)):
+    if name and file_named(same_name) and (local is None or filecmp.cmp(local, same_name, shallow=False)):
         return same_name
-    if ref.title:
+    if ref.title and (ref.artist or local is None):
         return find_existing_in_tracks(
             cfg.tracks_dir, ref.artist.split(",")[0].strip(), ref.title, merged_files(cfg)
         )

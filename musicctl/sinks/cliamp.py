@@ -31,7 +31,7 @@ class CliampSink:
         cliamp_bin = find_program("cliamp")
         if cliamp_bin and not dry_run:
             proc = subprocess.run(
-                [cliamp_bin, "playlist", "delete", playlist],
+                [cliamp_bin, "playlist", "delete", "--", playlist],
                 capture_output=True,
                 encoding="utf-8",
                 check=False,
@@ -49,7 +49,7 @@ class CliampSink:
             m3u8 = cfg.playlists_dir / f"{name}.m3u8"
             if not m3u8.is_file():
                 continue
-            subprocess.run([cliamp_bin, "playlist", "delete", name], capture_output=True, check=False)
+            subprocess.run([cliamp_bin, "playlist", "delete", "--", name], capture_output=True, check=False)
             proc = subprocess.run(
                 [cliamp_bin, "playlist", "import", str(m3u8)],
                 capture_output=True,

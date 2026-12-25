@@ -21,7 +21,8 @@ from ..services.daily_cleanup import DELETE
 from ..services.daily_from import choose
 from ..services.daily_runs import Made, load
 from ..services.recommend import fetch_recommendations
-from ..services.seeds import Basis, SeedSpec, resolve_seeds
+from ..services.seed_spec import SeedSpec
+from ..services.seeds import Basis, resolve_seeds
 from ..services.suggestions import Recommendation
 from ..smart.context import default_history
 from ..ui.planned import planned

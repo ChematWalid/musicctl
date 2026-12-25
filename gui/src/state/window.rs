@@ -67,6 +67,8 @@ pub struct WindowState {
     pub theme_draft: Option<Draft>,
     /// The looks that were said to have colours which are hard to see.
     pub colours_told: Vec<String>,
+    /// The newer version that was told of last, and when, in seconds since 1970.
+    pub update_told: Option<(String, f64)>,
     /// The version that was here last.
     pub version: String,
     /// What a newer version wrote: it is still there when that one is back.
@@ -103,6 +105,7 @@ impl Default for WindowState {
             fonts: Fonts::default(),
             theme_draft: None,
             colours_told: Vec::new(),
+            update_told: None,
             version: String::new(),
             other: Map::new(),
         }
@@ -115,11 +118,18 @@ pub struct Window {
     pub state: WindowState,
     /// Another version was here before.
     pub updated: bool,
+    /// The user wants it to close whatever runs.
+    pub closes: bool,
+    /// The user wants it to close and to open again, whatever is lost.
+    pub restarts: bool,
     /// `None` keeps nothing.
     path: Option<PathBuf>,
     /// The state when it was last looked at, and when to save what has changed since.
     seen: WindowState,
     due: Option<Duration>,
+    /// Why it could not be saved, and whether that was told: once is enough.
+    problem: Option<String>,
+    told: bool,
 }
 
 impl Window {
@@ -132,7 +142,7 @@ impl Window {
                 let known = text.map(|text| read(&path, &text));
                 let updated = known.as_ref().is_some_and(|state| state.version != VERSION);
                 let state = known.unwrap_or_default();
-                Window { seen: state.clone(), state, updated, path: Some(path), due: None }
+                Window { seen: state.clone(), state, updated, path: Some(path), ..Window::default() }
             }
             Err(error) => {
                 let what = "it is left as it is, and nothing is remembered this time";
@@ -168,7 +178,18 @@ impl Window {
             && let Err(error) = write(path, &self.state)
         {
             eprintln!("musicctl-gui: cannot save {}: {error}", path.display());
+            self.problem = Some(format!(
+                "The GUI cannot remember how you left it: {} cannot be written ({error}). \
+                 Make sure that there is room and that you may write there.",
+                path.display()
+            ));
         }
+    }
+
+    /// Why the state could not be saved, once.
+    pub fn take_problem(&mut self) -> Option<String> {
+        let problem = self.problem.take()?;
+        (!std::mem::replace(&mut self.told, true)).then_some(problem)
     }
 }
 
@@ -286,6 +307,7 @@ mod tests {
             fonts: Fonts { font: "Noto Sans".into(), ..Fonts::default() },
             theme_draft: Some(draft),
             colours_told: vec!["Night: text".into()],
+            update_told: Some(("0.9.0".into(), 7.5)),
             version: "0.0.9".into(),
             other: Map::from_iter([("weather".to_owned(), Value::from(1))]),
         };

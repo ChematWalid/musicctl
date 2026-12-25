@@ -13,6 +13,8 @@ mod restart;
 #[cfg(test)]
 pub mod tests;
 mod tint;
+mod title_bar;
+mod updates;
 
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
@@ -24,6 +26,7 @@ use crate::fonts::Worn;
 use crate::look::Look;
 use crate::nav::{Page, keymap};
 use crate::platform::settings::{counts_to_twelve, wants_no_motion};
+use crate::platform::title_bar::draws_own_bar;
 use crate::screens::activity::Activity;
 use crate::screens::collections::Lists;
 use crate::screens::discover::Discover;
@@ -42,7 +45,7 @@ use crate::state::fonts::at_start;
 use crate::state::message::forget_messages;
 use crate::state::model::Model;
 use crate::state::notice::Notice;
-use crate::state::shared::Task;
+use crate::state::shared::{Opened, Task};
 use crate::state::window::{Window, WindowState};
 use crate::theme::{self, Tint, size};
 
@@ -50,12 +53,12 @@ use crate::theme::{self, Tint, size};
 ///
 /// With `other_settings` than usual, those of the last time say nothing about the fonts.
 pub fn opened(client: Arc<dyn Client>, mut window: Window, other_settings: bool) -> (Options, Gui) {
-    let still = wants_no_motion();
+    let (still, own_bar) = (wants_no_motion(), draws_own_bar());
     window.state.fonts = at_start(&client, &window.state.fonts, other_settings);
     let worn = Worn::of(&window.state.fonts);
-    let options = options(&window.state, still).fonts(theme::fonts(&worn.fonts));
+    let options = options(&window.state, still).fonts(theme::fonts(&worn.fonts)).decorations(!own_bar);
     let mut gui = Gui { still, ..Gui::new(client, window) };
-    gui.shared.fonts = worn;
+    gui.shared.opened = Opened { fonts: worn, own_bar };
     (options, gui)
 }
 

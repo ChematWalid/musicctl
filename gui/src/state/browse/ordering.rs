@@ -7,6 +7,7 @@ use cpui::Ui;
 use super::Browse;
 use crate::args;
 use crate::state::library::{self, Source};
+use crate::state::message::message;
 use crate::state::shared::Shared;
 use crate::state::sorting::{self, Order, SortKey};
 
@@ -34,6 +35,14 @@ impl Browse {
             self.orders.insert(key, order);
         }
         self.sort_again();
+    }
+
+    /// Keeps the order of the playlist `old` for its `new` name.
+    pub fn rename(&mut self, old: &str, new: &str) {
+        let key = |name: &str| list_key(&Source::Playlist(name.to_owned()));
+        if let Some(order) = self.orders.remove(&key(old)) {
+            self.orders.insert(key(new), order);
+        }
     }
 
     /// Sorts what is shown; the selection stays on the same songs.
@@ -73,7 +82,12 @@ impl Browse {
     }
 
     /// Makes the order that is shown that of the playlist.
-    pub fn save_order(&self, ui: &Ui<'_>, shared: &mut Shared) {
+    pub fn save_order(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+        if self.shown().is_sorted_by_key(|track| track.index) && !self.tracks.loading {
+            message(ui, format_args!("{} is in this order already", self.source.title())).key("edit");
+            self.set_order(Order::default());
+            return;
+        }
         let (Source::Playlist(name), Order { key, reversed }) = (&self.source, self.order()) else { return };
         let Some(id) = key.id() else { return };
         let mut args = args!["playlist", "sort"];

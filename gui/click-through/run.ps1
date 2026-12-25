@@ -2,8 +2,8 @@
 .SYNOPSIS
 Clicks through the real GUI on Windows with real mouse events, and keeps a picture of each page.
 .DESCRIPTION
-It finds what it clicks on by its name, as a screen reader does. At the end it kills the GUI, then opens it again and
-closes it: no server may be left after either.
+It finds what it clicks on by its name, as a screen reader does. It also moves the window by its top and presses
+minimize, maximize and close. At the end it kills the GUI, then opens it again and closes it: no server may be left after either.
 .PARAMETER Plays
 There is a player: also start a song. It goes on when the GUI is killed, and the next GUI asks about it when it closes.
 .EXAMPLE
@@ -18,6 +18,7 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 . $PSScriptRoot/../../packaging/windows/own-window.ps1
+. $PSScriptRoot/bar.ps1
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type -Namespace Native -Name User -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
@@ -107,6 +108,7 @@ try {
     [void](Wait-For "the playlist in the sidebar" { Find-Element "Evening" })
     [void](Wait-For "all edges of the window on the screen" { Test-OnScreen })
     Save-Picture "0-first-start"
+    Test-Bar
     [void][Native.User]::ShowWindow([IntPtr](Get-OwnWindow $window).Current.NativeWindowHandle, $Maximised)
     Save-Picture "1-home"
     Invoke-Click "Library"
@@ -140,7 +142,7 @@ try {
     Assert-Server
     $window.Refresh()
     if ($Plays) { [void](Wait-For "the song still plays" { Find-Element "Pause" }) }
-    Request-Close $window
+    Invoke-Click "Close"
     if ($Plays) { Invoke-Click "Stop the music" }
     if (-not $window.WaitForExit($PatienceSeconds * 1000)) { Save-Picture "failed"; throw "The GUI does not close" }
 } finally {

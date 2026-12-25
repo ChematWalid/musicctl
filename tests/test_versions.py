@@ -74,3 +74,14 @@ def test_versions_that_do_not_exist(cfg: MusicConfig, capsys: pytest.CaptureFixt
     assert "has no version" in capsys.readouterr().err
     assert cli(cfg, "undo", "--to", "x") == 2 and cli(cfg, "undo", "Mix", "--list", "--to", "x") == 2
     assert mix(cfg) == ["Alpha - One"]
+
+
+def test_undo_again_and_again_keeps_the_earlier_versions(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for files in ([A], [A, B], [A, B, C], [B, C]):
+        save(cfg, "Mix", *files)
+    before = [it["tracks"] for it in versions(cfg, capsys)]
+    for _ in range(4):
+        assert cli(cfg, "-q", "undo", "Mix") == 0
+    assert [it["tracks"] for it in versions(cfg, capsys)] == before

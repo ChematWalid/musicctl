@@ -175,7 +175,7 @@ fn plays_from_spotify_are_added_and_the_year_is_told_again() {
     );
     harness.click(Role::Button, "Choose the file…");
     harness.app.shared.choose_there(vec!["/music/my_spotify_data.zip".into()]);
-    until(&mut harness, "4884 plays added");
+    until(&mut harness, "4,884 plays added");
     assert!(shows(&harness, "The oldest is from 5 January 2024."));
     let calls = until_called(&client, &mut harness, "wrapped");
     assert_eq!(calls[0], "history import -- /music/my_spotify_data.zip", "{calls:?}");

@@ -137,6 +137,8 @@ def download_via_spotdl(
         paths = read_m3u_paths(m3u_path, folder)
         if not paths or not paths[0].is_file():
             raise DownloadError(f"spotdl produced no output file for: {query}")
+        if len(paths) > 1:
+            raise DownloadError(f"This link has {len(paths)} songs. Add each by its own link: {query}")
         there = cfg.tracks_dir / paths[0].name
         check(there if there.is_file() else paths[0])
         path = bring_in(paths[0], cfg.tracks_dir)

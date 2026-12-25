@@ -151,6 +151,8 @@ def run(ctx: Context) -> int:
         return _status(ctx)
     if args.action == "logout":
         return _logout(ctx)
+    if ctx.dry_run:
+        raise UsageError("A login cannot be tried. Nothing was changed.")
     if args.action == "finish":
         return _finish(ctx)
     if args.action == "start" or args.service == "lastfm":

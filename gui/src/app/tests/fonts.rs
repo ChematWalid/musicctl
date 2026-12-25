@@ -1,8 +1,10 @@
 //! The fonts of the user: choosing one, the start that it needs, and room for words in any of them.
 
+use super::changed_meanwhile::run;
 use super::features::{answer, until, until_called};
 use super::gallery::{full_window_with, look_at_the_rest};
 use super::settings::options;
+use super::suggestions::hold;
 use super::*;
 use crate::fonts::{Fonts, Worn};
 use crate::state::fonts::{asked, at_start};
@@ -126,6 +128,31 @@ fn restarting_loses_nothing_that_was_typed() {
     assert!(!harness.app.again.get());
 }
 
+/// The same is asked as before an update, and the answer is waited for.
+#[test]
+fn restarting_asks_before_words_or_work_are_lost() {
+    let (client, mut harness) = start();
+    open_fonts(&client, &mut harness, "C059");
+    says(&client, &mut harness, listing("C059", "", json!({})));
+    harness.settle();
+    harness.app.model.settings.drafts.texts.insert("paths.songs".into(), "/new".into());
+    hold(&client);
+    *client.is_own.lock().unwrap() = true;
+    run(&mut harness, |model, ui| model.shared.run(ui, "Sync everything", crate::args!["sync"]));
+    draw_until(&mut harness, "it runs", |harness| harness.app.shared.jobs.running() == 1);
+    assert!(!harness.click(Role::Button, "Restart now").close_window);
+    until(&mut harness, "this is lost: what is typed in Settings.");
+    until(&mut harness, "Still running: Sync everything.");
+    picture(&harness, "fonts-restart-asks");
+    assert!(!harness.app.again.get());
+    let mut closed = harness.click(Role::Button, "Restart anyway").close_window;
+    draw_until(&mut harness, "the end", |harness| {
+        closed |= harness.output().close_window;
+        closed
+    });
+    assert!(harness.app.again.get());
+}
+
 #[test]
 fn a_font_that_is_gone_is_said_on_the_page() {
     let (client, mut harness) = start();
@@ -140,7 +167,7 @@ fn a_font_that_is_gone_is_said_on_the_page() {
 fn the_usual_look_brings_the_usual_font_with_the_next_start() {
     let (client, mut harness) = start();
     let chosen: Fonts = serde_json::from_value(json!({"font": "C059"})).unwrap();
-    harness.app.shared.fonts = Worn::of(&chosen);
+    harness.app.shared.opened.fonts = Worn::of(&chosen);
     harness.shortcut(cpui::Shortcut::parse("mod-shift-t").unwrap());
     assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use --usual-fonts -- musicctl"]);
     until(&mut harness, "The usual font comes with the next start of the GUI");

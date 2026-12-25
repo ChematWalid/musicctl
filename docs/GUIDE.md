@@ -69,6 +69,7 @@ rare ones last:
 | **Sync** | Playlists to follow · What a sync deletes · After a sync |
 | **Phone** | Your songs on the phone · The way to the phone · What the app has to know · Apps |
 | **Players and devices** | Playlists as folders · Copies of your playlists for others |
+| **Updates** | Updates of musicctl |
 | **Plugins** | Plugins |
 
 The field **Find a setting** in the GUI looks in all of them, and knows other words too: “dark mode”, “colours”, “folder”,
@@ -242,7 +243,7 @@ Waybar, in `config` (add `"custom/musicctl"` to a module list):
 
 `genre:rap AND (plays>3 OR added<30) NOT artist:"Juno Reed"` — the same language works in
 `list --where`, `browse --where`, pipelines and smart playlists (`where = "..."`). `AND` may be
-left out. `:` contains · `=` `!=` whole value · `~` regex (quote it) · `<` `<=` `>` `>=` numbers ·
+left out. `:` contains · `=` `!=` whole value (one of its playlists or genres) · `~` regex (quote it) · `<` `<=` `>` `>=` numbers ·
 a bare word matches artist, title, album, genre or filename (`jazz`). `musicctl query` without arguments lists
 all fields, e.g. `liked:yes`, `has_lyrics:yes`, `lyrics:"old friend"`, `script:arabic`, `last_played>90`, `synced:no`, `bitrate<192`.
 
@@ -749,6 +750,36 @@ journalctl --user -u spotify-sync -n 50
 tail -f ~/.local/state/musicctl/sync.log
 ```
 
+### A new version of musicctl
+
+```sh
+musicctl update                    # looks, shows what is new, asks, and puts it in place
+musicctl update check              # only looks
+musicctl update skip 0.5.0         # no more word about this version; `update` still offers it
+musicctl config set update.mode auto   # or ask (default), or off
+```
+
+- `ask`: the GUI looks once a day while it is open, and says so when there is a newer version.
+- `auto`: the system runs musicctl once a day, which updates itself, but never while the GUI is open, music plays or
+  musicctl has something else to do. `musicctl timer status update` says when it runs next.
+  An update that does not work is tried again three times within about two weeks, then only when you ask for it or
+  when there is a newer version.
+- `off`: musicctl asks GitHub only when you do.
+
+GitHub is asked for the newest release and its files, and is told nothing about you or your music. Each file is compared
+with two checksums before it is used. Songs, playlists, settings, themes and logins are not touched.
+
+The command and the GUI are always of the same version. The new one is made and tried beside the old one first; if
+anything fails, or the computer goes off meanwhile, the old version is there as before. Then `musicctl update check` says
+why. What runs all the time, such as counting what you play, starts again with the new version.
+
+| Installed | What an update does |
+| --- | --- |
+| By the installer of Windows | runs the installer of the new version, without questions |
+| With uv, from a release | installs the new one with uv, with the same extra packages and Python, and the GUI if you have it |
+| From a clone (`uv tool install -e .`) | `git fetch`, and forward to the release, only on `main` and only when nothing there is yours alone: no changed files, and no commits that GitHub does not have. Hooks of the clone do not run. Then the GUI if you have it |
+| Otherwise, such as with pip | nothing: update it the same way |
+
 ### The folders of the library
 
 ```sh
@@ -810,6 +841,20 @@ Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, opt
 `gui/` holds a native window for everything in this guide: playlists, playing with synced lyrics,
 recommendations, queries, sync, maintenance and settings.
 Build and use it as described in [gui/README.md](../gui/README.md).
+
+### Updates in the GUI
+
+Settings → Updates shows your version, looks for a newer one, and has the choice what musicctl does by itself:
+
+- **Check and ask me**: looks once a day while the GUI is open, and a message says when there is a newer version. “See”
+  shows what is new. **Update now** gets it, closes the GUI and opens it again. **Later** asks again the next day.
+  **Skip this version** says nothing more about this one; Settings still offers it.
+- **Update by itself**: gets it too, and puts it in place when you close the GUI, unless music plays or something else
+  runs. “Restart now” in the message does it at once.
+- **Only when I look**: asks GitHub only when you press “Check for updates”.
+
+Music that plays goes on during an update, and it waits for a sync, a download or a change. If an update does not work,
+the version that you had opens and says why, with “Try again”.
 
 ---
 
@@ -1150,6 +1195,32 @@ To change one, `musicctl serve` has a method of its own. `command` and `start` r
   `note` says that the saved one is not what counts.
 - It is no job. It comes in no event, in no log and not in `activity`. Ask `config options` again afterwards.
 
+### Updates, for programs
+
+`musicctl --json update check`, and what `update get`, `skip` and `seen` return:
+
+```json
+{"installed": "0.4.0", "newest": "0.5.0", "is_newer": true, "skipped": false, "notes": "...",
+ "installed_notes": "...",
+ "url": "https://github.com/ChematWalid/musicctl/releases/tag/v0.5.0", "published": "2027-01-10T08:00:00Z",
+ "size": 17785009, "ready": false, "kind": "uv", "possible": true, "why_not": "",
+ "checked": "2027-01-10T09:00:00+00:00", "looked": true, "mode": "ask", "failed": ""}
+```
+
+- `notes` is plain text of at most 20 KB. `size` is in bytes, of all files that this computer needs.
+- `installed_notes`: the same for the version that runs now, also without a network and when a newer one is known; `""`
+  when it is not known.
+- `ready`: `update get` was here, and `update install` needs no download any more.
+- `kind` is `windows`, `uv`, `checkout` or `other`. When it is not `possible`, `why_not` says what to do.
+- `checked` is the last look (`""`: never; then `newest` is the installed version). `looked`: GitHub was asked just now.
+- `failed`: why the last update did not work, until `update seen`.
+- Without a network `update check` is an error, whose envelope has what is remembered as `data`; with `--if-due` it is
+  no error, and `looked` is `false`.
+- `update get` reports its progress in percent, and can be cancelled. `musicctl serve` refuses `update` and `update install`,
+  which would replace the server itself: a client starts `musicctl update install --after PID` and ends.
+- `update install` returns `{"version": "0.5.0", "done": true}`. On Windows `done` is `false`: the installer goes on by
+  itself, and `update check` knows afterwards how it went.
+
 ### The server for the phone, for programs
 
 `musicctl --json phone status`, and what `phone on` and `phone off` return:
@@ -1273,4 +1344,5 @@ registry. Raise `musicctl.errors.MusicctlError` for expected failures such as a 
 | Themes of the GUI | `~/.config/musicctl/themes/*.toml` |
 | Secrets | `~/.config/musicctl/secrets.toml`, `ytmusic_auth.json` |
 | State, caches, snapshots, sync.log | `~/.local/state/musicctl/` |
+| Files of the newest version of musicctl | `~/.local/state/musicctl/update/` |
 | Completion / navi / tldr | `~/.zsh/completions/_musicctl`, `~/.local/share/navi/cheats/musicctl.cheat`, `~/.local/share/tealdeer/pages/musicctl.page.md` |

@@ -3,7 +3,7 @@
 use cpui::{Time, Ui};
 use serde_json::Value;
 
-use super::{accounts, library, phone};
+use super::{accounts, library, phone, updates};
 use crate::args;
 use crate::components::counting_settings::{ALL, counting_settings};
 use crate::components::daily_settings::{DailyChange, daily_settings};
@@ -18,7 +18,7 @@ use crate::theme::{grown, size};
 
 type Draw = fn(&mut Ui<'_>, &mut Model, &mut Option<Time>);
 
-const PARTS: [(&str, Draw); 12] = [
+const PARTS: [(&str, Draw); 13] = [
     ("closing", |ui, model, _| closing(ui, &mut model.window.state.when_closed)),
     ("counting", |ui, model, _| counting(ui, model)),
     ("daily", daily),
@@ -30,6 +30,7 @@ const PARTS: [(&str, Draw); 12] = [
     (PHONE, |ui, model, _| phone::switch(ui, model)),
     (PHONE_LOGIN, |ui, model, _| phone::login(ui, model)),
     (PHONE_APPS, |ui, model, _| phone::apps(ui, model)),
+    ("updates", |ui, model, _| updates::version(ui, model)),
     ("other_values", |ui, model, _| others(ui, model)),
 ];
 const PHONE: &str = "phone";

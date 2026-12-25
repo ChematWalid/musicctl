@@ -150,10 +150,10 @@ impl<E> Menu<E> {
     }
 
     /// Leaves out what does not have the words that are typed, once there is a field for them.
-    /// Returns whether there is one.
-    fn search(&mut self, ui: &mut Ui<'_>) -> bool {
+    /// Returns what is typed there; `None` if there is no field.
+    fn search(&mut self, ui: &mut Ui<'_>) -> Option<String> {
         if !self.searchable {
-            return false;
+            return None;
         }
         let mut typed = ui.local("typed", String::new);
         let field = ui.text_input(&mut typed).placeholder("Find…").aria_label("Find");
@@ -167,7 +167,7 @@ impl<E> Menu<E> {
             let above = place.next().is_some_and(|place| place <= line);
             above || matches!(entry, Entry::Item(item) if item.text.to_lowercase().contains(&words))
         });
-        true
+        Some(words)
     }
 
     /// Draws the items in a menu of CPUI. Returns what the chosen one stands for.

@@ -14,7 +14,7 @@ use crate::theme::space;
 const PRIVACY: &str = "https://www.spotify.com/account/privacy/";
 
 pub fn earlier(ui: &mut Ui<'_>, shared: &mut Shared, review: &Review) {
-    let room = room(ui);
+    let room = room(ui, shared);
     words(ui, room, |ui| {
         let empty = review.chapters.is_empty();
         let title = if empty { "Nothing to tell yet" } else { "Did you listen on Spotify before?" };

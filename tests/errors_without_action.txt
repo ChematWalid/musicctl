@@ -38,7 +38,7 @@ tagging/genres.py _stored 1
 
 # By itself: a service was away for a moment: it is asked again now, or at the next run
 download/spotdl_env.py run_json_helper 1
-lyrics/fix.py _ask 2
+lyrics/fix.py _ask 3
 remotes.py push_finished 1
 services/ytm_push.py _finish 1
 sources/spotify/download.py _download_batch 1
@@ -51,7 +51,7 @@ services/control/following.py follow 1
 services/control/start.py offer_media_keys 1
 services/mpris_server/__main__.py main 1
 services/watch.py _guard 1
-services/watch.py _watch 1
+services/watch.py now 1
 
 # By itself: a service does not answer: reading is tried again, and what may have arrived is not sent twice
 download/same_song.py _search 1
@@ -123,7 +123,9 @@ backup/state.py parse_plays 1
 commands/backup.py run 1
 commands/batch.py run 2
 commands/import_cmd.py _import_songs 1
-commands/import_cmd.py import_file 1
+commands/import_cmd.py import_file 2
+formats/base.py told_if_odd 1
+smart/tags.py _has_usable_name 1
 commands/lyrics.py _transcribe 1
 commands/restore.py run 2
 core/tag_writing.py open_tags 2
@@ -186,6 +188,12 @@ services/ytm_push.py _finish 1
 services/ytm_push.py _send 1
 tagging/edit.py undo_edit 1
 themes/editing.py _own 1
+updates/clone.py _fetch 1
+updates/clone.py prepare 1
+updates/clone.py put 1
+updates/installing.py _new 2
+updates/installing.py refuse_if_busy 2
+updates/installing.py wait_for_end 1
 
 # Message only: a search or filter is written wrongly: the message shows the place in it
 language/expr.py _term 6
@@ -197,7 +205,7 @@ language/parser.py close 1
 language/parser.py filter 1
 language/parser.py negated 2
 language/parser.py program 1
-query/base.py error 1
+raising_parser.py error 1
 query/checker.py arguments 1
 query/checker.py command 2
 query/checker.py statement 1
@@ -219,12 +227,17 @@ settings/secrets.py cleaned 2
 settings/secrets.py known 1
 
 # Message only: wrong options: only who types them can correct them
+download/providers.py _refuse_lists 1
+download/spotdl.py download_via_spotdl 1
 cli.py _tell_wrong 1
 cli.py dispatch 3
 commands/activity.py check 1
-commands/auth.py run 2
+commands/add.py check 1
+commands/completion.py run 1
+commands/auth.py run 3
 commands/config_cmd.py _change 1
 commands/config_cmd.py _edit 1
+commands/config_cmd.py _editor 1
 commands/config_cmd.py _init 1
 commands/config_cmd.py _migrate 2
 commands/config_cmd.py _parse_key 2
@@ -241,6 +254,7 @@ commands/likes.py _current 1
 commands/list_cmd.py selection 3
 commands/lyrics.py _check_or_fix 1
 commands/lyrics.py _live 2
+commands/lyrics.py _plugin 1
 commands/lyrics.py run 1
 commands/phone.py _password 1
 commands/phone.py _serve 1
@@ -255,7 +269,7 @@ commands/playlist.py check 1
 commands/push.py run 1
 commands/query.py _run_all 1
 commands/query.py run 1
-commands/recommend.py check 6
+commands/recommend.py check 8
 commands/recommend_daily.py make_daily 1
 commands/remove.py run 1
 commands/reveal.py run_reveal 1
@@ -263,7 +277,8 @@ commands/scrobble.py selected_targets 1
 commands/search.py check 1
 commands/setup.py _ask_folder 1
 commands/setup.py attempt 1
-commands/setup.py check 1
+commands/setup.py check 2
+core/positions.py at_least_one 2
 commands/show.py run 1
 commands/slice_cmd.py run 1
 commands/smart.py _given_rule 2
@@ -276,8 +291,9 @@ commands/sync.py selected_sources 1
 commands/tag.py check 3
 commands/theme.py check 4
 commands/timer.py check 2
-commands/undo.py check 2
 commands/undo.py _undo_playlist 1
+commands/undo.py check 2
+commands/update.py check 2
 commands/wrapped.py _save 1
 commands/wrapped.py check 1
 core/positions.py position 1
@@ -293,11 +309,14 @@ themes/fields.py assigned 3
 themes/fields.py check 2
 themes/fields.py colour 1
 themes/store.py usable_name 1
+updates/source.py _another_place 1
 
 # Message only: a name, song or playlist is not there: the message has the nearest name
 commands/remove.py run 1
 commands/search.py run 1
 commands/unpin.py run 1
+commands/add.py _refuse_path 1
+ops/transform.py slice_into 1
 core/store.py load_required 1
 download/providers.py video_url 1
 history/everything.py to_scrobble 1
@@ -331,6 +350,7 @@ platform/posix/timers.py _systemctl 2
 platform/windows/timers.py _ask 2
 services/timers.py _or_instead 1
 services/timers.py enable 2
+updates/mode.py keep_together 1
 
 # Message only: a song was not surely found: nothing is guessed, and the page of the missing songs has the ways
 download/plain_words.py plain_words 1
@@ -369,7 +389,7 @@ themes/changes.py undo 1
 
 # Message only: the user stopped it
 cli.py dispatch 1
-cli.py main 1
+cli.py _run 1
 commands/setup.py _ask 1
 ops/library/moving.py move 1
 ui/prompt.py ask_duplicate_policy 1
@@ -405,7 +425,11 @@ backup/config.py _table 1
 backup/config.py scrub_config 1
 backup/create.py _playlists 1
 backup/restore.py _config_after 1
-backup/state.py parse_state 3
+backup/state.py _check_songs 1
+backup/state.py _dismissed 1
+backup/state.py _favourites 1
+backup/state.py parse_local 1
+backup/state.py parse_state 2
 core/config.py _table 2
 core/copying.py place 1
 core/jobs.py check 1
@@ -415,7 +439,9 @@ core/tag_writing.py _editing 1
 core/toml.py set_key 1
 history/imported.py _texts 2
 history/journal.py _play 1
-lyrics/files.py write 1
+lyrics/files.py _write_tags 1
+lyrics/files.py embed 1
+services/daily_runs.py parse 1
 ops/trash.py _read 1
 phone/login.py __init__ 1
 platform/drives.py _refused 1
@@ -435,6 +461,7 @@ platform/windows/players.py _job 1
 platform/windows/players.py read_output 1
 platform/windows/players.py start 2
 platform/windows/processes.py parents 1
+platform/windows/processes.py start_apart 1
 query/actions.py convert 1
 search.py _prepare 1
 services/accounts.py _ask_lastfm 1
@@ -442,7 +469,7 @@ services/accounts.py ask 1
 services/control/actions.py act_on 1
 services/control/mpv.py _ask 1
 services/control/preview.py preview 1
-services/daily_from.py parse 1
+services/seed_spec.py parse 1
 services/last_played.py loads 1
 services/mpris_server/player.py _do 1
 services/mpris_server/player.py position 1
@@ -453,6 +480,9 @@ smart/rules.py _convert 2
 themes/font_file.py _read 1
 themes/font_file.py families 1
 transcode.py parse_profile 1
+updates/memory.py _understood 2
+updates/release.py understood 1
+updates/source.py redirect_request 1
 
 # Message only: a program that is no part of the list of programs: the message says which one, or where to get it
 commands/browse.py run 1
@@ -484,6 +514,7 @@ core/secrets.py _load_file 1
 ops/library/checking.py check 1
 
 # Message only: something beside the point was not saved: what was asked for is done
+history/listenbrainz.py _submit_batch 1
 download/ytdlp.py _name 1
 history/cliamp.py _keep 1
 ops/library/emptying.py clear 1
@@ -513,7 +544,7 @@ smart/rules.py parse_rule 6
 
 # Message only: tells another error with its action, or a rule written by hand that is left out
 commands/smart.py _labels 1
-smart/refresh.py configured_rules 1
+smart/rules.py configured_rules 1
 smart/refresh.py refresh_rules 1
 
 # Message only: a player or another program refuses: the button would do the same again
@@ -524,3 +555,22 @@ sinks/audacious.py refresh 1
 sinks/cliamp.py refresh 1
 sinks/cliamp.py remove 1
 sinks/mpd.py refresh 1
+
+# Message only: an update of musicctl did not work: the version before stays, and the page for updates has the button to try again
+cli.py _after_a_broken_update 1
+updates/clone.py _folder 1
+updates/files.py get 1
+updates/gui.py unpack 3
+updates/installing.py _restart_services 1
+updates/programs.py needed 1
+updates/programs.py run 2
+updates/release.py _asked 1
+updates/source.py _told 1
+updates/source.py read 1
+updates/source.py save 1
+updates/swap.py written_for 1
+updates/with_setup.py put 1
+updates/with_uv.py make_environment 1
+updates/with_uv.py put 1
+updates/with_uv.py put_gui 1
+updates/with_uv.py receipt 1

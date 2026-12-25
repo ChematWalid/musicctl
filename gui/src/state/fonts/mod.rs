@@ -17,6 +17,7 @@ use super::themes::Listing;
 use crate::args;
 use crate::fonts::Fonts;
 use crate::nav::Command;
+use crate::text::{RESTART, RESTARTS};
 
 /// The start waits as long as this for musicctl, and goes on with the fonts that it knows.
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -49,14 +50,14 @@ fn read(envelope: Envelope) -> Option<Fonts> {
 impl Model {
     /// Whether the fonts that are chosen need another start.
     pub fn font_waits(&self) -> bool {
-        self.shared.fonts.waits_for(&self.window.state.fonts)
+        self.shared.opened.fonts.waits_for(&self.window.state.fonts)
     }
 
     /// Says on every page that the usual fonts come with the next start, for who cannot read the present ones.
     pub(super) fn tell_usual_fonts(&self, ui: &mut Ui<'_>) {
-        if self.shared.fonts.waits_for(&Fonts::default()) {
+        if self.shared.opened.fonts.waits_for(&Fonts::default()) {
             let text = message(ui, "The usual font comes with the next start of the GUI");
-            text.action("Restart now", Command::Restart).key("font");
+            text.description(RESTARTS).action(RESTART, Command::Restart).key("font");
         }
     }
 }

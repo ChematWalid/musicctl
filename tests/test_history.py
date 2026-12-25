@@ -17,7 +17,7 @@ from musicctl.history import HISTORY, Play
 from musicctl.history import lastfm as lastfm_mod
 from musicctl.history import listenbrainz as lb_mod
 from musicctl.history.scrobble import load_cursors, scrobble
-from musicctl.history.stats import analyze, plays_by_file
+from musicctl.history.stats import analyze, count_plays, played_files
 from tests.conftest import executable
 from tests.fakes import FakeServer
 
@@ -80,7 +80,7 @@ def test_analyze_and_plays_by_file(cfg: MusicConfig) -> None:
     stats = analyze(plays, top_n=2)
     assert stats.top_tracks == [("Alpha - One", 2), ("Beta, Gamma - Two", 1)]
     assert ("Gamma", 1) in analyze(plays).top_artists
-    by_file = plays_by_file(plays, cfg.tracks_dir)
+    by_file = count_plays(plays, played_files(plays, cfg.tracks_dir))
     assert by_file["Alpha - One.mp3"].count == 2 and by_file["Alpha - One.mp3"].last_played == at(2)
     assert "Beta - Two.mp3" not in by_file
 
@@ -151,6 +151,43 @@ def test_listenbrainz_submit_and_read(
     assert post[3]["listen_type"] == "import"
     assert post[3]["payload"][0]["track_metadata"]["track_name"] == "One"
     assert post[3]["payload"][0]["listened_at"] == int(at(10).timestamp())
+
+
+def test_a_play_that_listenbrainz_refuses_holds_back_no_other(
+    sandbox: Path,
+    fake: tuple[FakeServer, str],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    server, url = fake
+    monkeypatch.setenv("MUSICCTL_LISTENBRAINZ_TOKEN", "tok")
+    cfg = configure(sandbox, f'\n[listenbrainz]\nuser = "me"\napi_url = "{url}"\n')
+    asked = {"bad": "Two"}
+
+    def sent() -> list[list[str]]:
+        bodies = [request[3]["payload"] for request in server.requests]
+        return [[listen["track_metadata"]["track_name"] for listen in body] for body in bodies]
+
+    def answer(_query: object) -> dict[str, Any]:
+        return {"__status__": 400} if asked["bad"] in sent()[-1] else {}
+
+    server.routes[("POST", "/1/submit-listens")] = answer
+    plays = [Play(at(10 + i), "Alpha", title) for i, title in enumerate(("One", "Two", "Three"))]
+    assert lb_mod.ListenBrainz().submit(cfg, plays) == 2
+    assert sent() == [["One", "Two", "Three"], ["One"], ["Two"], ["Three"]]
+    assert "Alpha - Two" in caplog.text
+    metadata = server.requests[0][3]["payload"][0]["track_metadata"]
+    assert "duration_ms" not in metadata["additional_info"]
+    server.routes[("POST", "/1/submit-listens")] = lambda _query: {"__status__": 400}
+    with pytest.raises(MusicctlError, match="400"):
+        lb_mod.ListenBrainz().submit(cfg, plays)
+
+
+def test_a_history_of_one_play(monkeypatch: pytest.MonkeyPatch, sandbox: Path) -> None:
+    cfg = configure(sandbox, '\n[lastfm]\nuser = "me"\n')
+    only = {"name": "One", "artist": {"#text": "Alpha"}, "date": {"uts": "1764324000"}}
+    monkeypatch.setattr(lastfm_mod, "call", lambda *_args, **_more: {"recenttracks": {"track": only}})
+    assert [play.label for play in HISTORY.get("lastfm").plays(cfg)] == ["Alpha - One"]
 
 
 def test_lastfm_signature_and_scrobble(
@@ -240,7 +277,7 @@ def test_only_a_sure_word_says_that_a_login_has_ended(
     cfg = configure(sandbox, f'\n[listenbrainz]\nuser = "me"\napi_url = "{url}"\n[lastfm]\nuser = "me"\n')
     lastfm_mod.session_path(cfg).parent.mkdir(exist_ok=True)
     lastfm_mod.session_path(cfg).write_text(json.dumps({"key": "sk", "name": "me"}))
-    server.routes[("POST", "/2.0/")] = server.routes[("POST", "/1/submit-listens")] = answer
+    server.routes[("POST", "/2.0/")] = server.routes[("POST", "/1/submit-listens")] = lambda _: dict(answer)
     capsys.readouterr()
     assert main(["-c", str(cfg.path), "--json", "scrobble", target]) == 1
     result = json.loads(capsys.readouterr().out)
