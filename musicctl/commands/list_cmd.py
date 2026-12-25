@@ -36,14 +36,18 @@ def configure(p: argparse.ArgumentParser) -> None:
         "-w", "--where", default="", metavar="FILTER", help="Only matching songs, e.g. 'genre:pop plays:0'"
     )
     p.add_argument(
-        "--names", action="store_true", help="Print playlist names only, one per line (for scripts)"
+        "--names",
+        action="store_true",
+        help="Print playlist names only, one per line (for scripts); also with --sort, --kind and --reverse",
     )
     p.add_argument(
         "--playlists",
         action="store_true",
         help="List playlists, not songs: --sort, --kind, --reverse and --with plays then are about those",
     )
-    p.add_argument("--kind", choices=KINDS, help=f"With --playlists, only these: {', '.join(KINDS)}")
+    p.add_argument(
+        "--kind", choices=KINDS, help=f"With --playlists or --names, only these: {', '.join(KINDS)}"
+    )
     p.add_argument(
         "--sort",
         choices=sorted({*SORTERS, *PLAYLIST_SORTERS}),
@@ -65,15 +69,17 @@ def selection(args: argparse.Namespace) -> expr.Predicate | None:
         UsageError: For options that do not fit together.
     """
     where, fields = expr.parse(args.where), expr.field_options(args)
-    if args.playlists:
+    if args.playlists or args.names:
         if args.playlist or args.where or fields:
-            raise UsageError("--playlists lists playlists: it takes no playlist and no filter for songs.")
+            raise UsageError(
+                "--playlists and --names list playlists: they take no playlist and no filter for songs."
+            )
         if args.sort and args.sort not in PLAYLIST_SORTERS:
             raise UsageError(f"Playlists cannot be sorted by {args.sort} ({', '.join(PLAYLIST_SORTERS)}).")
         return None
     if args.kind or (args.sort and args.sort not in SORTERS):
         option = "--kind" if args.kind else f"--sort {args.sort}"
-        raise UsageError(f"{option} is about playlists: it needs --playlists.")
+        raise UsageError(f"{option} is about playlists: it needs --playlists or --names.")
     if not (args.where or fields or args.sort or args.reverse or args.extra):
         return None
     keeps = expr.check(fields, Source(""))
@@ -124,7 +130,14 @@ def _playlists(ctx: Context) -> int:
         found.reverse()
     if not found and not args.kind:
         log.info("There are no playlists yet.", extra={"action": "add_song"})
+    if args.names:
+        return _names(ctx, [p.name for p in found])
     ctx.out.emit([asdict(p) for p in found], "\n".join(map(_in_words, found)))
+    return 0
+
+
+def _names(ctx: Context, names: list[str]) -> int:
+    ctx.out.emit_text(names, "".join(f"{name}\n" for name in names))
     return 0
 
 
@@ -144,11 +157,11 @@ def _in_words(p: PlaylistInfo) -> str:
 
 def run(ctx: Context) -> int:
     """Execute `list`."""
-    store = ctx.store
-    if ctx.args.names:
-        print("\n".join(store.names()))
-        return 0
-    if keeps := selection(ctx.args):
+    args, store = ctx.args, ctx.store
+    keeps = selection(args)
+    if args.names and not (args.kind or args.sort or args.reverse):
+        return _names(ctx, store.names())
+    if keeps:
         return _select(ctx, keeps)
     if not ctx.args.playlist:
         return _playlists(ctx)

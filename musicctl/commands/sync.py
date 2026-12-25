@@ -80,8 +80,9 @@ def overrides_from_args(args: argparse.Namespace) -> dict[str, dict[str, Any]]:
     return out
 
 
-def print_status(cfg: MusicConfig) -> None:
-    """Library summary plus the state of the timer of the former `spotify-sync`."""
+def print_status(ctx: Context) -> None:
+    """Library summary, for people plus the state of the timer of the former `spotify-sync`."""
+    cfg = ctx.cfg
     audio = (
         [p for p in cfg.tracks_dir.iterdir() if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS]
         if cfg.tracks_dir.is_dir()
@@ -89,14 +90,27 @@ def print_status(cfg: MusicConfig) -> None:
     )
     folders = [p for p in cfg.playlists_dir.iterdir() if p.is_dir()] if cfg.playlists_dir.is_dir() else []
     sync = cfg.section("sync")
-    print(
-        f"Songs folder:  {cfg.tracks_dir} ({len(audio)} files, {sum(p.stat().st_size for p in audio) / 1024**2:.1f} MiB)"
-    )
-    print(f"Playlists dir: {cfg.playlists_dir} ({len(folders)} folders)")
-    print(f"Link mode:     {cfg.link_mode}")
-    print(f"Sync delete:   {sync.get('sync_delete', True)}")
-    print(f"Prune orphans: {sync.get('prune_orphans', False)}")
-    print_old_timer()
+    size = sum(p.stat().st_size for p in audio)
+    data = {
+        "tracks_dir": str(cfg.tracks_dir),
+        "songs": len(audio),
+        "bytes": size,
+        "playlists_dir": str(cfg.playlists_dir),
+        "folders": len(folders),
+        "link_mode": cfg.link_mode,
+        "sync_delete": sync.get("sync_delete", True),
+        "prune_orphans": sync.get("prune_orphans", False),
+    }
+    lines = [
+        f"Songs folder:  {cfg.tracks_dir} ({count(len(audio), 'file')}, {size / 1024**2:.1f} MiB)",
+        f"Playlists dir: {cfg.playlists_dir} ({count(len(folders), 'folder')})",
+        f"Link mode:     {cfg.link_mode}",
+        f"Sync delete:   {data['sync_delete']}",
+        f"Prune orphans: {data['prune_orphans']}",
+    ]
+    ctx.out.emit(data, "\n".join(lines))
+    if not ctx.out.json_mode:
+        print_old_timer()
 
 
 def selected_sources(ctx: Context, cfg: MusicConfig) -> list[str]:
@@ -140,7 +154,7 @@ def run(ctx: Context) -> int:
     args = ctx.args
     cfg = with_overrides(ctx.cfg, overrides_from_args(args))
     if args.status:
-        print_status(cfg)
+        print_status(ctx)
         return 0
     if args.auth:
         return run_auth(find_spotdl(), cfg)

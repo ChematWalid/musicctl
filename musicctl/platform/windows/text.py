@@ -17,3 +17,8 @@ def use_utf8() -> None:
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(encoding="utf-8")
+
+
+def reader_left() -> bool:
+    """Not known here: Windows tells of it with an ordinary error."""
+    return False

@@ -30,7 +30,7 @@ from .global_options import add_global_options
 from .language.expr import FIELDS
 from .ops.config_file import last_good, remember
 from .platform.programs import complete_path
-from .platform.text import use_utf8
+from .platform.text import reader_left, use_utf8
 from .plugins import Plugins, load_user_plugins
 from .query.base import RaisingParser, clauses
 from .query.stages import STAGES
@@ -234,8 +234,21 @@ def _output(args: argparse.Namespace) -> Output:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry point. Returns the process exit code."""
+    try:
+        try:
+            return _run(argv)
+        finally:
+            sys.stdout.flush()
+    except BrokenPipeError:
+        if reader_left():
+            return EXIT_PARTIAL
+        raise
+
+
+def _run(argv: list[str] | None) -> int:
     """
-    CLI entry point. Returns the process exit code.
+    Parse and dispatch.
 
     Plugins come first: they can add stages and commands. An unknown command or option may be one that a
     broken plugin was meant to add.

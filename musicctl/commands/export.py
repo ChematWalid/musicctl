@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
 from ..core.fsutil import atomic_write_text
@@ -66,7 +65,7 @@ def run(ctx: Context) -> int:
         tracks = export_tracks(ctx.store, name, relative_to)
         content = fmt.render(name, tracks)
         if target is None:
-            sys.stdout.write(content)
+            ctx.out.emit_text({"format": fmt.name, "playlist": name, "text": content}, content)
             return 0
         if not ctx.dry_run:
             atomic_write_text(target, content)

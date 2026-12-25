@@ -57,8 +57,10 @@ def _configure_list(orders: Sequence[str]) -> Callable[[argparse.ArgumentParser]
     return configure
 
 
-def _show_list(ctx: Context, found: Sequence[Artist] | Sequence[Album]) -> int:
-    if not found:
+def _show_list(ctx: Context, found: Sequence[Artist] | Sequence[Album], songs: int, what: str) -> int:
+    if songs and not found:
+        log.info("No song has an %s in its tags.", what)
+    elif not found:
         log.info("There is no music yet.", extra={"action": "add_songs"})
     rows = collections.sort_by(list(found), ctx.args.sort, ctx.args.reverse)
     ctx.out.emit([asdict(it) for it in rows], "\n".join(map(_line, rows)))
@@ -67,12 +69,14 @@ def _show_list(ctx: Context, found: Sequence[Artist] | Sequence[Album]) -> int:
 
 def run_artists(ctx: Context) -> int:
     """Execute `artists`."""
-    return _show_list(ctx, collections.artists(_songs(ctx)[0]))
+    songs, _state = _songs(ctx)
+    return _show_list(ctx, collections.artists(songs), len(songs), "artist")
 
 
 def run_albums(ctx: Context) -> int:
     """Execute `albums`."""
-    return _show_list(ctx, collections.albums(_songs(ctx)[0]))
+    songs, _state = _songs(ctx)
+    return _show_list(ctx, collections.albums(songs), len(songs), "album")
 
 
 def _page(
