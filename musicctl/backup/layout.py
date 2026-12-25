@@ -24,6 +24,18 @@ MAX_TEXT_BYTES = 64 * 1024**2
 _SECRET_FILE = re.compile(r"session|auth|token|secret|passw|cookie|credential|^serve\.json$", re.IGNORECASE)
 """`serve.json` holds the access token of a running `musicctl serve`."""
 
+_UNSEEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+"""
+Commands to a terminal, ends of lines, and what turns the direction of all that follows.
+
+What joins letters or emoji, and the marks of direction in Arabic and Hebrew names, is not here.
+"""
+
+
+def shown(text: str) -> str:
+    """`text` as it can be printed, wherever it is from."""
+    return _UNSEEN.sub("", text)
+
 
 def name_problem(name: str) -> str:
     """Why `name` cannot be a file name in a backup ("" when it can): it must be one safe path part."""

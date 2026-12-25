@@ -36,7 +36,9 @@ from .create import create_backup
 from .layout import (
     PINS,
     private,
+    shown,
 )
+from .names import clean_playlists, clean_themes
 from .state import merge_state, parse_plays
 
 log = logging.getLogger("musicctl")
@@ -107,7 +109,9 @@ def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False
         MusicctlError: If the archive or the resulting config is not usable, or the disk is too small.
     """
     contents = read_archive(zf)
+    clean_themes(contents, [theme.name for theme in themes(cfg)])
     new_cfg, new_config, unused, queries = _config_after(cfg, contents, with_paths)
+    clean_playlists(contents, PlaylistStore(new_cfg).names())
     tracks = new_cfg.tracks_dir
     audio = {n for n in contents.tracks if Path(n).suffix.lower() in AUDIO_EXTENSIONS}
     kept = {n for n in audio if os.path.lexists(tracks / n)}
@@ -122,7 +126,9 @@ def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False
     report = RestoreReport(
         playlists=list(contents.playlists),
         themes=[Path(name).stem for name in contents.themes],
-        themes_not_used=[f"{Path(name).stem}: {why}" for name, why in contents.themes_not_used.items()],
+        themes_not_used=[
+            shown(f"{Path(name).stem}: {why}") for name, why in contents.themes_not_used.items()
+        ],
         state=list(contents.state),
         lyrics=len(contents.tracks) - len(audio),
         audio_added=len(audio - kept),

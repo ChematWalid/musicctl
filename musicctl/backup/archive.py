@@ -25,6 +25,7 @@ from .layout import (
     TRACK_SUFFIXES,
     is_state,
     name_problem,
+    shown,
 )
 from .state import parse_state
 
@@ -152,4 +153,4 @@ def read_archive(zf: zipfile.ZipFile) -> Contents:
         zlib.error,
         zipfile.BadZipFile,
     ) as exc:
-        raise MusicctlError(f"Cannot restore {zf.filename}: {exc}. Nothing was changed.") from exc
+        raise MusicctlError(f"Cannot restore {zf.filename}: {shown(str(exc))}. Nothing was changed.") from exc
