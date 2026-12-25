@@ -549,6 +549,7 @@ updates/source.py _told 1
 updates/source.py read 1
 updates/source.py save 1
 updates/swap.py written_for 1
+updates/with_setup.py put 1
 updates/with_uv.py make_environment 1
 updates/with_uv.py put 1
 updates/with_uv.py put_gui 1

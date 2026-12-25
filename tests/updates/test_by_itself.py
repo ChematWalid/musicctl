@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
+import time
+from dataclasses import replace
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -12,11 +16,12 @@ from musicctl.cli import main
 from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
 from musicctl.core.lock import library_lock
+from musicctl.errors import MusicctlError
 from musicctl.services import timers
 from musicctl.services.control import actions
 from musicctl.services.control.state import Status
 from musicctl.settings.choices import update_modes
-from musicctl.updates import idle, memory
+from musicctl.updates import files, idle, memory
 from tests.conftest import executable
 from tests.test_timer_watch import SYSTEMCTL
 from tests.updates.conftest import Ask
@@ -141,6 +146,85 @@ def test_it_does_nothing_at_a_wrong_moment_and_all_at_a_right_one(
     memory.change(cfg.state_dir, lambda known: memory.Known())
     assert update("install", "--if-idle")["data"] == {"version": NEW, "done": True}
     assert computer.versions == BOTH_NEW
+
+
+def test_what_fails_is_tried_a_few_times_further_apart_until_there_is_a_newer_version(
+    cfg: MusicConfig, asked: Path, update: Ask, computer: Computer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    set_mode(cfg, "auto")
+    tried: list[int] = []
+
+    def no_space(*_: object) -> None:
+        tried.append(day)
+        raise MusicctlError("No space is left.")
+
+    def a_day_later(known: memory.Known) -> memory.Known:
+        last = known.tried and datetime.fromisoformat(known.tried.last) - timedelta(days=1)
+        return replace(known, tried=known.tried and replace(known.tried, last=str(last)))
+
+    with monkeypatch.context() as now:
+        now.setattr(files, "get", no_space)
+        for day in range(40):
+            for _ in range(2):
+                assert update("install", "--if-idle")["ok"] is (tried[-1:] != [day] or _ == 1)
+            assert (memory.load(cfg.state_dir).failed != "") is (tried[-1] == day)
+            update("seen")
+            memory.change(cfg.state_dir, a_day_later)
+        assert tried == [0, 1, 4, 11]
+        assert not update("install")["ok"] and len(tried) == 5
+    assert update("install", "--if-idle")["data"]["is_newer"] and computer.versions == OLD
+    memory.change(
+        cfg.state_dir,
+        lambda known: replace(known, tried=known.tried and replace(known.tried, version="0.4.1")),
+    )
+    assert update("install", "--if-idle")["data"]["done"] and computer.versions == BOTH_NEW
+
+
+def test_a_strange_answer_to_the_timer_is_no_failed_update(
+    cfg: MusicConfig, asked: Path, update: Ask, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    set_mode(cfg, "auto")
+
+    def strange() -> None:
+        raise MusicctlError("A page of a proxy.")
+
+    monkeypatch.setattr("musicctl.updates.looking.release.newest", strange)
+    assert not update("install", "--if-idle")["ok"] and memory.load(cfg.state_dir).failed == ""
+
+
+KILLED = """
+import sys, time
+from pathlib import Path
+from musicctl.core.activity import ActivityLog
+from musicctl.core.lock import library_lock
+from musicctl.errors import MusicctlError
+folder = Path(sys.argv[1])
+ActivityLog(folder).start("terminal", "musicctl sync", "Sync")
+with library_lock(folder):
+    print("ready", flush=True)
+    time.sleep(600)
+"""
+
+
+def test_a_program_that_was_killed_holds_nothing_up(cfg: MusicConfig) -> None:
+    with subprocess.Popen(
+        [sys.executable, "-c", KILLED, str(cfg.state_dir)], stdout=subprocess.PIPE, text=True
+    ) as program:
+        assert program.stdout and program.stdout.readline() == "ready\n"
+        assert idle.what_runs(cfg) == "Sync"
+        program.kill()
+    assert idle.what_runs(cfg) == ""
+
+
+def test_where_no_system_can_tell_what_was_killed_a_day_is_the_longest(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("musicctl.core.activity.identity", lambda pid: "")
+    ActivityLog(cfg.state_dir).start("terminal", "musicctl sync", "Sync")
+    assert idle.what_runs(cfg) == "Sync"
+    tomorrow = time.time() + idle.LONGEST_RUN + 60
+    monkeypatch.setattr("musicctl.core.activity.time.time", lambda: tomorrow)
+    assert idle.what_runs(cfg) == ""
 
 
 def test_music_that_plays_is_noticed_in_every_player(

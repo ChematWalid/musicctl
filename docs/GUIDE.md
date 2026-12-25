@@ -762,6 +762,8 @@ musicctl config set update.mode auto   # or ask (default), or off
 - `ask`: the GUI looks once a day while it is open, and says so when there is a newer version.
 - `auto`: the system runs musicctl once a day, which updates itself, but never while the GUI is open, music plays or
   musicctl has something else to do. `musicctl timer status update` says when it runs next.
+  An update that does not work is tried again three times within about two weeks, then only when you ask for it or
+  when there is a newer version.
 - `off`: musicctl asks GitHub only when you do.
 
 GitHub is asked for the newest release and its files, and is told nothing about you or your music. Each file is compared
@@ -775,7 +777,7 @@ why. What runs all the time, such as counting what you play, starts again with t
 | --- | --- |
 | By the installer of Windows | runs the installer of the new version, without questions |
 | With uv, from a release | installs the new one with uv, with the same extra packages and Python, and the GUI if you have it |
-| From a clone (`uv tool install -e .`) | `git fetch`, and forward to the release, only on `main` and only when nothing there is yours alone: no changed files, and no commits that GitHub does not have. Then the GUI if you have it |
+| From a clone (`uv tool install -e .`) | `git fetch`, and forward to the release, only on `main` and only when nothing there is yours alone: no changed files, and no commits that GitHub does not have. Hooks of the clone do not run. Then the GUI if you have it |
 | Otherwise, such as with pip | nothing: update it the same way |
 
 ### The folders of the library

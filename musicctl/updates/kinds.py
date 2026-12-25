@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,7 +42,7 @@ class Kind:
     problem: Callable[[], str] = _nothing
     files: Callable[[str], list[str]] = lambda version: []
     prepare: Callable[[Path, str], None] = lambda folder, version: None
-    put: Callable[[Path, str, bool], str] = lambda folder, version, open_gui: ""
+    put: Callable[[Path, str, Sequence[str]], str] = lambda folder, version, open_gui: ""
     gui_may_be_open: bool = False
 
 

@@ -5,13 +5,13 @@ from __future__ import annotations
 import logging
 import os
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 
 from .. import __version__
-from ..core.config import MusicConfig
+from ..core.config import MusicConfig, resolve_config_path
 from ..core.lock import DOWNLOADS_FILENAME, LibraryBusyError, library_lock
 from ..core.progress import StepProgress
 from ..errors import MusicctlError
@@ -58,12 +58,12 @@ def refuse_if_busy(cfg: MusicConfig, kind: Kind) -> None:
         raise LibraryBusyError("The GUI is open: update there, or close it first.")
 
 
-def install(cfg: MusicConfig, known: Known, progress: StepProgress, open_gui: bool = False) -> bool:
+def install(cfg: MusicConfig, known: Known, progress: StepProgress, open_gui: Sequence[str] = ()) -> bool:
     """
     Put the newest version in place. Returns whether that is done; else the installer goes on with it.
 
     Args:
-        open_gui: Whether the installer opens the GUI at its end.
+        open_gui: The command with which the installer opens the GUI at its end, if it does.
 
     Raises:
         MusicctlError: If it does not work. Then the command and the GUI are as before.
@@ -130,7 +130,12 @@ def wait_for_end(pid: int) -> None:
         time.sleep(LOOK_SECONDS)
 
 
-def open_the_gui() -> None:
+def gui_command(config: Path | None) -> list[str]:
+    """What opens the GUI with the config that this command was given, as another one means another library."""
+    return [str(gui()), *(["--config", str(resolve_config_path(config))] if config else [])]
+
+
+def open_the_gui(command: Sequence[str]) -> None:
     """Open the GUI, unless it is open or there is none."""
     if gui().is_file() and not gui_is_open():
-        start_apart([str(gui())], Path.home())
+        start_apart(list(command), Path.home())

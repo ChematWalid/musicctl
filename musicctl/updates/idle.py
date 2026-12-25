@@ -11,12 +11,15 @@ from ..services.control import anything_plays
 
 COMMAND = "update"
 """An update does not wait for itself."""
+LONGEST_RUN = 24 * 3600
+"""Seconds. Not every system can tell that a program was killed; what changes the library also has a lock."""
 
 
 def what_runs(cfg: MusicConfig) -> str:
     """What musicctl does now besides an update, for people ("": nothing)."""
     for entry in ActivityLog(cfg.state_dir).entries():
-        if entry.state == "running" and COMMAND not in entry.command.split():
+        still_runs = entry.state == "running" and entry.seconds < LONGEST_RUN
+        if still_runs and COMMAND not in entry.command.split():
             return entry.title
     changes = any(lock_holder(cfg.state_dir, name) for name in (LOCK_FILENAME, DOWNLOADS_FILENAME))
     return "A change of the library" if changes else ""
