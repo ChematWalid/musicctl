@@ -19,6 +19,7 @@ if sys.platform == "win32":
         settle_all,
         settle_folder,
         settle_rename,
+        trade,
         untrusted,
     )
 else:
@@ -38,6 +39,7 @@ else:
         settle_all,
         settle_folder,
         settle_rename,
+        trade,
         untrusted,
     )
 
@@ -57,5 +59,6 @@ __all__ = [
     "settle_all",
     "settle_folder",
     "settle_rename",
+    "trade",
     "untrusted",
 ]

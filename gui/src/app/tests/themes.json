@@ -46,6 +46,13 @@
   "accent": "theme",
   "problem": ""
  },
+ "fonts": {
+  "font": "",
+  "title_font": "",
+  "problems": {},
+  "settings": "",
+  "stamp": ""
+ },
  "present": "musicctl",
  "folder": "",
  "fields": [

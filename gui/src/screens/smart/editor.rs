@@ -77,7 +77,8 @@ fn head(ui: &mut Ui<'_>, draft: &mut Draft, free: bool) -> Option<EditorEvent> {
             event = Some(EditorEvent::Close);
         }
         let title = if draft.is_new { "New smart playlist" } else { &draft.rule.name };
-        ui.title(title).font(DISPLAY).font_bold().truncate().w_fill();
+        let whole = ui.title(title).font(DISPLAY).font_bold().truncate().w_fill();
+        whole.tooltip(title);
         let ready = free && !draft.rule.name.trim().is_empty();
         let save = ui.button("Save and build").icon(IconName::Check).primary().disabled(!ready);
         if save.clicked() {

@@ -44,7 +44,7 @@ class Snapshots:
         stamp = new_stamp(path.stem for path in self.list(playlist))
         atomic_write_text(folder / f"{stamp}.pins.json", json.dumps(pins, ensure_ascii=False))
         snapshot = folder / f"{stamp}.m3u8"
-        atomic_write_text(snapshot, previous)
+        atomic_write_text(snapshot, previous, lasting=True)
         for old in self.list(playlist)[:-KEEP_PER_PLAYLIST]:
             self.drop(old)
         return snapshot

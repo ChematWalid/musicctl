@@ -2,17 +2,19 @@
 
 mod actions;
 mod handles;
+mod pass;
 mod rows;
 
-use cpui::{Align, IconName, TableColumn, TableResponse, TableRow, Ui};
+use cpui::{Align, IconName, TableColumn, TableResponse, TableRow, Theme, Ui};
 
 pub use self::actions::{Direction, MoveKeys, queue_menu};
 use self::handles::{grip, remove_button};
+use self::pass::{Carried, Pass};
 use self::rows::{NOW_ROWS, Row, rows, song_at};
 use super::bare_table::{bare, row_place};
 use super::cover::cover_with;
 use super::cover_button::play_button;
-use super::drag_rows::{drag_started, drop_cell};
+use super::drag_rows::drag_started;
 use super::link_text::{Look, queue_artists};
 use super::menus::known::Known;
 use super::menus::rows::hold_cursor;
@@ -24,7 +26,7 @@ use crate::state::covers::Art;
 use crate::state::picked::Named;
 use crate::state::queue::QueueTrack;
 use crate::text::clock;
-use crate::theme::{size, space, track_row};
+use crate::theme::{grown, size, space, track_row};
 
 /// What the user did. Songs are told by their `id`.
 #[derive(Clone, Debug, PartialEq)]
@@ -51,46 +53,6 @@ pub struct QueueList<'a> {
     pub keys: MoveKeys,
     pub known: Known<'a>,
 }
-
-/// What drawing the rows needs to know, and what it finds out.
-#[derive(Default)]
-struct Pass {
-    /// Rows, of the frame before.
-    hovered: Option<usize>,
-    chosen: Option<usize>,
-    /// Songs are dragged, or were until now.
-    dragging: bool,
-    /// The row whose button is under the pointer.
-    on_button: Option<usize>,
-    /// The id of the song that was dragged, and the gap it was dropped into.
-    dropped: Option<(String, usize)>,
-    event: Option<QueueEvent>,
-}
-
-impl Pass {
-    fn is_shown(&self, at: usize) -> bool {
-        self.hovered == Some(at) || self.chosen == Some(at)
-    }
-
-    /// Draws `content`, on which songs can be dropped while some are dragged.
-    /// Nothing goes before the song that plays.
-    fn droppable(
-        &mut self,
-        ui: &mut Ui<'_>,
-        i: usize,
-        plays: bool,
-        content: impl FnOnce(&mut Ui<'_>, &mut Pass),
-    ) {
-        if !self.dragging {
-            content(ui, self);
-        } else if let Some((Carried(id), gap)) = drop_cell(ui, i, |ui| content(ui, self)) {
-            self.dropped = Some((id, if plays { i + 1 } else { gap }));
-        }
-    }
-}
-
-/// The id of the song that is dragged by its handle: its place changes while others change the queue.
-struct Carried(String);
 
 impl QueueList<'_> {
     /// `art` tells the cover of a file; it is asked only for rows on screen, or near it.
@@ -129,12 +91,7 @@ impl QueueList<'_> {
             dragging: dragging || dragged,
             ..Pass::default()
         };
-        let columns = [
-            TableColumn::new("").w(size::COLUMN_GRIP),
-            TableColumn::new("Title").w_fill(),
-            TableColumn::new("Length").w(size::COLUMN_LENGTH).align(Align::End),
-            TableColumn::new("").w(size::COLUMN_ACTION),
-        ];
+        let columns = columns(&ui.theme());
         let mut selected = pass.chosen;
         let table = bare(ui, |ui| {
             let height = track_row(&ui.theme());
@@ -145,7 +102,23 @@ impl QueueList<'_> {
             })
         });
         self.drag_preview(ui);
-        self.settle(ui, &table, rows, (selected, current), pass)
+        let event = self.settle(ui, &table, rows, (selected, current), pass);
+        if let Some(QueueEvent::Remove(id)) = &event {
+            let next = self.beside(id);
+            ui.local_mut(
+                "chosen",
+                || None,
+                |kept| kept.take_if(|kept| kept == id).map_or((), |_| *kept = next),
+            );
+        }
+        event
+    }
+
+    /// The song after the one that goes, else the one before it: the keyboard stays there.
+    fn beside(&self, id: &str) -> Option<String> {
+        let at = self.tracks.iter().position(|track| track.id == id)?;
+        let next = self.tracks.get(at + 1).or_else(|| self.tracks.get(at.checked_sub(1)?));
+        next.map(|track| track.id.clone())
     }
 
     /// Keeps what this frame found out for the next one, and tells what the user did.
@@ -256,6 +229,16 @@ impl QueueList<'_> {
     }
 }
 
+fn columns(theme: &Theme) -> [TableColumn<'static>; 4] {
+    let of = |title, width| TableColumn::new(title).w(grown(theme, width));
+    [
+        of("", size::COLUMN_GRIP),
+        TableColumn::new("Title").w_fill(),
+        of("Length", size::COLUMN_LENGTH).align(Align::End),
+        of("", size::COLUMN_ACTION),
+    ]
+}
+
 /// The title and the artists of `track`, in row `at`.
 fn names(ui: &mut Ui<'_>, track: &QueueTrack, at: usize, pass: &mut Pass) {
     let look = Look::small(ui).in_row();
@@ -281,7 +264,7 @@ fn heading(row: &mut TableRow<'_, '_>, text: &str, at: usize, count: usize, pass
     });
     row.cell(|ui| {
         if at == NOW_ROWS && count > NOW_ROWS {
-            let clear = ui.button("Clear").ghost().small().tooltip("Take out all that comes").response();
+            let clear = ui.button("Clear").ghost().small().tooltip("Remove all that comes next").response();
             if clear.clicked() {
                 pass.event = Some(QueueEvent::Clear);
             }

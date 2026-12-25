@@ -1,6 +1,6 @@
 //! The sidebar, and where it and the keys lead.
 
-use cpui::{Color, Motion, Side, Ui};
+use cpui::{Color, Font, Motion, Side, Ui};
 
 use super::Gui;
 use super::dragging::Door;
@@ -16,26 +16,39 @@ use crate::state::library::Source;
 use crate::state::model::Model;
 use crate::state::push::AFTER;
 use crate::state::shared::Shared;
+use crate::state::sidebar::SidebarState;
 use crate::theme::{self, motion, size, space};
 
 /// The sidebar over the page of a narrow window.
 pub(super) const OVER: &str = "sidebar";
+
+/// As wide as the user made it, or as the names of the pages need with the text size and the font.
+fn sidebar_width(ui: &Ui<'_>, wish: &SidebarState) -> f32 {
+    if wish.width != size::SIDEBAR {
+        return wish.width;
+    }
+    let (font, items) = (Font::ui(ui.theme().font_size), NAV.iter().flat_map(|group| group.items));
+    let names = items.map(|item| ui.font_system().measure(font, item.name)).fold(0.0, f32::max);
+    (names + size::NAV_AROUND).clamp(size::SIDEBAR, size::SIDEBAR_MAX)
+}
 
 impl Gui {
     /// The sidebar, beside the page or over it. Returns how much room it takes from the page.
     pub(super) fn sidebar(&mut self, ui: &mut Ui<'_>) -> f32 {
         self.note_playlists(ui);
         let state = &self.window.state.sidebar;
-        let (window, wide) = (ui.window_size().0, state.width);
+        let (window, wide) = (ui.window_size().0, sidebar_width(ui, state));
         let peek = self.hold.peek;
-        let form = if peek { SidebarForm::Full(wide) } else { sidebar_form(window, state) };
+        let rail = !peek && sidebar_form(window, state) == SidebarForm::Rail;
+        let form = if rail { SidebarForm::Rail } else { SidebarForm::Full(wide) };
         self.hold_over_rail(ui, form);
         let open = if form == SidebarForm::Rail { 0.0 } else { 1.0 };
         let open = ui.animate_with("sidebar", open, Motion::new(motion::SIDEBAR).ease_out());
         let width = size::RAIL + (wide - size::RAIL) * open;
         let (mut event, mut dragged) = (None, None);
         ui.stack().w(width).h_fill().overflow_hidden().children(|ui| {
-            event = self.draw_sidebar(ui, form, theme::shelf(&self.model.shared.look, &ui.theme()));
+            let shelf = theme::shelf(&self.shared.look, &ui.theme());
+            event = self.draw_sidebar(ui, form, (self.shared.top(), shelf));
             if window >= size::SIDEBAR_FROM {
                 dragged = edge(ui, width);
             }
@@ -62,7 +75,7 @@ impl Gui {
         let chosen = over
             .children(|ui| {
                 take_keys();
-                self.draw_sidebar(ui, SidebarForm::Full(wide), ui.theme().surface)
+                self.draw_sidebar(ui, SidebarForm::Full(wide), (0.0, ui.theme().surface))
             })
             .flatten();
         if chosen.as_ref().is_some_and(|event| !matches!(event, SidebarEvent::Nav(NavEvent::Toggle(_)))) {
@@ -82,7 +95,13 @@ impl Gui {
         window.state.sidebar.note_recent(known);
     }
 
-    fn draw_sidebar(&mut self, ui: &mut Ui<'_>, form: SidebarForm, back: Color) -> Option<SidebarEvent> {
+    /// It begins so much lower, on this colour.
+    fn draw_sidebar(
+        &mut self,
+        ui: &mut Ui<'_>,
+        form: SidebarForm,
+        (top, back): (f32, Color),
+    ) -> Option<SidebarEvent> {
         let Model { shared, browse, page, player, window, overview, .. } = &mut self.model;
         let state = &window.state;
         let badge = Badge { running: shared.running(), failed: shared.failed_since(state.failures_seen) };
@@ -96,6 +115,7 @@ impl Gui {
         };
         let props = SidebarProps {
             form,
+            top,
             back,
             page: *page,
             source: &browse.source,
@@ -128,6 +148,7 @@ impl Gui {
     fn on_sidebar(&mut self, ui: &mut Ui<'_>, event: SidebarEvent) {
         match event {
             SidebarEvent::Collapse => self.collapse(ui),
+            SidebarEvent::ReadAgain => self.shared.stale = true,
             SidebarEvent::Nav(NavEvent::Page(page)) => self.go(ui, page),
             SidebarEvent::Nav(NavEvent::Linger) => {
                 self.hold.over = self.hold.over.or(Some(Door::Playlists));
@@ -179,6 +200,7 @@ impl Gui {
     /// Goes where the buttons of messages lead.
     fn follow_messages(&mut self, ui: &mut Ui<'_>) {
         self.follow_remedies(ui);
+        self.follow_update_buttons(ui);
         if ui.action(Command::Accounts) {
             self.model.show_setting("logins");
         }

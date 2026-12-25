@@ -7,12 +7,23 @@ import io
 
 from .base import FORMATS, TrackRef
 
+SEPARATORS = ",;\t"
+"""Spreadsheets write a semicolon where numbers have a comma."""
+
 TITLE_COLUMNS = ("title", "track name", "track", "name", "song")
 ARTIST_COLUMNS = ("artist", "artist name(s)", "artist name", "artists", "creator")
 ALBUM_COLUMNS = ("album", "album name")
 LOCATION_COLUMNS = ("path", "location", "file", "url", "track uri", "uri", "spotify - id")
 DURATION_MS_COLUMNS = ("duration (ms)", "duration_ms")
 DURATION_S_COLUMNS = ("duration", "length", "duration (s)")
+
+
+def read_rows(text: str) -> csv.DictReader[str]:
+    """The rows by the names in the first line, which also tells what separates them."""
+    header = text.lstrip("\ufeff\r\n").partition("\n")[0]
+    return csv.DictReader(
+        io.StringIO(text.lstrip("\ufeff"), newline=""), delimiter=max(SEPARATORS, key=header.count)
+    )
 
 
 def _pick(row: dict[str, str], names: tuple[str, ...]) -> str:
@@ -47,9 +58,8 @@ class CSVFormat:
 
     def parse(self, text: str) -> list[TrackRef]:
         """One track per row that has a title, artist or location."""
-        reader = csv.DictReader(io.StringIO(text.lstrip("﻿")))
         tracks = []
-        for raw in reader:
+        for raw in read_rows(text):
             row = {str(k).strip().lower(): (v or "") for k, v in raw.items() if k is not None}
             ref = TrackRef(
                 location=_location(row),

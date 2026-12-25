@@ -13,6 +13,8 @@ from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.models import PlaylistEntry
 from musicctl.sinks.audacious import playlist_id
 from musicctl.sinks.base import SINKS
+from musicctl.sinks.cliamp import CliampSink
+from tests.conftest import executable, on_linux
 
 
 def entries(cfg: MusicConfig) -> list[PlaylistEntry]:
@@ -188,3 +190,20 @@ def test_audacious_counts_as_closed_without_pgrep(sandbox: Path, monkeypatch: py
         sandbox, f'\n[sinks.audacious]\nenabled = true\ndir = "{(sandbox / "aud").as_posix()}"\n'
     )
     assert SINKS.get("audacious").refresh(cfg, ["Liked"], dry_run=False) is True
+
+
+@on_linux("a script stands in for cliamp")
+def test_cliamp_takes_a_name_that_begins_like_an_option(
+    sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = sandbox / "asked.txt"
+    script = sandbox / "bin" / "cliamp"
+    script.parent.mkdir()
+    script.write_text(f'#!/bin/sh\necho "$@" >> "{log}"\n', encoding="utf-8")
+    executable(script)
+    monkeypatch.setenv("PATH", f"{script.parent}:/usr/bin:/bin")
+    open_app(cfg).store.save("-Mix", [])
+    CliampSink().refresh(cfg, ["-Mix"], dry_run=False)
+    CliampSink().remove(cfg, "-Mix", dry_run=False)
+    asked = [line for line in log.read_text(encoding="utf-8").splitlines() if "delete" in line]
+    assert asked == ["playlist delete -- -Mix"] * 2

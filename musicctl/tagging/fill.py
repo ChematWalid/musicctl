@@ -33,6 +33,7 @@ from ..lyrics.cache import MissCache
 from ..ops.library.folders import files_in
 from ..sinks.http import get_bytes
 from ..smart.tags import Tags, read_tags
+from ..ui.plural import count
 from .musicbrainz import USER_AGENT
 from .releases import Releases, Song
 
@@ -60,7 +61,7 @@ class TagReport:
     def summary(self, dry_run: bool) -> str:
         """One line of counts, then examples."""
         counts = (
-            f"{self.files_considered} files: {'would tag' if dry_run else 'tagged'} {self.tagged}, "
+            f"{count(self.files_considered, 'file')}: {'would tag' if dry_run else 'tagged'} {self.tagged}, "
             f"nothing to do {self.nothing_to_do}, not found {self.not_found}, failed {self.failed}"
         )
         return "\n".join([counts, *(f"  {e}" for e in self.examples)])

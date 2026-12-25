@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 
-from ..core.manifest import unpin_track
+from ..core.manifest import load_manifest, unpin_track
 from ..errors import EXIT_PARTIAL
 from .base import CommandSpec, Context, register
 
@@ -21,9 +21,12 @@ def configure(p: argparse.ArgumentParser) -> None:
 def run(ctx: Context) -> int:
     """Execute `unpin`. Returns 1 when the entry was not pinned."""
     name = ctx.store.resolve(ctx.args.playlist)
-    if not unpin_track(ctx.cfg.state_dir, name, ctx.args.filename):
+    pinned = {pin.get("file") for pin in load_manifest(ctx.cfg.state_dir).get(name, [])}
+    if ctx.args.filename not in pinned:
         log.warning("Not found in manifest: %s / %s", name, ctx.args.filename)
         return EXIT_PARTIAL
+    if not ctx.dry_run:
+        unpin_track(ctx.cfg.state_dir, name, ctx.args.filename)
     ctx.out.emit(
         {"playlist": name, "unpinned": ctx.args.filename}, f"Unpinned {ctx.args.filename} from {name}."
     )

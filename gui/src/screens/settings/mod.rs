@@ -1,12 +1,14 @@
 //! The settings and logins: the groups that `musicctl config options` tells, with one of them open.
 
 pub mod accounts;
+mod fonts;
 pub mod library;
 mod look;
 mod options;
 mod parts;
 mod phone;
 mod sought;
+mod updates;
 
 use cpui::{Time, Ui};
 

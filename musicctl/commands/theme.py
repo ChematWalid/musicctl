@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -32,7 +31,7 @@ TITLES = {
 ALLOWED = {
     "list": {"names"},
     "check": {"set", "name"},
-    "use": {"brightness", "keep_colours", "correct_colours"},
+    "use": {"brightness", "keep_colours", "correct_colours", "usual_fonts"},
     "save": {"set", "source", "readable", "use", "was", "keep_colours", "correct_colours"},
     "rename": {"other"},
     "export": {"output"},
@@ -70,6 +69,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         action="store_true",
         help="use, save: draw what is hard to read a little lighter or darker",
     )
+    p.add_argument("--usual-fonts", action="store_true", help="use: go back to the fonts of musicctl too")
     p.add_argument("--was", default="", metavar="STAMP", help="save: only if the file is still this one")
     p.add_argument("--name", default="", help="import: the name that it gets; check: whether it is free")
     p.add_argument("-o", "--output", type=Path, help="export: file, folder, or '-' for stdout (default: .)")
@@ -123,6 +123,7 @@ def _list(ctx: Context) -> None:
             lines.append(f"      {'Hard to see, and kept' if theme['keeps'] else 'Corrected'}: {changed}")
     if found["look"]["problem"]:
         lines.append(found["look"]["problem"])
+    lines += found["fonts"]["problems"].values()
     ctx.out.emit(found, "\n".join(filter(None, lines)))
 
 
@@ -145,7 +146,7 @@ def _keep(ctx: Context) -> bool | None:
 def _use(ctx: Context) -> None:
     args = ctx.args
     keep = _keep(ctx)
-    theme = editing.use(_place(ctx), args.theme, args.brightness or "", keep)
+    theme = editing.use(_place(ctx), args.theme, args.brightness or "", keep, args.usual_fonts)
     if keep is None:
         keep = keeps(ctx.cfg, theme.name)
     data = {"theme": theme.name, "corrections": [] if keep else describe.described(theme)["corrections"]}
@@ -186,7 +187,8 @@ def _export(ctx: Context) -> None:
     theme = find(ctx.cfg, ctx.args.theme)
     output = ctx.args.output or Path(".")
     if str(output) == "-":
-        sys.stdout.write(editing.shared(theme))
+        text = editing.shared(theme)
+        ctx.out.emit_text({"theme": theme.name, "text": text}, text)
         return
     target = output.expanduser().resolve()
     if target.is_dir():

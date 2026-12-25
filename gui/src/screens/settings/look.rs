@@ -3,7 +3,7 @@
 use cpui::{IconName, Ui};
 use serde_json::Value;
 
-use super::{THEME, sought};
+use super::{THEME, fonts, sought};
 use crate::components::colour_field::colour_field;
 use crate::components::loaded::loaded;
 use crate::components::notice_line::notice_line;
@@ -20,6 +20,8 @@ use crate::theme::{self, grown, size, space};
 
 const BRIGHTNESS: &str = "gui.brightness";
 const ACCENT: &str = "gui.accent";
+const FONT: &str = fonts::EACH[0].0;
+const TITLE_FONT: &str = fonts::EACH[1].0;
 const KEEP_COLOURS: &str = "gui.keep_colours";
 
 /// The head of the editor stays where it is while the fields scroll.
@@ -27,13 +29,14 @@ pub fn show(ui: &mut Ui<'_>, model: &mut Model) {
     let slot = std::mem::take(&mut model.themes.list);
     loaded(ui, &slot, |ui, list| {
         if model.themes.editing && model.window.state.theme_draft.is_some() {
-            sought::mark(ui, model, &[BRIGHTNESS, ACCENT, THEME, KEEP_COLOURS]);
+            sought::mark(ui, model, &[BRIGHTNESS, ACCENT, FONT, TITLE_FONT, THEME, KEEP_COLOURS]);
             editor(ui, model, list);
             return;
         }
         ui.scroll().fill().gap(space::LARGE).children(|ui| {
             draft_left(ui, model);
             sought::place(ui, model, &[BRIGHTNESS, ACCENT], around_the_theme);
+            fonts::show(ui, model);
             themes(ui, model, list);
         });
     });

@@ -17,7 +17,7 @@ from ..platform.names import same_file
 from ..platform.reading import read_if_there
 from .config import MusicConfig
 from .favourites import rename_favourite, set_favourites
-from .fsutil import LINK_MODES, atomic_write_text, ensure_link, relative_path, remove_empty
+from .fsutil import LINK_MODES, atomic_write_text, ensure_link, is_gone, relative_path, remove_empty
 from .manifest import load_manifest
 from .models import PlaylistEntry, TrackResult
 from .naming import AUDIO_EXTENSIONS, sanitize_filename
@@ -153,7 +153,7 @@ class PlaylistStore:
             if not filename:
                 continue
             path = self.cfg.tracks_dir / filename
-            if not path.is_file() or any(e.filename == filename for e in entries):
+            if is_gone(path) or any(e.filename == filename for e in entries):
                 continue
             try:
                 idx = resolve_insert_index(pin.get("position", "end"), len(entries))
@@ -196,7 +196,7 @@ class PlaylistStore:
         Make the playlist folder link every entry, then `write` the playlist.
 
         Args:
-            prune: Also delete audio links that are no longer in `entries`.
+            prune: Also delete links to songs that are no longer in `entries`.
 
         Returns:
             How many links were created and removed.
@@ -214,19 +214,26 @@ class PlaylistStore:
             desired: set[str] = set()
             for pos, entry in enumerate(entries, start=1):
                 src = self.cfg.tracks_dir / entry.filename
-                if not src.is_file():
+                if is_gone(src):
                     continue
                 link = folder / self.link_name(entry.filename, pos, len(entries))
                 desired.add(same_file(link.name))
+                if not src.is_file():
+                    continue
                 existed = link.exists() or link.is_symlink()
                 made = ensure_link(src, link, self.cfg.link_mode)
                 stats.created += made and not existed
-            if prune:
-                for existing in self.links(name):
-                    if same_file(existing.name) not in desired:
-                        remove(existing)
-                        stats.removed += 1
+            listed = {same_file(entry.filename) for entry in entries}
+            for existing in self.links(name):
+                if same_file(existing.name) not in desired and (prune or self._leads_to(existing, listed)):
+                    remove(existing)
+                    stats.removed += 1
         return stats
+
+    @staticmethod
+    def _leads_to(link: Path, listed: set[str]) -> bool:
+        """Whether `link` is one of the songs that are `listed`, with the number of another place or with none."""
+        return same_file(NUMBER.sub("", link.name)) in listed
 
     def links(self, name: str) -> list[Path]:
         """What in the folder of a playlist only leads to songs, so that nothing is lost with it."""

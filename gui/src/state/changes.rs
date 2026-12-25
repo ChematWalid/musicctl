@@ -144,11 +144,11 @@ impl Shared {
             let restored = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
             let restored = restored.unwrap_or(&playlist).to_owned();
             let done = format!("Undid the last change of {restored}");
-            if model.shared.edited(ui, restored.clone(), &done, next, result)
-                && restored != playlist
-                && model.browse.source == Source::Playlist(playlist)
-            {
-                model.open(ui, Source::Playlist(restored));
+            if model.shared.edited(ui, restored.clone(), &done, next, result) && restored != playlist {
+                model.shared.renamed.push((playlist.clone(), restored.clone()));
+                if model.browse.source == Source::Playlist(playlist) {
+                    model.open(ui, Source::Playlist(restored));
+                }
             }
         });
     }
@@ -175,6 +175,10 @@ impl Shared {
         self.stale = true;
         match result.map_err(Problem::from).and_then(Envelope::worked) {
             Ok(envelope) => {
+                if let Some(why) = nothing_done(&envelope.data, &playlist) {
+                    message(ui, why).key("edit");
+                    return true;
+                }
                 self.undo = Some(Undo::Playlist(playlist));
                 let mut notes = envelope.meta.warnings.clone();
                 notes.extend(counts(&envelope.data));
@@ -204,6 +208,18 @@ pub(super) fn report_saved(model: &mut Model, ui: &mut Ui<'_>, name: &str, resul
     } else {
         model.shared.stale = true;
         report(model, ui, &format!("Save {name}"), result);
+    }
+}
+
+/// Says that `playlist` is as it was, when the command found nothing to change there. Undo would take back an older
+/// change then.
+fn nothing_done(data: &Value, playlist: &str) -> Option<String> {
+    let reports = data["results"].as_object().or_else(|| data.as_object())?;
+    let is_none = |key: &str| reports.values().next().is_some_and(|report| report[key].as_u64() == Some(0));
+    if is_none("removed") {
+        Some(format!("{playlist} has no duplicates"))
+    } else {
+        is_none("added").then(|| format!("All songs are in {playlist} already"))
     }
 }
 

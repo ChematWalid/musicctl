@@ -4,7 +4,6 @@ use cpui::Rect;
 
 use super::suggestions::{hold, job};
 use super::*;
-use crate::state::jobs::Job;
 use crate::state::window::Window;
 
 /// Where these are now.
@@ -74,7 +73,7 @@ fn work_is_shown_and_cancelled_in_the_sidebar() {
     let (client, mut harness) = start();
     hold(&client);
     harness.app.shared.send(Box::new(|model, ui| model.shared.run(ui, "Tidy up", vec!["sync".into()])));
-    job(&mut harness, Job::can_cancel);
+    job(&mut harness, |job| job.entry.is_some());
     harness.click(Role::Button, "Cancel Tidy up");
     assert!(harness.app.shared.jobs.all()[0].cancelled);
     harness.click(Role::Button, "Show activity");

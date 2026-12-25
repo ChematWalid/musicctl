@@ -20,9 +20,9 @@ import sys
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
+from html import escape
 from pathlib import Path
 from typing import Any
-from xml.sax.saxutils import escape
 
 from ...errors import MusicctlError
 from .. import own_tasks
@@ -146,7 +146,7 @@ def _xml(task: Task, at: str | None) -> str:
             "<ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay></CalendarTrigger>"
         )
     text = f"""<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-<RegistrationInfo><Source>{SOURCE}</Source><Description>{escape(task.description)}</Description></RegistrationInfo>
+<RegistrationInfo><Source>{SOURCE}</Source><Description>{escape(task.description, quote=False)}</Description></RegistrationInfo>
 <Triggers>{trigger}</Triggers>
 <Principals><Principal id="User"><LogonType>InteractiveToken</LogonType></Principal></Principals>
 <Settings>
@@ -156,7 +156,7 @@ def _xml(task: Task, at: str | None) -> str:
 <StartWhenAvailable>true</StartWhenAvailable>
 <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
 </Settings>
-<Actions><Exec><Command>{CONSOLE}</Command><Arguments>{escape(_arguments(task))}</Arguments></Exec></Actions>
+<Actions><Exec><Command>{CONSOLE}</Command><Arguments>{escape(_arguments(task), quote=False)}</Arguments></Exec></Actions>
 </Task>"""
     return text.encode("ascii", "xmlcharrefreplace").decode()
 
@@ -174,6 +174,12 @@ def enable(task: Task, at: str | None) -> None:
     now = _known(task)
     text = own_tasks.changed(now.xml, at, CONSOLE, _arguments(task)) if now.own else _xml(task, at or now.at)
     _ask(task, CREATE + (RUN if task.steady else ""), text)
+
+
+def restart(task: Task) -> None:
+    """End a steady task and start it again. Raises `MusicctlError` if the Task Scheduler does not do it."""
+    disable(task)
+    enable(task, None)
 
 
 def disable(task: Task) -> None:
@@ -202,7 +208,7 @@ def state(task: Task) -> TaskState:
     if task.steady:
         ok = now.state == RUNS if now.enabled else None
         inside = _inside(now.pids[0]) if now.pids else []
-        return TaskState(now.enabled, now.own, ok=ok, pid=inside[-1] if inside else None)
+        return TaskState(now.enabled, now.own, ok=ok, pids=tuple(inside))
     last = _moment(now.last)
     ok = now.result == 0 if last and now.state != RUNS else None
     return TaskState(now.enabled, now.own, now.at, _moment(now.next), last, ok)

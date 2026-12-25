@@ -56,11 +56,13 @@ const OF_SETTINGS: &str = " settings";
 const ROWS: &str = "Table";
 const ARTIST: &str = "Go to artist";
 
-const OTHER_WAYS: [(Page, &str, Way); 8] = [
+const OTHER_WAYS: [(Page, &str, Way); 10] = [
     (Page::Home, "Link ليل", Way::Menu("Button On repeat", ARTIST)),
     (Page::Home, "Button Next: On repeat", Way::Same("Button On repeat 5, ليل")),
     (Page::Home, "Button Next: New", Way::Same("Button New 5, ليل")),
     (Page::Tracks, "Link A", Way::Menu(ROWS, ARTIST)),
+    (Page::Tracks, "Button Drag One", Way::Menu(ROWS, "Move")),
+    (Page::Tracks, "Button Drag Two", Way::Menu(ROWS, "Move")),
     (Page::Discover, "Link A", Way::Menu(ROWS, ARTIST)),
     (Page::Discover, "Button Play A - First", Way::Same("Button Preview: A - First")),
     (Page::Discover, "Button Play A - Second", Way::Same("Button Preview: A - Second")),

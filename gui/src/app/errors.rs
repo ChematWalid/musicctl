@@ -7,6 +7,7 @@ use crate::components::problem::take_told;
 use crate::state::controls::PLAYER;
 use crate::state::message::{close_message, message};
 use crate::state::problem::Lead;
+use crate::state::updates::UPDATE;
 
 impl Gui {
     /// Says why the last action failed: over the page where that was and only there, unless the page says the same.
@@ -19,7 +20,12 @@ impl Gui {
             close_message(ui, PLAYER);
             self.shared.controls.error.clear();
         }
-        if let Some(error) = self.shared.error.take().filter(|error| !told.contains(&error.text)) {
+        if let Some(error) = self
+            .shared
+            .error
+            .take_if(|_| !ui.is_dialog_open(UPDATE))
+            .filter(|error| !told.contains(&error.text))
+        {
             let key = self.error.next(ui, self.page);
             let toast =
                 message(ui, "That did not work").danger().description(&error.text).key(key).persistent();

@@ -7,8 +7,10 @@ from dataclasses import asdict
 from datetime import datetime
 
 from ..core.config import MusicConfig
-from ..errors import NoTimersError, UsageError
+from ..errors import MusicctlError, NoTimersError, UsageError
 from ..services.timers import TIMERS, TimerStatus, disable, enable, status, where_to_look
+from ..updates.mode import SETTING
+from ..updates.mode import TIMER as BY_SETTING
 from .base import CommandSpec, Context, register
 
 ALL = "all"
@@ -24,17 +26,20 @@ def configure(p: argparse.ArgumentParser) -> None:
         "name",
         choices=(*TIMERS, ALL),
         help="daily: make the recommendation playlist of the day; watch: count what players play, all the time; "
-        "phone: the same as `phone on`; all: each of them, for disable",
+        "phone: the same as `phone on`; update: only its status, as the setting `update.mode` turns it on and off; "
+        "all: each of them, for disable",
     )
     p.add_argument("--at", metavar="HH:MM", help="enable: time of day (default: soon after midnight)")
 
 
 def check(args: argparse.Namespace, interactive: bool = True) -> None:
-    """Raises `UsageError` for `--at` without `enable`, and for `all` without `disable`."""
+    """Raises `UsageError` for `--at` without `enable`, `all` without `disable`, and what only a setting does."""
     if args.at is not None and args.action != "enable":
         raise UsageError("--at goes with `timer enable`.")
     if args.name == ALL and args.action != "disable":
         raise UsageError("all goes with `timer disable`.")
+    if args.name == BY_SETTING and args.action != "status":
+        raise UsageError(f"The setting `{SETTING}` turns it on and off.", action="edit_settings")
 
 
 def _steady(cfg: MusicConfig, now: TimerStatus) -> str:
@@ -84,9 +89,18 @@ def run(ctx: Context) -> int:
 
 
 def _disable_all(ctx: Context) -> int:
+    """One that the system refuses keeps none of the others on."""
     change = status if ctx.dry_run else disable
-    found = [change(ctx.cfg, name) for name in TIMERS]
+    found, refused = [], []
+    for name in TIMERS:
+        try:
+            found.append(change(ctx.cfg, name))
+        except MusicctlError as exc:
+            refused.append(exc)
     ctx.out.emit([asdict(now) for now in found], "\n".join(describe(ctx.cfg, now) for now in found))
+    if refused:
+        told = dict.fromkeys(map(str, refused))
+        raise refused[0] if len(told) == 1 else MusicctlError("\n".join(told))
     return 0
 
 
@@ -106,6 +120,7 @@ COMMAND = register(
         run,
         mutates=False,
         without_library=("*",),
+        without_settings=("disable", "status"),
         title=title,
         check=check,
     )

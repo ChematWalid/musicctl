@@ -6,9 +6,12 @@
 //! What a theme can change comes from its [`Look`], and [`themed`] is the only place that makes a [`Theme`] from one.
 //! The accent may be that of the cover that plays, which is made readable here.
 
-use cpui::{Color, FontKind, FontSet, FontSpec, FontStack, Theme};
+use std::cell::Cell;
+
+use cpui::{Color, Font, FontKind, FontSet, FontSpec, FontStack, Theme, Ui};
 
 use crate::colour::{Lab, Palette, contrast, readable};
+use crate::fonts::Fonts;
 use crate::look::{Accent, Look, Side};
 
 /// Least contrast of text (WCAG 2.2 AA).
@@ -26,12 +29,16 @@ pub const DISPLAY: FontKind = FontKind::Custom(0);
 /// Archivo for Latin letters (`assets/fonts`), the desktop's own fonts for all others.
 ///
 /// Without a font for Arabic, the first one with such letters would be taken, whatever it looks like.
-pub fn fonts() -> FontSet {
+///
+/// Those of the user come first, and these have the letters that they lack.
+pub fn fonts(own: &Fonts) -> FontSet {
+    let first = |name: &str| (!name.is_empty()).then(|| FontSpec::Name(name.to_owned()));
     let mut fonts = FontSet::default();
     let text = FontSpec::Bytes(include_bytes!("../assets/fonts/Text.ttf"));
-    fonts.ui = vec![text, FontSpec::Name("Noto Sans Arabic".into())];
+    fonts.ui =
+        first(&own.font).into_iter().chain([text, FontSpec::Name("Noto Sans Arabic".into())]).collect();
     let display = FontSpec::Bytes(include_bytes!("../assets/fonts/Display.ttf"));
-    fonts.add(FontStack::proportional(vec![display]));
+    fonts.add(FontStack::proportional(first(&own.title_font).into_iter().chain([display]).collect()));
     fonts
 }
 
@@ -330,9 +337,34 @@ pub fn growth(theme: &Theme) -> f32 {
     theme.font_size / size::USUAL_TEXT
 }
 
-/// `width` of what has words in it, with the text size of the theme and the system.
+thread_local! {
+    /// How much wider words are than in the usual font. Here, as the theme of the toolkit has no place for it.
+    static WIDER: Cell<f32> = const { Cell::new(1.0) };
+}
+
+/// Notes how wide the font is that the GUI has. For the start of every frame.
+pub fn measure_font(ui: &Ui<'_>) {
+    let width = ui.font_system().measure(Font::ui(size::USUAL_TEXT), WORDS);
+    WIDER.set((width / WORDS_WIDTH).max(1.0));
+}
+
+/// Letters as often as English has them, and how wide they are in the usual font at the usual size.
+const WORDS: &str = "What is played now, and the songs that come after it in the list of today";
+const WORDS_WIDTH: f32 = 426.4;
+
+/// How much more width words take than usual, by the text size and the font.
+pub fn spread(theme: &Theme) -> f32 {
+    growth(theme) * WIDER.get()
+}
+
+/// `width` of what has words in it, with the text size of the theme and the system, and the font.
 pub fn grown(theme: &Theme, width: f32) -> f32 {
-    width * growth(theme)
+    width * spread(theme)
+}
+
+/// `height` of lines of words, with the text size of the theme and the system.
+pub fn grown_by_text(theme: &Theme, height: f32) -> f32 {
+    height * growth(theme)
 }
 
 /// The height of a row with a cover and two lines of words: as much higher or lower than usual as other rows are.
@@ -341,10 +373,10 @@ pub fn track_row(theme: &Theme) -> f32 {
     even(size::TRACK_ROW * rows).max(size::TWO_LINES * growth(theme)).max(size::COVER_ROW + space::SNUG)
 }
 
-/// The height that the buttons of the player take above the seek bar: more where the theme has larger ones than usual.
+/// The height that the buttons of the player take above the seek bar: more where the theme or large text makes them
+/// larger than usual.
 pub fn transport(theme: &Theme) -> f32 {
-    let usual = Theme::light().with_text_scale(theme.text_scale).control_height_lg;
-    size::HIT + (theme.control_height_lg - usual).max(0.0)
+    theme.control_height_lg.clamp(size::HIT, size::PLAYER_BAR - size::SEEK_ROW)
 }
 
 /// Whether what moves all the time is wanted.
@@ -432,10 +464,18 @@ pub mod size {
     pub const WINDOW_MIN: (f32, f32) = (900.0, 480.0);
     /// Room for the title bar and the borders, which the system does not tell: those of Windows are the largest.
     pub const WINDOW_FRAME: (f32, f32) = (16.0, 40.0);
+    /// The same without a title bar.
+    pub const WINDOW_BORDERS: (f32, f32) = (16.0, 8.0);
+    /// Minimize, maximize and close, as Windows 11 has them.
+    pub const WINDOW_BUTTON: (f32, f32) = (46.0, 32.0);
+    /// What the space at the edge of a page leaves of their height.
+    pub const BELOW_BUTTONS: f32 = WINDOW_BUTTON.1 - super::space::PAGE;
     /// The sidebar at first, and how narrow and wide it can be made.
     pub const SIDEBAR: f32 = 232.0;
     pub const SIDEBAR_MIN: f32 = 180.0;
     pub const SIDEBAR_MAX: f32 = 360.0;
+    /// What an entry of a group has beside its name.
+    pub const NAV_AROUND: f32 = 80.0;
     /// Made narrower than this, it becomes a rail.
     pub const SIDEBAR_SNAP: f32 = 140.0;
     /// The sidebar with icons only, and the narrowest window where it can be more than that.
@@ -502,6 +542,8 @@ pub mod size {
     pub const CARD_WORDS: f32 = 62.0;
     pub const SIDEBAR_ROW: f32 = 40.0;
     pub const TRACK_ROW: f32 = 56.0;
+    /// A line in a font, and one below it in letters that many fonts lack.
+    pub const FONT_SAMPLE: (f32, f32) = (340.0, 64.0);
     /// The least width of the card of a theme, the picture on it, and the line below.
     pub const THEME_CARD: f32 = 220.0;
     pub const THEME_PREVIEW: f32 = 120.0;
@@ -520,6 +562,9 @@ pub mod size {
     pub const TABLE_FRAME: f32 = 3.0;
     /// Least height and width of what is clicked, around controls that look smaller.
     pub const HIT: f32 = 40.0;
+
+    /// Least height of a link in a line of text.
+    pub const HIT_LINE: f32 = 24.0;
 
     /// A window narrower than this has narrow track details.
     pub const DETAILS_FROM: f32 = 1100.0;
@@ -629,6 +674,17 @@ pub mod size {
     pub const RESULT_MAX: f32 = 120.0;
     /// The list of earlier versions.
     pub const VERSIONS_MAX: f32 = 360.0;
+    /// The notes of a release: their least height, how far an arrow key moves them, and how far a point is below another.
+    pub const NOTES_MIN: f32 = 96.0;
+    pub const NOTES_LINE: f32 = 40.0;
+    pub const NOTES_STEP: f32 = 18.0;
+    /// What the dialog about a new version has above and below them, what a hint there needs, and what stays free around
+    /// the dialog.
+    pub const AROUND_NOTES: f32 = 170.0;
+    pub const NOTES_HINT: f32 = 70.0;
+    /// The title that unfolds them.
+    pub const NOTES_FOLD: f32 = 44.0;
+    pub const AROUND_DIALOG: f32 = 56.0;
     /// What a dialog has above and below its fields, also an error, and what stays free around it.
     pub const AROUND_FIELDS: f32 = 250.0;
 }
@@ -689,6 +745,8 @@ mod tests {
                 for text in [t.accent, t.foreground, t.muted_foreground] {
                     assert_readable("Now playing", text, back, tint);
                 }
+                let sign = contrast(theme.foreground, back);
+                assert!(sign >= READABLE_LARGE, "the buttons of the window: {sign}, {tint:?}");
                 assert!(contrast(stage.unsung, back) >= READABLE_LARGE, "{tint:?}");
             }
         }
@@ -707,6 +765,13 @@ mod tests {
     }
 
     /// Black is all that can be read on such a page, though it counts as dark.
+    #[test]
+    fn a_font_is_compared_with_the_usual_one() {
+        let usual = cpui::FontSystem::new(&fonts(&Fonts::default())).unwrap();
+        let width = usual.measure(Font::ui(size::USUAL_TEXT), WORDS);
+        assert!((width - WORDS_WIDTH).abs() < 0.5, "{width}");
+    }
+
     #[test]
     fn the_accent_of_a_cover_goes_the_way_that_can_be_read() {
         let mut look = Look::default();

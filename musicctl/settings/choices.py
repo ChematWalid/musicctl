@@ -24,13 +24,17 @@ from ..remotes import REMOTES
 from ..services import phone, timers
 from ..services.daily import MODES
 from ..services.daily_cleanup import DELETE, KEEP, SPARE
-from ..services.daily_from import MOST_PLAYED
 from ..services.player import PLAYERS
+from ..services.seed_spec import MOST_PLAYED
 from ..services.taste import GENRES
 from ..services.ytmusic import PRIVACY_CHOICES
+from ..themes import fonts as all_fonts
 from ..themes.fields import COVER
 from ..themes.store import BRIGHTNESS, OF_THEME
 from ..themes.store import themes as all_themes
+from ..updates.kinds import present as present_kind
+from ..updates.mode import AUTO
+from ..updates.mode import MODES as UPDATE_MODES
 from .base import Choice
 
 LABELS = {
@@ -200,3 +204,24 @@ def brightness(cfg: MusicConfig) -> list[Choice]:
 def accents(cfg: MusicConfig) -> list[Choice]:
     """Where the accent comes from, besides a colour."""
     return [Choice(OF_THEME, "As the theme says"), Choice(COVER, "From the cover that plays")]
+
+
+def fonts(name: str) -> Callable[[MusicConfig], list[Choice]]:
+    """The usual font and those that are installed, for the setting `name` of the group `gui`."""
+
+    def found(cfg: MusicConfig) -> list[Choice]:
+        there = [Choice(it.name, it.name, about=all_fonts.missing(it)) for it in all_fonts.installed()]
+        chosen = all_fonts.chosen(cfg, name)
+        gone = [Choice(chosen, chosen, False, why="not installed")] * (all_fonts.named(chosen) is None)
+        return [Choice("", "The usual font"), *there, *(gone if chosen else [])]
+
+    return found
+
+
+def update_modes(cfg: MusicConfig) -> list[Choice]:
+    """Who looks for new versions of musicctl. It cannot update by itself where it cannot update at all."""
+    why = present_kind().lasting_problem()
+    return [
+        Choice(mode, label, not (mode == AUTO and why), why=why if mode == AUTO else "")
+        for mode, label in UPDATE_MODES.items()
+    ]

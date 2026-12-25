@@ -6,7 +6,7 @@ use super::features::{answer, until, until_called};
 use super::*;
 use crate::state::window::WhenClosed;
 
-const FROM_TWO: &str = "play --background --start 2 -- Mix";
+const FROM_TWO: &str = "play --background --start 2 --song=Two.mp3 -- Mix";
 
 /// "Mix" with a filter that only "Two" passes.
 fn start_filtered() -> (Arc<Fake>, Harness<Gui>) {
@@ -96,7 +96,7 @@ fn one_chosen_song_plays_on_through_the_list() {
     assert_eq!(played(&client, &mut harness), FROM_TWO, "Enter does the same");
 
     choose(&mut harness, 2, "Play");
-    assert_eq!(played(&client, &mut harness), FROM_TWO.replace('2', "3"));
+    assert_eq!(played(&client, &mut harness), "play --background --start 3 --song=One.mp3 -- Mix");
     choose(&mut harness, 1, "Play only this");
     let line = played(&client, &mut harness);
     assert!(line.contains("Two") && line.ends_with("| play --background"), "{line}");

@@ -15,6 +15,7 @@ import pytest
 import musicctl
 from musicctl import plugins
 from musicctl.cli import main
+from musicctl.commands.extension_points import FIELDS, GENRE_PROVIDERS, REGISTRIES
 from musicctl.core.config import load_config
 from musicctl.tagging.genres import tag_genres
 from tests.conftest import MODES, on_linux
@@ -26,7 +27,7 @@ FIELD = "from musicctl.query.expr import FIELDS, Field\nFIELDS.register({!r}, Fi
 @pytest.fixture(autouse=True)
 def fresh_process(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Each test loads plugins as a new process would, and leaves the registries as they were."""
-    before = [(registry, dict(registry.items())) for registry, _type in plugins.REGISTRIES]
+    before = [(registry, dict(registry.items())) for registry, _type in REGISTRIES]
     monkeypatch.setattr(plugins, "_plugins", None)
     yield
     for registry, items in before:
@@ -56,11 +57,11 @@ def test_every_registry_is_open_to_plugins() -> None:
     source = "\n".join(p.read_text(encoding="utf-8") for p in Path(musicctl.__file__).parent.rglob("*.py"))
     groups = set(re.findall(r'= Registry\(\s*"[^"]+", "(musicctl\.\w+)"', source))
     assert len(groups) >= 11
-    assert {registry.entry_point_group for registry, _type in plugins.REGISTRIES} == groups
+    assert {registry.entry_point_group for registry, _type in REGISTRIES} == groups
 
 
 def test_builtins_match_the_type_their_registry_requires() -> None:
-    for registry, wanted in plugins.REGISTRIES:
+    for registry, wanted in REGISTRIES:
         assert all(isinstance(item, wanted) for _name, item in registry.items()), registry.kind
 
 
@@ -144,7 +145,7 @@ def test_configured_genre_provider_is_used_by_default(
     )
     assert not plugins.load_user_plugins(None, check=lambda: None).problems
     off = type("Off", (), {"configured": lambda self, cfg: False})()
-    monkeypatch.setitem(plugins.GENRE_PROVIDERS._items, "musicbrainz", off)
+    monkeypatch.setitem(GENRE_PROVIDERS._items, "musicbrainz", off)
     report = tag_genres(load_config(sandbox / "config.toml"), dry_run=True)
     assert report.tagged == 4
 
@@ -184,7 +185,7 @@ def test_broken_plugin_is_undone_and_only_warns(
     assert reason in broken["problem"] and broken["problem"]
     assert broken["adds"] == {} and good["adds"] == {"filter field": ["fine"]}
     assert out["meta"]["warnings"] == [f"Plugin {directory / 'a_broken.py'} not loaded: {broken['problem']}"]
-    assert "halfway" not in plugins.FIELDS.names()
+    assert "halfway" not in FIELDS.names()
     assert main(["-c", str(sandbox / "config.toml"), "list"]) == 0
 
 
@@ -207,7 +208,7 @@ def test_directory_writable_by_others_is_refused(
     code, out = listing(sandbox, capsys)
     assert code == 1 and out["data"]["state"] == "refused"
     assert "writable by other users" in out["meta"]["warnings"][0]
-    assert "never" not in plugins.FIELDS.names()
+    assert "never" not in FIELDS.names()
 
 
 @on_linux(MODES)
@@ -230,7 +231,7 @@ def test_file_writable_by_others_is_refused(
     _code, out = listing(sandbox, capsys)
     bad, good = out["data"]["files"]
     assert "writable by other users" in bad["problem"] and good["adds"]
-    assert "never" not in plugins.FIELDS.names()
+    assert "never" not in FIELDS.names()
 
 
 @on_linux(MODES)
@@ -253,7 +254,7 @@ def test_config_switches_plugins_off(sandbox: Path, directory: Path, setting: st
         f.write(f"\n[plugins]\n{setting}\n")
     main(["plugins", "-c", str(sandbox / "config.toml")])
     assert plugins.loaded_plugins().state == state
-    assert "never" not in plugins.FIELDS.names()
+    assert "never" not in FIELDS.names()
 
 
 def test_nothing_is_loaded_from_the_current_or_config_directory(
@@ -265,7 +266,7 @@ def test_nothing_is_loaded_from_the_current_or_config_directory(
     monkeypatch.chdir(sandbox)
     assert main(["-c", "config.toml", "plugins"]) == 0
     assert plugins.loaded_plugins().state == "missing"
-    assert "never" not in plugins.FIELDS.names()
+    assert "never" not in FIELDS.names()
 
 
 def test_files_run_once_and_hidden_ones_never(sandbox: Path, directory: Path) -> None:

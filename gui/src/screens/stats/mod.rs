@@ -22,7 +22,7 @@ use crate::state::library::Source;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
 use crate::state::statistics::{History, Overview, Play, Statistics};
-use crate::text::{count_plays, count_tracks};
+use crate::text::{bytes, count_plays, count_tracks, mebibytes};
 use crate::theme::{size, space};
 
 #[derive(Default)]
@@ -144,8 +144,7 @@ fn song_thing(file: &str, label: &str) -> Thing {
 
 /// How much there is of everything.
 fn library_size(stats: &Overview) -> String {
-    let size = stats.total_mib / 1024.0;
-    let size = if size < 1.0 { format!("{:.0} MiB", stats.total_mib) } else { format!("{size:.1} GiB") };
+    let size = bytes(mebibytes(stats.total_mib));
     let playlists = match stats.playlists.len() {
         1 => "1 playlist".to_owned(),
         n => format!("{n} playlists"),
@@ -241,4 +240,16 @@ fn recent(
         Played { art, title: title.clone(), artist: artist.clone(), file: file.clone(), when }
     });
     (event, Some(area))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_library_has_its_size_as_everywhere_else() {
+        let of = |total_mib| library_size(&Overview { total_mib, ..Overview::default() });
+        assert!(of(300.0).contains("(0.3 GB)") && of(50.0).contains("(50 MB)"), "{}", of(300.0));
+        assert!(of(2048.0).contains("(2.0 GB)"));
+    }
 }

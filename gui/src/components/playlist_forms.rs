@@ -128,13 +128,18 @@ pub fn import_form(ui: &mut Ui<'_>, exists: bool, form: &mut Import) -> bool {
     ui.dialog(IMPORT).title("Import playlists").children(|ui| {
         take_keys();
         for file in &form.files {
-            ui.text(file.display()).muted().text_sm().truncate().w_fill();
+            ui.text(file.display()).muted().text_sm().w_fill();
         }
         let (single, mut enter) = (form.files.len() == 1, false);
         if single {
             ui.field("Playlist").children(|ui| enter = ui.text_input(&mut form.name).w_fill().submitted());
             if exists {
-                ui.text("This playlist exists: the songs are added to it.").muted().text_sm();
+                let about = if form.replace {
+                    "This playlist exists: its songs are replaced."
+                } else {
+                    "This playlist exists: the songs are added to it."
+                };
+                ui.text(about).muted().text_sm();
             }
         }
         ui.checkbox(&mut form.replace, "Replace what is in the playlist now");

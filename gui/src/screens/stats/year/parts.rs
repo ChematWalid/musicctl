@@ -13,7 +13,7 @@ use crate::state::covers::{Art, Covers};
 use crate::state::library::Source;
 use crate::state::year::parts::{Kind, Month, Part, Row};
 use crate::text::{count_plays, month_name, short_time};
-use crate::theme::{DISPLAY, growth, size, space, text, track_row};
+use crate::theme::{DISPLAY, size, space, spread, text, track_row};
 
 const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -44,7 +44,7 @@ pub fn show(
 
 /// Columns, or in a narrow window all below each other.
 fn beside(ui: &mut Ui<'_>, content: impl FnOnce(&mut Ui<'_>)) {
-    if ui.window_size().0 / growth(&ui.theme()) < size::YEAR_WIDE_FROM {
+    if ui.window_size().0 / spread(&ui.theme()) < size::YEAR_WIDE_FROM {
         ui.column().w_fill().gap(space::LARGE).children(content);
     } else {
         ui.row().w_fill().gap(space::WIDE).items_start().children(content);

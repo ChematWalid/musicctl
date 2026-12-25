@@ -231,7 +231,7 @@ fn songs_are_played_moved_and_taken_out_by_their_id() {
     harness.settle();
     harness.key(Key::Delete);
     assert_eq!(until_called(&client, &mut harness, "player queue remove")[0], "player queue remove 7-4");
-    until(&mut harness, "Took “Four” out of the queue");
+    until(&mut harness, "Removed “Four” from Up next");
     harness.click(Role::Button, "Undo");
     until_called(&client, &mut harness, "player queue undo");
     wait(&mut harness, ready);
@@ -347,10 +347,10 @@ fn an_answer_that_an_event_overtook_does_not_bring_the_song_before_back() {
     let paused =
         |file: &str, at: f64| json!({"player": "mpv", "state": "paused", "file": file, "position": at});
     answer(&client, "player pause", paused("Song.mp3", 1.0));
-    answer(&client, "player status", paused("Next.mp3", 7.0));
     *client.held.lock().unwrap() = Some("player pause".into());
     harness.click(Role::Button, "Pause");
     play(&client, &mut harness, "Next.mp3", 3.0);
+    answer(&client, "player status", paused("Next.mp3", 7.0));
     *client.held.lock().unwrap() = None;
     wait(&mut harness, |gui| gui.player.now.position != Some(3.0));
     let now = &harness.app.player.now;

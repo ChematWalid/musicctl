@@ -38,7 +38,7 @@ pub fn track_details(
     ui.column().w_fill().gap(space::HAIR).children(|ui| {
         ui.row().w_fill().gap(space::SMALL).items_start().children(|ui| {
             ui.row().w_fill().overflow_hidden().children(|ui| title(ui, &track.title));
-            used = LikeButton { liked, adds: false, key: None, tab_stop: true }.show(ui);
+            used = LikeButton { liked, adds: false, key: None, tab_stop: true, of: "" }.show(ui);
         });
         opened = link_paragraph(ui, &artist_words(&track.artist, &track.artists));
     });

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Protocol, runtime_checkable
 
 from ..core.config import MusicConfig
 from ..core.models import PlaylistEntry
+from ..errors import SettingError
 from ..registry import Registry
+
+log = logging.getLogger("musicctl")
 
 
 @runtime_checkable
@@ -56,6 +60,12 @@ def is_enabled(sink: Sink, cfg: MusicConfig) -> bool:
 def enabled_sinks(cfg: MusicConfig) -> list[Sink]:
     """All registered sinks that are enabled for `cfg`, in registration order."""
     return [sink for _name, sink in SINKS.items() if is_enabled(sink, cfg)]
+
+
+def without_folder(sink_name: str) -> bool:
+    """Tell that `dir` is missing. Always False: nothing was refreshed."""
+    log.warning("%s", SettingError(f"sinks.{sink_name}.dir", "is needed."), extra={"action": "edit_settings"})
+    return False
 
 
 def options(cfg: MusicConfig, sink_name: str) -> dict[str, Any]:

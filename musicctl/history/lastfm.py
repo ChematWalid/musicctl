@@ -114,8 +114,7 @@ def session_user(cfg: MusicConfig) -> str:
 def start_auth(cfg: MusicConfig) -> str:
     """Step 1: get a request token, remember it next to a working session, return the URL to open."""
     token = str(call({"method": "auth.getToken"}, signed=True)["token"])
-    atomic_write_text(session_path(cfg), json.dumps({**_stored(cfg), "pending_token": token}))
-    session_path(cfg).chmod(0o600)
+    atomic_write_text(session_path(cfg), json.dumps({**_stored(cfg), "pending_token": token}), 0o600)
     return AUTH_URL.format(key=require_secret("lastfm.api_key"), token=token)
 
 
@@ -128,8 +127,7 @@ def finish_auth(cfg: MusicConfig) -> str:
             "No login was started: approve access in the browser first.", action="login_lastfm"
         )
     session = call({"method": "auth.getSession", "token": str(pending)}, signed=True)["session"]
-    atomic_write_text(path, json.dumps({"key": session["key"], "name": session["name"]}))
-    path.chmod(0o600)
+    atomic_write_text(path, json.dumps({"key": session["key"], "name": session["name"]}), 0o600)
     return str(session["name"])
 
 
@@ -161,7 +159,8 @@ class LastFM:
                 params["from"] = str(int(since.timestamp()) + 1)
             data = call(params).get("recenttracks", {})
             total_pages = int(data.get("@attr", {}).get("totalPages", 1) or 1)
-            for item in data.get("track", []):
+            tracks = data.get("track", [])
+            for item in [tracks] if isinstance(tracks, dict) else tracks:
                 if "date" in item:
                     plays.append(self._to_play(item))
             page += 1

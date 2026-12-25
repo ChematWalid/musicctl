@@ -9,7 +9,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "musicctl"
-version = "0.3.0"
+version = "0.4.0"
 description = "Manage a local music library and keep playlists in sync across players and services."
 readme = "README.md"
 requires-python = ">=3.12.7,!=3.13.0"
@@ -65,7 +65,7 @@ module = ["musicctl.core.lock", "musicctl.core.manifest", "musicctl.registry", "
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["spotapi", "spotapi.*", "ytmusicapi", "ytmusicapi.*", "spotdl", "spotdl.*", "arabic_reshaper", "arabic_reshaper.*", "winrt.*"]
+module = ["spotapi", "spotapi.*", "ytmusicapi", "ytmusicapi.*", "spotdl", "spotdl.*", "arabic_reshaper", "arabic_reshaper.*", "winrt.*", "gi", "gi.*", "PyInstaller.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

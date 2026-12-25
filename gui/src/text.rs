@@ -5,6 +5,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use cpui::{Date, Locale};
 use serde_json::Value;
 
+/// What is said and pressed wherever the GUI has to start again.
+pub const RESTARTS: &str = "The GUI closes and opens again. Music that plays goes on.";
+pub const RESTART: &str = "Restart now";
+
 const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /// `name`, cut after `most` letters: for controls that do not cut what they show.
@@ -29,11 +33,11 @@ pub fn grouped(count: u64) -> String {
 }
 
 pub fn count_tracks(count: usize) -> String {
-    format!("{count} song{}", if count == 1 { "" } else { "s" })
+    format!("{} song{}", grouped(count as u64), if count == 1 { "" } else { "s" })
 }
 
 pub fn count_plays(count: usize) -> String {
-    format!("{count} play{}", if count == 1 { "" } else { "s" })
+    format!("{} play{}", grouped(count as u64), if count == 1 { "" } else { "s" })
 }
 
 /// A long time, in words: "1 hour 5 min".
@@ -84,6 +88,11 @@ pub fn full_day(day: &str) -> String {
         _ => None,
     }
     .unwrap_or_else(|| day.to_owned())
+}
+
+/// So many MiB as bytes, for [`bytes`].
+pub fn mebibytes(count: f64) -> u64 {
+    (count * f64::from(1 << 20)) as u64
 }
 
 /// The size of files, as musicctl writes it: "1.5 GB".
@@ -202,7 +211,7 @@ pub fn scalar(value: &Value) -> Option<String> {
 /// `unique_tracks` counts each file once.
 pub fn words(key: &str) -> String {
     match key {
-        "total_mib" => return "Size in MiB".into(),
+        "total_mib" => return "Size in MB".into(),
         "tracks_dir" => return "Folder".into(),
         "unique_tracks" => return "Songs".into(),
         "history_source" => return "Plays recorded by".into(),
@@ -280,7 +289,7 @@ mod tests {
     #[test]
     fn keys_become_words() {
         assert_eq!(words("failed_downloads"), "Failed downloads");
-        assert_eq!(words("total_mib"), "Size in MiB");
+        assert_eq!(words("total_mib"), "Size in MB");
         assert_eq!(words("My_Mix"), "My_Mix");
     }
 }

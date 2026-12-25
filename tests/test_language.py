@@ -444,7 +444,7 @@ def test_documented_programs_are_valid(name: str) -> None:
 
 def test_the_examples_of_the_gui_are_valid() -> None:
     """They are read where the GUI has them."""
-    text = (REPO / "gui/src/screens/query.rs").read_text(encoding="utf-8")
+    text = (REPO / "gui/src/screens/query/examples.rs").read_text(encoding="utf-8")
     found = re.search(r"const EXAMPLES: \[Example; (\d+)\] = \[(.*?)\n\];", text, re.DOTALL)
     assert found
     programs = [json.loads(it) for it in re.findall(r'\btext: ("(?:[^"\\]|\\.)*")', found[2])]

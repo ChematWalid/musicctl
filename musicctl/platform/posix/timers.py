@@ -101,6 +101,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+KillMode=mixed
 ExecStart={_command(task)}
 Environment="PATH={OUR_PATH}"
 Nice=10
@@ -178,6 +179,11 @@ def enable(task: Task, at: str | None) -> None:
         _systemctl("restart", unit)
 
 
+def restart(task: Task) -> None:
+    """End a steady task and start it again. Raises `MusicctlError` if systemd does not do it."""
+    _systemctl("restart", _files(task)[-1].name)
+
+
 def disable(task: Task) -> None:
     """
     Turn a task off, and remove its units if musicctl wrote them. Raises `MusicctlError` if systemd refuses.
@@ -229,11 +235,12 @@ def state(task: Task) -> TaskState:
 def _steady_state(task: Task) -> TaskState:
     found = _show(f"{task.name}.service", ("UnitFileState", "ActiveState", "MainPID", "Result"))
     enabled = found.get("UnitFileState") == "enabled" or found.get("ActiveState") == "active"
+    pid = int(found.get("MainPID") or 0)
     return TaskState(
         enabled,
         _is_own(task),
         ok=(found.get("Result"), found.get("ActiveState")) == ("success", "active") if enabled else None,
-        pid=int(found.get("MainPID") or 0) or None,
+        pids=(pid,) if pid else (),
     )
 
 

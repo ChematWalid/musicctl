@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import csv
-import io
 import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..formats.base import told_if_odd
+from ..formats.csv_format import read_rows
 from ..platform.files import read_bytes
 from ..platform.reading import read_text
 
@@ -68,12 +68,10 @@ def _normalize_row_dict(row: dict[str, Any], default_playlist: str = "") -> Batc
 def parse_csv(path: Path) -> list[BatchItem]:
     """Parse a CSV file of tracks."""
     items: list[BatchItem] = []
-    with io.StringIO(read_bytes(path).decode("utf-8-sig"), newline="") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            item = _normalize_row_dict(row)
-            if item.query or item.artist or item.title:
-                items.append(item)
+    for row in read_rows(read_bytes(path).decode("utf-8-sig")):
+        item = _normalize_row_dict(row)
+        if item.query or item.artist or item.title:
+            items.append(item)
     return items
 
 
@@ -109,8 +107,9 @@ def parse_json(path: Path) -> list[BatchItem]:
 def load_batch_file(path: Path) -> list[BatchItem]:
     """Load a `.csv` or `.json` batch file."""
     suffix = path.suffix.lower()
-    if suffix == ".csv":
-        return parse_csv(path)
-    if suffix == ".json":
-        return parse_json(path)
+    with told_if_odd(path):
+        if suffix == ".csv":
+            return parse_csv(path)
+        if suffix == ".json":
+            return parse_json(path)
     raise ValueError(f"Unsupported batch file extension '{suffix}'. Use .csv or .json.")

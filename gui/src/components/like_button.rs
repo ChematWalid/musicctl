@@ -20,7 +20,7 @@ pub fn like_name(liked: bool) -> &'static str {
     if liked { "Remove from Liked" } else { "Like" }
 }
 
-pub struct LikeButton {
+pub struct LikeButton<'a> {
     pub liked: bool,
     /// The song is not in the library: a click downloads it too.
     pub adds: bool,
@@ -28,12 +28,14 @@ pub struct LikeButton {
     pub key: Option<&'static str>,
     /// Whether Tab stops here; not where a menu does the same.
     pub tab_stop: bool,
+    /// The song, where there are several beside each other; else empty.
+    pub of: &'a str,
 }
 
-impl LikeButton {
+impl LikeButton<'_> {
     /// For the song that plays.
-    pub fn playing(liked: bool, adds: bool) -> LikeButton {
-        LikeButton { liked, adds, key: Some("L"), tab_stop: true }
+    pub fn playing(liked: bool, adds: bool) -> LikeButton<'static> {
+        LikeButton { liked, adds, key: Some("L"), tab_stop: true, of: "" }
     }
 
     /// Returns whether it was used.
@@ -41,22 +43,24 @@ impl LikeButton {
     /// Filled or not tells the state; a filled button around it would say it twice.
     pub fn show(&self, ui: &mut Ui<'_>) -> bool {
         let name = if self.adds { "Add and like" } else { like_name(self.liked) };
+        let whole = if self.of.is_empty() { name.to_owned() } else { format!("{name}: {}", self.of) };
         let tip = self.key.map_or(name.to_owned(), |key| format!("{name} ({key})"));
         let t = ui.theme();
         let quiet = Theme { secondary: t.muted.alpha(0.0), ..t };
         let over = if self.liked { Theme { foreground: t.accent, ..quiet } } else { quiet };
         let grown = ui.animate_with("grown", f32::from(self.liked), Motion::new(motion::LIKE));
-        ui.stack().size(size::HIT, size::HIT).children(|ui| {
+        let side = t.control_height_lg.max(size::HIT);
+        ui.stack().size(side, side).children(|ui| {
             let mut pressed = self.liked;
             let used = ui.with_theme(over, |ui| {
-                let button = ui.toggle(&mut pressed, name).icon(IconName::Heart).icon_only().large();
+                let button = ui.toggle(&mut pressed, whole).icon(IconName::Heart).icon_only().large();
                 let heart = button.tab_stop(self.tab_stop).tooltip(tip).response();
                 pass_press(ui, &heart);
                 heart.changed()
             });
             if grown > 0.0 {
-                ui.canvas(size::HIT, size::HIT).pointer_events_none().paint(|p| {
-                    p.fill_path(&heart(size::HIT / 2.0, size::HEART * grown), FillRule::NonZero, t.accent);
+                ui.canvas(side, side).pointer_events_none().paint(|p| {
+                    p.fill_path(&heart(side / 2.0, size::HEART * grown), FillRule::NonZero, t.accent);
                 });
             }
             used

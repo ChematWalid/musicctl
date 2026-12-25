@@ -56,7 +56,7 @@ impl Gui {
     /// to play or pause, so Space opens the next chapter. How `?` is typed depends on the layout, so the text
     /// counts too.
     pub(super) fn keys(&mut self, ui: &mut Ui<'_>) {
-        let kept = begin_frame();
+        let kept = begin_frame(self.shared.questions.in_front);
         let first = !kept && self.page.is_about_music();
         for command in OVER_WIDGETS {
             let pressed = (first && take(ui, command)) || ui.action(command);
@@ -128,7 +128,8 @@ impl Gui {
     /// The arrows are taken as they were pressed: what has the focus, such as an entry of the sidebar, may
     /// take them for itself.
     fn commands(&mut self, ui: &mut Ui<'_>) {
-        if by_key(ui, Command::Back) || ui.action(Command::Back) || ui.back_pressed() {
+        let by_key = by_key(ui, Command::Back) && !self.shared.questions.in_front;
+        if by_key || ui.action(Command::Back) || ui.back_pressed() {
             self.back(ui);
         }
         if ui.action(Command::Like) {
@@ -186,7 +187,7 @@ fn player_event(ui: &Ui<'_>, player: &Player, command: Command) -> Option<Player
     let now = &player.now;
     let runs = now.player.is_some();
     let skip = |by: f64| {
-        let end = now.duration.filter(|_| now.can_seek != Some(false))?;
+        let end = now.duration.filter(|end| *end > 0.0 && now.can_seek != Some(false))?;
         Some(PlayerEvent::Seek((player.position(ui)? + by).clamp(0.0, end)))
     };
     let turn = |by: f64| Some(PlayerEvent::Volume((now.volume.filter(|_| runs)? + by).clamp(0.0, 100.0)));

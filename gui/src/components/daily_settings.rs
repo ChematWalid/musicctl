@@ -3,7 +3,7 @@
 use cpui::{Time, Ui};
 
 use crate::state::daily::Daily;
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space};
 
 /// What the switch is called.
 pub const DAILY: &str = "Make a new playlist each day";
@@ -38,7 +38,8 @@ pub fn daily_settings(ui: &mut Ui<'_>, daily: &Daily, typed: &mut Option<Time>) 
     let label = "Time of day";
     ui.field(label).description("Without one, soon after midnight.").children(|ui| {
         ui.row().gap(space::SMALL).items_center().children(|ui| {
-            if ui.time_input(&mut chosen).w(size::INPUT_WORD).aria_label(label).changed() {
+            let width = grown(&ui.theme(), size::INPUT_WORD);
+            if ui.time_input(&mut chosen).w(width).aria_label(label).changed() {
                 *typed = chosen;
             }
             if let Some(new) = chosen.filter(|_| chosen != saved)

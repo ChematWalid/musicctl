@@ -7,15 +7,18 @@ use cpui_test::{Harness, Role, Setup};
 use serde_json::{Value, json};
 
 mod all_playlists;
+mod any_font;
 mod basics;
 mod clickable;
 mod clickable_pages;
+mod closing;
 mod collections;
 mod daily;
 mod days_that_go;
 mod dragging;
 mod features;
 mod fetch_lyrics;
+mod fonts;
 mod gallery;
 mod gaps;
 mod home;
@@ -28,12 +31,15 @@ mod missing_songs;
 mod new_playlist;
 mod no_timers;
 mod nothing_lost;
+mod odd_names;
 mod one_message;
 mod one_run;
+mod own_bar;
 mod page_stays;
 mod phone;
 mod pick;
 mod plain_ways;
+mod plain_words;
 mod player;
 mod playing_now;
 mod push;
@@ -52,6 +58,9 @@ mod sidebar;
 mod sorting;
 
 mod broken_settings;
+mod changed_meanwhile;
+mod kept_keys;
+mod kept_typing;
 mod leads_to;
 mod menus;
 mod messages;
@@ -64,6 +73,7 @@ mod themes;
 mod tools;
 mod tours;
 mod updated;
+mod updates;
 mod waiting;
 mod ways;
 mod year;
@@ -84,6 +94,8 @@ pub struct Fake {
     pub calls: Mutex<Vec<String>>,
     /// How often it was asked for the themes.
     pub themes_read: Mutex<usize>,
+    /// How often it was asked whether it is time to look for a newer version.
+    pub looks: Mutex<usize>,
     /// What the jobs among them are called.
     pub titles: Mutex<Vec<String>>,
     /// The searches among what it is asked.
@@ -94,6 +106,8 @@ pub struct Fake {
     cancelled: Mutex<bool>,
     /// It has begun already, so that does nothing.
     pub too_late: Mutex<bool>,
+    /// Its answer to that takes long.
+    pub slow_to_cancel: Mutex<bool>,
     /// How often it was asked for that.
     pub waits: Mutex<u32>,
     /// The files whose covers it was asked for, by command.
@@ -109,6 +123,10 @@ pub struct Fake {
     /// What it answers to one.
     pub kept: Mutex<Value>,
     pub refuses: Mutex<Option<String>>,
+    /// How many jobs were to be cancelled.
+    pub cancels: Mutex<u32>,
+    /// It was started by the window, and ends with it.
+    pub is_own: Mutex<bool>,
     /// The player of the preview.
     pub previews: Mutex<Option<String>>,
 }
@@ -180,6 +198,7 @@ impl Client for Fake {
             "phone status",
             "theme list",
             "theme check",
+            "update check",
         ];
         if line.contains("| play")
             || line.contains("| add -- ")
@@ -188,6 +207,7 @@ impl Client for Fake {
         {
             self.calls.lock().unwrap().push(line.clone());
         }
+        *self.looks.lock().unwrap() += usize::from(line == "update check --if-due");
         *self.themes_read.lock().unwrap() += usize::from(line == "theme list");
         let result = self.result(&line);
         if self.held.lock().unwrap().as_ref() == Some(&line) {
@@ -207,6 +227,9 @@ impl Client for Fake {
         Ok(serde_json::from_value(json!({"ok": false, "error": error, "meta": {}})).unwrap())
     }
     fn cancel_change(&self, _: &str) -> Result<(), String> {
+        while *self.slow_to_cancel.lock().unwrap() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
         *self.cancelled.lock().unwrap() = !*self.too_late.lock().unwrap();
         *self.held.lock().unwrap() = None;
         Ok(())
@@ -236,8 +259,13 @@ impl Client for Fake {
         self.calls.lock().unwrap().push("a new password for the phone".into());
         Ok(json!({"user": "musicctl", "password": phone::MADE}))
     }
+    fn start_apart(&self, args: &[String]) -> Result<(), String> {
+        self.calls.lock().unwrap().push(format!("apart: {}", args.join(" ")));
+        self.refuses.lock().unwrap().clone().map_or(Ok(()), Err)
+    }
     fn cancel(&self, _: &JobId) -> Result<(), String> {
-        Ok(())
+        *self.cancels.lock().unwrap() += 1;
+        self.refuses.lock().unwrap().clone().map_or(Ok(()), Err)
     }
     fn capabilities(&self) -> Result<Value, String> {
         Ok(
@@ -249,6 +277,9 @@ impl Client for Fake {
     fn ended(&self) -> Result<Vec<(JobId, Envelope)>, String> {
         let ended = self.ended.lock().unwrap().drain(..).collect::<Vec<_>>();
         Ok(ended.into_iter().map(|(job, e)| (job, serde_json::from_value(e).unwrap())).collect())
+    }
+    fn ends_with_window(&self) -> bool {
+        *self.is_own.lock().unwrap()
     }
     fn own_player(&self, player: Option<&str>) {
         self.calls.lock().unwrap().push(format!("own {}", player.unwrap_or("nothing")));
@@ -305,9 +336,23 @@ fn idle(gui: &Gui) -> bool {
         && !gui.browse.tracks.is_new()
 }
 
+/// All that is read at the start is there. What came later could move the page away from under a click of a test.
+fn is_begun(gui: &Gui) -> bool {
+    fn is_there<T>(slot: &crate::state::loaded::Loaded<T>) -> bool {
+        !slot.is_new() && !slot.loading
+    }
+    is_there(&gui.model.themes.list) && is_there(&gui.shared.options) && is_there(&gui.shared.activity)
+}
+
 /// A window that shows "Mix".
 pub fn start() -> (Arc<Fake>, Harness<Gui>) {
-    start_with(Setup::new().theme(theme::light(Tint::default())))
+    start_with(usual())
+}
+
+/// The colours and the fonts that the GUI has at first.
+pub fn usual() -> Setup {
+    let fonts = theme::fonts(&crate::fonts::Fonts::default());
+    Setup::new().theme(theme::light(Tint::default())).fonts(fonts)
 }
 
 /// The day is fixed, as Home is another one around the end of a year.
@@ -322,7 +367,7 @@ fn start_with(setup: Setup) -> (Arc<Fake>, Harness<Gui>) {
     wait(&mut harness, idle);
     harness.app.browse.source = Source::Playlist("Mix".into());
     harness.app.shared.stale = true;
-    wait(&mut harness, idle);
+    wait(&mut harness, |gui| idle(gui) && is_begun(gui));
     (client, harness)
 }
 
@@ -567,10 +612,15 @@ fn start_song(setup: Setup, lines: Value, position: f64) -> (Arc<Fake>, Harness<
 }
 
 /// The player says that it plays `file` from `position`, which may be where it was already.
+///
+/// It says the same to whoever asks: the GUI does so at its start, and that answer may come after the event.
 fn play(client: &Fake, harness: &mut Harness<Gui>, file: &str, position: f64) {
     let before = harness.app.shared.heard;
-    client.say(json!({"type": "player", "player": "mpv", "state": "playing", "title": "Song",
-        "file": file, "position": position, "duration": 200.0, "can_seek": true}));
+    let mut now = json!({"player": "mpv", "state": "playing", "title": "Song", "file": file, "position": position,
+        "duration": 200.0, "can_seek": true});
+    features::answer(client, "player status", now.clone());
+    now["type"] = "player".into();
+    client.say(now);
     let is_heard = |gui: &Gui| {
         let now = &gui.player.now;
         gui.shared.heard > before
@@ -699,5 +749,5 @@ fn the_play_button_on_a_cover_stays_under_the_pointer() {
     }
     harness.click_at(button);
     harness.frame();
-    features::until_called(&client, &mut harness, "play --background --start 3 -- Mix");
+    features::until_called(&client, &mut harness, "play --background --start 3 --song=One.mp3 -- Mix");
 }

@@ -25,6 +25,10 @@ This installs two commands: `musicctl` and `spotify-sync` (an alias of `musicctl
 
 External tools used at runtime: `spotdl` (its own uv env), `yt-dlp`, `ffmpeg` with its `ffprobe`, a player such as `mpv`, and optionally `cliamp` and `rmpc`/MPD. On X11 the GUI needs libxkbcommon-x11 (Debian and Ubuntu: `libxkbcommon-x11-0`, Arch and Fedora: `libxkbcommon-x11`).
 
+A newer version later: `musicctl update`, or Settings → Updates in the GUI. It is checked and tried before it takes the
+place of the old one, and `musicctl config set update.mode auto` lets musicctl do that by itself
+([docs/GUIDE.md](docs/GUIDE.md#a-new-version-of-musicctl)).
+
 ## Quick start
 
 ```sh
@@ -194,7 +198,7 @@ Long operations (downloads, tag scans, pushes, exports to devices) show a progre
 Every command accepts `--json` and then prints a single envelope:
 
 ```json
-{"ok": true, "command": "list", "data": [...], "error": null, "meta": {"version": "0.3.0", "dry_run": false, "warnings": []}}
+{"ok": true, "command": "list", "data": [...], "error": null, "meta": {"version": "0.4.0", "dry_run": false, "warnings": []}}
 ```
 
 On failure `ok` is false and `error` holds `type`, `message` and `exit_code`.

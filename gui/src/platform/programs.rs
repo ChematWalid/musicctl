@@ -25,6 +25,13 @@ pub fn command_apart(program: impl AsRef<OsStr>) -> Command {
     command
 }
 
+/// This program with the arguments that it has. Ask at the start: an update may put another file in its place.
+pub fn this_again() -> std::io::Result<Command> {
+    let mut command = command_apart(std::env::current_exe()?);
+    command.args(std::env::args_os().skip(1));
+    Ok(command)
+}
+
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[cfg(windows)]

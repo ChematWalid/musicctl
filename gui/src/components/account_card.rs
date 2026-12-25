@@ -8,7 +8,7 @@ use super::remedy::remedies;
 use crate::nav::Command;
 use crate::state::accounts::{Account, Connection, Login};
 use crate::state::remedy::remedy;
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space};
 
 pub struct AccountCard<'a> {
     pub name: &'a str,
@@ -174,7 +174,8 @@ impl AccountCard<'_> {
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
             if login.started.value.is_some() {
                 if self.needs_code {
-                    let input = ui.text_input(&mut login.code).password().w(size::INPUT_CODE);
+                    let width = grown(&ui.theme(), size::INPUT_CODE);
+                    let input = ui.text_input(&mut login.code).password().w(width);
                     input.placeholder("Paste what you copied").aria_label("What you copied");
                     if ui.button("Use the clipboard").outline().disabled(busy).clicked() {
                         match ui.clipboard_text().filter(|text| !text.trim().is_empty()) {

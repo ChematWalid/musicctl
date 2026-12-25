@@ -52,7 +52,7 @@ impl Browse {
     /// Plays all that is shown, beginning at `row`.
     ///
     /// Of a whole playlist, `play` counts every line; a pipeline has only songs that are there. The file is
-    /// told too: plays may have changed the order since it was read.
+    /// told too: the list may have changed since it was read.
     pub fn play_from(&self, ui: &Ui<'_>, shared: &mut Shared, row: usize) {
         match self.shown().get(row) {
             Some(track) if track.missing => {
@@ -61,7 +61,8 @@ impl Browse {
             }
             Some(track) => {
                 if self.sortable().is_some() {
-                    return self.play_list(ui, shared, &args!["--start", (row + 1).to_string()]);
+                    let song = format!("--song={}", track.file);
+                    return self.play_list(ui, shared, &args!["--start", (row + 1).to_string(), song]);
                 }
                 let start = self.shown()[..=row].iter().filter(|t| !t.missing).count();
                 let options = args!["--start", start.to_string(), "--song", quote(&track.file)];

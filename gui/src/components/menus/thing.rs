@@ -30,7 +30,11 @@ pub fn suggestion_menu(
     menu.item(text, event).icon(icon).when(!matches!(progress, Progress::Loading { can_cancel: false }));
     let free = !matches!(progress, Progress::Downloading(_));
     let targets = target_menu(playlists).map(&SuggestionEvent::Add);
-    menu.more("Download and add to", targets).icon(IconName::Download).when(free);
+    let (add, icon) = match progress {
+        Progress::InLibrary => ("Add to", IconName::Plus),
+        _ => ("Download and add to", IconName::Download),
+    };
+    menu.more(add, targets).icon(icon).when(free);
     menu.line();
     if let Some(artist) = artist {
         let page = StatsEvent::Open(Source::Artist(artist.to_owned()));

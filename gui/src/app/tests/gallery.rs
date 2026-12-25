@@ -8,8 +8,12 @@ use super::player::{queue, report};
 use super::*;
 
 /// Music plays, and there is an answer for every page.
-fn full_window() -> Harness<Gui> {
-    let (client, mut harness) = start();
+pub fn full_window() -> Harness<Gui> {
+    full_window_with(usual()).1
+}
+
+pub fn full_window_with(setup: Setup) -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start_with(setup);
     let day = json!({"name": "Mix", "weekday": "Monday", "made_on": "2026-06-29", "seeds": [],
                      "reason": "Because you like A", "tracks": 20, "today": false});
     let suggested = |i: usize| {
@@ -52,11 +56,19 @@ fn full_window() -> Harness<Gui> {
         json!({"title": "One", "file": "One.mp3", "artist": "A", "source": {"kind": "playlist", "name": "Mix"}}),
     );
     answer(&client, "player queue", queue(&["One", "Two", "Three"], 0));
-    harness
+    (client, harness)
 }
 
-/// One picture for each page.
-fn look_at_all(harness: &mut Harness<Gui>, name: &str) {
+/// One picture for each page, on which `check` has a look too.
+pub fn look_at_all(harness: &mut Harness<Gui>, name: &str, check: impl Fn(&Harness<Gui>, Page)) {
+    visit_all(harness, |harness, page| {
+        picture(harness, &format!("{name}-{page:?}"));
+        check(harness, page);
+    });
+}
+
+/// Calls `at` on each page once all of it is there.
+pub fn visit_all(harness: &mut Harness<Gui>, mut at: impl FnMut(&mut Harness<Gui>, Page)) {
     for page in Page::ALL {
         if page == Page::Year {
             harness.app.model.open_year(None);
@@ -67,12 +79,12 @@ fn look_at_all(harness: &mut Harness<Gui>, name: &str) {
             std::thread::sleep(Duration::from_millis(40));
         }
         wait(harness, |gui| !gui.shared.covers.is_loading() && !gui.shared.editing);
-        picture(harness, &format!("{name}-{page:?}"));
+        at(harness, page);
     }
 }
 
 /// Puts `look` on as if musicctl said so.
-fn wear(harness: &mut Harness<Gui>, theme: &Value) {
+pub fn wear(harness: &mut Harness<Gui>, theme: &Value) {
     let mut values: crate::look::Values = serde_json::from_value(theme["values"].clone()).unwrap();
     values.extend(serde_json::from_value::<crate::look::Values>(theme["corrected"].clone()).unwrap());
     let name = theme["name"].as_str().unwrap().to_owned();
@@ -103,7 +115,7 @@ fn side_name(dark: bool) -> &'static str {
 }
 
 /// A list with a song that plays and one that is selected, the menu of a row, a question, and the tab with the themes.
-fn look_at_the_rest(harness: &mut Harness<Gui>, name: &str) {
+pub fn look_at_the_rest(harness: &mut Harness<Gui>, name: &str) {
     harness.app.page = Page::Tracks;
     harness.app.browse.select([1]);
     harness.settle();
@@ -129,7 +141,7 @@ fn every_page_can_be_looked_at_in_light_and_dark() {
     let mut harness = full_window();
     for dark in [false, true] {
         harness.ctx.set_system_dark(dark);
-        look_at_all(&mut harness, &format!("gallery-{}", side_name(dark)));
+        look_at_all(&mut harness, &format!("gallery-{}", side_name(dark)), |_, _| {});
     }
 }
 
@@ -155,7 +167,7 @@ fn every_page_can_be_looked_at_in_every_theme() {
                 harness.ctx.set_system_text_scale(large);
                 wear(&mut harness, theme);
                 let name = format!("{name}-{}-{kind}", side_name(dark));
-                look_at_all(&mut harness, &name);
+                look_at_all(&mut harness, &name, |_, _| {});
                 look_at_the_rest(&mut harness, &name);
             }
         }

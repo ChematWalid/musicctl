@@ -11,7 +11,7 @@ On Linux, download `musicctl-gui-*-linux.tar.gz` from the [releases](https://git
 (x86-64, glibc 2.28 or later), unpack it and run `./install.sh` inside. It needs no Rust. Install
 `musicctl` itself too (see the main README).
 
-To update, do the same with the new release: `./install.sh` says which version it replaces, and
+To update, `musicctl update` does all of it. By hand, do the same with the new release: `./install.sh` says which version it replaces, and
 `uv tool install --force ./musicctl-*.whl` replaces `musicctl`, which has to be of the same version. A GUI that is open is not disturbed; close
 it and open it again. `./install.sh --older` goes back to an older version. `musicctl-gui --version` says which one you
 have. On Windows the new installer does all of it.
@@ -74,7 +74,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Playlists**: all of them on one page, as cards to recognise them by or as a table to compare them, sorted
   by name, songs, playing time, plays, last played, last changed, created or artists. Type a part of a name, or
   choose a kind: yours, filled by a rule, recommended for a day, or copied from a service. Those for each day
-  come first, today's larger; while there is none, it can be made there. “New smart playlist” and “Rules” lead to the
+  come first, today's larger; while there is none, it can be made there. “New smart playlist” and “Smart playlists” lead to the
   playlists that fill themselves. Double-click or Enter opens one, its play button or its menu plays it, a right
   click or “…” has its menu, the arrows go from card to card. In a terminal:
   `musicctl list --playlists --sort last_played --kind smart`.
@@ -138,7 +138,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Query**: any `musicctl query` program. Examples that only show something run with a click. The screen lists the steps and fields, and marks where a
   query is wrong. **Play** and **Save as playlist** take the result, or the songs selected in it; a
   query that changed something is not run again for that.
-- **Smart playlists** (“Rules” on the page Playlists): make one from a ready rule or from scratch, with the songs it finds shown
+- **Smart playlists** (the button on the page Playlists): make one from a ready rule or from scratch, with the songs it finds shown
   while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
 - **Setup**: the first start asks where the music goes, which songs there are already, what programs are missing, and
   which genres and artists you like (recommendations start from them, so that there is music without a single play), and
@@ -169,6 +169,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   hard to see is drawn a little lighter or darker, which the GUI says once; **Keep my colours** leaves them. In the
   editor the GUI itself shows each change at once, on every page. Close it and the theme from before is back, and what
   you changed waits as a draft. Ctrl+Z there undoes the last field. Drop a theme file on the GUI to import it. Ctrl+Shift+T brings the usual look back.
+  Above the themes are the **fonts**: one for all texts and one for titles, whatever theme is on. Type to find one of those that
+  are installed; a line below shows how it looks. The GUI has it from its next start on: **Restart now** does that, and the music goes on.
 - **Settings**: groups at the left, or a choice of them where a small window has no room, and a field that finds a
   setting by words, also by those that people use for it. A result opens the group at the setting. The groups come from
   `musicctl config options`; the guide [lists them](../docs/GUIDE.md#the-settings). There are: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
@@ -179,6 +181,13 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   and passwords of services: whether each is set, set another one, or remove it. A value is never shown again.
   The group **Phone** turns on that a music app on the phone plays from this computer (`musicctl phone on|off|status`), says
   what to type into the app, makes a password (shown once), and says which app was here last.
+  The group **Updates** says which version this is and whether there is a newer one (`musicctl update`). A newer one is
+  told by a message, once a day. “See” asks, with **Update now**, **Later** and
+  **Skip this version**; “What is new” there unfolds the notes.
+  “Update now” downloads it, closes the GUI, and opens it again as the new version; music that plays goes on. While a
+  sync, a download or a change runs it says which, and waits for it if you want. What is typed and not saved is named
+  before. With “Update by itself” it is put in place when you close the GUI and no music plays. If an update fails, the old version opens
+  and says why. After an update the GUI shows once what is new in it; “What is new in this version” in this group shows it again.
 - **Activity** (songs that a run could not download are one line that opens the list with their results; only what
   failed is red):
   what musicctl did and does now, from the GUI, terminals and timers, with the cover
@@ -210,7 +219,7 @@ Keys (`?` or F1 lists them in the window; single letters do nothing while you ty
 | Shift+F10 | The menu of what has the keyboard |
 | I, Ctrl+Z | Details of the song, undo the last change |
 | Ctrl+F, `/` | Search |
-| Ctrl+Shift+T | The usual look, if you cannot read a theme |
+| Ctrl+Shift+T | The usual look, if you cannot read a theme or a font |
 | Ctrl+1 to Ctrl+5, Q, Ctrl+, | Home, Library, Playlists, Discover, Now playing; Up next; Settings |
 | Alt+←, Ctrl+B | Back, narrow or wide sidebar |
 | Ctrl+Enter | Run a query |
@@ -218,7 +227,7 @@ Keys (`?` or F1 lists them in the window; single letters do nothing while you ty
 Tab and the arrows reach the rest.
 
 The window follows the light or dark setting of the desktop, and nothing moves in it when animations are off at its start
-(`gsettings set org.gnome.desktop.interface enable-animations false`). Closing it ends running work. While music
+(`gsettings set org.gnome.desktop.interface enable-animations false`). Before closing ends running work, it asks. While music
 plays that it started, it asks whether to stop it or keep it playing; a window opened later takes that
 music over. The next start shows the same page, list and sidebar, in the same size
 (`~/.local/state/musicctl-gui/window.json`; deleting it only resets the window). Nothing plays by itself.
@@ -243,7 +252,8 @@ cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo
 ```
 
 The tests need no screen. In the CI the real GUI is also clicked through on Linux and Windows
-([click-through](click-through)): from the first start to a playing song, each page, closing and killing it. The
+([click-through](click-through)): from the first start to a playing song, each page, closing and killing it, and on
+Windows the buttons for the window and dragging it. The
 pictures are kept with each run (`linux-gui-pictures`, `windows-gui-pictures`).
 
 | Where | Holds |
@@ -255,6 +265,7 @@ pictures are kept with each run (`linux-gui-pictures`, `windows-gui-pictures`).
 | `src/nav.rs` | the pages and how they are grouped in the sidebar (`NAV`), and the commands with their keys: names that all of the above use |
 | `src/colour.rs` | perceptual colours: contrast, and the accent of a cover |
 | `src/look.rs` | what a theme says, as musicctl gives it |
+| `src/fonts.rs` | which fonts are chosen, which the GUI started with, and why one is not on |
 | `src/theme.rs` | makes the colours and sizes of CPUI from that, and has names for all distances and widths |
 | `src/text.rs` | times, counts and keys as people read them |
 
@@ -273,6 +284,11 @@ finished call may change. A call gets the `Model` back, never a screen, so a scr
 typed and chosen in it (its tab, a form) and is given the parts of the model that it shows. `events.rs`
 is where the events of musicctl go.
 
+On Windows the GUI has no bar of the system (`platform/title_bar.rs` decides it, `Shared::own_bar` tells it). The three
+buttons are then at the top right, and pages and the sidebar begin `Shared::top()` lower. A page that draws up to its
+edges adds that itself. `app/tests/own_bar.rs` has the bar on Linux too, and fails when something on a page is under the
+buttons.
+
 `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one over `musicctl
 serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read,
 `reading.rs` how far musicctl is with the files of the library, `changes.rs` runs changes with undo, `changing.rs` the one that runs now and how it is cancelled, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
@@ -286,7 +302,9 @@ reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
 (`UPDATE_GOLDEN=1 uv run pytest tests/test_sorting.py`). The columns of a list are a table too:
 `components/track_columns.rs`. `overview.rs` is the page of all playlists; `playlist_order.rs` has its orders and
 `tests/golden/playlists.json` holds them to those of musicctl. Every number on it is counted by musicctl
-(`musicctl/core/playlist_info.py`). `window.rs` is what the window remembers: a new choice is one more field
+(`musicctl/core/playlist_info.py`). `updates/` is what
+the GUI knows of newer versions; `app/updates.rs` closes the GUI for one, and `components/notes.rs` draws the Markdown of
+a release. `window.rs` is what the window remembers: a new choice is one more field
 of `WindowState`, which `app/remember.rs` fills in.
 `covers/` gives the cover of a song as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.
@@ -314,6 +332,11 @@ Library logic belongs in musicctl, not here. Tests use a fake `Client` and CPUI'
 
 The font is [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License 1.1,
 `assets/fonts/OFL.txt`), cut down to Latin letters and renamed. Other scripts use the desktop's fonts.
+A font of the user comes before these. CPUI takes fonts only at the start, so `state/fonts/` finds out what is chosen before the
+window opens (it asks musicctl only when the settings were changed since the last time) and draws the sample of another font
+beside the window. Any font has to fit: give what has words in it a width with `theme::grown`, which knows the text size and how wide the font is,
+or let it take the room it needs in a `flow`. `app/tests/fonts.rs` goes through all pages with a wide font.
+`MUSICCTL_PICTURES=FOLDER MUSICCTL_FONTS="DejaVu Sans,Noto Serif" cargo test in_these_fonts` makes pictures of them.
 
 The toolkit is [CPUI](https://github.com/DEEIX-AI/cpui) (Apache-2.0), pinned to 0.4.0. It is young,
 and its 0.x minor versions may break the API: read its changelog before upgrading.

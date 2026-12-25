@@ -86,9 +86,38 @@ class Runs:
         """The last run that made the playlist `name`."""
         return next((run for run in self.made if run.name == name), None)
 
+    def joined(self, earlier: Runs) -> Runs:
+        """
+        The same with what only `earlier` knows, such as those of a backup.
+
+        No song loses its protection: one that is spared in either is of no day in the other.
+        """
+        made = {(run.name, run.made_on): run for run in (*earlier.made, *self.made)}
+        waiting = {(day.name, day.made_on): day for day in (*earlier.undecided, *self.undecided)}
+        return Runs(tuple(made.values()), undecided=tuple(waiting.values())).given(
+            self.spared | earlier.spared
+        )
+
     def with_spared(self, files: Iterable[str]) -> Runs:
         """The same, and `files` stay too."""
         return replace(self, spared=self.spared | frozenset(files))
+
+    def brought(self, files: Iterable[str]) -> frozenset[str]:
+        """Those of `files` that a day had brought, as it names them: other capitals may be the same file."""
+        wanted = {file.casefold() for file in files}
+        days = (*(run.files or () for run in self.made), *(day.files for day in self.undecided))
+        return frozenset(file for names in days for file in names if file.casefold() in wanted)
+
+    def given(self, files: Collection[str]) -> Runs:
+        """The same, and `files` are of no day any more, and stay."""
+        theirs = self.brought(files)
+
+        def without(names: Iterable[str]) -> tuple[str, ...]:
+            return tuple(name for name in names if name not in theirs)
+
+        made = (run if run.files is None else replace(run, files=without(run.files)) for run in self.made)
+        days = (replace(day, files=without(day.files)) for day in self.undecided)
+        return Runs(tuple(made), self.spared.union(files, theirs), tuple(day for day in days if day.files))
 
 
 def _to_made(row: dict[str, Any]) -> Made:
@@ -110,17 +139,41 @@ def _to_leaving(row: dict[str, Any]) -> Leaving:
     return Leaving(str(row["name"]), made_on, until, tuple(map(str, row["files"])))
 
 
-def read(state_dir: Path) -> Runs:
-    """What is noted (nothing without the file). Raises `DamagedFileError` when it cannot be read."""
-    path = state_dir / FILENAME
+def parse(found: Any) -> Runs:
+    """
+    What the contents of the file say; an older one has only the runs.
+
+    Raises:
+        ValueError: If they are something else.
+    """
     try:
-        found = read_json_if_there(path, [])
         if isinstance(found, list):
             found = {"runs": found, "spared": []}
         rows, spared, undecided = found["runs"], found["spared"], found.get("undecided", [])
         made = sorted(map(_to_made, rows), key=lambda run: run.made_on, reverse=True)
         return Runs(tuple(made), frozenset(map(str, spared)), tuple(map(_to_leaving, undecided)))
-    except (ValueError, TypeError, LookupError, AttributeError) as exc:
+    except (TypeError, LookupError, AttributeError) as exc:
+        raise ValueError(f"unexpected contents: {exc!r}") from exc
+
+
+def contents(runs: Runs) -> dict[str, Any]:
+    """The reverse of `parse`."""
+    return {
+        "runs": [asdict(run) | {"made_on": run.made_on.isoformat()} for run in runs.made],
+        "spared": sorted(runs.spared),
+        "undecided": [
+            asdict(day) | {"made_on": day.made_on.isoformat(), "until": day.until.isoformat()}
+            for day in runs.undecided
+        ],
+    }
+
+
+def read(state_dir: Path) -> Runs:
+    """What is noted (nothing without the file). Raises `DamagedFileError` when it cannot be read."""
+    path = state_dir / FILENAME
+    try:
+        return parse(read_json_if_there(path, []))
+    except ValueError as exc:
         raise DamagedFileError(path, HOLDS, LOST, exc) from exc
 
 
@@ -135,12 +188,7 @@ def load(state_dir: Path) -> Runs:
 
 def write(state_dir: Path, runs: Runs) -> None:
     """Note `runs` instead of what the file has."""
-    found = {
-        "runs": list(map(asdict, runs.made)),
-        "spared": sorted(runs.spared),
-        "undecided": list(map(asdict, runs.undecided)),
-    }
-    atomic_write_text(state_dir / FILENAME, json.dumps(found, ensure_ascii=False, default=date.isoformat))
+    atomic_write_text(state_dir / FILENAME, json.dumps(contents(runs), ensure_ascii=False))
 
 
 def change(state_dir: Path, work: Callable[[Runs], Runs]) -> bool:
@@ -168,21 +216,10 @@ def never_pruned(state_dir: Path, exists: Callable[[str], bool]) -> frozenset[st
 
 def give_to_library(state_dir: Path, files: Collection[str]) -> None:
     """`files` were brought back by the user: from now on they are of no day, and stay."""
-
-    def without(names: Iterable[str]) -> tuple[str, ...]:
-        return tuple(name for name in names if name not in files)
-
-    def given(runs: Runs) -> Runs:
-        made = (run if run.files is None else replace(run, files=without(run.files)) for run in runs.made)
-        days = (replace(day, files=without(day.files)) for day in runs.undecided)
-        return Runs(tuple(made), runs.spared.union(files), tuple(day for day in days if day.files))
-
-    change(state_dir, given)
+    change(state_dir, lambda runs: runs.given(files))
 
 
 def chosen_by_user(state_dir: Path, files: Iterable[str]) -> None:
     """The user added `files` to the library, without a playlist: those that a day had brought are theirs now."""
-    runs = load(state_dir)
-    brought = [*(run.files or () for run in runs.made), *(day.files for day in runs.undecided)]
-    if theirs := set().union(*brought).intersection(files):
+    if theirs := load(state_dir).brought(files):
         give_to_library(state_dir, theirs)

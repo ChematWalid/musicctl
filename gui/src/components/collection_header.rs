@@ -1,8 +1,9 @@
 //! The top of a list of tracks: the covers in it, its name, and what can be done with it.
 
-use cpui::Ui;
+use cpui::{Font, Ui};
 
 use super::cover::mosaic;
+use super::cut_text::cut_text;
 use super::link_text::{Look, Words, link_text};
 use super::playing_glow::playing_glow;
 use crate::state::covers::Art;
@@ -53,6 +54,7 @@ impl CollectionHeader<'_> {
 }
 
 fn name(ui: &mut Ui<'_>, name: &str, size: f32) {
-    let name = ui.text(name).font(DISPLAY).font_bold().text_size(size).line_height(size * 1.15);
-    name.letter_spacing(-0.3).truncate();
+    cut_text(ui, name, Font::new(DISPLAY, size).bold(), |name| {
+        name.font(DISPLAY).font_bold().text_size(size).line_height(size * 1.15).letter_spacing(-0.3)
+    });
 }

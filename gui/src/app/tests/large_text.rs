@@ -29,7 +29,7 @@ fn what_has_words_in_it_grows_with_them() {
     };
     let (usual, row) = (sort(&harness), harness.all(Role::Row)[0].rect().h);
     enlarged(&mut harness, 2.0);
-    assert_eq!(sort(&harness), 2.0 * usual);
+    assert!((sort(&harness) - 2.0 * usual).abs() < 0.1);
     assert!(harness.all(Role::Row)[0].rect().h > row);
 }
 

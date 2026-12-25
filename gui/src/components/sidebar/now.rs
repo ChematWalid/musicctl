@@ -2,10 +2,11 @@
 //! between the playlists, which scroll, and what is below them. Where there is no room, it is two signs in a line
 //! that is always there: nothing moves for it.
 
-use cpui::{IconName, Ui};
+use cpui::{Font, IconName, Ui};
 
 use super::SidebarForm;
-use crate::components::activity::{calling_off, cancel_button};
+use crate::components::activity::{CANCELLING, calling_off, cancel_button};
+use crate::components::cut_text::cut_text;
 use crate::components::problem::offline;
 use crate::state::changing::CallOff;
 use crate::state::jobs::Job;
@@ -57,7 +58,8 @@ impl<'a> Now<'a> {
         }
         let mut called_off = false;
         if let Some(way) = self.slow {
-            ui.button(WORKING).icon(IconName::Clock).icon_only().ghost().small().tooltip(WORKING);
+            let state = if way == CallOff::Asked { CANCELLING } else { WORKING };
+            ui.button(state).icon(IconName::Clock).icon_only().ghost().small().tooltip(state);
             if way == CallOff::Possible {
                 let cross = ui.button(CALL_OFF).icon(IconName::Close).icon_only().ghost().small();
                 called_off = cross.tooltip(CALL_OFF).clicked();
@@ -97,7 +99,8 @@ fn work(ui: &mut Ui<'_>, job: &Job, more: usize) -> Option<NowEvent> {
     ui.column().w_fill().px(space::SMALL).pt(space::SMALL).gap(space::TIGHT).children(|ui| {
         ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
             ui.spinner();
-            ui.text(&job.title).text_sm().truncate().w_fill();
+            let small = Font::ui(ui.theme().font_size_sm);
+            ui.column().w_fill().children(|ui| cut_text(ui, &job.title, small, |text| text.text_sm()));
         });
         ui.progress(job.fraction()).w_fill().aria_label(&job.title);
         let others = if more > 0 { format!("and {more} more") } else { String::new() };

@@ -113,6 +113,31 @@ def low_priority() -> dict[str, Any]:
     return {"creationflags": subprocess.IDLE_PRIORITY_CLASS}
 
 
+def running(program: str) -> list[int]:
+    """The processes whose program is called `program`."""
+    return [pid for pid, (_parent, name) in parents().items() if name == program.lower()]
+
+
+def start_apart(command: list[str], folder: Path) -> int:
+    """
+    Start a program in `folder` that goes on when this one ends, and return its number.
+
+    It has a hidden console of its own, as that of this program ends with it. It leaves the job that this program may
+    be in, unless Windows does not allow that.
+    """
+    apart = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+    nothing = subprocess.DEVNULL
+    for flags in (apart | subprocess.CREATE_BREAKAWAY_FROM_JOB, apart):
+        try:
+            return subprocess.Popen(
+                command, cwd=folder, stdin=nothing, stdout=nothing, stderr=nothing, creationflags=flags
+            ).pid
+        except PermissionError:
+            if flags == apart:
+                raise
+    raise AssertionError("unreachable")
+
+
 def run_in_job(program: subprocess.Popen[Any], job: int) -> None:
     """Let `program`, which was started with `CREATE_SUSPENDED`, run in `job` with all that it starts."""
     process = int(program._handle)  # type: ignore[attr-defined]

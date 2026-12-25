@@ -23,7 +23,7 @@ from ..core.cleaning import clean_artist, version_words
 from ..core.config import MusicConfig
 from ..core.manifest import load_manifest, save_manifest
 from ..core.merged import record_merged, repoint, repoint_pins
-from ..core.naming import normalize_key, strip_noise
+from ..core.naming import normalize_key, strip_noise, without_copy_number
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..lyrics.files import sidecar, words_path
@@ -84,7 +84,9 @@ class MergeResult:
 
 def _song_keys(stem: str, tags: Tags) -> set[tuple[str, str]]:
     """Every (artist, title) the file may stand for; YouTube names can start with the channel."""
-    texts = [stem, tags.title] + ([f"{tags.artist} - {tags.title}"] if tags.artist and tags.title else [])
+    texts = [stem if tags.title else without_copy_number(stem), tags.title] + (
+        [f"{tags.artist} - {tags.title}"] if tags.artist and tags.title else []
+    )
     keys = set()
     for text in texts:
         parts = text.split(" - ")

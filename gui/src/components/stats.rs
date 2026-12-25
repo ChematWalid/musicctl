@@ -1,9 +1,10 @@
 //! What the statistics say: a sentence, ranked songs, artists and groups, and the records.
 
-use cpui::{FontWeight, Rect, Response, Sizing, Theme, Ui};
+use cpui::{Font, FontWeight, Rect, Response, Sizing, Theme, Ui};
 
 use super::album_card::AlbumCard;
 use super::cover::cover;
+use super::cut_text::{cut_text, is_cut};
 use super::drag_rows::drag_started;
 use super::link_text::{Look, Words, link_paragraph, link_text};
 use super::menus::known::{Known, Thing};
@@ -17,7 +18,7 @@ use crate::state::covers::Art;
 use crate::state::library::Source;
 use crate::state::picked::Picked;
 use crate::text::count_plays;
-use crate::theme::{DISPLAY, growth, size, space, text};
+use crate::theme::{DISPLAY, size, space, spread, text};
 
 /// What was asked of a name or cover in the statistics, or on the page of an artist.
 #[derive(Clone, Debug, PartialEq)]
@@ -145,7 +146,7 @@ fn row(ui: &mut Ui<'_>, rank: &Rank, (share, first): (f32, bool), known: Known<'
             }
         }
         ui.column().w_fill().gap(space::TIGHT).children(|ui| {
-            let tight = ui.window_size().0 / growth(&ui.theme()) < size::WINDOW_MIN.0;
+            let tight = ui.window_size().0 / spread(&ui.theme()) < size::WINDOW_MIN.0;
             let line = if tight { ui.column() } else { ui.row().gap(space::SMALL).items_baseline() };
             line.w_fill().children(|ui| {
                 event = names(ui, rank).or(event.take());
@@ -170,6 +171,8 @@ fn row(ui: &mut Ui<'_>, rank: &Rank, (share, first): (f32, bool), known: Known<'
 /// The name and what is told about it.
 fn names(ui: &mut Ui<'_>, rank: &Rank) -> Option<StatsEvent> {
     let mut event = None;
+    let font = Font::ui(ui.theme().font_size).weight(FontWeight::MEDIUM);
+    let cut = is_cut(ui, &rank.name, font);
     match &rank.open {
         Some(open) => {
             let plain = Theme { accent: ui.theme().foreground, ..ui.theme() };
@@ -177,11 +180,15 @@ fn names(ui: &mut Ui<'_>, rank: &Rank) -> Option<StatsEvent> {
                 let name = ui.rich_text(|line| {
                     line.link(&rank.name, ()).font_weight(FontWeight::MEDIUM);
                 });
-                name.truncate().clicked_key().is_some()
+                let (opened, area) = name.truncate().key_with_response();
+                if cut {
+                    ui.tooltip(&area, &rank.name);
+                }
+                opened.is_some()
             });
             event = clicked.then(|| open.clone());
         }
-        None => drop(ui.text(&rank.name).font_medium().truncate()),
+        None => cut_text(ui, &rank.name, font, |text| text.font_medium()),
     }
     let small = Look::small(ui);
     ui.column().w_fill().children(|ui| {

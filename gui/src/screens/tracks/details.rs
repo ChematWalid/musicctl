@@ -22,8 +22,9 @@ impl Tracks {
             return;
         }
         let width = details_width(ui);
+        let top = if shared.opened.own_bar { size::WINDOW_BUTTON.1 } else { 0.0 };
         let shelf = theme::shelf(&shared.look, &ui.theme());
-        ui.column().w(width).h_fill().bg(shelf).children(|ui| {
+        ui.column().w(width).h_fill().pt(top).bg(shelf).children(|ui| {
             let details = &browse.details;
             if details.value.is_none() && details.error.is_none() {
                 if browse.inspected.is_empty() {

@@ -217,6 +217,8 @@ cpui::actions! {
         Details = "details",
         /// Goes back to the look that the GUI has at first.
         UsualLook = "usual-look",
+        /// Closes the GUI and opens it again.
+        Restart = "restart",
         /// Draws the colours of the theme as they are, also where they are hard to see.
         KeepColours = "keep-colours",
         /// Shows the playlist in its own order, in which songs can be moved.
@@ -267,6 +269,12 @@ cpui::actions! {
         Orphans = "orphans",
         /// Opens the web page about this version.
         News = "news",
+        /// Shows the newer version of musicctl.
+        SeeUpdate = "see-update",
+        /// Begins again with an update that did not work.
+        UpdateAgain = "update-again",
+        /// Puts the new version in place now.
+        RestartForUpdate = "restart-for-update",
         /// Shows where a song is added by its link.
         AddSong = "add-song",
         /// Shows what came of the last push to YouTube Music.

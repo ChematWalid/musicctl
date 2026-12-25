@@ -1,21 +1,23 @@
 //! Commands that take long: their progress, log and result.
 
+mod ends;
+
 use cpui::Ui;
 use serde_json::Value;
 
 use super::activity::RunState;
 use super::client::{JobId, Started};
 use super::envelope::Envelope;
-use super::loaded::{Answer, answer};
-use super::message::message;
-use super::missing::{Missing, asked, without_missing};
+use super::loaded::Answer;
+use super::missing::Missing;
 use super::model::Model;
 use super::shared::Shared;
-use super::waiting::missing_program;
 use crate::text::now;
 
 /// Jobs kept in the list after they ended.
 const KEEP: usize = 30;
+/// The last lines kept of what each of them says.
+const LINES: usize = 1000;
 pub(super) const CANCELLED: &str = "Cancelled.";
 
 type Done = Box<dyn FnOnce(&mut Model, &mut Ui<'_>, Result<Envelope, String>) + Send>;
@@ -99,9 +101,9 @@ impl Job {
         }
     }
 
-    /// Whether it can be cancelled now.
+    /// Whether it can be cancelled now, or as soon as the server has accepted it.
     pub fn can_cancel(&self) -> bool {
-        !self.cancelled && self.id.is_some()
+        !self.cancelled && self.result.is_none()
     }
 }
 
@@ -129,6 +131,11 @@ impl Jobs {
         self.list.iter().filter(|job| job.result.is_none()).count()
     }
 
+    /// Those that run because the user wants it.
+    pub fn at_stake(&self) -> impl Iterator<Item = &Job> {
+        self.list.iter().filter(|job| job.result.is_none() && !job.by_itself)
+    }
+
     fn find(&mut self, id: &JobId) -> Option<&mut Job> {
         self.list.iter_mut().find(|job| job.id.as_ref() == Some(id))
     }
@@ -143,11 +150,18 @@ impl Jobs {
     pub fn log(&mut self, id: &JobId, message: String) {
         if let Some(job) = self.find(id) {
             job.log.push(message);
+            let old = job.log.len().saturating_sub(LINES);
+            job.log.drain(..old);
         }
     }
 }
 
 impl Shared {
+    /// See [`Client::ends_with_window`](super::client::Client::ends_with_window).
+    pub fn server_ends_too(&self) -> bool {
+        self.client.ends_with_window()
+    }
+
     /// Runs a command that takes long; `then` gets its result. Returns the number of the job.
     ///
     /// Jobs that still run always stay in the list.
@@ -182,9 +196,12 @@ impl Shared {
                 match started {
                     Ok(Started { job: id, entry }) => {
                         (job.id, job.entry) = (Some(id.clone()), Some(entry));
+                        let unwanted = job.cancelled;
                         if let Some(i) = jobs.early.iter().position(|(early, _)| *early == id) {
                             let (_, envelope) = jobs.early.swap_remove(i);
                             model.finish(ui, &id, Ok(envelope));
+                        } else if unwanted {
+                            model.shared.cancel(ui, number);
                         }
                     }
                     Err(error) => model.end(ui, number, Err(error)),
@@ -209,90 +226,20 @@ impl Shared {
 
     pub fn cancel(&mut self, ui: &Ui<'_>, number: u64) {
         let Some(job) = self.jobs.list.iter_mut().find(|job| job.number == number) else { return };
-        let Some(id) = job.id.clone() else { return };
         job.cancelled = true;
+        let Some(id) = job.id.clone() else { return };
         self.call(
             ui,
             move |client| client.cancel(&id),
-            |model, _, result| {
+            move |model, _, result| {
                 if let Err(error) = result {
-                    model.shared.error = Some(error.into());
+                    let shared = &mut model.shared;
+                    shared.jobs.list.iter_mut().filter(|job| job.number == number).for_each(|job| {
+                        job.cancelled &= job.result.is_some();
+                    });
+                    shared.error = Some(error.into());
                 }
             },
         );
-    }
-}
-
-impl Model {
-    pub fn finish(&mut self, ui: &mut Ui<'_>, id: &JobId, result: Result<Envelope, String>) {
-        match self.shared.jobs.find(id).map(|job| job.number) {
-            Some(number) => self.end(ui, number, result),
-            None => {
-                let jobs = &mut self.shared.jobs;
-                if let Ok(envelope) = result
-                    && jobs.list.iter().any(|job| job.id.is_none() && job.result.is_none())
-                {
-                    jobs.early.push((id.clone(), envelope));
-                }
-            }
-        }
-    }
-
-    fn end(&mut self, ui: &mut Ui<'_>, number: u64, result: Result<Envelope, String>) {
-        let Some(job) = self.shared.jobs.list.iter_mut().find(|job| job.number == number) else { return };
-        if job.result.is_some() {
-            return;
-        }
-        let cancelled = job.cancelled && !result.as_ref().is_ok_and(|e| e.ok);
-        job.cancelled = cancelled;
-        job.ended = Some(now());
-        let data = result.as_ref().map_or(&Value::Null, |envelope| &envelope.data);
-        let asked = asked(data);
-        job.missing = Missing::of(data);
-        job.result = Some(without_missing(answer(result.clone()), job.missing.as_ref()));
-        let (then, tried) = (job.then.take(), std::mem::take(&mut job.tried));
-        self.shared.stale = true;
-        let (title, args, by_itself) = (job.title.clone(), job.args.clone(), job.by_itself);
-        asked.into_iter().rev().for_each(|song| self.shared.refusals.note(song));
-        if cancelled {
-            message(ui, format_args!("Cancelled: {title}"));
-        }
-        let Some(then) = then else { return };
-        if cancelled {
-            then(self, ui, Err(CANCELLED.into()));
-        } else if let Some(program) = missing_program(&result).filter(|_| !by_itself) {
-            self.run_with_program(ui, program, Job { tried, ..Job::new(number, title, args, then) }, result);
-        } else {
-            then(self, ui, result);
-        }
-    }
-
-    /// Takes the results whose events did not come, and reads the library again.
-    pub fn catch_up(&mut self, ui: &Ui<'_>) {
-        self.shared.stale = true;
-        self.shared.activity.reload();
-        if self.shared.jobs.running() > 0 {
-            self.shared.call(
-                ui,
-                |client| client.ended(),
-                |model, ui, ended| match ended {
-                    Ok(ended) => {
-                        for (id, envelope) in ended {
-                            model.finish(ui, &id, Ok(envelope));
-                        }
-                    }
-                    Err(error) => model.shared.error = Some(error.into()),
-                },
-            );
-        }
-    }
-
-    /// The server is gone, and its jobs with it.
-    pub fn lose_jobs(&mut self, ui: &mut Ui<'_>) {
-        let running = self.shared.jobs.list.iter().filter(|job| job.id.is_some() && job.result.is_none());
-        for number in running.map(|job| job.number).collect::<Vec<_>>() {
-            let lost = "musicctl stopped while this ran. Part of it may have been done.";
-            self.end(ui, number, Err(lost.into()));
-        }
     }
 }

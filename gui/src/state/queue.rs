@@ -94,7 +94,7 @@ impl Queue {
     }
 
     pub fn remove(&mut self, ui: &Ui<'_>, shared: &Shared, id: &str) {
-        let done = format!("Took “{}” out of the queue", self.title(id));
+        let done = format!("Removed “{}” from Up next", self.title(id));
         self.change(ui, shared, args!["remove", id], Some(done));
     }
 

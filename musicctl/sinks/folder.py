@@ -9,7 +9,7 @@ from ..core.fsutil import atomic_write_text, relative_path
 from ..core.models import PlaylistEntry
 from ..formats.base import FORMATS, PlaylistFormat, TrackRef
 from ..platform.files import remove
-from .base import SINKS, options
+from .base import SINKS, options, without_folder
 
 DEFAULT_FORMAT = "xspf"
 ABSOLUTE = True
@@ -51,7 +51,9 @@ class FolderSink:
 
     def refresh(self, cfg: MusicConfig, playlists: list[str], dry_run: bool) -> bool:
         """Players re-read files themselves; True when a directory is configured."""
-        return self._settings(cfg)[0] is not None and not dry_run
+        if dry_run:
+            return False
+        return self._settings(cfg)[0] is not None or without_folder(self.name)
 
     def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:
         """Delete the exported file."""

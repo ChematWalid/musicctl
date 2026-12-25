@@ -1,15 +1,19 @@
 //! Pipelines typed by hand, with their result or the error as the server words it.
 
+mod examples;
+
 use std::collections::BTreeSet;
 
 use cpui::{IconName, Key, Ui};
 
+use self::examples::{EXAMPLES, examples};
+use crate::components::empty::empty;
 use crate::components::facts::facts;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::menus::menu_on;
 use crate::components::menus::song::SongMenu;
-use crate::components::option_row::option_row;
+use crate::components::own_keys::take_keys;
 use crate::components::query_reference::query_reference;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::nav::Command;
@@ -23,45 +27,11 @@ use crate::state::shared::Shared;
 use crate::text::count_tracks;
 use crate::theme::{size, space};
 
-struct Example {
-    text: &'static str,
-    /// What it does.
-    about: &'static str,
-    /// Whether it only shows something: then one click runs it.
-    harmless: bool,
-}
-
-const EXAMPLES: [Example; 5] = [
-    Example {
-        text: "from library sort by plays limit 20",
-        about: "The 20 songs you play most",
-        harmless: true,
-    },
-    Example {
-        text: "from library where plays:0 sort by added",
-        about: "Songs you have never played, the newest first",
-        harmless: true,
-    },
-    Example {
-        text: "from library where plays:0 | add \"Never played\"",
-        about: "Puts them into a playlist",
-        harmless: false,
-    },
-    Example {
-        text: "search love | play --background",
-        about: "Plays every song about love",
-        harmless: false,
-    },
-    Example {
-        text: "playlist create Mix; from library where year>=2020 limit 20 | add Mix",
-        about: "Makes a new playlist",
-        harmless: false,
-    },
-];
-
 #[derive(Default)]
 pub struct Query {
     text: String,
+    /// What was in the text box before an example took its place.
+    typed: Option<String>,
     selection: BTreeSet<usize>,
     cursor: Option<usize>,
     /// Whether the menu of the songs was open in the last pass.
@@ -87,8 +57,12 @@ fn show_actions(ui: &mut Ui<'_>, answer: &Answer) {
 
 /// The files of `tracks`. Songs that are not in the library can be saved, which downloads them, but
 /// not played.
-fn files(tracks: &[&Track]) -> Vec<String> {
-    tracks.iter().map(|t| t.file.clone()).filter(|file| !file.is_empty()).collect()
+fn files<'a>(tracks: impl IntoIterator<Item = &'a Track>) -> Vec<String> {
+    tracks.into_iter().filter(|track| has_file(track)).map(|track| track.file.clone()).collect()
+}
+
+fn has_file(track: &Track) -> bool {
+    !track.file.is_empty()
 }
 
 /// Those of `tracks` that the library has; `None` if it has none of them.
@@ -98,6 +72,12 @@ fn pick<'a>(tracks: impl Iterator<Item = &'a Track>) -> Option<Picked> {
 }
 
 impl Query {
+    /// Whether something is typed that did not run.
+    pub fn is_typed(&self, asked: &str) -> bool {
+        let text = self.text.trim();
+        !text.is_empty() && text != asked.trim()
+    }
+
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, query: &mut query::Query, player: &Player) {
         self.is_answered = query.result.value.is_some();
         header(ui, "Query", "Ask your library questions and change many songs at once.");
@@ -110,12 +90,20 @@ impl Query {
             show_actions(ui, answer);
             if let Some(tracks) = &answer.tracks {
                 self.buttons(ui, shared, &query.asked, tracks);
-                self.table(ui, shared, player, &query.asked, tracks);
+                if tracks.is_empty() {
+                    let hint = "Change it above, or begin with an example.";
+                    empty(ui, IconName::Search, "Nothing matches this query", hint);
+                } else {
+                    self.table(ui, shared, player, &query.asked, tracks);
+                }
             }
         } else if !query.result.loading {
             ui.scroll().fill().gap(space::LARGE).children(|ui| {
-                if self.examples(ui) {
-                    self.run(ui, shared, query);
+                if let Some(example) = examples(ui) {
+                    self.write(example.text);
+                    if example.harmless {
+                        self.run(ui, shared, query);
+                    }
                 }
                 ui.text("Write steps with “|” between them, and whole queries with “;”.").muted().w_fill();
                 loaded(ui, &query.help, query_reference);
@@ -148,18 +136,30 @@ impl Query {
             run &= ready;
             let examples = ui.button("Examples").outline().response();
             ui.dropdown_menu(&examples).children(|ui| {
+                take_keys();
                 for example in &EXAMPLES {
                     if ui.menu_item(example.text).clicked() {
-                        self.text = example.text.into();
+                        self.write(example.text);
                     }
                 }
             });
+            if self.typed.is_some() && ui.button("Back to what I typed").ghost().clicked() {
+                self.text = self.typed.take().unwrap_or_default();
+            }
             if self.is_answered && ui.button("All words").outline().clicked() {
                 ui.trigger(Command::QueryWords);
             }
             ui.text("Steps that change a playlist can be undone from its “More” menu.").muted().text_sm();
         });
         run
+    }
+
+    /// Puts an example into the text box; what was typed there can be had back.
+    fn write(&mut self, example: &str) {
+        let before = std::mem::replace(&mut self.text, example.into());
+        if !before.trim().is_empty() && EXAMPLES.iter().all(|it| it.text != before) {
+            self.typed = Some(before);
+        }
     }
 
     /// The selected ones of `tracks`.
@@ -173,22 +173,23 @@ impl Query {
         let some = !chosen.is_empty();
         let from = if let [track] = chosen[..] { Some(track.file.clone()) } else { None };
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
-            let all: Vec<_> = if some { chosen } else { tracks.iter().collect() };
-            let files = files(&all);
+            let can_play =
+                if some { chosen.iter().any(|track| has_file(track)) } else { tracks.iter().any(has_file) };
             let (play, save) = match (some, &from) {
                 (_, Some(_)) => ("Play from here", "Save selected as playlist…"),
                 (true, None) => ("Play selected", "Save selected as playlist…"),
                 (false, None) => ("Play", "Save as playlist…"),
             };
-            if ui.button(play).icon(IconName::Play).outline().disabled(files.is_empty()).clicked() {
+            if ui.button(play).icon(IconName::Play).outline().disabled(!can_play).clicked() {
                 if some && from.is_none() {
-                    shared.play_found(ui, None, files, None);
+                    shared.play_found(ui, None, files(chosen.iter().copied()), None);
                 } else {
                     play_all(ui, shared, asked, tracks, from);
                 }
             }
-            if ui.button(save).icon(IconName::Plus).outline().disabled(all.is_empty()).clicked() {
-                shared.save_found(ui, &all.into_iter().cloned().collect::<Vec<_>>());
+            if ui.button(save).icon(IconName::Plus).outline().disabled(tracks.is_empty()).clicked() {
+                let selected: Vec<_> = chosen.into_iter().cloned().collect();
+                shared.save_found(ui, if some { &selected } else { tracks });
             }
             let count = count_tracks(tracks.len());
             let count = if some { format!("{} of {count} selected", self.selection.len()) } else { count };
@@ -205,9 +206,6 @@ impl Query {
         asked: &str,
         tracks: &[Track],
     ) {
-        if tracks.is_empty() {
-            return;
-        }
         let table = TrackTable {
             tracks,
             numbered: false,
@@ -258,32 +256,9 @@ impl Query {
         }
         self.menu = menu.open;
     }
-
-    /// Returns whether one was chosen that runs at once.
-    ///
-    /// What changes or plays something is only written down, to be read first.
-    fn examples(&mut self, ui: &mut Ui<'_>) -> bool {
-        let mut run = false;
-        ui.column().w_fill().children(|ui| {
-            for &Example { text, about, harmless } in &EXAMPLES {
-                ui.key(text, |ui| {
-                    option_row(ui, about, text, |ui| {
-                        let name = if harmless { "Run" } else { "Write it" };
-                        let button = ui.button(name).outline().small();
-                        if button.aria_label(format_args!("{name}: {about}")).clicked() {
-                            self.text = text.into();
-                            run = harmless;
-                        }
-                    });
-                });
-            }
-        });
-        run
-    }
 }
 
 /// Plays all that `asked` found, beginning with `from`.
 fn play_all(ui: &Ui<'_>, shared: &mut Shared, asked: &str, tracks: &[Track], from: Option<String>) {
-    let everything = files(&tracks.iter().collect::<Vec<_>>());
-    shared.play_found(ui, Some(asked.to_owned()), everything, from);
+    shared.play_found(ui, Some(asked.to_owned()), files(tracks), from);
 }

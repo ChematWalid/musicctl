@@ -9,23 +9,31 @@ jobs:
   installer:
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - artifact: windows-installer
+            options: -LargeText
+          - artifact: windows-installer-next
+            options: -Next
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
       - run: rustup toolchain install $(cat gui/rust-version) --profile minimal && rustup default $(cat gui/rust-version)
-      - run: packaging/windows/build.ps1 -Next
+      - run: packaging/windows/build.ps1 ${{ matrix.options }}
         shell: pwsh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-installer
+          name: ${{ matrix.artifact }}
           path: dist/*-windows-setup.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.artifact == 'windows-installer'
         with:
-          name: windows-installer-next
-          path: build/next/*.exe
+          name: windows-installer-large-text
+          path: build/large-text/setup.exe
           if-no-files-found: error
   try:
     needs: installer
@@ -37,7 +45,6 @@ jobs:
         with:
           pattern: "{windows-installer,windows-installer-next}"
           path: setups
-          merge-multiple: true
       - run: |
           C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-ffmpeg
           "C:\msys64\ucrt64\bin" >> $env:GITHUB_PATH
@@ -57,8 +64,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - run: >
-          packaging/windows/try.ps1 -Released build/released/setup.exe -Next setups/setup.exe
-          -Setup (Get-Item setups/*-windows-setup.exe).FullName
+          packaging/windows/try.ps1 -Released build/released/setup.exe -Next (Get-Item setups/windows-installer-next/*.exe).FullName
+          -Setup (Get-Item setups/windows-installer/*.exe).FullName
         shell: powershell
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -79,13 +86,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{windows-installer,windows-installer-next}"
+          pattern: "{windows-installer,windows-installer-large-text}"
           path: setups
-          merge-multiple: true
       - name: The page that installs programs, with a winget that fails, or then without one
         run: >
-          packaging/windows/try-programs.ps1 -Setup (Get-Item setups/*-windows-setup.exe).FullName
-          -LargeText (Resolve-Path setups/setup-large-text.exe).Path
+          packaging/windows/try-programs.ps1 -Setup (Get-Item setups/windows-installer/*.exe).FullName
+          -LargeText (Resolve-Path setups/windows-installer-large-text/setup.exe).Path
           -Winget:('${{ matrix.programs }}' -eq 'without winget')
         shell: powershell
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

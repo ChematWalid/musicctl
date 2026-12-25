@@ -68,10 +68,18 @@ def configure(p: argparse.ArgumentParser) -> None:
         )
 
 
+def _answers(args: argparse.Namespace) -> bool:
+    """Whether an option answers or asks something about the library, the taste or the choices."""
+    given = [args.folder, args.look, args.add, args.find_artist, *(getattr(args, it) for it in setup.CHOICES)]
+    return any(given) or any(getattr(args, kind) is not None for kind in LIKED)
+
+
 def check(args: argparse.Namespace, interactive: bool = True) -> None:
-    """Raises `UsageError` for `--how` without `--add`."""
+    """Raises `UsageError` for options that do not fit together."""
     if args.how and not args.add:
         raise UsageError("--how goes with --add FOLDER.")
+    if (args.programs or args.install) and _answers(args):
+        raise UsageError("--programs and --install go with none of the other options.")
 
 
 def _describe(state: dict[str, Any]) -> str:
@@ -136,7 +144,7 @@ def _like(ctx: Context, kind: str, names: list[str]) -> Context:
 
 def _answer(ctx: Context) -> int:
     """Carry out what the options say, and tell how everything is then."""
-    args, looked, added = ctx.args, None, None
+    args, looked, added, before = ctx.args, None, None, ctx
     if args.folder:
         ctx = _with(ctx, _use(ctx, args.folder))
     if args.look:
@@ -151,8 +159,10 @@ def _answer(ctx: Context) -> int:
             ctx = _like(ctx, kind, names)
     artists = setup.find_artists(args.find_artist) if args.find_artist else None
     more = {"looked": looked, "added": asdict(added) if added else None, "found_artists": artists}
-    state = setup.state(ctx.app.context()) | more
+    state = setup.state((before if ctx.dry_run else ctx).app.context()) | more
     lines = [_describe(state)]
+    if args.folder and ctx.dry_run:
+        lines.insert(0, f"Would use {args.folder} for the library.")
     if looked:
         lines.insert(0, f"{count(looked['songs'], 'song')} in {looked['folder']}")
     if artists is not None:
@@ -257,15 +267,7 @@ def run(ctx: Context) -> int:
     check(args)
     if args.programs or args.install:
         return tell_or_install(ctx)
-    answers = [
-        args.folder,
-        args.look,
-        args.add,
-        args.find_artist,
-        *(getattr(args, name) for name in setup.CHOICES),
-    ]
-    liked = any(getattr(args, kind) is not None for kind in LIKED)
-    if any(answers) or liked or ctx.out.json_mode or not sys.stdin.isatty():
+    if _answers(args) or ctx.out.json_mode or not sys.stdin.isatty():
         return _answer(ctx)
     return _ask_all(ctx)
 

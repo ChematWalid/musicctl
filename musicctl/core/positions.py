@@ -46,6 +46,17 @@ def parse_range(range_spec: str, length: int) -> tuple[int, int]:
     return max(0, start), min(length, end)
 
 
+def at_least_one(text: str) -> int:
+    """An argument type: how many. Raises `ArgumentTypeError` for a number below 1."""
+    try:
+        number = int(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"{text!r} is no whole number") from exc
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
 def position(text: str) -> str:
     """An argument type: `text` if it is a position. Raises `ArgumentTypeError`, before anything is done."""
     try:

@@ -1,6 +1,8 @@
 name: A real app on Android
 on:
   workflow_dispatch:
+permissions:
+  contents: read
 env:
   APK: https://github.com/eddyizm/tempus/releases/download/v4.35.0/app-degoogled-release.apk
   APK_SHA256: fbf4f24e9407cbf9e185f9ddc1b3b9dd0635bbfb78c8fc435a41e4f1f001579d

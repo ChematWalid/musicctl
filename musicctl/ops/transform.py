@@ -10,8 +10,10 @@ from typing import Literal
 from ..app import App
 from ..core.manifest import pin_tracks
 from ..core.models import PlaylistEntry
+from ..core.naming import fold
 from ..core.positions import parse_range, resolve_insert_index
 from ..core.store import PlaylistStore
+from ..errors import UsageError
 from .duplicates import DuplicatePolicy, PolicyResolver, keep_policy
 from .entries import in_order
 
@@ -129,11 +131,11 @@ def select(app: App, name: str, entries: list[PlaylistEntry], spec: SliceSpec) -
             excluded.update(e.filename for e in store.load_required(store.resolve(other)))
         result = [e for e in result if e.filename not in excluded]
     if spec.artist:
-        needle = spec.artist.casefold()
-        result = [e for e in result if needle in e.label.split(" - ", 1)[0].casefold()]
+        needle = fold(spec.artist)
+        result = [e for e in result if needle in fold(e.label.split(" - ", 1)[0])]
     if spec.match:
-        needle = spec.match.casefold()
-        result = [e for e in result if needle in e.label.casefold() or needle in e.filename.casefold()]
+        needle = fold(spec.match)
+        result = [e for e in result if needle in fold(e.label) or needle in fold(e.filename)]
     if spec.sort_by:
         result = in_order(app, name, result, spec.sort_by, spec.reverse)
     elif spec.reverse:
@@ -149,6 +151,8 @@ def slice_into(
     """Create/overwrite `dest` with the tracks of `source` selected by `spec`."""
     store, name = app.store, app.store.resolve(source)
     selected = select(app, name, store.load_required(name), spec)
+    if not selected:
+        raise UsageError(f"No song of {name!r} fits. Nothing was changed.")
     dest_name = store.resolve(dest)
     store.save(dest_name, selected, dry_run=dry_run)
     if pin and not dry_run:

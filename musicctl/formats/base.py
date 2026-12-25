@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import csv
+import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import Protocol, runtime_checkable
 
+from ..errors import UsageError
 from ..registry import Registry
 
 
@@ -67,6 +72,15 @@ class PlaylistFormat(Protocol):
 
 
 FORMATS: Registry[PlaylistFormat] = Registry("playlist format", "musicctl.formats")
+
+
+@contextmanager
+def told_if_odd(path: Path) -> Iterator[None]:
+    """Whatever a parser stumbles over in a file of somebody else becomes a `UsageError` that names it."""
+    try:
+        yield
+    except (AttributeError, TypeError, LookupError, csv.Error, json.JSONDecodeError, RecursionError) as exc:
+        raise UsageError(f"{path.name} is damaged, or no list of songs that musicctl can read.") from exc
 
 
 def format_for_path(path: Path) -> PlaylistFormat:

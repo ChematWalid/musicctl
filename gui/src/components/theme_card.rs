@@ -1,13 +1,14 @@
 //! A theme among others: how it looks, its name, and what can be done with it.
 
 use cpui::accesskit::Role;
-use cpui::{IconName, Key, Response, Sizing, Ui};
+use cpui::{Font, FontWeight, IconName, Key, Response, Sizing, Ui};
 
+use super::cut_text::cut_text;
 use super::menus::{Menu, Spot, menu_button, menu_on};
 use super::theme_preview::theme_preview;
 use crate::look::{Brightness, Side};
 use crate::state::themes::Theme;
-use crate::theme::{grown, size, space};
+use crate::theme::{grown_by_text, size, space};
 
 /// Enter turns it on, and the others go to another card.
 const KEYS: [Key; 8] =
@@ -43,7 +44,7 @@ impl ThemeCard<'_> {
     /// Returns what was asked, and what takes the keyboard. Far out of sight it only has its place and its name, as
     /// there are many.
     pub fn show(&self, ui: &mut Ui<'_>) -> (Option<ThemeEvent>, Response) {
-        let height = size::THEME_PREVIEW + grown(&ui.theme(), size::THEME_WORDS);
+        let height = size::THEME_PREVIEW + grown_by_text(&ui.theme(), size::THEME_WORDS);
         let was_near = ui.local("near", || true);
         let (event, area) = if was_near || self.tab_stop {
             self.whole(ui, height)
@@ -119,7 +120,8 @@ impl ThemeCard<'_> {
                 ui.icon(IconName::Check).text_color(accent);
             }
             ui.column().w_fill().children(|ui| {
-                ui.text(&self.theme.name).font_medium().truncate();
+                let name = Font::ui(ui.theme().font_size).weight(FontWeight::MEDIUM);
+                cut_text(ui, &self.theme.name, name, |text| text.font_medium());
                 ui.text(self.kind()).muted().text_sm().truncate();
             });
             let more = ui.button(format_args!("More about {}", self.theme.name)).icon(IconName::More);

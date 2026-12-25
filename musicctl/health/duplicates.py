@@ -5,13 +5,13 @@ from __future__ import annotations
 from collections import defaultdict
 
 from ..app import App
-from ..core.naming import AUDIO_EXTENSIONS, normalize_key, strip_noise
+from ..core.naming import AUDIO_EXTENSIONS, normalize_key, strip_noise, without_copy_number
 from .base import CHECKS, Finding, NoFix
 
 
 def duplicate_key(stem: str) -> str:
     """Normalised `Artist - Title` without noise like "(Official Audio)" or "(1)"."""
-    return " - ".join(normalize_key(strip_noise(part)) for part in stem.split(" - "))
+    return " - ".join(normalize_key(strip_noise(part)) for part in without_copy_number(stem).split(" - "))
 
 
 class DuplicatesCheck(NoFix):

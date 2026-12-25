@@ -1,7 +1,6 @@
 //! All that the window knows: what was read from musicctl, and what a finished call may change. The
 //! screens keep only what is typed and chosen there.
 
-use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
@@ -36,6 +35,7 @@ use super::statistics::Statistics;
 use super::suggestions::Suggestions;
 use super::themes::Themes;
 use super::trail::Trail;
+use super::updates::Updates;
 use super::upkeep::Upkeep;
 use super::versions::Versions;
 use super::window::Window;
@@ -81,6 +81,8 @@ pub struct Model {
     pub year: Year,
     pub setup: Setup,
     pub upkeep: Upkeep,
+    /// Newer versions of musicctl.
+    pub updates: Updates,
     pub settings: Settings,
     pub themes: Themes,
     /// The dialogs about playlists.
@@ -101,8 +103,7 @@ impl Model {
     pub fn new(client: Arc<dyn Client>, window: Window) -> (Model, Receiver<Task>) {
         let (mut shared, inbox) = Shared::new(client, Lists::new(window.folder().join("lists")));
         shared.look = window.state.look.clone();
-        let state = &window.state;
-        let (without_guide, step) = (state.without_guide, state.guide);
+        let state = window.state.clone();
         let model = Model {
             page: first_page(state.page, state.guide),
             search: Search::new(&state.source),
@@ -128,8 +129,9 @@ impl Model {
             smart: Smart::default(),
             stats: Statistics::default(),
             year: Year::default(),
-            setup: Setup { without_guide, step, ..Setup::default() },
+            setup: Setup { without_guide: state.without_guide, step: state.guide, ..Setup::default() },
             upkeep: Upkeep::default(),
+            updates: Updates::default(),
             settings: Settings::default(),
             themes: Themes::default(),
             forms: Forms::default(),
@@ -159,6 +161,6 @@ impl Model {
         self.page = Page::Tracks;
         self.search.follow(&Source::Library);
         let filter = Filter::written(filter);
-        self.browse.open_as(ui, &self.shared, Source::Library, filter, BTreeSet::new());
+        self.browse.open_as(ui, &self.shared, Source::Library, filter, None);
     }
 }

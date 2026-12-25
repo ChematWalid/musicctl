@@ -2,6 +2,7 @@
   #error Give the version: iscc /DVersion=1.2.3
 #endif
 #define Id "02BF0DEA-22D2-46E1-A098-4E45B859AF69"
+#define Mutex "musicctl-setup"
 
 [Setup]
 AppId={{{#Id}}
@@ -17,6 +18,7 @@ DefaultDirName={autopf}\musicctl
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\musicctl-gui.exe
 ChangesEnvironment=yes
+SetupMutex={#Mutex}
 CloseApplications=force
 RestartApplications=no
 SourceDir=..\..
@@ -37,6 +39,9 @@ Type: files; Name: "{app}\is-*.tmp"
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
 Type: files; Name: "{app}\is-*.tmp"
+Type: filesandordirs; Name: "{app}\old-version"
+Type: files; Name: "{app}\old-version-is-replaced"
+Type: files; Name: "{app}\after-setup.ps1"
 
 [Files]
 Source: "build\windows\musicctl\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
@@ -46,7 +51,7 @@ Name: "{autoprograms}\musicctl"; Filename: "{app}\musicctl-gui.exe"
 
 [Run]
 Filename: "{app}\musicctl-gui.exe"; Description: "Open musicctl"; Flags: nowait postinstall skipifsilent
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask musicctl-* | Where-Object {{ $_.State -ne 'Disabled' -and $_.Triggers.Repetition.Interval } | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion; BeforeInstall: ReleaseTasks
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask musicctl-* | Where-Object {{ $_.State -ne 'Disabled' -and $_.Triggers.Repetition.Interval } | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion; BeforeInstall: KeepNewVersion
 Filename: "{app}\musicctl-gui.exe"; Flags: nowait skipifnotsilent; Check: GuiWasOpen
 
 [UninstallRun]
@@ -62,9 +67,9 @@ const
   EndAndCountGuis =
     '$own = { Get-Process musicctl, musicctl-gui -ErrorAction SilentlyContinue | Where-Object Path -like ''%1\*'' }; ' +
     '$guis = @(& $own | Where-Object Name -eq musicctl-gui); $guis | Stop-Process -Force; ' +
-    'if ($guis) { Get-CimInstance Win32_Process -Filter ''Name = ''''musicctl.exe'''''' | ' +
+    'Get-CimInstance Win32_Process -Filter ''Name = ''''musicctl.exe'''''' | ' +
     'Where-Object CommandLine -like ''*--with-stdin*'' | ' +
-    'ForEach-Object { Wait-Process $_.ProcessId -Timeout %2 -ErrorAction SilentlyContinue } }; ' +
+    'ForEach-Object { Wait-Process $_.ProcessId -Timeout %2 -ErrorAction SilentlyContinue }; ' +
     '& $own | Stop-Process -Force; Start-Sleep 1; exit $guis.Count';
 
 var
@@ -100,14 +105,13 @@ begin
     'into your documents first.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES);
 end;
 
+#include "old-version.pas"
+#include "tasks.pas"
+
 procedure EndWhatRuns;
-var
-  Folder: String;
 begin
-  Folder := ExpandConstant('{app}');
-  StringChangeEx(Folder, '''', '''''', True);
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-    '-NoProfile -Command "' + FmtMessage(EndAndCountGuis, [Folder, SecondsForUnfinishedWork]) + '"',
+    '-NoProfile -Command "' + FmtMessage(EndAndCountGuis, [Quoted(ExpandConstant('{app}')), SecondsForUnfinishedWork]) + '"',
     '', SW_HIDE, ewWaitUntilTerminated, GuisBefore) then
     GuisBefore := 0;
 end;
@@ -127,8 +131,6 @@ begin
       'music and your settings stay.';
 end;
 
-#include "tasks.pas"
-
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
@@ -139,6 +141,9 @@ begin
   if Result = '' then begin
     HoldTasks;
     EndWhatRuns;
+    if not OldVersionIsKept then
+      Result := 'Files of musicctl are in use, so nothing was changed. Close what uses them, such as a terminal in ' +
+        ExpandConstant('{app}') + ', or restart the computer. Then try again.';
   end;
 end;
 
@@ -167,8 +172,12 @@ begin
     WizardForm.CancelButton.Visible := False;
     NameNextButton(nil);
   end;
-  if Page = wpFinished then
+  if Page = wpFinished then begin
     WizardForm.FinishedHeadingLabel.Caption := 'musicctl {#Version} is installed';
+    if OffersAreRead and (GetArrayLength(Offers) = 0) then
+      WizardForm.FinishedLabel.Caption := 'It is not known which programs are missing. musicctl offers mpv, yt-dlp ' +
+        'and others when it needs them.' + #13#10#13#10 + SetupMessage(msgClickFinish);
+  end;
 end;
 
 function PathWithout(Folder: String): String;

@@ -12,59 +12,23 @@ from ..history.base import DEFAULT as ALL_PLAYS
 from ..history.listenbrainz import API as LISTENBRAINZ
 from ..lyrics.fix import DEFAULT_LINE_SOURCES, DEFAULT_WORD_SOURCES
 from ..lyrics.transcribe import WHISPER_CLI
-from ..services import phone
 from ..services.daily import MAX_SIZE, DailySettings
 from ..services.daily_cleanup import DELETE
-from ..services.daily_from import FORMS
-from ..services.daily_from import parse as parse_basis
 from ..services.player import PLAYERS
+from ..services.seed_spec import FORMS
+from ..services.seed_spec import parse as parse_basis
 from ..tagging.fill import COVER_API
 from ..tagging.musicbrainz import API as MUSICBRAINZ
-from ..themes.fields import accent
-from ..themes.store import OF_THEME, PRESENT
 from . import choices
 from .base import Needs, Setting
 from .downloads import DOWNLOADS
 from .groups import GROUPS, Section
+from .look import LOOK
+from .phone import PHONE
 from .sinks import sink_settings
 from .syncing import FOLDERS, SYNC
+from .updating import UPDATES
 
-LOOK = [
-    Setting(
-        "gui.theme",
-        "choice",
-        "Theme",
-        PRESENT,
-        "The look of the GUI.",
-        choices=choices.themes,
-    ),
-    Setting(
-        "gui.brightness",
-        "choice",
-        "Light or dark",
-        "desktop",
-        "A theme that is only light or only dark stays so.",
-        choices=choices.brightness,
-    ),
-    Setting(
-        "gui.accent",
-        "choice",
-        "Accent",
-        OF_THEME,
-        "Or a colour like #1a7f5a. It is made lighter or darker where it could not be read.",
-        choices=choices.accents,
-        others=True,
-        parse=lambda text: text if text == OF_THEME else accent(text),
-    ),
-    Setting(
-        "gui.keep_colours",
-        "lines",
-        "Themes that keep their colours",
-        [],
-        "What is hard to read in these is not corrected.",
-        advanced=True,
-    ),
-]
 PLAYING = [
     Setting("play.player", "choice", "Player", "", choices=choices.player_or_first),
 ]
@@ -187,27 +151,6 @@ HOME = [
         "Not set: the GUI asks.",
     ),
 ]
-PHONE = [
-    Setting(
-        "phone.reach",
-        "choice",
-        "How the phone gets here",
-        phone.DEFAULTS.reach,
-        "With Tailscale, only this computer itself is asked, and Tailscale brings it to your phone.",
-        choices=choices.phone_reach,
-    ),
-    Setting(
-        "phone.port",
-        "number",
-        "Port",
-        phone.DEFAULTS.port,
-        "A part of the address. Only needed when another program has the same one.",
-        advanced=True,
-        min=phone.PORTS[0],
-        max=phone.PORTS[-1],
-    ),
-    Setting("phone.user", "text", "User name for the app", phone.DEFAULTS.user, advanced=True),
-]
 OTHER = [
     Setting(
         "library.liked",
@@ -261,7 +204,20 @@ OTHER = [
 
 def definitions() -> dict[str, Setting]:
     """All settings by their key, with those of the players and services that are there now."""
-    known = [LOOK, PLAYING, PLAYS, DOWNLOADS, DAILY, HOME, SYNC, PHONE, OTHER, FOLDERS, sink_settings()]
+    known = [
+        LOOK,
+        PLAYING,
+        PLAYS,
+        DOWNLOADS,
+        DAILY,
+        HOME,
+        SYNC,
+        PHONE,
+        UPDATES,
+        OTHER,
+        FOLDERS,
+        sink_settings(),
+    ]
     return {setting.key: setting for settings in known for setting in settings}
 
 
