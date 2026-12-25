@@ -10,7 +10,7 @@ platform/windows/files.py _patiently 1
 tagging/edit.py _change 1
 
 # By itself: what was only remembered is damaged: it is made anew
-backup/restore.py _set_aside_if_unreadable 1
+backup/restore.py _set_aside 1
 core/tag_writing.py write_cover 1
 history/lastfm.py _stored 1
 lyrics/cache.py __init__ 1
@@ -399,6 +399,7 @@ registry.py register 1
 backup/archive.py _check_listing 5
 backup/archive.py _check_member 2
 backup/archive.py _read 2
+backup/archive.py _read_theme 1
 backup/config.py _table 1
 backup/config.py scrub_config 1
 backup/create.py _playlists 1
