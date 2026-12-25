@@ -405,7 +405,11 @@ backup/config.py _table 1
 backup/config.py scrub_config 1
 backup/create.py _playlists 1
 backup/restore.py _config_after 1
-backup/state.py parse_state 3
+backup/state.py _check_songs 1
+backup/state.py _dismissed 1
+backup/state.py _favourites 1
+backup/state.py parse_local 1
+backup/state.py parse_state 2
 core/config.py _table 2
 core/copying.py place 1
 core/jobs.py check 1
@@ -415,7 +419,9 @@ core/tag_writing.py _editing 1
 core/toml.py set_key 1
 history/imported.py _texts 2
 history/journal.py _play 1
-lyrics/files.py write 1
+lyrics/files.py _write_tags 1
+lyrics/files.py embed 1
+services/daily_runs.py parse 1
 ops/trash.py _read 1
 phone/login.py __init__ 1
 platform/drives.py _refused 1

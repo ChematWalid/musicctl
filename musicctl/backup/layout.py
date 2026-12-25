@@ -7,6 +7,8 @@ import re
 
 from ..core.naming import AUDIO_EXTENSIONS
 from ..history.journal import FILENAMES as PLAYS
+from ..ops.library.identity import FILENAME as FOLDERS
+from ..ops.library.plan import PLAN as MOVE
 from ..platform.names import allowed
 from ..services.last_played import FILENAME as LAST_PLAYED
 from ..services.suggestions import LAST as LAST_SUGGESTIONS
@@ -54,7 +56,7 @@ def is_state(name: str) -> bool:
     """Whether a state file belongs in a backup (not a cache, a login, or full of paths of this machine)."""
     hidden = (
         name.startswith(".")
-        or name in (TAGS_CACHE, LAST_PLAYED, LAST_SUGGESTIONS)
+        or name in (TAGS_CACHE, LAST_PLAYED, LAST_SUGGESTIONS, FOLDERS, MOVE)
         or _SECRET_FILE.search(name) is not None
     )
     return (name.endswith(".json") and not hidden) or name in PLAYS

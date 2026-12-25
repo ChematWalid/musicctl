@@ -42,7 +42,7 @@ class Contents:
 
     config_text: str | None = None
     playlists: dict[str, list[PlaylistEntry]] = field(default_factory=dict)
-    state: dict[str, dict[str, Any]] = field(default_factory=dict)
+    state: dict[str, Any] = field(default_factory=dict)
     themes: dict[str, str] = field(default_factory=dict)
     themes_not_used: dict[str, str] = field(default_factory=dict)
     tracks: dict[str, float] = field(default_factory=dict)

@@ -11,6 +11,7 @@ import zipfile
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +39,7 @@ from .layout import (
     shown,
 )
 from .names import clean_playlists, clean_themes
-from .state import merge_state, parse_plays
+from .state import merge_state, parse_local
 
 log = logging.getLogger("musicctl")
 
@@ -147,6 +148,7 @@ def apply_restore(
     """
     Save the current state as a backup, then write the planned files (the caller holds the library and the themes).
 
+    The playlists come before their pins: a snapshot has those of before, for `undo`.
     A config that is a symlink stays one.
     """
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -161,7 +163,7 @@ def apply_restore(
     other = new.state_dir != cfg.state_dir
     with library_lock(new.state_dir) if other else nullcontext():
         _write_tracks(new.tracks_dir, zf, plan.contents.tracks, progress)
-        write_state(new.state_dir, plan.contents)
+        _set_aside_if_unreadable(new.state_dir / PINS, partial(parse_local, PINS))
         store = PlaylistStore(new)
         for name, entries in plan.contents.playlists.items():
             _set_aside_if_unreadable(store.index_path(name), M3U.loads)
@@ -170,6 +172,7 @@ def apply_restore(
                 for e in entries
             ]
             store.save(name, local)
+        write_state(new.state_dir, plan.contents)
     _write_themes(cfg, plan.contents.themes)
     if plan.new_config is not None and cfg.path is not None:
         target = cfg.path.resolve()
@@ -233,13 +236,25 @@ def _set_aside_if_unreadable(path: Path, parse: Any) -> Any:
         return None
 
 
+def _add_plays(path: Path, archived: dict[str, Any]) -> None:
+    """At the end of the file: it is never written anew, since a play may be noted at this moment."""
+    known = _set_aside_if_unreadable(path, partial(parse_local, path.name)) or {}
+    if new := [line for line in archived if line not in known]:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as file:
+            file.write("".join(f"\n{line}" for line in new))
+
+
 def write_state(state_dir: Path, contents: Contents) -> None:
-    no_pins: dict[str, dict[str, Any]] = {PINS: {}}
+    """Merge the state of a backup with that of this machine."""
+    no_pins: dict[str, Any] = {PINS: {}}
     for name, archived in (no_pins | contents.state).items():
         path = state_dir / name
+        if name in PLAYS:
+            _add_plays(path, archived)
+            continue
         if not archived and not path.is_file():
             continue
-        local = _set_aside_if_unreadable(path, parse_plays if name in PLAYS else json.loads)
-        merged = merge_state(name, local if isinstance(local, dict) else {}, archived, contents.playlists)
-        text = "\n".join(merged) if name in PLAYS else json.dumps(merged, indent=2, ensure_ascii=False)
-        atomic_write_text(path, text)
+        local = _set_aside_if_unreadable(path, partial(parse_local, name))
+        merged = archived if local is None else merge_state(name, local, archived, contents.playlists)
+        atomic_write_text(path, json.dumps(merged, indent=2, ensure_ascii=False))
