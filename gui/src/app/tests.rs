@@ -58,6 +58,7 @@ mod set_aside;
 mod suggestions;
 mod tag_dialog;
 mod taste;
+mod themes;
 mod tools;
 mod updated;
 mod waiting;
@@ -121,6 +122,7 @@ impl Fake {
             "home" => json!({"greeting": "Good evening", "songs": 3, "plays": 3, "sections": []}),
             "recommend last" => json!({"recommendations": []}),
             "config options" => settings::options(&[]),
+            "theme list" => serde_json::from_str(crate::look::PRESENT).unwrap(),
             _ if line.starts_with("query -- list") => json!({"tracks": [row(1, "One")]}),
             _ if line.starts_with("list") => json!([row(1, "One"), row(2, "Two"), row(3, "One")]),
             _ => json!({}),
@@ -163,6 +165,8 @@ impl Client for Fake {
             "recommend days",
             "timer status",
             "phone status",
+            "theme list",
+            "theme check",
         ];
         if line.contains("| play")
             || line.contains("| add -- ")
@@ -276,7 +280,7 @@ fn idle(gui: &Gui) -> bool {
 
 /// A window that shows "Mix".
 pub fn start() -> (Arc<Fake>, Harness<Gui>) {
-    start_with(Setup::new())
+    start_with(Setup::new().theme(theme::light(Tint::default())))
 }
 
 /// The day is fixed, as Home is another one around the end of a year.

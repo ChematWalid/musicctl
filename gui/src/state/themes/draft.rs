@@ -1,0 +1,183 @@
+//! A theme that is being made, until it is saved.
+
+use cpui::Ui;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::super::client::Client;
+use super::super::envelope::read;
+use super::super::model::Model;
+use super::{Listing, Theme, Unreadable};
+use crate::args;
+use crate::look::{Brightness, Look, OF_THEME, Side, Values};
+
+/// It is kept with the state of the window, so that it is there after a restart too.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Draft {
+    /// The theme that it began as.
+    pub base: String,
+    /// That is the theme to change. Else a new one is made.
+    pub own: bool,
+    /// What the file of that was then.
+    pub stamp: String,
+    /// The name as it is typed.
+    pub name: String,
+    pub values: Values,
+    /// Those of `base`.
+    pub start: Values,
+    /// Where each field can go back to: the theme that this was copied from.
+    pub origin: Values,
+}
+
+/// What musicctl says about a draft.
+#[derive(Default)]
+pub struct Checked {
+    /// The command that asked.
+    asked: Vec<String>,
+    waits: bool,
+    pub unreadable: Vec<Unreadable>,
+    pub corrected: Values,
+    /// The name as a file can have it.
+    pub name: String,
+    /// Whether another theme has that name.
+    pub taken: bool,
+}
+
+#[derive(Default, serde::Deserialize)]
+#[serde(default)]
+struct Answer {
+    theme: Theme,
+    name: String,
+    free: bool,
+}
+
+impl Draft {
+    /// A copy of `theme`, or with `own` a change of it.
+    pub fn of(theme: &Theme, list: &Listing, own: bool) -> Draft {
+        let origin = if own { list.get(&theme.copied_from).or(list.get(&list.present)) } else { Some(theme) };
+        Draft {
+            base: theme.name.clone(),
+            own,
+            stamp: theme.stamp.clone(),
+            name: if own { theme.name.clone() } else { free_name(&theme.name, list) },
+            values: theme.values.clone(),
+            start: theme.values.clone(),
+            origin: origin.unwrap_or(theme).values.clone(),
+        }
+    }
+
+    /// Goes on as a new theme, which begins as it is now.
+    pub fn become_new(&mut self, list: &Listing) {
+        (self.own, self.name) = (false, free_name(&self.base, list));
+    }
+
+    /// The accent of the theme is another one than at the start.
+    pub fn has_new_accent(&self) -> bool {
+        Side::BOTH
+            .map(|side| format!("{}.accent", side.name()))
+            .iter()
+            .any(|key| self.values.get(key) != self.start.get(key))
+    }
+
+    /// How the GUI looks in it on `side`. The `accent` that the user has for all themes gives way to a new one.
+    pub fn look(&self, side: Option<Side>, accent: &str) -> Look {
+        let brightness = match side {
+            Some(Side::Light) => Brightness::Light,
+            Some(Side::Dark) => Brightness::Dark,
+            None => Brightness::Desktop,
+        };
+        let accent = if self.has_new_accent() { OF_THEME } else { accent };
+        Look {
+            theme: self.name.clone(),
+            values: self.values.clone(),
+            brightness,
+            accent: accent.into(),
+            problem: String::new(),
+        }
+    }
+
+    pub fn is_changed(&self) -> bool {
+        self.values != self.start
+    }
+
+    /// `--set` for each field that is another one than at the start.
+    pub fn options(&self) -> Vec<String> {
+        let changed = self.values.iter().filter(|(key, value)| self.start.get(*key) != Some(value));
+        changed.map(|(key, value)| format!("--set={key}={}", plain(value))).collect()
+    }
+}
+
+fn plain(value: &Value) -> String {
+    value.as_str().map_or_else(|| value.to_string(), str::to_owned)
+}
+
+/// `name` with the first number that makes it a new one.
+fn free_name(name: &str, list: &Listing) -> String {
+    let taken = |name: &str| list.themes.iter().any(|it| it.name.to_lowercase() == name.to_lowercase());
+    let mut names = (2..).map(|number| format!("{name} {number}"));
+    names.find(|name| !taken(name)).unwrap_or_default()
+}
+
+impl Model {
+    /// Asks what is hard to read in the draft, and whether its name is free. One question at a time, so that nothing
+    /// piles up while somebody drags in the colour picker.
+    pub(super) fn check_draft(&mut self, ui: &mut Ui<'_>) {
+        let Some(draft) = self.window.state.theme_draft.as_ref().filter(|_| self.themes.editing) else {
+            return;
+        };
+        let name = Some(format!("--name={}", draft.name)).filter(|_| !draft.name.trim().is_empty());
+        let args = [
+            args!["theme", "check"],
+            draft.options(),
+            name.into_iter().collect(),
+            args!["--", draft.base.as_str()],
+        ]
+        .concat();
+        let checked = &mut self.themes.checked;
+        if checked.waits || checked.asked == args {
+            return;
+        }
+        (checked.waits, checked.asked) = (true, args.clone());
+        let ask = move |client: &dyn Client| client.command(&args);
+        self.shared.call(ui, ask, |model, ui, result| {
+            let answer =
+                result.ok().and_then(|envelope| read::<Answer>(envelope.data).ok()).unwrap_or_default();
+            let checked = &mut model.themes.checked;
+            checked.waits = false;
+            (checked.unreadable, checked.corrected) = (answer.theme.unreadable, answer.theme.corrected);
+            (checked.taken, checked.name) = (!answer.name.is_empty() && !answer.free, answer.name);
+            ui.request_repaint();
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn list() -> Listing {
+        let list: Value = serde_json::from_str(crate::look::PRESENT).unwrap();
+        serde_json::from_value(list).unwrap()
+    }
+
+    #[test]
+    fn only_what_was_changed_is_sent() {
+        let list = list();
+        let mut draft = Draft::of(list.get("Black").unwrap(), &list, false);
+        assert_eq!((draft.name.as_str(), draft.is_changed()), ("Black 2", false));
+        draft.values.insert("corners".into(), 3.into());
+        draft.values.insert("dark.text".into(), "#ffffff".into());
+        assert_eq!(draft.options(), ["--set=corners=3", "--set=dark.text=#ffffff"]);
+    }
+
+    #[test]
+    fn a_field_goes_back_to_the_theme_that_it_was_copied_from() {
+        let mut list = list();
+        let mine = Theme { name: "Mine".into(), own: true, copied_from: "Paper".into(), ..Theme::default() };
+        list.themes.push(mine.clone());
+        assert_eq!(Draft::of(&mine, &list, true).origin, list.get("Paper").unwrap().values);
+        let gone = Theme { copied_from: "Gone".into(), ..mine };
+        assert_eq!(Draft::of(&gone, &list, true).origin, list.get("musicctl").unwrap().values);
+    }
+}

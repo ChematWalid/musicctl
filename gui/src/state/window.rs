@@ -17,6 +17,8 @@ use super::news::VERSION;
 use super::overview::Look;
 use super::sidebar::SidebarState;
 use super::sorting::Order;
+use super::themes::Draft;
+use crate::look::Look as Worn;
 use crate::nav::Page;
 use crate::platform::folders;
 use crate::theme::size;
@@ -56,6 +58,12 @@ pub struct WindowState {
     pub guide: usize,
     /// The player that this window started, while it plays: the next window takes it over.
     pub left_playing: Option<String>,
+    /// What the GUI wears, so that the first frame has the right colours before musicctl answers.
+    pub look: Worn,
+    /// A theme that is made and not saved.
+    pub theme_draft: Option<Draft>,
+    /// The colours that are hard to read and stay so.
+    pub readable_enough: String,
     /// The version that was here last.
     pub version: String,
     /// What a newer version wrote: it is still there when that one is back.
@@ -88,6 +96,9 @@ impl Default for WindowState {
             without_guide: false,
             guide: 0,
             left_playing: None,
+            look: Worn::default(),
+            theme_draft: None,
+            readable_enough: String::new(),
             version: String::new(),
             other: Map::new(),
         }
@@ -219,6 +230,7 @@ fn write(path: &Path, state: &WindowState) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::look::Brightness;
     use crate::state::overview::View;
     use crate::state::playlist_order::PlaylistKey;
     use crate::state::sorting::SortKey;
@@ -264,6 +276,9 @@ mod tests {
             without_guide: true,
             guide: 3,
             left_playing: Some("mpv".into()),
+            look: Worn { theme: "Night".into(), brightness: Brightness::Dark, ..Worn::default() },
+            theme_draft: Some(Draft { base: "Night".into(), own: true, ..Draft::default() }),
+            readable_enough: "text".into(),
             version: "0.0.9".into(),
             other: Map::from_iter([("weather".to_owned(), Value::from(1))]),
         };

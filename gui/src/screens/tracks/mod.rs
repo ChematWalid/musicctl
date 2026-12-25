@@ -34,7 +34,7 @@ use crate::state::library::Source;
 use crate::state::player::Player;
 use crate::state::search::Search;
 use crate::state::shared::Shared;
-use crate::theme::{size, space};
+use crate::theme::{growth, size, space};
 
 #[derive(Default)]
 pub struct Tracks {
@@ -151,7 +151,7 @@ impl Tracks {
             return;
         }
         let beside = if self.pane { details_width(ui) } else { 0.0 };
-        let width = (size::window(width) - beside) / ui.theme().text_scale;
+        let width = (size::window(width) - beside) / growth(&ui.theme());
         if width >= size::ALBUM_FROM || browse.order().key.needs_plays() {
             browse.read_plays(ui, shared);
         }

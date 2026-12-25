@@ -2,6 +2,7 @@
 
 pub mod accounts;
 pub mod library;
+mod look;
 mod options;
 mod phone;
 
@@ -17,11 +18,9 @@ use crate::state::config::{self, flatten};
 use crate::state::counting::Counting;
 use crate::state::daily::Daily;
 use crate::state::loaded::Loaded;
-use crate::state::options::{PHONE, Setting};
-use crate::state::phone::Phone;
-use crate::state::setup::Setup;
+use crate::state::model::Model;
+use crate::state::options::{LOOK, PHONE, Setting};
 use crate::state::shared::Shared;
-use crate::state::window::Window;
 use crate::theme::space;
 
 #[derive(Default)]
@@ -35,39 +34,32 @@ pub struct Settings {
 enum Tab {
     #[default]
     Options,
+    Look,
     Library,
     Accounts,
     Phone,
     More,
 }
 
-/// What the page shows besides the config file.
-pub struct Around<'a> {
-    /// It keeps some settings itself.
-    pub window: &'a mut Window,
-    pub daily: &'a mut Daily,
-    pub counting: &'a mut Counting,
-    pub setup: &'a mut Setup,
-    pub phone: &'a mut Phone,
-}
-
 impl Settings {
-    pub fn show(
-        &mut self,
-        ui: &mut Ui<'_>,
-        shared: &mut Shared,
-        settings: &mut config::Settings,
-        Around { window, daily, counting, setup, phone }: Around<'_>,
-    ) {
+    pub fn show(&mut self, ui: &mut Ui<'_>, model: &mut Model) {
         header(ui, "Settings", "Changes are saved at once. What has a button “Save” waits for it.");
         let tabs = [
             (Tab::Options, "Options"),
+            (Tab::Look, "Look"),
             (Tab::Library, "Library"),
             (Tab::Accounts, "Accounts"),
             (Tab::Phone, "Phone"),
             (Tab::More, "Advanced"),
         ];
         ui.tabs(&mut self.tab, &tabs).line();
+        if self.tab == Tab::Look {
+            ui.key(self.tab as u8, |ui| {
+                ui.scroll().fill().gap(space::LARGE).children(|ui| look::show(ui, model));
+            });
+            return;
+        }
+        let Model { shared, settings, window, daily, counting, setup, phone, .. } = model;
         if settings.config.is_new() {
             shared.read(
                 ui,
@@ -86,6 +78,7 @@ impl Settings {
                     self.described(ui, shared, settings, (daily, counting));
                     others(ui, shared, &settings.config);
                 }
+                Tab::Look => {}
                 Tab::Library => library::show(ui, shared, setup),
                 Tab::Accounts => accounts::show(ui, shared, &mut settings.accounts),
                 Tab::Phone => phone::show(ui, shared, phone, &mut settings.drafts),
@@ -113,6 +106,10 @@ impl Settings {
         }
     }
 
+    pub fn show_look(&mut self) {
+        self.tab = Tab::Look;
+    }
+
     pub fn show_library(&mut self) {
         self.tab = Tab::Library;
     }
@@ -121,6 +118,7 @@ impl Settings {
     pub fn show_setting(&mut self, setting: Option<&Setting>) {
         self.tab = match setting {
             Some(setting) if setting.group == PHONE => Tab::Phone,
+            Some(setting) if setting.group == LOOK => Tab::Look,
             Some(setting) if setting.advanced => Tab::More,
             _ => Tab::Options,
         };

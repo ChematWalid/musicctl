@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use cpui::Ui;
 
-use crate::theme::{cover_radius, glow, motion, size};
+use crate::theme::{cover_radius, glow, is_lively, motion, size};
 
 /// Draws `cover`, `side` wide, with the light around it if it is what is in the player: `playing` tells
 /// whether it plays or is paused, and is `None` for anything else.
@@ -20,9 +20,9 @@ pub fn playing_glow(ui: &mut Ui<'_>, side: f32, playing: Option<bool>, cover: im
     frame.children(cover);
 }
 
-/// How strong the light is now: it breathes slowly, and is still where the desktop asks for less motion.
+/// How strong the light is now: it breathes slowly, and is still where the desktop or the theme asks for less motion.
 fn breath(ui: &mut Ui<'_>) -> f32 {
-    if ui.theme().motion == 0.0 {
+    if !is_lively(&ui.theme()) {
         return 1.0;
     }
     ui.request_repaint_after(Duration::from_secs_f32(motion::BREATH_STEP));

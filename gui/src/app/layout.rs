@@ -18,7 +18,6 @@ use crate::screens::home;
 use crate::screens::playing::{Beside, Music};
 use crate::screens::playlists::dialogs;
 use crate::screens::refused::Listening;
-use crate::screens::settings;
 use crate::screens::setup;
 use crate::screens::tracks::Songs;
 use crate::state::asked::SongAction;
@@ -32,7 +31,7 @@ use crate::state::secrets::SECRET;
 use crate::state::sidebar::SidebarState;
 use crate::state::trail::Place;
 use crate::state::waiting::{Came, PROGRAM};
-use crate::theme::{Tint, size, space};
+use crate::theme::{self, Tint, size, space};
 
 impl Gui {
     /// A page higher than its place is cut, so that the player bar stays whole.
@@ -58,6 +57,7 @@ impl Gui {
                     self.tracks.details_pane(ui, &mut self.model.shared, &self.model.browse);
                 }
             });
+            self.look_notice(ui);
             self.player_bar(ui);
         });
         self.questions(ui);
@@ -131,13 +131,12 @@ impl Gui {
     /// The pages that are about musicctl itself.
     fn page_of_musicctl(&mut self, ui: &mut Ui<'_>) {
         let model = &mut self.model;
+        if model.page == Page::Settings {
+            self.settings.show(ui, model);
+            return;
+        }
         let shared = &mut model.shared;
         match model.page {
-            Page::Settings => {
-                let Model { window, settings, daily, counting, setup, phone, .. } = model;
-                let around = settings::Around { window, daily, counting, setup, phone };
-                self.settings.show(ui, shared, settings, around);
-            }
             Page::Setup => setup::show(ui, shared, &mut model.setup, &mut model.settings.accounts),
             Page::Activity => {
                 let Model { suggestions, player, window, .. } = model;
@@ -169,6 +168,7 @@ impl Gui {
             liked: now.file.as_deref().is_some_and(|file| shared.likes.has(file)),
             lyrics: now.file.as_deref().is_some_and(|file| shared.lyrics.wanted(file)),
             dragged: shared.dragged.as_ref(),
+            shelf: theme::shelf(&shared.look, &ui.theme()),
             starting: shared.starting.is_some(),
         };
         if let Some(event) = bar.show(ui) {

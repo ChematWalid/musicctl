@@ -114,7 +114,7 @@ impl Gui {
             let t = ui.theme();
             let around = ui.overlay(Place::Center).p(space::LARGE).rounded(t.radius).bg_surface();
             around.border(2, t.accent).children(|ui| {
-                ui.text("Drop songs to copy them into your library, or playlists to import them");
+                ui.text("Drop songs to copy them into your library, or playlists and themes to import them");
             });
         }
     }

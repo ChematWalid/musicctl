@@ -44,11 +44,12 @@ fn old() -> Value {
     json!([day("Monday", "2026-12-07", false)])
 }
 
-/// Whether the button is filled: its inside has another colour than what is beside it.
+/// Whether the button is filled with the accent.
 pub fn filled(harness: &Harness<Gui>, name: &str) -> bool {
     let (area, picture) = (harness.get(Role::Button, name).rect(), harness.snapshot());
     let row = (area.y + area.h / 2.0) as usize * picture.width as usize;
-    picture.pixels[row + area.x as usize + 5] != picture.pixels[row + area.x as usize - 4]
+    let inside = picture.pixels[row + area.x as usize + 5];
+    format!("#{:06x}", inside & 0xff_ffff) == theme::written(harness.ctx.theme().accent)
 }
 
 #[test]

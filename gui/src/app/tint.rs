@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
-use cpui::{Theme, Ui};
+use cpui::Ui;
 
 use super::Gui;
 use crate::state::model::Model;
-use crate::theme::{self, Tint, motion};
+use crate::theme::{self, Tint, is_lively, motion};
 
 /// A change of colour over some time.
 #[derive(Default)]
@@ -48,18 +48,30 @@ impl Gui {
             None => Some(None),
         };
         let time = ui.elapsed();
-        let seconds = if ui.theme().motion == 0.0 { 0.0 } else { motion::TINT };
+        let seconds = if is_lively(&ui.theme()) { motion::TINT } else { 0.0 };
         if let Some(palette) = palette {
             self.tint.start(palette.map(Tint::from).unwrap_or_default(), time, seconds);
         }
+        let tint = self.tint.at(time, seconds);
         if self.tint.since.is_some() {
-            let tint = self.tint.at(time, seconds);
-            let motion = ui.theme().motion;
-            let themes = [theme::light(tint), theme::dark(tint)].map(|theme| Theme { motion, ..theme });
-            ui.set_themes(themes[0], themes[1]);
             if tint == self.tint.to {
                 self.tint.since = None;
             }
+            ui.request_repaint();
+        }
+        self.wear(ui, tint);
+    }
+
+    /// Puts on what the GUI is to wear, if that is something else than before.
+    fn wear(&mut self, ui: &mut Ui<'_>, tint: Tint) {
+        let look = &self.model.shared.look;
+        if self.worn.0 != *look || self.worn.1 != tint {
+            let [light, dark] = theme::themes(look, tint, self.still);
+            ui.set_themes(light, dark);
+            if self.worn.0.brightness != look.brightness {
+                ui.set_appearance(look.brightness.appearance());
+            }
+            self.worn = (look.clone(), tint);
             ui.request_repaint();
         }
     }

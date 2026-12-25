@@ -33,7 +33,7 @@ use crate::state::picked::{Named, copy};
 use crate::state::player::Player;
 use crate::state::queue::{Queue, QueueTrack};
 use crate::state::shared::Shared;
-use crate::theme::{self, Stage, Tint, size, space};
+use crate::theme::{self, Stage, Tint, growth, size, space};
 
 /// What is beside the cover.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -90,7 +90,7 @@ impl Playing {
             }
             return;
         }
-        let colours = theme::stage(ui.theme(), tint);
+        let colours = theme::stage(&shared.look, ui.theme(), tint);
         ui.with_theme(colours.theme, |ui| {
             let ink = ui.theme().foreground;
             let [top, bottom] = colours.colours;
@@ -105,7 +105,7 @@ impl Playing {
         let next = music.queue.next(now.repeat).cloned();
         let wordless = self.beside == Beside::Lyrics && is_wordless(music.words, now);
         let measures =
-            Measures::of((music.width, ui.window_size().1), ui.theme().text_scale, wordless, next.is_some());
+            Measures::of((music.width, ui.window_size().1), growth(&ui.theme()), wordless, next.is_some());
         let art = art_of(ui, shared, now.file.as_deref(), measures.side);
         let next_art = next.as_ref().map(|next| art_of(ui, shared, next.file.as_deref(), size::COVER_ROW));
         let after = next.as_ref().zip(next_art.as_ref());

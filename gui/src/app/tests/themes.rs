@@ -1,0 +1,307 @@
+//! The look of the GUI: the themes, what is hard to read in them, and the editor.
+
+use cpui::Key;
+
+use super::features::{answer, until, until_called};
+use super::*;
+use crate::look::{Look, PRESENT, Side};
+use crate::theme::{colour, written};
+
+mod editing;
+mod sharing;
+
+/// The answer of `theme list` after `change`.
+fn listing(change: impl FnOnce(&mut Value)) -> Value {
+    let mut all: Value = serde_json::from_str(PRESENT).unwrap();
+    change(&mut all);
+    all
+}
+
+fn theme_of<'a>(all: &'a mut Value, name: &str) -> &'a mut Value {
+    all["themes"].as_array_mut().unwrap().iter_mut().find(|theme| theme["name"] == name).unwrap()
+}
+
+/// Turns `name` on in `all`.
+fn turn_on(all: &mut Value, name: &str) {
+    let values = theme_of(all, name)["values"].clone();
+    (all["look"]["theme"], all["look"]["values"]) = (name.into(), values);
+}
+
+/// Adds the theme "Mine", a copy of `Paper` with these other values, which is on.
+fn mine(changes: &[(&str, Value)], unreadable: Value, corrected: Value) -> Value {
+    listing(|all| {
+        let mut theme = theme_of(all, "Paper").clone();
+        for (key, value) in [("name", "Mine"), ("copied_from", "Paper"), ("stamp", "s1")] {
+            theme[key] = value.into();
+        }
+        theme["own"] = true.into();
+        for (key, value) in changes {
+            theme["values"][key] = value.clone();
+        }
+        (theme["unreadable"], theme["corrected"]) = (unreadable, corrected);
+        all["themes"].as_array_mut().unwrap().push(theme);
+        turn_on(all, "Mine");
+    })
+}
+
+fn reload(client: &Fake, harness: &mut Harness<Gui>, all: Value) {
+    answer(client, "theme list", all);
+    harness.app.themes.list.reload();
+    draw_until(harness, "the themes", |harness| {
+        let list = &harness.app.themes.list;
+        !list.is_new() && !list.loading
+    });
+    harness.settle();
+    calls(client);
+}
+
+/// Shows the tab "Look".
+fn open_look(client: &Fake, harness: &mut Harness<Gui>, all: Value) {
+    harness.resize(1200, 1600);
+    harness.app.page = Page::Settings;
+    harness.app.settings.show_look();
+    reload(client, harness, all);
+}
+
+fn background(harness: &Harness<Gui>) -> String {
+    written(harness.ctx.theme().background)
+}
+
+fn paper() -> &'static str {
+    "Theme Paper"
+}
+
+fn background_of(all: &Value, name: &str) -> String {
+    let mut all = all.clone();
+    theme_of(&mut all, name)["values"]["light.background"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn a_click_turns_a_theme_on_at_once_and_undo_brings_the_one_before_back() {
+    let (client, mut harness) = start();
+    open_look(&client, &mut harness, listing(|_| {}));
+    let (all, before) = (listing(|_| {}), background(&harness));
+    let on = listing(|all| turn_on(all, "Paper"));
+    answer(&client, "theme list", on);
+    answer(&client, "theme use", json!({"theme": "Paper"}));
+    harness.click(Role::Button, paper());
+    harness.frame();
+    harness.frame();
+    assert_eq!(background(&harness), background_of(&all, "Paper"), "before musicctl answers");
+    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use -- Paper"]);
+    until(&mut harness, "The theme is Paper");
+    answer(&client, "theme list", listing(|_| {}));
+    harness.click(Role::Button, "Undo");
+    assert_eq!(until_called(&client, &mut harness, "undo"), ["undo --theme"]);
+    draw_until(&mut harness, "the look before", |harness| background(harness) == before);
+}
+
+#[test]
+fn a_screen_reader_says_the_name_and_which_one_is_on() {
+    let (client, mut harness) = start();
+    open_look(&client, &mut harness, listing(|all| turn_on(all, "Paper")));
+    let says = |name: &str| harness.get(Role::Button, name).node.description().unwrap_or_default().to_owned();
+    assert!(says(paper()).starts_with("Is on. "), "{}", says(paper()));
+    assert!(!says("Theme Studio").contains("Is on"));
+}
+
+#[test]
+fn a_theme_is_turned_on_by_keyboard_and_its_menu_opens() {
+    let (client, mut harness) = start();
+    open_look(&client, &mut harness, listing(|_| {}));
+    tab_to(&mut harness, paper());
+    harness.key(Key::Enter);
+    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use -- Paper"]);
+}
+
+/// Goes on with Tab until `name` has the keyboard.
+fn tab_to(harness: &mut Harness<Gui>, name: &str) {
+    for _ in 0..200 {
+        harness.key(Key::Tab);
+        harness.frame();
+        if harness.focused().is_some_and(|it| it.name() == Some(name)) {
+            return;
+        }
+    }
+    panic!("{name} cannot be reached");
+}
+
+/// The look is kept with the window, so the first frame has it before musicctl answers.
+#[test]
+fn the_look_from_last_time_is_there_from_the_start() {
+    let look = Look { theme: "Paper".into(), ..of("Paper") };
+    let [light, dark] = theme::themes(&look, Tint::default(), false);
+    assert_ne!(light.background, theme::light(Tint::default()).background);
+    let state = serde_json::to_string(&look).unwrap();
+    let again: Look = serde_json::from_str(&state).unwrap();
+    assert_eq!(theme::themes(&again, Tint::default(), false), [light, dark]);
+}
+
+/// The look of a ready-made theme.
+fn of(name: &str) -> Look {
+    let mut all = listing(|_| {});
+    let values = serde_json::from_value(theme_of(&mut all, name)["values"].clone()).unwrap();
+    Look { theme: name.into(), values, ..Look::default() }
+}
+
+/// What a file says about each field is seen: in the theme, around the page, or where the cover gives the colours.
+#[test]
+fn every_field_changes_what_is_drawn() {
+    let usual = Look::default();
+    let drawn = |look: &Look, side: Side| {
+        let theme = theme::themed(look, look.worn(side), Tint::default());
+        let stage = theme::stage(look, theme, Tint::default());
+        format!("{theme:?} {:?} {:?}", theme::shelf(look, &theme), stage.colours)
+    };
+    let all = listing(|_| {});
+    for field in all["fields"].as_array().unwrap() {
+        for key in field["keys"].as_array().unwrap().iter().map(|key| key.as_str().unwrap()) {
+            let value: Value = match field["kind"].as_str().unwrap() {
+                "colour" | "accent" => "#7f3f1f".into(),
+                "number" if usual.values[key] == field["max"] => field["min"].clone(),
+                "number" => field["max"].clone(),
+                _ => field["choices"].as_array().unwrap().last().unwrap()["value"].clone(),
+            };
+            let mut look = usual.clone();
+            look.values.insert(key.into(), value);
+            let changed = Side::BOTH.map(|side| drawn(&look, side) != drawn(&usual, side));
+            let [light, dark] = [!key.starts_with("dark"), !key.starts_with("light")];
+            let wanted = if key == "sides" { [true, false] } else { [light, dark] };
+            assert_eq!(changed, wanted, "{key}");
+        }
+    }
+}
+
+#[test]
+fn what_a_look_does_not_say_or_says_wrongly_is_as_usual() {
+    let usual = theme::themes(&Look::default(), Tint::default(), false);
+    let values = [("light.text", json!(3)), ("corners", json!("round")), ("newer", json!(true))];
+    let values = values.into_iter().map(|(key, value)| (key.to_owned(), value)).collect();
+    let look = Look { values, ..Look::default() };
+    assert_eq!(theme::themes(&look, Tint::default(), false), usual);
+}
+
+#[test]
+fn a_desktop_that_wants_no_motion_is_stronger_than_a_theme() {
+    assert!(theme::themes(&of("Studio"), Tint::default(), true).iter().all(|theme| theme.motion == 0.0));
+}
+
+#[test]
+fn large_text_of_the_desktop_is_added_to_that_of_a_theme() {
+    let (client, mut harness) = start();
+    reload(&client, &mut harness, listing(|all| turn_on(all, "Living room")));
+    let usual = harness.ctx.theme().font_size;
+    harness.ctx.set_system_text_scale(1.5);
+    harness.settle();
+    assert_eq!(harness.ctx.theme().font_size, usual * 1.5);
+}
+
+#[test]
+fn a_damaged_theme_is_told_with_the_way_to_its_file_and_the_usual_look_is_on() {
+    let (client, mut harness) = start();
+    let before = background(&harness);
+    let why = "The theme 'Night' cannot be used: dark.text must be a colour. The usual look is on instead.";
+    reload(&client, &mut harness, listing(|all| all["look"]["problem"] = why.into()));
+    assert!(shows(&harness, why));
+    assert_eq!(background(&harness), before);
+    for name in ["Open the folder", "Choose another look", "Use the usual look"] {
+        harness.get(Role::Button, name);
+    }
+    harness.click(Role::Button, "Choose another look");
+    harness.settle();
+    assert!(harness.find(Role::Button, paper()).is_some());
+    picture(&harness, "themes-damaged");
+}
+
+fn unreadable(front: &str, back: &str) -> Value {
+    json!([{"side": "light", "key": "light.quiet_text", "words": "Quiet text on the sidebar",
+            "colours": [front, back]}])
+}
+
+#[test]
+fn colours_that_are_hard_to_read_are_told_and_corrected_with_one_click() {
+    let (client, mut harness) = start();
+    let grey = [("light.quiet_text", json!("#aaaaaa"))];
+    let all = mine(&grey, unreadable("#aaaaaa", "#eeeeee"), json!({"light.quiet_text": "#666666"}));
+    reload(&client, &mut harness, all);
+    assert!(shows(&harness, "Quiet text on the sidebar is hard to read"));
+    assert_eq!(written(harness.ctx.theme().muted_foreground), "#aaaaaa", "it is allowed");
+    picture(&harness, "themes-unreadable");
+    answer(&client, "theme list", mine(&[("light.quiet_text", json!("#666666"))], json!([]), json!({})));
+    harness.click(Role::Button, "Make it readable");
+    assert_eq!(until_called(&client, &mut harness, "theme save"), ["theme save --readable -- Mine"]);
+    draw_until(&mut harness, "readable", |it| written(it.ctx.theme().muted_foreground) == "#666666");
+    assert!(harness.find(Role::Button, "Make it readable").is_none());
+    assert!(harness.find(Role::Button, "Undo").is_some());
+}
+
+#[test]
+fn a_warning_that_was_closed_comes_back_only_for_other_colours() {
+    let (client, mut harness) = start();
+    let with = |front: &str| mine(&[], unreadable(front, "#eeeeee"), json!({}));
+    reload(&client, &mut harness, with("#aaaaaa"));
+    harness.click(Role::Button, "Leave it so");
+    harness.settle();
+    reload(&client, &mut harness, with("#aaaaaa"));
+    assert!(harness.find(Role::Button, "Leave it so").is_none());
+    reload(&client, &mut harness, with("#bbbbbb"));
+    assert!(harness.find(Role::Button, "Leave it so").is_some());
+}
+
+/// Everything has one colour: what helps is found with Tab alone, has colours of its own, and works.
+#[test]
+fn the_way_back_is_found_when_everything_has_one_colour() {
+    let (client, mut harness) = start();
+    let all = listing(|_| {});
+    let keys = all["look"]["values"].as_object().unwrap();
+    let grey = keys.iter().filter(|(_, value)| colour(value.as_str().unwrap_or("")).is_some());
+    let mut grey: Vec<_> = grey.map(|(key, _)| (key.as_str(), json!("#808080"))).collect();
+    grey.extend([("light.accent", json!("#808080")), ("dark.accent", json!("#808080"))]);
+    reload(&client, &mut harness, mine(&grey, unreadable("#808080", "#808080"), json!({})));
+    picture(&harness, "themes-one-colour");
+    let area = harness.get(Role::Button, "Use the usual look").rect();
+    let shot = harness.snapshot();
+    let mut seen = std::collections::BTreeSet::<u32>::new();
+    for y in area.y as usize..area.bottom() as usize {
+        let row = y * shot.width as usize;
+        seen.extend(&shot.pixels[row + area.x as usize..row + area.right() as usize]);
+    }
+    assert!(seen.len() > 5, "its words are seen: {seen:x?}");
+    tab_to(&mut harness, "Use the usual look");
+    harness.key(Key::Enter);
+    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use -- musicctl"]);
+}
+
+#[test]
+fn a_key_brings_the_usual_look_back_on_every_page() {
+    let (client, mut harness) = start();
+    let usual = background(&harness);
+    reload(&client, &mut harness, listing(|all| turn_on(all, "Paper")));
+    assert_ne!(background(&harness), usual);
+    answer(&client, "theme list", listing(|_| {}));
+    harness.shortcut(cpui::Shortcut::parse("mod-shift-t").unwrap());
+    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use -- musicctl"]);
+    assert_eq!(background(&harness), usual);
+}
+
+#[test]
+fn light_or_dark_and_the_accent_are_settings_for_every_theme() {
+    let (client, mut harness) = start();
+    open_look(&client, &mut harness, listing(|_| {}));
+    answer(&client, "theme list", listing(|all| all["look"]["brightness"] = "dark".into()));
+    choose_in(&mut harness, "Light or dark", "Dark");
+    let lines = until_called(&client, &mut harness, "config set");
+    assert_eq!(lines, [r#"config set -- gui.brightness "dark""#]);
+    assert!(harness.ctx.theme().is_dark());
+    choose_in(&mut harness, "Accent", "Always the same");
+    let lines = until_called(&client, &mut harness, "config set");
+    assert!(lines[0].starts_with(r##"config set -- gui.accent "#"##), "{lines:?}");
+}
+
+/// Chooses `item` in the list `name`.
+fn choose_in(harness: &mut Harness<Gui>, name: &str, item: &str) {
+    harness.click(Role::ComboBox, name);
+    harness.settle();
+    harness.click(Role::ListBoxOption, item);
+    harness.frame();
+}

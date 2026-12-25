@@ -13,7 +13,7 @@ use crate::components::pressable::Pressable;
 use crate::components::song_names::title_and_artists;
 use crate::state::covers::Art;
 use crate::state::library::Source;
-use crate::theme::{size, space};
+use crate::theme::{growth, size, space};
 
 /// A press anywhere on it opens Now playing, and one on an artist or the name of the list opens that.
 pub fn track(ui: &mut Ui<'_>, art: &Art, menu: &PlayingMenu<'_>) -> Option<PlayerEvent> {
@@ -57,7 +57,7 @@ pub fn track(ui: &mut Ui<'_>, art: &Art, menu: &PlayingMenu<'_>) -> Option<Playe
 
 /// With large text there is only room for the title and the artists; the menu leads to the list too.
 fn has_third_line(ui: &Ui<'_>) -> bool {
-    size::TWO_LINES * ui.theme().text_scale + size::LINE <= size::PLAYER_TRACK + space::SMALL
+    size::TWO_LINES * growth(&ui.theme()) + size::LINE <= size::PLAYER_TRACK + space::SMALL
 }
 
 /// "from Gym", which opens it.

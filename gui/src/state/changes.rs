@@ -147,6 +147,7 @@ impl Shared {
         match self.undo.clone() {
             Some(Undo::Playlist(playlist)) if !self.editing => self.undo_in(ui, playlist, "Redo"),
             Some(Undo::Tags(file)) if !self.editing => self.undo_tags(ui, file),
+            Some(Undo::Themes) if !self.editing => self.undo_themes(ui),
             Some(Undo::Queue) => queue.undo(ui, self),
             Some(Undo::Dismissed(url)) => suggestions.restore(ui, self, url),
             _ => {}

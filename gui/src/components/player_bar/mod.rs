@@ -8,7 +8,7 @@ mod volume;
 
 use std::time::Duration;
 
-use cpui::{IconName, Response, Ui};
+use cpui::{Color, IconName, Response, Ui};
 
 pub use self::modes::{next_repeat, next_shuffle};
 use super::drop_target::drop_target;
@@ -23,7 +23,7 @@ use crate::state::covers::Art;
 use crate::state::dragging::Dragged;
 use crate::state::library::{Playlist, Source};
 use crate::state::playlists::Target;
-use crate::theme::{self, size, space};
+use crate::theme::{size, space};
 
 /// How often the position is drawn again while music plays.
 const TICK: Duration = Duration::from_millis(500);
@@ -75,6 +75,8 @@ pub struct PlayerBar<'a> {
     pub lyrics: bool,
     /// Songs that can be dropped on what plays next.
     pub dragged: Option<&'a Dragged>,
+    /// Its background.
+    pub shelf: Color,
     /// Other music was asked for and does not play yet.
     pub starting: bool,
 }
@@ -86,10 +88,9 @@ impl PlayerBar<'_> {
         let narrow = ui.window_size().0 < size::PLAYER_BAR_FROM;
         let (song, side) =
             if narrow { size::PLAYER_SIDES_NARROW } else { (size::PLAYER_SIDE, size::PLAYER_SIDE) };
-        let shelf = theme::shelf(&ui.theme());
         let mut event = None;
         let bar = ui.row().w_fill().h(size::PLAYER_BAR).px(space::MEDIUM).gap(space::LARGE);
-        let ((), area) = bar.items_center().bg(shelf).children_with_response(|ui| {
+        let ((), area) = bar.items_center().bg(self.shelf).children_with_response(|ui| {
             let row = ui.row().w(song).gap(space::MEDIUM).items_center();
             event = row.children(|ui| self.song(ui));
             ui.column().w_fill().items_center().children(|ui| {

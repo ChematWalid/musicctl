@@ -12,6 +12,8 @@ use crate::args;
 
 /// The group of the settings for the phone, as musicctl calls it.
 pub const PHONE: &str = "Phone";
+/// That of the look of the GUI.
+pub const LOOK: &str = "Look";
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
@@ -117,15 +119,13 @@ impl Options {
         self.settings.iter().filter(move |setting| setting.group == name && self.is_wanted(setting))
     }
 
-    /// The settings to show, by group: the usual ones, or those that are rarely needed. Those of the phone have a
-    /// tab of their own.
+    /// The settings to show, by group: the usual ones, or those that are rarely needed. Those of the phone and of the
+    /// look have tabs of their own.
     pub fn groups(&self, advanced: bool) -> Vec<(&str, Vec<&Setting>)> {
         let mut groups: Vec<(&str, Vec<&Setting>)> = Vec::new();
-        for setting in self
-            .settings
-            .iter()
-            .filter(|it| it.advanced == advanced && it.group != PHONE && self.is_wanted(it))
-        {
+        for setting in self.settings.iter().filter(|it| {
+            it.advanced == advanced && ![PHONE, LOOK].contains(&it.group.as_str()) && self.is_wanted(it)
+        }) {
             match groups.last_mut() {
                 Some((name, settings)) if *name == setting.group => settings.push(setting),
                 _ => groups.push((&setting.group, vec![setting])),
@@ -275,6 +275,7 @@ impl Model {
         self.settings.config.reload();
         self.settings.drafts.wrong = None;
         self.shared.options.reload();
+        self.themes.list.reload();
     }
 }
 

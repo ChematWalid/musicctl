@@ -7,6 +7,7 @@
 mod app;
 mod colour;
 mod components;
+mod look;
 mod nav;
 mod platform;
 mod screens;

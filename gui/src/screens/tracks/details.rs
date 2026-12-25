@@ -22,7 +22,7 @@ impl Tracks {
             return;
         }
         let width = details_width(ui);
-        let shelf = theme::shelf(&ui.theme());
+        let shelf = theme::shelf(&shared.look, &ui.theme());
         ui.column().w(width).h_fill().bg(shelf).children(|ui| {
             let details = &browse.details;
             if details.value.is_none() && details.error.is_none() {

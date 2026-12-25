@@ -13,6 +13,7 @@ use super::push::PRIVATE;
 use super::shared::Shared;
 use super::smart::Rule;
 use super::tags::TagForm;
+use super::themes::is_theme;
 use crate::args;
 use crate::nav::Page;
 
@@ -64,9 +65,13 @@ impl Model {
         ui.open_dialog(IMPORT);
     }
 
-    /// Files from the file manager: playlists are imported, others copied into the library, if musicctl knows
-    /// them. Asks before both.
+    /// Files from the file manager: themes and playlists are imported, others copied into the library, if musicctl
+    /// knows them. Asks before the last two.
     pub fn add_files(&mut self, ui: &mut Ui<'_>, files: Vec<PathBuf>) {
+        let (themes, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| is_theme(file));
+        for theme in themes {
+            self.shared.import_theme(ui, &theme, None);
+        }
         let (playlists, songs): (Vec<_>, Vec<_>) =
             files.into_iter().partition(|file| self.shared.is_playlist(file));
         if !playlists.is_empty() {

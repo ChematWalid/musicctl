@@ -1,0 +1,242 @@
+//! What is done with themes. Every change can be undone.
+
+use std::path::Path;
+
+use cpui::{FileDialog, Ui};
+use serde_json::Value;
+
+use super::super::envelope::Envelope;
+use super::super::message::message;
+use super::super::model::Model;
+use super::super::problem::Problem;
+use super::super::shared::{Shared, Undo};
+use super::{Draft, Theme};
+use crate::args;
+use crate::look::{Look, OF_THEME};
+use crate::nav::Command;
+
+/// What the error is called when another theme has the name.
+const TAKEN: &str = "NameTakenError";
+const ENDING: &str = "toml";
+
+/// Whether `file` can be a theme.
+pub fn is_theme(file: &Path) -> bool {
+    file.extension().is_some_and(|ending| ending.eq_ignore_ascii_case(ENDING))
+}
+
+impl Shared {
+    /// Runs a command that changes the themes. `done` gets the name as musicctl saved it, `then` whether it worked.
+    fn change_themes(
+        &mut self,
+        ui: &Ui<'_>,
+        args: Vec<String>,
+        done: impl FnOnce(&str) -> String + Send + 'static,
+        next: &'static str,
+        then: impl FnOnce(&mut Model, &mut Ui<'_>, bool) + Send + 'static,
+    ) {
+        self.editing = true;
+        self.call(
+            ui,
+            move |client| client.command(&args),
+            move |model, ui, result| {
+                model.shared.editing = false;
+                model.themes.list.reload();
+                model.shared.options.reload();
+                let result = result.map_err(Problem::from).and_then(Envelope::worked);
+                then(model, ui, result.is_ok());
+                match result {
+                    Ok(envelope) => {
+                        model.shared.undo = Some(Undo::Themes);
+                        let text = done(envelope.data["theme"].as_str().unwrap_or_default());
+                        message(ui, text).success().action(next, Command::Undo).key("edit");
+                    }
+                    Err(error) => model.shared.error = Some(error),
+                }
+            },
+        );
+    }
+
+    /// Makes the themes what they were before the last change.
+    pub fn undo_themes(&mut self, ui: &Ui<'_>) {
+        let done = |_: &str| "The themes are as before".to_owned();
+        self.change_themes(ui, args!["undo", "--theme"], done, "Redo", |_, _, _| {});
+    }
+
+    pub fn rename_theme(&mut self, ui: &mut Ui<'_>, name: String) {
+        let title = format!("Rename the theme {name}");
+        self.prompt(ui, title, "New name", name.clone(), "Rename", move |model, ui, new| {
+            let args = args!["theme", "rename", "--", name.as_str(), new];
+            let done = |name: &str| format!("The theme is called {name} now");
+            model.shared.change_themes(ui, args, done, "Undo", |_, _, _| {});
+        });
+    }
+
+    pub fn delete_theme(&mut self, ui: &Ui<'_>, name: &str) {
+        let done = |name: &str| format!("Deleted the theme {name}");
+        self.change_themes(ui, args!["theme", "delete", "--", name], done, "Undo", |_, _, _| {});
+    }
+
+    /// Lets the user choose where, and saves the theme there as a file for others.
+    pub fn export_theme(&mut self, ui: &mut Ui<'_>, name: String) {
+        let dialog = FileDialog::save_file().title("Export the theme").file_name(format!("{name}.{ENDING}"));
+        self.choose(ui, dialog, move |model, ui, files| {
+            let file = files[0].display().to_string();
+            let args = args!["theme", "export", format!("--output={file}"), "--", name.as_str()];
+            model.shared.act(ui, args, format!("Saved the theme to {file}"));
+        });
+    }
+
+    pub fn choose_theme_file(&mut self, ui: &mut Ui<'_>) {
+        let dialog = FileDialog::open_file().title("Import a theme");
+        self.choose(ui, dialog, |model, ui, files| model.shared.import_theme(ui, &files[0], None));
+    }
+
+    /// Takes the theme in `file` over, without turning it on. If there is one of that name, it asks for another `name`.
+    pub fn import_theme(&mut self, ui: &Ui<'_>, file: &Path, name: Option<&str>) {
+        let named = name.map(|name| format!("--name={name}"));
+        let shown = file.display().to_string();
+        let args: Vec<_> =
+            [args!["theme", "import"], named.into_iter().collect(), args!["--", shown.as_str()]].concat();
+        let (file, asks) = (file.to_owned(), name.is_none());
+        self.editing = true;
+        self.call(
+            ui,
+            move |client| client.command(&args),
+            move |model, ui, result| {
+                model.shared.editing = false;
+                model.themes.list.reload();
+                let is_taken = |e: &Envelope| e.error.as_ref().is_some_and(|why| why.kind == TAKEN);
+                if asks && result.as_ref().is_ok_and(is_taken) {
+                    let typed = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                    let title = "There is a theme of that name already";
+                    model.shared.prompt(
+                        ui,
+                        title,
+                        "Name for this one",
+                        typed,
+                        "Import",
+                        move |model, ui, name| {
+                            model.shared.import_theme(ui, &file, Some(&name));
+                        },
+                    );
+                    return;
+                }
+                match result.map_err(Problem::from).and_then(Envelope::worked) {
+                    Ok(envelope) => model.shared.imported(ui, &envelope.data),
+                    Err(error) => model.shared.error = Some(error),
+                }
+            },
+        );
+    }
+
+    fn imported(&mut self, ui: &mut Ui<'_>, data: &Value) {
+        self.undo = Some(Undo::Themes);
+        let name = data["theme"].as_str().unwrap_or_default();
+        let toast = message(ui, format_args!("Imported the theme {name}. It is not on yet.")).success();
+        let toast = toast.action("Undo", Command::Undo).key("edit");
+        let left_out: Vec<_> =
+            data["left_out"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        if !left_out.is_empty() {
+            toast
+                .description(format_args!("Left out, as musicctl does not know it: {}", left_out.join(", ")));
+        }
+    }
+}
+
+impl Model {
+    /// Turns `theme` on. It is worn at once, and musicctl hears of it then.
+    pub fn use_theme(&mut self, ui: &Ui<'_>, theme: &Theme) {
+        self.themes.editing = false;
+        self.wear(theme.name.clone(), theme.values.clone());
+        let args = args!["theme", "use", "--", theme.name.as_str()];
+        self.shared.change_themes(ui, args, |name| format!("The theme is {name}"), "Undo", |_, _, _| {});
+    }
+
+    /// Goes back to the present look, whatever is on. A draft stays, but is not worn.
+    pub fn use_present_look(&mut self, ui: &Ui<'_>) {
+        let Look { theme: name, values, .. } = Look::default();
+        self.use_theme(ui, &Theme { name, values, ..Theme::default() });
+    }
+
+    fn wear(&mut self, theme: String, values: crate::look::Values) {
+        let look = &mut self.window.state.look;
+        *look = Look { theme, values, problem: String::new(), ..look.clone() };
+    }
+
+    /// Changes what is hard to read: in the draft, or in the theme that is on.
+    pub fn make_readable(&mut self, ui: &Ui<'_>) {
+        if let Some(draft) = self.window.state.theme_draft.as_mut().filter(|_| self.themes.editing) {
+            draft.values.extend(self.themes.checked.corrected.clone());
+            return;
+        }
+        let name = self.window.state.look.theme.clone();
+        let args = args!["theme", "save", "--readable", "--", name];
+        self.shared.change_themes(ui, args, |name| format!("{name} can be read now"), "Undo", |_, _, _| {});
+    }
+
+    /// Opens the editor with a copy of `theme`, or with `own` with that theme. Asks before it forgets another draft.
+    pub fn edit_theme(&mut self, ui: &mut Ui<'_>, theme: &Theme, own: bool) {
+        let theme = theme.clone();
+        let begin = move |model: &mut Model| {
+            if let Some(list) = &model.themes.list.value {
+                model.window.state.theme_draft = Some(Draft::of(&theme, list, own));
+                (model.themes.editing, model.themes.side) = (true, None);
+            }
+        };
+        let left = self.window.state.theme_draft.as_ref().filter(|draft| draft.is_changed());
+        let title = left.map(|draft| format!("Throw away your theme “{}”?", draft.name));
+        match title {
+            Some(title) => {
+                let text = "It is not saved, and you can work on one theme at a time.";
+                self.shared.ask(ui, title, text, "Throw it away", move |model, _| begin(model));
+            }
+            None => self.shared.later(ui, move |model, _| begin(model)),
+        }
+    }
+
+    /// The GUI is in the theme from before again. What was changed stays as a draft.
+    pub fn close_editor(&mut self) {
+        self.themes.editing = false;
+        if self.window.state.theme_draft.as_ref().is_some_and(|draft| !draft.is_changed()) {
+            self.window.state.theme_draft = None;
+        }
+    }
+
+    /// Closes the editor, and forgets the draft.
+    pub fn discard_draft(&mut self) {
+        self.window.state.theme_draft = None;
+        self.themes.editing = false;
+    }
+
+    /// Saves the draft and turns it on: under its name as a new theme if it is no change of one.
+    pub fn save_draft(&mut self, ui: &Ui<'_>) {
+        let Some(draft) = self.window.state.theme_draft.clone() else { return };
+        let (from, name) = if draft.own {
+            (format!("--was={}", draft.stamp), draft.base.clone())
+        } else {
+            (format!("--from={}", draft.base), draft.name.clone())
+        };
+        let args =
+            [args!["theme", "save", "--use", from], draft.options(), args!["--", name.as_str()]].concat();
+        let done = |name: &str| format!("Saved the theme {name}");
+        let frees_accent = draft.has_new_accent() && self.window.state.look.accent != OF_THEME;
+        self.shared.change_themes(ui, args, done, "Undo", move |model, ui, worked| {
+            if worked {
+                model.discard_draft();
+                model.wear(name, draft.values);
+            }
+            if worked && frees_accent {
+                model.window.state.look.accent = OF_THEME.into();
+                let args = args!["config", "set", "--", "gui.accent", OF_THEME];
+                model.shared.call(
+                    ui,
+                    move |client| client.command(&args),
+                    |model, _, result| {
+                        model.shared.error = result.map_err(Problem::from).and_then(Envelope::worked).err();
+                        model.config_changed();
+                    },
+                );
+            }
+        });
+    }
+}

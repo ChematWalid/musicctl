@@ -66,6 +66,7 @@ impl Model {
         self.stats.reload();
         self.sinks.reload();
         self.words.reload();
+        self.themes.list.reload();
     }
 
     /// musicctl tells by itself what plays. While a command is on its way, that may be how it was before.
@@ -115,6 +116,7 @@ impl Model {
     fn outdated(&mut self, entry: &Entry) {
         self.smart.reload();
         self.settings.reload(entry);
+        self.themes.outdated(entry);
         self.shared.options.reload();
         self.sinks.reload();
         self.stats.reload();

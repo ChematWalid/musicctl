@@ -34,6 +34,7 @@ use super::sinks::Sink;
 use super::smart::Smart;
 use super::statistics::Statistics;
 use super::suggestions::Suggestions;
+use super::themes::Themes;
 use super::trail::Trail;
 use super::upkeep::Upkeep;
 use super::versions::Versions;
@@ -81,6 +82,7 @@ pub struct Model {
     pub setup: Setup,
     pub upkeep: Upkeep,
     pub settings: Settings,
+    pub themes: Themes,
     /// The dialogs about playlists.
     pub forms: Forms,
     /// When the disk of the library was looked for last while it is not there.
@@ -97,7 +99,8 @@ fn first_page(last: Page, guide: usize) -> Page {
 impl Model {
     /// Shows what `window` remembers. The tasks are what finished calls do, in the window's thread.
     pub fn new(client: Arc<dyn Client>, window: Window) -> (Model, Receiver<Task>) {
-        let (shared, inbox) = Shared::new(client, Lists::new(window.folder().join("lists")));
+        let (mut shared, inbox) = Shared::new(client, Lists::new(window.folder().join("lists")));
+        shared.look = window.state.look.clone();
         let state = &window.state;
         let (without_guide, step) = (state.without_guide, state.guide);
         let model = Model {
@@ -128,6 +131,7 @@ impl Model {
             setup: Setup { without_guide, step, ..Setup::default() },
             upkeep: Upkeep::default(),
             settings: Settings::default(),
+            themes: Themes::default(),
             forms: Forms::default(),
             missing_disk: None,
             wish: None,

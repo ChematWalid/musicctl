@@ -30,6 +30,7 @@ use super::refused::Refusals;
 use super::smart::Unsaved;
 use super::trail::Scrolled;
 use super::waiting::Waiting;
+use crate::look::Look;
 
 /// Runs on the UI thread in a later frame.
 pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
@@ -45,6 +46,8 @@ pub enum Undo {
     /// The suggestion with this address was dismissed.
     Dismissed(String),
     Rule(Box<Unsaved>),
+    /// The themes, and which one is on.
+    Themes,
 }
 
 pub struct Shared {
@@ -97,6 +100,8 @@ pub struct Shared {
     pub reading: Reading,
     /// Songs that the pointer carries.
     pub dragged: Option<Dragged>,
+    /// What the GUI wears now, also while a theme is made.
+    pub look: Look,
     /// How far the page is scrolled.
     pub scrolled: Scrolled,
 }
@@ -135,6 +140,7 @@ impl Shared {
             heard: 0,
             reading: Reading::default(),
             dragged: None,
+            look: Look::default(),
             scrolled: Scrolled::default(),
         };
         (shared, inbox)

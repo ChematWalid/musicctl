@@ -215,6 +215,8 @@ cpui::actions! {
         Menu = "menu",
         /// Opens or closes the details of the selected song.
         Details = "details",
+        /// Goes back to the look that the GUI has at first.
+        UsualLook = "usual-look",
         /// Shows the playlist in its own order, in which songs can be moved.
         OwnOrder = "own-order",
         /// Previews the song after the one that could not be played.

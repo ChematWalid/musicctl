@@ -3,12 +3,13 @@
 //! Colours and the sizes of body text, headings, controls and corners are the fields of CPUI's
 //! [`Theme`], read with `ui.theme()`. The rest are the constants below, in logical pixels.
 //!
-//! The greys are neutral, so that the covers bring the colour. The accent is that of the cover that
-//! plays: [`light`] and [`dark`] take its colour and make it readable.
+//! What a theme can change comes from its [`Look`], and [`themed`] is the only place that makes a [`Theme`] from one.
+//! The accent may be that of the cover that plays, which is made readable here.
 
 use cpui::{Color, FontKind, FontSet, FontSpec, FontStack, Theme};
 
-use crate::colour::{Lab, Palette, readable};
+use crate::colour::{Lab, Palette, contrast, readable};
+use crate::look::{Accent, Look, Side};
 
 /// Least contrast of text (WCAG 2.2 AA).
 pub const READABLE: f32 = 4.5;
@@ -16,8 +17,6 @@ pub const READABLE: f32 = 4.5;
 pub const READABLE_LARGE: f32 = 3.0;
 /// How strongly the accent tints a selected row; CPUI's tables have the same.
 const SELECTED: f32 = 0.14;
-/// How strongly CPUI tints a badge with the colour of its text.
-const TINTED: f32 = 0.14;
 /// The accent when nothing plays and for grey covers: a petrol blue.
 const HOUSE: Color = Color::hex(0x17657d);
 
@@ -75,104 +74,167 @@ impl Tint {
     }
 }
 
-/// Colours and control sizes on a light desktop.
+/// `#1a2b3c` as a colour.
+pub fn colour(text: &str) -> Option<Color> {
+    let digits = text.strip_prefix('#').filter(|digits| digits.len() == 6)?;
+    u32::from_str_radix(digits, 16).ok().map(Color::hex)
+}
+
+/// The same the other way round.
+pub fn written(colour: Color) -> String {
+    let [r, g, b] = [colour.r, colour.g, colour.b].map(|part| (part * 255.0).round() as u8);
+    format!("#{r:02x}{g:02x}{b:02x}")
+}
+
+/// What the GUI wears on a light and on a dark desktop. On one that is `still`, nothing moves.
+pub fn themes(look: &Look, tint: Tint, still: bool) -> [Theme; 2] {
+    Side::BOTH.map(|side| {
+        let theme = themed(look, look.worn(side), tint);
+        if still { Theme { motion: 0.0, ..theme } } else { theme }
+    })
+}
+
+/// The colours and sizes of one side of `look`, where a cover with the colours `tint` plays.
+pub fn themed(look: &Look, side: Side, tint: Tint) -> Theme {
+    let own = |name: &str| look.colour(side, name);
+    let (background, text) = (own("background"), own("text"));
+    let base =
+        if (Theme { background, ..Theme::light() }).is_dark() { Theme::dark() } else { Theme::light() };
+    let theme = Theme {
+        background,
+        foreground: text,
+        surface: own("surface"),
+        muted: own("muted"),
+        muted_foreground: own("quiet_text"),
+        border: own("border"),
+        border_strong: own("strong_border"),
+        secondary: own("button"),
+        secondary_foreground: text,
+        success: own("success"),
+        warning: own("warning"),
+        tooltip: own("hint"),
+        tooltip_foreground: own("hint_text"),
+        ..sized(base, look)
+    };
+    let plain = [theme.background, theme.surface, theme.muted, own("shelf")];
+    let theme = with_accent(theme, accented(&theme, look.accent(side), tint, &plain));
+    with_danger(theme, own("error"))
+}
+
+/// The present look, for tests.
+#[cfg(test)]
 pub fn light(tint: Tint) -> Theme {
-    let theme = Theme {
-        background: Color::hex(0xfafafa),
-        foreground: Color::hex(0x1a1a1a),
-        surface: Color::hex(0xffffff),
-        muted: Color::hex(0xebebeb),
-        muted_foreground: Color::hex(0x5c5c5c),
-        border: Color::hex(0xdedede),
-        border_strong: Color::hex(0xbdbdbd),
-        secondary: Color::hex(0xe4e4e4),
-        secondary_foreground: Color::hex(0x1a1a1a),
-        tooltip: Color::hex(0x2a2a2a),
-        tooltip_foreground: Color::hex(0xfafafa),
-        ..sizes(Theme::light())
-    };
-    accented(theme, tint)
+    themed(&Look::default(), Side::Light, tint)
 }
 
-/// Colours and control sizes on a dark desktop.
+#[cfg(test)]
 pub fn dark(tint: Tint) -> Theme {
-    let theme = Theme {
-        background: Color::hex(0x222222),
-        foreground: Color::hex(0xf0f0f0),
-        surface: Color::hex(0x2b2b2b),
-        muted: Color::hex(0x353535),
-        muted_foreground: Color::hex(0xb0b0b0),
-        border: Color::hex(0x3a3a3a),
-        border_strong: Color::hex(0x565656),
-        secondary: Color::hex(0x3d3d3d),
-        secondary_foreground: Color::hex(0xf0f0f0),
-        tooltip: Color::hex(0xececec),
-        tooltip_foreground: Color::hex(0x1a1a1a),
-        ..sizes(Theme::dark())
-    };
-    accented(theme, tint)
+    themed(&Look::default(), Side::Dark, tint)
 }
 
-fn sizes(theme: Theme) -> Theme {
-    Theme { font_size_title: 26.0, row_height: 32.0, motion: 0.14, ..theme }
+/// `theme` with the shape, the text and the motion of `look`. Rows and controls are never too low for the text.
+fn sized(theme: Theme, look: &Look) -> Theme {
+    let text = look.number("text_size");
+    let height = |key: &str, around: f32| even(look.number(key).max(text + around));
+    let control = height("control_height", size::AROUND_CONTROL);
+    let motion = match look.word("motion").as_str() {
+        "none" => 0.0,
+        "less" => motion::LESS,
+        _ => motion::USUAL,
+    };
+    Theme {
+        row_height: height("row_height", size::AROUND_ROW),
+        control_height: control,
+        control_height_sm: even(control * 0.75),
+        control_height_lg: even(control * 1.25),
+        motion,
+        ..Theme { font_size_title: 26.0, ..theme }.with_font_size(text).with_radius(look.number("corners"))
+    }
+}
+
+/// Text in the middle of an even height is on whole pixels.
+fn even(height: f32) -> f32 {
+    (height / 2.0).round() * 2.0
+}
+
+/// The side of `look` that `theme` was made from.
+fn side_of(look: &Look, theme: &Theme) -> Side {
+    let same = |side: &Side| {
+        let own = |name: &str| look.colour(*side, name);
+        (own("background"), own("text")) == (theme.background, theme.foreground)
+    };
+    let guess = if theme.is_dark() { Side::Dark } else { Side::Light };
+    look.worn(Side::BOTH.into_iter().find(same).unwrap_or(guess))
 }
 
 /// What lies around the page: the sidebar and the player bar.
-pub fn shelf(theme: &Theme) -> Color {
-    if theme.is_dark() { Color::hex(0x191919) } else { Color::hex(0xf0f0f0) }
+pub fn shelf(look: &Look, theme: &Theme) -> Color {
+    look.colour(side_of(look, theme), "shelf")
 }
 
-/// `theme` with the accent of `tint`, as vivid as it can be while text in it, and on it, is
-/// readable on every background of the window.
+/// The accent on the backgrounds `plain`, the first two of which also have selected rows. That of a cover is as vivid
+/// as it can be while text in it, and on it, is readable on every one of them.
 ///
 /// A selected row is tinted by the accent itself.
-fn accented(theme: Theme, tint: Tint) -> Theme {
-    let plain = [theme.background, theme.surface, theme.muted, shelf(&theme)];
-    let accent = fitted(&theme, tint.accent, &plain);
-    let selected = plain[..2].iter().map(|back| back.mix(accent, SELECTED));
-    let backs: Vec<_> = plain.into_iter().chain(selected).collect();
-    let theme = with_accent(theme, fitted(&theme, tint.accent, &backs));
-    with_danger(theme, &plain)
+fn accented(theme: &Theme, accent: Accent, tint: Tint, plain: &[Color]) -> Color {
+    let fit = |backs: &[Color]| match accent {
+        Accent::OfCover => fitted(theme, tint.accent, backs),
+        Accent::Exact(colour) => colour,
+        Accent::Fitted(colour) => readable_accent(colour, backs, theme.is_dark()),
+    };
+    let first = fit(plain);
+    let selected = plain[..2].iter().map(|back| back.mix(first, SELECTED));
+    fit(&plain.iter().copied().chain(selected).collect::<Vec<_>>())
 }
 
-/// Makes the colour of errors readable on `plain`, and on the badges that it tints itself: those change with it, so
-/// that it is fitted a few times.
-fn with_danger(theme: Theme, plain: &[Color]) -> Theme {
-    let dark = theme.is_dark();
-    let red = Lab::of(theme.danger);
-    let danger = (0..3).fold(theme.danger, |danger, _| {
-        let backs: Vec<_> = plain.iter().flat_map(|&back| [back, back.mix(danger, TINTED)]).collect();
-        readable(red, &backs, READABLE + 0.1, dark)
-    });
-    let lab = Lab::of(danger);
-    let step = |by: f32| Lab { l: lab.l + if dark { by } else { -by }, ..lab }.color();
-    Theme { danger, danger_hover: step(0.04), danger_active: step(0.08), ..theme }
+/// Sets the colour of errors, its states, and the text on it.
+fn with_danger(theme: Theme, danger: Color) -> Theme {
+    let (danger_foreground, [danger_hover, danger_active]) = states(danger, Theme::dark().danger_foreground);
+    Theme { danger, danger_hover, danger_active, danger_foreground, ..theme }
 }
 
-/// `accent` at a lightness where it looks like a colour, then readable on all of `backs`.
+/// The text on `colour`, white or the `dark` one, and its states: they step away from that text, so that it stays
+/// readable.
+fn states(colour: Color, dark: Color) -> (Color, [Color; 2]) {
+    let white = Color::hex(0xffffff);
+    let text = if contrast(white, colour) >= contrast(dark, colour) { white } else { dark };
+    let lab = Lab::of(colour);
+    let step = |by: f32| Lab { l: lab.l + if text == white { -by } else { by }, ..lab }.color();
+    (text, [step(0.04), step(0.08)])
+}
+
+/// The lightness at which an accent looks like a colour.
+fn vivid(l: f32, dark: bool) -> f32 {
+    let (low, high) = if dark { (0.7, 0.86) } else { (0.45, 0.6) };
+    l.clamp(low, high)
+}
+
+/// The accent of a cover as vivid as a sign needs it, then readable on all of `backs`.
 ///
 /// The accent is a little more readable than it must be, as a lighter one also lightens the rows that it
 /// tints.
 fn fitted(theme: &Theme, accent: Lab, backs: &[Color]) -> Color {
     let dark = theme.is_dark();
-    let (low, high) = if dark { (0.7, 0.86) } else { (0.45, 0.6) };
-    let lab = Lab::lch(accent.l.clamp(low, high), (accent.chroma() * 1.25).clamp(0.11, 0.2), accent.hue());
-    readable(lab, backs, READABLE + 0.1, dark)
+    let chroma = (accent.chroma() * 1.25).clamp(0.11, 0.2);
+    readable(Lab::lch(vivid(accent.l, dark), chroma, accent.hue()), backs, READABLE + 0.1, dark)
+}
+
+/// The colour `own` of the user, lighter or darker where that is needed on `backs`.
+fn readable_accent(own: Color, backs: &[Color], dark: bool) -> Color {
+    let lab = Lab::of(own);
+    readable(Lab { l: vivid(lab.l, dark), ..lab }, backs, READABLE + 0.1, dark)
 }
 
 /// Sets `accent`, its states, and the text on it.
-///
-/// It steps away from the text on it, so that this stays readable.
 fn with_accent(theme: Theme, accent: Color) -> Theme {
-    let dark = theme.is_dark();
-    let on = if dark { Color::hex(0x101010) } else { Color::hex(0xffffff) };
-    let lab = Lab::of(accent);
-    let step = |by: f32| Lab { l: lab.l + if dark { by } else { -by }, ..lab }.color();
+    let soft = Color::hex(0x101010);
+    let ink = if contrast(soft, accent) >= READABLE { soft } else { Color::hex(0) };
+    let (accent_foreground, [accent_hover, accent_active]) = states(accent, ink);
     Theme {
         accent,
-        accent_hover: step(0.04),
-        accent_active: step(0.08),
-        accent_foreground: on,
+        accent_hover,
+        accent_active,
+        accent_foreground,
         ring: accent,
         selection: accent.alpha(theme.selection.a),
         ..theme
@@ -189,8 +251,12 @@ pub struct Stage {
     pub unsung: Color,
 }
 
-/// Those of `theme` with the hues of `tint`.
-pub fn stage(theme: Theme, tint: Tint) -> Stage {
+/// Those of `theme`, which `look` made, with the hues of `tint` if it wants them.
+pub fn stage(look: &Look, theme: Theme, tint: Tint) -> Stage {
+    if !look.stage_of_cover() {
+        return Stage { colours: [theme.background; 2], unsung: theme.muted_foreground, theme };
+    }
+    let accent = look.accent(side_of(look, &theme));
     let dark = theme.is_dark();
     let (lights, most) = if dark { ([0.36, 0.25], [0.075, 0.05]) } else { ([0.87, 0.94], [0.065, 0.035]) };
     let [top, bottom] =
@@ -207,7 +273,11 @@ pub fn stage(theme: Theme, tint: Tint) -> Stage {
         border_strong: foreground.alpha(0.3),
         ..theme
     };
-    let theme = with_accent(theme, fitted(&theme, tint.accent, &backs));
+    let accent = match accent {
+        Accent::OfCover => fitted(&theme, tint.accent, &backs),
+        Accent::Exact(own) | Accent::Fitted(own) => readable_accent(own, &backs, dark),
+    };
+    let theme = with_accent(theme, accent);
     let unsung = ink(0.6, READABLE_LARGE);
     Stage { theme, colours: [top, bottom], unsung }
 }
@@ -228,14 +298,25 @@ pub fn cover_edge(theme: &Theme) -> Color {
     if theme.is_dark() { Color::hex(0xffffff).alpha(0.1) } else { Color::hex(0).alpha(0.1) }
 }
 
-/// `width` of what has words in it, with the text size of the system.
-pub fn grown(theme: &Theme, width: f32) -> f32 {
-    width * theme.text_scale
+/// How much larger text is than usual, by the theme and by the system.
+pub fn growth(theme: &Theme) -> f32 {
+    theme.font_size / size::USUAL_TEXT
 }
 
-/// The height of a row with a cover and two lines of words.
+/// `width` of what has words in it, with the text size of the theme and the system.
+pub fn grown(theme: &Theme, width: f32) -> f32 {
+    width * growth(theme)
+}
+
+/// The height of a row with a cover and two lines of words: as much higher or lower than usual as other rows are.
 pub fn track_row(theme: &Theme) -> f32 {
-    size::TRACK_ROW.max(size::TWO_LINES * theme.text_scale)
+    let rows = theme.with_text_scale(1.0).row_height / size::USUAL_ROW;
+    even(size::TRACK_ROW * rows).max(size::TWO_LINES * growth(theme)).max(size::COVER_ROW + space::SNUG)
+}
+
+/// Whether what moves all the time is wanted.
+pub fn is_lively(theme: &Theme) -> bool {
+    theme.motion > motion::LESS
 }
 
 /// The radius of the corners of a cover `side` wide. Small, as card is cut: a sleeve is no button.
@@ -268,6 +349,9 @@ pub mod space {
 
 /// Times in seconds. All are skipped where the desktop asks for less motion.
 pub mod motion {
+    /// The changes of controls, usually and in a theme with less motion.
+    pub const USUAL: f32 = 0.14;
+    pub const LESS: f32 = 0.07;
     /// One breath of the glow around what plays: how long, how weak it gets, and how often it is drawn.
     pub const BREATH: f32 = 2.4;
     pub const BREATH_LOW: f32 = 0.7;
@@ -290,6 +374,8 @@ pub mod motion {
 
 /// Text sizes besides those of the [`Theme`].
 pub mod text {
+    /// The letters on the picture of a theme.
+    pub const PREVIEW: f32 = 14.0;
     /// The name of a playlist, and of the track on the Now playing screen.
     pub const DISPLAY: f32 = 40.0;
     pub const DISPLAY_SMALL: f32 = 28.0;
@@ -383,6 +469,16 @@ pub mod size {
     pub const CARD_WORDS: f32 = 62.0;
     pub const SIDEBAR_ROW: f32 = 40.0;
     pub const TRACK_ROW: f32 = 56.0;
+    /// The least width of the card of a theme, the picture on it, and the line below.
+    pub const THEME_CARD: f32 = 220.0;
+    pub const THEME_PREVIEW: f32 = 120.0;
+    pub const THEME_WORDS: f32 = 48.0;
+    /// The text and the rows that the sizes here are made for.
+    pub const USUAL_TEXT: f32 = 14.0;
+    pub const USUAL_ROW: f32 = 32.0;
+    /// What a row and a control have above and below their text at least.
+    pub const AROUND_ROW: f32 = 10.0;
+    pub const AROUND_CONTROL: f32 = 14.0;
     /// A line of text and a small one below it.
     pub const TWO_LINES: f32 = 38.0;
     /// What a table of CPUI needs besides its rows. With less it scrolls by itself, and takes the wheel.
@@ -519,24 +615,24 @@ mod tests {
         assert!(found >= READABLE, "{what}: {found} for {text:?} on {back:?}, {tint:?}");
     }
 
-    fn check(tint: Tint) {
-        for theme in [light(tint), dark(tint)] {
-            let t = &theme;
+    fn check(look: &Look, tint: Tint) {
+        for theme in themes(look, tint, false) {
+            let (t, shelf) = (&theme, shelf(look, &theme));
             let rows = [t.background, t.surface].map(|back| back.mix(t.accent, SELECTED));
-            for back in [t.background, t.surface, t.muted, shelf(t)].into_iter().chain(rows) {
+            for back in [t.background, t.surface, t.muted, shelf].into_iter().chain(rows) {
                 assert_readable("accent", t.accent, back, tint);
                 assert_readable("text", t.foreground, back, tint);
                 assert_readable("quiet text", t.muted_foreground, back, tint);
                 assert!(contrast(t.ring, back) >= READABLE_LARGE && t.ring.a == 1.0, "focus ring, {tint:?}");
             }
-            for back in [t.background, t.surface, t.muted, shelf(t)] {
+            for back in [t.background, t.surface, t.muted, shelf] {
                 assert_readable("an error", t.danger, back, tint);
-                assert_readable("a badge", t.danger, back.mix(t.danger, TINTED), tint);
+                assert_readable("a badge", t.danger, back.mix(t.danger, SELECTED), tint);
             }
             for danger in [t.danger, t.danger_hover, t.danger_active] {
                 assert_readable("text on a red button", t.danger_foreground, danger, tint);
             }
-            let stage = stage(theme, tint);
+            let stage = stage(look, theme, tint);
             for t in [t, &stage.theme] {
                 for accent in [t.accent, t.accent_hover, t.accent_active] {
                     assert_readable("text on the accent", t.accent_foreground, accent, tint);
@@ -552,13 +648,56 @@ mod tests {
         }
     }
 
+    /// Those of musicctl, by name.
+    fn ready() -> Vec<(String, Look)> {
+        let list: serde_json::Value = serde_json::from_str(crate::look::PRESENT).unwrap();
+        let look = |theme: &serde_json::Value| {
+            let name = theme["name"].as_str().unwrap().to_owned();
+            let values = serde_json::from_value(theme["values"].clone()).unwrap();
+            (name.clone(), Look { theme: name, values, ..Look::default() })
+        };
+        list["themes"].as_array().unwrap().iter().map(look).collect()
+    }
+
     #[test]
-    fn every_cover_gives_readable_colours() {
+    fn every_cover_gives_readable_colours_in_every_theme() {
         let tints = tints();
-        tints.iter().for_each(|&tint| check(tint));
-        for (i, &from) in tints.iter().enumerate().step_by(7) {
-            let to = tints[(i * 31 + 200) % tints.len()];
-            [0.2, 0.5, 0.8].iter().for_each(|&t| check(from.mix(to, t)));
+        for (name, look) in ready() {
+            println!("{name}");
+            tints.iter().for_each(|&tint| check(&look, tint));
+            for (i, &from) in tints.iter().enumerate().step_by(7) {
+                let to = tints[(i * 31 + 200) % tints.len()];
+                [0.2, 0.5, 0.8].iter().for_each(|&t| check(&look, from.mix(to, t)));
+            }
+        }
+    }
+
+    #[test]
+    fn an_accent_that_the_user_chose_is_readable_in_every_theme() {
+        for (_, look) in ready() {
+            for accent in ["#000000", "#ffffff", "#777777", "#ff0000", "#ffff00", "#0000ff"] {
+                check(&Look { accent: accent.into(), ..look.clone() }, Tint::default());
+            }
+        }
+    }
+
+    /// What the present look was before it was a theme.
+    #[test]
+    fn the_present_look_is_what_it_was() {
+        let [light, dark] = [light(Tint::default()), dark(Tint::default())];
+        for (theme, accent, hover, danger_hover) in
+            [(light, 0x006680, 0x005a71, 0xa0000b), (dark, 0x45b2d6, 0x54bfe3, 0xffafa7)]
+        {
+            let sizes = (theme.font_size, theme.font_size_sm, theme.font_size_heading, theme.font_size_title);
+            assert_eq!(sizes, (14.0, 12.0, 18.0, 26.0));
+            let heights = (theme.control_height_sm, theme.control_height, theme.control_height_lg);
+            assert_eq!((heights, theme.row_height, theme.motion), ((24.0, 32.0, 40.0), 32.0, 0.14));
+            assert_eq!((theme.radius_sm, theme.radius, theme.radius_lg), (4.0, 6.0, 10.0));
+            assert_eq!(
+                [theme.accent, theme.accent_hover, theme.danger_hover],
+                [accent, hover, danger_hover].map(Color::hex)
+            );
+            assert_eq!(track_row(&theme), size::TRACK_ROW);
         }
     }
 }

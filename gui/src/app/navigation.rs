@@ -35,7 +35,7 @@ impl Gui {
         let width = size::RAIL + (wide - size::RAIL) * open;
         let (mut event, mut dragged) = (None, None);
         ui.stack().w(width).h_fill().overflow_hidden().children(|ui| {
-            event = self.draw_sidebar(ui, form, theme::shelf(&ui.theme()));
+            event = self.draw_sidebar(ui, form, theme::shelf(&self.model.shared.look, &ui.theme()));
             if window >= size::SIDEBAR_FROM {
                 dragged = edge(ui, width);
             }
