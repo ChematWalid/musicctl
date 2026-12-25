@@ -245,7 +245,7 @@ def waiting(rpc: RpcServer) -> Iterator[tuple[Path, Callable[[], None], list[dic
         wait_for(lambda: "gui-1" in rpc.service._requests._running)
 
         def go_on() -> None:
-            if not other.closed:
+            if asked.is_alive():
                 release(other)
             asked.join(10)
 
