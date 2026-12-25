@@ -58,6 +58,7 @@ pub mod search;
 pub mod secrets;
 pub mod server;
 pub mod set_aside;
+pub mod setting_groups;
 pub mod setup;
 pub mod shared;
 pub mod sidebar;

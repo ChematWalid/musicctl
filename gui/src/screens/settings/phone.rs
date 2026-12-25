@@ -2,39 +2,49 @@
 
 use cpui::Ui;
 
-use super::options::group;
 use crate::components::loaded::loaded;
 use crate::components::phone_settings::{PhoneEvent, phone_apps, phone_login, phone_password, phone_switch};
-use crate::components::section::section;
-use crate::state::config::{Drafts, Wrong};
-use crate::state::options::PHONE;
-use crate::state::phone::{Phone, Status};
+use crate::state::config::Wrong;
+use crate::state::model::Model;
 use crate::state::picked::copy;
-use crate::state::shared::Shared;
-use crate::theme::{size, space};
 
-pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, phone: &mut Phone, drafts: &mut Drafts) {
+/// The switch, and why nothing is known: a setting that is wrong has the reason beside it.
+pub fn switch(ui: &mut Ui<'_>, model: &mut Model) {
+    let Model { shared, phone, settings, .. } = model;
     phone.follow(ui, shared);
     let mut event = None;
-    ui.column().w_fill().max_w(size::FORM).gap(space::LARGE).children(|ui| match &phone.status.value {
-        Some(status) => {
-            event = parts(ui, shared, status, drafts);
-        }
-        None => {
-            let error = phone.status.error.as_ref();
-            if let Some(why) = error.filter(|why| !why.setting.is_empty()) {
-                let led_here = drafts.wrong.replace(Wrong { why: why.clone(), is_seen: true });
-                group(ui, shared, drafts, PHONE);
-                drafts.wrong = led_here;
-            } else {
-                loaded(ui, &phone.status, |_, _| {});
+    match &phone.status.value {
+        Some(status) => event = phone_switch(ui, status, shared.editing),
+        None => match phone.status.error.as_ref().filter(|why| !why.setting.is_empty()) {
+            Some(why) => {
+                let wrong = &mut settings.drafts.wrong;
+                wrong.get_or_insert_with(|| Wrong { why: why.clone(), is_seen: true });
             }
-        }
-    });
+            None => loaded(ui, &phone.status, |_, _| {}),
+        },
+    }
     if let Some(login) = &phone.login {
         event = phone_password(ui, login).or(event);
     }
     phone.forget(ui);
+    follow(ui, model, event);
+}
+
+pub fn login(ui: &mut Ui<'_>, model: &mut Model) {
+    ui.text("Address, user name and password go into the app.").muted().w_fill();
+    let status = model.phone.status.value.as_ref();
+    let event = status.and_then(|status| phone_login(ui, status, model.shared.editing));
+    follow(ui, model, event);
+}
+
+pub fn apps(ui: &mut Ui<'_>, model: &mut Model) {
+    ui.text("Others for Subsonic or Navidrome may work too.").muted().w_fill();
+    let event = model.phone.status.value.as_ref().and_then(|status| phone_apps(ui, status));
+    follow(ui, model, event);
+}
+
+fn follow(ui: &mut Ui<'_>, model: &mut Model, event: Option<PhoneEvent>) {
+    let Model { shared, phone, .. } = model;
     let has_password = phone.status.value.as_ref().is_some_and(|status| status.has_password);
     match event {
         Some(PhoneEvent::Switch(on)) => phone.switch(ui, shared, on),
@@ -43,21 +53,4 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, phone: &mut Phone, drafts: &mu
         Some(PhoneEvent::Show(page)) => shared.open_url(ui, page),
         None => {}
     }
-}
-
-fn parts(ui: &mut Ui<'_>, shared: &mut Shared, status: &Status, drafts: &mut Drafts) -> Option<PhoneEvent> {
-    let (mut event, busy) = (None, shared.editing);
-    section(ui, "Your songs on the phone", "", |ui| event = phone_switch(ui, status, busy));
-    if !status.possible && !status.running {
-        return event;
-    }
-    section(ui, "The way to the phone", "", |ui| group(ui, shared, drafts, PHONE));
-    let about = "Address, user name and password go into the app.";
-    section(ui, "What the app has to know", about, |ui| {
-        event = phone_login(ui, status, busy).or(event.take());
-    });
-    section(ui, "Apps", "Others for Subsonic or Navidrome may work too.", |ui| {
-        event = phone_apps(ui, status).or(event.take());
-    });
-    event
 }

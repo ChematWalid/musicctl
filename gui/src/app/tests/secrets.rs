@@ -3,7 +3,7 @@
 use cpui::{Key, Shortcut};
 
 use super::features::{answer, until};
-use super::settings::options;
+use super::settings::{open_group, options};
 use super::*;
 
 const VALUE: &str = "made-up-value-4711";
@@ -17,7 +17,7 @@ fn accounts(changes: Value) -> (Arc<Fake>, Harness<Gui>) {
     harness.app.shared.options.reload();
     harness.resize(1200, 2400);
     harness.click(Role::Link, "Settings");
-    harness.click(Role::Tab, "Accounts");
+    open_group(&mut harness, "Accounts");
     until(&mut harness, "Keys and passwords");
     harness.settle();
     calls(&client);

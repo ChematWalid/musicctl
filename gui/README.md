@@ -51,7 +51,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   year and what is new; and your playlists. A row with nothing in it is not shown. The play button on a cover plays
   the song and then the rest of its row. Tab goes from row to row, the arrows from card to card. **Recommended
   songs** ask first: to find them, the names of songs that you play, and the genres and artists that you like, go to YouTube Music, about once a day; you can
-  change that in Settings → Home. Without a network the last ones stay, with their date. In a terminal:
+  change that in Settings → Recommendations. Without a network the last ones stay, with their date. In a terminal:
   `musicctl home`, and `musicctl query 'home on_repeat | play'`.
 - **Player bar** (always there): the song (a click opens **Now playing**) and the list it comes from (a click on “from …” opens it), shuffle, previous, play or pause,
   next, repeat, position, **Up next**, mute and volume. A click on shuffle or repeat goes to its next mode, a
@@ -163,20 +163,21 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   is private, unless you choose otherwise. “Preview” in the question before a push also lists which videos are
   corrected. “Details” after it, or **Show the last push** here, has for each playlist how many songs were pushed and
   corrected, which were left out and why, and whether YouTube shows them yet. In a terminal: `musicctl -n sync`, `musicctl push ytmusic Liked --privacy UNLISTED`.
-- **Settings, Look**: the themes as cards, each with a small picture of itself. Filter them (light, dark, pink, colourful,
+- **Settings, Appearance**: the themes as cards, each with a small picture of itself. Filter them (light, dark, pink, colourful,
   yours) or type a word; a click turns one on, and the menu on a card has its sides, a copy, a file to export, and for
   your own also change, rename and delete. The arrows go from card to card. Every change can be undone. What a theme makes
   hard to see is drawn a little lighter or darker, which the GUI says once; **Keep my colours** leaves them. In the
   editor the GUI itself shows each change at once, on every page. Close it and the theme from before is back, and what
   you changed waits as a draft. Ctrl+Z there undoes the last field. Drop a theme file on the GUI to import it. Ctrl+Shift+T brings the usual look back.
-- **Settings**: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
+- **Settings**: groups at the left, or a choice of them where a small window has no room, and a field that finds a
+  setting by words, also by those that people use for it. A result opens the group at the setting. The groups come from
+  `musicctl config options`; the guide [lists them](../docs/GUIDE.md#the-settings). There are: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
   on which days, from what, and whether their songs go again), “Count what I listen to”
   (a service of systemd that notes what players play, also while the GUI is closed; in a terminal:
   `musicctl timer enable watch`; where no systemd runs it is not offered, and the playlist of each day is made while
-  the GUI is open), every other setting of musicctl (what is rarely needed is
-  under More), and the accounts: whether each login still works, whose it is, log in and log out, and the keys
+  the GUI is open), every other setting of musicctl, and the accounts: whether each login still works, whose it is, log in and log out, and the keys
   and passwords of services: whether each is set, set another one, or remove it. A value is never shown again.
-  The tab **Phone** turns on that a music app on the phone plays from this computer (`musicctl phone on|off|status`), says
+  The group **Phone** turns on that a music app on the phone plays from this computer (`musicctl phone on|off|status`), says
   what to type into the app, makes a password (shown once), and says which app was here last.
 - **Activity** (songs that a run could not download are one line that opens the list with their results; only what
   failed is red):

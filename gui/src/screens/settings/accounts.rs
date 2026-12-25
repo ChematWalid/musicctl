@@ -5,10 +5,11 @@ use cpui::Ui;
 use crate::components::account_card::{AccountCard, AccountEvent};
 use crate::components::loaded::loaded;
 use crate::components::secret_rows::{SecretEvent, secret_rows};
-use crate::components::section::section;
 use crate::nav::Command;
 use crate::state::accounts::{Accounts, Login};
+use crate::state::model::Model;
 use crate::state::shared::Shared;
+use crate::theme::space;
 
 /// As musicctl calls them, with how to log in. musicctl's own instructions end with a command for the terminal.
 const ACCOUNTS: [(&str, AccountCard<'static>); 3] = [
@@ -58,20 +59,22 @@ const ACCOUNTS: [(&str, AccountCard<'static>); 3] = [
     ),
 ];
 
-pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts) {
+pub fn logins(ui: &mut Ui<'_>, model: &mut Model) {
     let services = ACCOUNTS.map(|(service, _)| service);
-    cards(ui, shared, accounts, &services, true);
+    cards(ui, &mut model.shared, &mut model.settings.accounts, &services, true);
+}
+
+pub fn secrets(ui: &mut Ui<'_>, model: &mut Model) {
+    let shared = &mut model.shared;
     let secrets = shared.options.value.as_ref().map(|options| options.secrets.clone()).unwrap_or_default();
-    if secrets.is_empty() {
-        return;
-    }
-    let about = "Some services want one of these. Only you can read what is saved.";
-    section(ui, "Keys and passwords", about, |ui| match secret_rows(ui, &secrets) {
+    ui.text("Some services want one of these. Only you can read what is saved.").muted().w_fill();
+    let event = ui.column().w_fill().gap(space::MEDIUM).children(|ui| secret_rows(ui, &secrets));
+    match event {
         Some(SecretEvent::Set(secret)) => shared.ask_secret(ui, secret),
         Some(SecretEvent::Remove(secret)) => shared.remove_secret(ui, secret),
         Some(SecretEvent::Open(page)) => shared.open_url(ui, page),
         None => {}
-    });
+    }
 }
 
 /// The logins to these services; `onward` leads to the playlists of one that works.

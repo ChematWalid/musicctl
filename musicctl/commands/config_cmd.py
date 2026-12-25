@@ -30,6 +30,7 @@ from ..platform.programs import EDITOR, find_program
 from ..platform.reading import read_text
 from ..settings.change import danger_of, parse_value
 from ..settings.describe import as_text, options
+from ..settings.search import narrowed
 from ..smart.rules import rules_from_config
 from ..ui.prompt import confirm
 from . import config_secret
@@ -62,8 +63,12 @@ def configure(p: argparse.ArgumentParser) -> None:
         nargs="?",
         default="path",
     )
-    p.add_argument("key", nargs="?", help="set, unset, secret: dotted name, e.g. sync.link_mode")
-    p.add_argument("value", nargs="?", help="set: a TOML value, or plain text")
+    p.add_argument(
+        "key",
+        nargs="?",
+        help="set, unset, secret: dotted name, e.g. sync.link_mode; options: a word to look for",
+    )
+    p.add_argument("value", nargs="?", help="set: a TOML value, or plain text; options: one more word")
     p.add_argument("--clear", action="store_true", help="secret: remove it from secrets.toml")
 
 
@@ -192,7 +197,7 @@ def run(ctx: Context) -> int:
         raise UsageError("--clear goes with `config secret KEY`.")
     if action in ("set", "unset"):
         return _change(ctx, path)
-    if ctx.args.key is not None:
+    if ctx.args.key is not None and action != "options":
         raise UsageError(f"`config {action}` takes no further arguments.")
     if action == "path":
         ctx.out.emit(
@@ -205,8 +210,9 @@ def run(ctx: Context) -> int:
         ctx.out.emit(shown, json.dumps(shown, indent=2, ensure_ascii=False, default=str))
     elif action == "options":
         existing_config_path(ctx.args.config)
-        found = options(ctx.cfg)
-        ctx.out.emit(found, as_text(found))
+        wanted = " ".join(filter(None, (ctx.args.key, ctx.args.value)))
+        found = narrowed(options(ctx.cfg), wanted) if wanted else options(ctx.cfg)
+        ctx.out.emit(found, as_text(found) or f"No setting is found by: {wanted}")
     elif action == "init":
         _init(ctx, path)
     elif action == "restore":

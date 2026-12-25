@@ -66,7 +66,7 @@ fn every_page_is_reached_in_two_clicks() {
             (Page::Setup, None) => {
                 harness.click(Role::Link, "Settings");
                 harness.settle();
-                harness.click(Role::Tab, "Library");
+                settings::open_group(&mut harness, "Library");
                 harness.settle();
                 harness.click(Role::Button, "Run the setup again");
             }
@@ -107,7 +107,8 @@ fn every_page_is_reached_in_two_clicks() {
 fn a_group_opens_for_its_page_and_with_the_keyboard() {
     let (_, mut harness) = open(&lists(3, ""));
     assert_eq!(about(&harness, Role::Button, "Tools"), "Closed");
-    let links = harness.all(Role::Link).len();
+    let is_group = |name: Option<&str>| name.is_some_and(|name| name.ends_with(" settings"));
+    let links = harness.all(Role::Link).iter().filter(|it| !is_group(it.name())).count();
     assert_eq!(links, 6 + 3, "six pages and the playlists");
     harness.app.page = Page::Upkeep;
     harness.settle();

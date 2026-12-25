@@ -32,31 +32,48 @@ fn show(client: &Fake, harness: &mut Harness<Gui>, all: Value) {
     harness.app.shared.options.reload();
     harness.resize(1200, 4000);
     harness.click(Role::Link, "Settings");
-    until(harness, "for players that sort by name");
+    draw_until(harness, "the groups", |harness| harness.find(Role::Link, "Sync settings").is_some());
     harness.settle();
     calls(client);
 }
 
-/// The settings that are rarely needed.
-fn show_more(harness: &mut Harness<Gui>) {
-    harness.resize(1200, 9000);
-    harness.click(Role::Tab, "Advanced");
-    until(harness, "Playlists for other players and services");
+/// Opens the group `name` of the settings.
+pub fn open_group(harness: &mut Harness<Gui>, name: &str) {
+    let link = format!("{name} settings");
+    draw_until(harness, name, |harness| harness.find(Role::Link, &link).is_some());
     harness.settle();
+    harness.click(Role::Link, &link);
+    draw_until(harness, name, |harness| is_open(harness, name));
+    harness.settle();
+}
+
+pub fn is_open(harness: &Harness<Gui>, name: &str) -> bool {
+    let shown = &harness.app.model.settings.shown;
+    harness.app.page == Page::Settings && shown.group == name && shown.words.is_empty()
+}
+
+/// Adds `setting` in a group "Made up".
+fn add(all: &mut Value, setting: Value) {
+    let group = json!({"name": "Made up", "sections": [{"title": "New", "items": [setting["key"]]}]});
+    all["groups"].as_array_mut().unwrap().push(group);
+    all["settings"].as_array_mut().unwrap().push(setting);
 }
 
 #[test]
 fn each_switch_of_the_sync_writes_its_key_and_what_deletes_asks() {
     let (client, mut harness) = start();
     settings(&client, &mut harness);
-    for (label, key) in [
-        ("Follow my Liked Songs on Spotify too", "spotify.include_liked"),
-        ("Number the songs in these folders", "sync.playlist_numbering"),
+    open_group(&mut harness, "Sync");
+    for (group, label, key) in [
+        ("Sync", "Follow my Liked Songs on Spotify too", "spotify.include_liked"),
+        ("Players and devices", "Number the songs in these folders", "sync.playlist_numbering"),
     ] {
+        open_group(&mut harness, group);
         harness.click(Role::Switch, label);
         let lines = until_called(&client, &mut harness, "config set");
         assert!(lines.contains(&format!("config set -- {key} true")), "{lines:?}");
     }
+    open_group(&mut harness, "Sync");
     for (label, key) in [
         ("Delete songs that are in no playlist", "sync.prune_orphans"),
         ("Delete playlists that were deleted there", "sync.remove_deleted_playlists"),
@@ -72,6 +89,7 @@ fn each_switch_of_the_sync_writes_its_key_and_what_deletes_asks() {
         let lines = until_called(&client, &mut harness, "config set");
         assert_eq!(lines[0], format!("config set -- {key} true"));
     }
+    open_group(&mut harness, "Players and devices");
     harness.click(Role::ComboBox, "Folders of playlists");
     harness.settle();
     harness.click(Role::ListBoxOption, "None, only playlist files");
@@ -89,6 +107,7 @@ fn counting_begins_only_with_a_click() {
     let (client, mut harness) = start();
     answer(&client, "timer status watch", service(false, false, false, Value::Null));
     settings(&client, &mut harness);
+    open_group(&mut harness, "Playback");
     until(&mut harness, "Not counting.");
     assert!(calls(&client).iter().all(|line| !line.starts_with("timer")));
     answer(&client, "timer status watch", service(true, true, false, true.into()));
@@ -107,6 +126,7 @@ fn it_says_when_the_statistics_leave_out_what_is_counted() {
     let (client, mut harness) = start();
     answer(&client, "timer status watch", service(true, true, false, true.into()));
     settings_with(&client, &mut harness, &[("history.source", json!("cliamp"))]);
+    open_group(&mut harness, "Playback");
     until(&mut harness, "The statistics use other plays now.");
 }
 
@@ -116,6 +136,7 @@ fn it_says_how_it_is_with_the_counting() {
     let (client, mut harness) = start();
     answer(&client, "timer status watch", service(false, true, true, Value::Null));
     settings(&client, &mut harness);
+    open_group(&mut harness, "Playback");
     until(&mut harness, "Counting now.");
     for (now, words) in [
         (service(true, false, false, false.into()), "On, but it does not run."),
@@ -133,8 +154,8 @@ fn it_says_how_it_is_with_the_counting() {
 fn a_setting_appears_when_the_one_it_needs_is_on() {
     let (client, mut harness) = start();
     settings(&client, &mut harness);
-    show_more(&mut harness);
-    picture(&harness, "settings-more");
+    open_group(&mut harness, "Players and devices");
+    picture(&harness, "settings-players");
     let has_folder = |harness: &Harness<Gui>| harness.find(Role::TextInput, "Folder of cmus").is_some();
     assert!(!has_folder(&harness));
     answer(&client, "config options", options(&[("sinks.cmus.enabled", json!(true))]));
@@ -178,6 +199,7 @@ fn a_player_that_is_not_installed_is_taken_out_of_a_list_and_put_back() {
 fn a_choice_that_cannot_be_used_says_why_and_is_not_taken() {
     let (client, mut harness) = start();
     show(&client, &mut harness, without_vlc("play.player"));
+    open_group(&mut harness, "Playback");
     picture(&harness, "settings");
     harness.click(Role::ComboBox, "Player");
     harness.settle();
@@ -190,7 +212,7 @@ fn a_choice_that_cannot_be_used_says_why_and_is_not_taken() {
 fn a_number_that_is_not_set_can_be_chosen_and_given_back() {
     let (client, mut harness) = start();
     settings(&client, &mut harness);
-    show_more(&mut harness);
+    open_group(&mut harness, "Downloads");
     harness.click(Role::CheckBox, "Choose it yourself");
     assert_eq!(until_called(&client, &mut harness, "config")[0], "config set -- download.threads 1");
     answer(&client, "config options", options(&[("download.threads", json!(4))]));
@@ -205,6 +227,7 @@ fn a_number_that_is_not_set_can_be_chosen_and_given_back() {
 fn a_place_is_chosen_in_a_dialog() {
     let (client, mut harness) = start();
     settings(&client, &mut harness);
+    open_group(&mut harness, "Lyrics and tags");
     harness.click(Role::Button, "Choose Model for writing lyrics down");
     harness.settle();
     harness.app.shared.choose_there(vec!["/models/small.bin".into()]);
@@ -216,6 +239,7 @@ fn a_place_is_chosen_in_a_dialog() {
 fn what_a_text_speaks_of_is_a_button_beside_it() {
     let (client, mut harness) = start();
     settings(&client, &mut harness);
+    open_group(&mut harness, "Sync");
     harness.click(Role::Button, "Show what a sync would change: Delete songs that are in no playlist");
     let asked = until_called(&client, &mut harness, "--dry-run");
     assert_eq!(asked[0], "--dry-run sync --prune-orphans");
@@ -223,9 +247,11 @@ fn what_a_text_speaks_of_is_a_button_beside_it() {
     harness
         .click(Role::Button, "Undo the last change of a playlist: Delete playlists that were deleted there");
     until(&mut harness, "Undid the last change of Gone");
-    show_more(&mut harness);
-    harness.click(Role::Button, "Move the library…: Songs");
-    until(&mut harness, "Add songs from a folder");
+    open_group(&mut harness, "Library");
+    harness.click(Role::Button, "Move the library…: Folder of the songs");
+    draw_until(&mut harness, "the folders", |harness| {
+        harness.app.model.settings.shown.sought.as_ref().is_some_and(|it| it.item == "folders" && it.is_seen)
+    });
 }
 
 #[test]
@@ -235,7 +261,7 @@ fn a_value_that_musicctl_does_not_describe_is_shown() {
         json!({"mine": {"colour": "blue"}, "smart": {"Rap": {"limit": 9}}, "play": {"player": "mpv"}});
     answer(&client, "config show", config);
     settings(&client, &mut harness);
-    show_more(&mut harness);
+    open_group(&mut harness, "Plugins");
     draw_until(&mut harness, "the other values", |harness| !harness.all(Role::Term).is_empty());
     let names =
         |role| harness.all(role).iter().filter_map(|it| it.name().map(str::to_owned)).collect::<Vec<_>>();
@@ -265,6 +291,7 @@ fn counting_that_does_not_run_is_started_again_here() {
     let (client, mut harness) = start();
     answer(&client, "timer status watch", service(true, false, false, false.into()));
     settings(&client, &mut harness);
+    open_group(&mut harness, "Playback");
     until(&mut harness, "On, but it does not run.");
     harness.settle();
     harness.click(Role::Button, "Start it again");
@@ -275,19 +302,27 @@ fn counting_that_does_not_run_is_started_again_here() {
 fn show_dangerous(client: &Fake, harness: &mut Harness<Gui>, kind: &str, value: &Value) {
     let choice = |name: &str, danger: &str| json!({"value": name, "label": name.to_uppercase(), "usable": true, "here": true, "danger": danger});
     let mut all = options(&[]);
-    all["settings"].as_array_mut().unwrap().push(json!({
-        "key": "made.up", "type": kind, "group": "Made up", "label": "Old songs", "value": value,
-        "choices": [choice("keep", ""), choice("delete", "They are gone for good.")]}));
+    add(
+        &mut all,
+        json!({
+        "key": "made.up", "type": kind, "label": "Old songs", "value": value,
+        "choices": [choice("keep", ""), choice("delete", "They are gone for good.")]}),
+    );
     show(client, harness, all);
+    open_group(harness, "Made up");
 }
 
 /// The page with one more setting, which takes other values than its choices too.
 pub fn show_choice(client: &Fake, harness: &mut Harness<Gui>) {
     let mut all = options(&[]);
-    all["settings"].as_array_mut().unwrap().push(json!({
-        "key": "made.up", "type": "choice", "group": "Made up", "label": "Old songs", "value": "keep",
-        "others": true, "choices": [{"value": "keep", "label": "KEEP", "usable": true, "here": true}]}));
+    add(
+        &mut all,
+        json!({
+        "key": "made.up", "type": "choice", "label": "Old songs", "value": "keep",
+        "others": true, "choices": [{"value": "keep", "label": "KEEP", "usable": true, "here": true}]}),
+    );
     show(client, harness, all);
+    open_group(harness, "Made up");
 }
 
 fn sets(client: &Fake) -> Vec<String> {
@@ -342,11 +377,16 @@ fn what_a_newer_musicctl_adds_is_shown_as_far_as_it_is_known() {
     let mut all = options(&[]);
     let known = setting(&mut all, "sync.playlist_numbering");
     (known["action"], known["colour"]) = ("earlier_days".into(), json!({"new": [1]}));
-    all["settings"].as_array_mut().unwrap().push(json!({
-        "key": "made.up", "type": "map", "group": "New", "label": "A new kind", "value": {"a": 1}}));
+    add(
+        &mut all,
+        json!({
+        "key": "made.up", "type": "map", "label": "A new kind", "value": {"a": 1}}),
+    );
     all["news"] = json!([1, 2]);
     show(&client, &mut harness, all);
+    open_group(&mut harness, "Made up");
     assert!(shows(&harness, r#"{"a":1}"#), "its value");
+    open_group(&mut harness, "Players and devices");
     let buttons = harness.all(Role::Button);
     assert!(
         !buttons
@@ -364,6 +404,7 @@ fn what_a_newer_musicctl_adds_is_shown_as_far_as_it_is_known() {
 fn letting_the_songs_of_a_day_go_asks_first() {
     let (client, mut harness) = start();
     settings(&client, &mut harness);
+    open_group(&mut harness, "Recommendations");
     let after = "Songs of a day when its playlist goes";
     assert!(harness.find(Role::ComboBox, "Never delete").is_none(), "it is about deleting");
     harness.click(Role::ComboBox, after);
@@ -386,10 +427,9 @@ fn a_setting_of_a_service_leads_to_the_logins() {
         let (client, mut harness) = start();
         answer(&client, "auth status", json!([]));
         settings(&client, &mut harness);
+        open_group(&mut harness, "Sync");
         harness.click(Role::Button, &format!("Open Accounts: {label}"));
-        draw_until(&mut harness, "the accounts", |harness| {
-            harness.get(Role::Tab, "Accounts").node.is_selected() == Some(true)
-        });
+        draw_until(&mut harness, "the accounts", |harness| is_open(harness, "Accounts"));
     }
 }
 
@@ -397,6 +437,7 @@ fn a_setting_of_a_service_leads_to_the_logins() {
 fn a_bit_rate_is_chosen_where_the_format_has_one() {
     let (client, mut harness) = start();
     settings(&client, &mut harness);
+    open_group(&mut harness, "Downloads");
     harness.click(Role::ComboBox, "Quality");
     harness.settle();
     harness.click(Role::ListBoxOption, "192k");
@@ -440,6 +481,7 @@ fn counting_is_turned_on_beside_the_setting_that_needs_it() {
     let mut all = options(&[("recommend.daily_after", json!("delete"))]);
     setting(&mut all, "recommend.daily_spare")["action"] = "count_plays".into();
     show(&client, &mut harness, all);
+    open_group(&mut harness, "Recommendations");
     assert!(
         harness
             .find(Role::Button, "Include the days that are there: Songs of a day when its playlist goes")

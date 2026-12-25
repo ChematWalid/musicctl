@@ -1,7 +1,7 @@
 //! A message about a setting opens it, and one about a file has its folder.
 
 use super::features::{answer, until};
-use super::settings::options;
+use super::settings::{is_open, options};
 use super::*;
 use crate::state::problem::{Action, Lead, Problem};
 use crate::state::remedy::own_way;
@@ -38,18 +38,18 @@ fn led_to(setting: &str) -> (Arc<Fake>, Harness<Gui>) {
     (client, harness)
 }
 
-fn selected(harness: &Harness<Gui>, tab: &str) -> bool {
-    harness.get(Role::Tab, tab).node.is_selected() == Some(true)
-}
-
 #[test]
 fn a_wrong_setting_is_opened_with_the_reason_beside_it() {
-    for (setting, tab) in
-        [("recommend.daily_keep", "Options"), ("watch.players", "Advanced"), ("phone.port", "Phone")]
-    {
+    for (setting, group) in [
+        ("recommend.daily_keep", "Recommendations"),
+        ("watch.players", "Playback"),
+        ("phone.port", "Phone"),
+        ("sync.link_mode", "Players and devices"),
+        ("gui.accent", "Appearance"),
+    ] {
         let (_, harness) = led_to(setting);
-        picture(&harness, &format!("wrong-{tab}"));
-        assert!(selected(&harness, tab), "{setting}");
+        picture(&harness, &format!("wrong-{group}"));
+        assert!(is_open(&harness, group), "{setting}");
         let reasons: Vec<_> = harness.all(Role::Alert).iter().map(|it| it.rect().y).collect();
         assert!(
             matches!(reasons[..], [y] if (0.0..660.0).contains(&y)),
@@ -62,7 +62,7 @@ fn a_wrong_setting_is_opened_with_the_reason_beside_it() {
 #[test]
 fn a_message_that_names_no_setting_stays_at_the_top() {
     let (_, harness) = led_to("");
-    assert!(selected(&harness, "Options") && shows(&harness, WRONG));
+    assert!(is_open(&harness, "Appearance") && shows(&harness, WRONG));
 }
 
 #[test]
@@ -144,12 +144,11 @@ fn press_beside(harness: &mut Harness<Gui>, text: &str) {
 
 #[test]
 fn each_message_leads_to_its_own_setting() {
-    for (text, tab) in [(WRONG, "Options"), (OF_THE_PLAYER, "Phone")] {
+    for (text, group) in [(WRONG, "Recommendations"), (OF_THE_PLAYER, "Phone")] {
         let mut harness = with_two_messages(wrong(OF_THE_PLAYER, "phone.port"));
         picture(&harness, "two-messages");
         press_beside(&mut harness, text);
-        draw_until(&mut harness, "the settings", |harness| harness.app.page == Page::Settings);
-        assert!(selected(&harness, tab), "{text}");
+        draw_until(&mut harness, text, |harness| is_open(harness, group));
     }
 }
 
@@ -158,7 +157,7 @@ fn a_message_without_a_button_changes_nothing_for_the_one_before() {
     let mut harness = with_two_messages(OF_THE_PLAYER.to_owned().into());
     harness.click(Role::Button, "Open Settings");
     harness.settle();
-    assert!(harness.app.page == Page::Settings && selected(&harness, "Options"));
+    assert!(is_open(&harness, "Recommendations"));
     assert_eq!(harness.app.model.settings.drafts.wrong.as_ref().unwrap().why.text, WRONG);
 }
 

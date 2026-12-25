@@ -24,7 +24,9 @@ from musicctl.services.player import PLAYERS
 from musicctl.settings import choices
 from musicctl.settings.base import KINDS, Setting
 from musicctl.settings.describe import describe, options
-from musicctl.settings.table import find, groups
+from musicctl.settings.groups import GROUPS, PARTS
+from musicctl.settings.search import CALLED
+from musicctl.settings.table import definitions, find, groups, items
 
 ROOT = Path(__file__).parent.parent
 ALL = [setting for group in groups().values() for setting in group]
@@ -263,3 +265,64 @@ def test_every_setting_is_in_a_document() -> None:
     texts = [(ROOT / name).read_text(encoding="utf-8") for name in ("SPEC.md", "docs/GUIDE.md", "README.md")]
     words = set(re.findall(r"\w+", "\n".join([*texts, example_text()])))
     assert [setting.key for setting in ALL if setting.key.rpartition(".")[2] not in words] == []
+
+
+def test_every_setting_is_in_one_group() -> None:
+    placed = [name for group in GROUPS for s in group.sections for name in items(s, definitions())]
+    assert sorted(placed) == sorted([*definitions(), *(part.name for part in PARTS)])
+
+
+def test_the_rare_ones_are_the_last_of_their_section() -> None:
+    for group in GROUPS:
+        for section in group.sections:
+            rare = [known.advanced for name in items(section, definitions()) if (known := find(name))]
+            assert rare == sorted(rare), section.title
+
+
+def test_names_say_what_is_in_a_group() -> None:
+    names = [group.name for group in GROUPS]
+    assert len(names) == len(set(names)) <= 12 and not {"Advanced", "More", "Other", "General"} & set(names)
+
+
+def test_what_people_call_a_setting_belongs_to_one_that_there_is() -> None:
+    assert set(CALLED) <= {*definitions(), *(part.name for part in PARTS)}
+
+
+@pytest.mark.parametrize(
+    ("wanted", "found"),
+    [
+        (["dark", "mode"], "gui.brightness"),
+        (["colours"], "gui.accent"),
+        (["folder"], "folders"),
+        (["login"], "logins"),
+        (["SCROBBLE"], "counting"),
+        (["download.bitrate"], "download.bitrate"),
+    ],
+)
+def test_options_are_found_by_words(
+    sandbox: Path, capsys: pytest.CaptureFixture[str], wanted: list[str], found: str
+) -> None:
+    assert main(["-c", str(sandbox / "config.toml"), "--json", "config", "options", *wanted]) == 0
+    data = json.loads(capsys.readouterr().out)["data"]
+    named = [it["key"] for it in data["settings"]] + [it["name"] for it in data["parts"]]
+    assert found in named and len(named) < 40
+    assert sorted(named) == sorted(name for g in data["groups"] for s in g["sections"] for name in s["items"])
+
+
+def test_the_command_has_the_groups_in_order_and_says_when_nothing_is_found(
+    sandbox: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = str(sandbox / "config.toml")
+    assert main(["-c", config, "config", "options"]) == 0
+    printed = capsys.readouterr().out
+    assert [line for line in printed.splitlines() if line[:1].strip()] == [group.name for group in GROUPS]
+    assert main(["-c", config, "config", "options", "xqzt"]) == 0
+    assert "No setting is found by: xqzt" in capsys.readouterr().out
+
+
+def test_the_guide_has_the_groups_in_order() -> None:
+    guide = (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8")
+    rows = re.findall(
+        r"^\| \*\*(.+?)\*\* \| (.+?) \|$", guide.partition("### The settings\n")[2], re.MULTILINE
+    )
+    assert rows == [(group.name, " · ".join(s.title for s in group.sections)) for group in GROUPS]

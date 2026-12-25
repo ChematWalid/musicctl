@@ -4,7 +4,7 @@ use cpui::{Shortcut, Ui};
 
 use super::Gui;
 use crate::components::look_notice::{LookEvent, look_problem, unreadable_notice};
-use crate::nav::{Command, Page, USUAL_LOOK};
+use crate::nav::{Command, USUAL_LOOK};
 
 impl Gui {
     /// The key for the usual look, and the button of the message about colours. On every page, also while somebody
@@ -47,10 +47,7 @@ impl Gui {
                 let folder = self.themes.list.value.as_ref().map(|list| list.folder.clone());
                 self.shared.open_folder(ui, folder.unwrap_or_default());
             }
-            LookEvent::Choose => {
-                self.page = Page::Settings;
-                self.settings.show_look();
-            }
+            LookEvent::Choose => self.model.show_setting("gui.theme"),
         }
     }
 }

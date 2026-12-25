@@ -45,6 +45,7 @@ mod same_menus;
 mod search;
 mod secrets;
 mod seen_at_once;
+mod setting_groups;
 mod settings;
 mod setup;
 mod sidebar;

@@ -7,18 +7,17 @@ use serde_json::Value;
 use super::model::Model;
 use super::problem::Action;
 use super::secrets::Secret;
+use super::setting_groups::{Group, Part};
 use super::shared::Shared;
 use crate::args;
-
-/// The group of the settings for the phone, as musicctl calls it.
-pub const PHONE: &str = "Phone";
-/// That of the look of the GUI.
-pub const LOOK: &str = "Look";
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Options {
     pub settings: Vec<Setting>,
+    pub parts: Vec<Part>,
+    /// What is where, in the order to show it.
+    pub groups: Vec<Group>,
     pub secrets: Vec<Secret>,
     pub lists: Lists,
 }
@@ -41,9 +40,9 @@ pub struct Setting {
     pub key: String,
     #[serde(rename = "type")]
     pub kind: Kind,
-    pub group: String,
-    pub advanced: bool,
     pub label: String,
+    /// All that it is found by.
+    pub words: String,
     pub help: String,
     /// What is asked before it is set, or switched on; empty when that destroys nothing.
     danger: String,
@@ -114,36 +113,15 @@ impl Options {
         self.settings.iter().find(|setting| setting.key == key)
     }
 
-    /// Those of the group `name`, also the ones that are rarely needed.
-    pub fn group<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a Setting> {
-        self.settings.iter().filter(move |setting| setting.group == name && self.is_wanted(setting))
+    /// The setting to show for `key`; none while another one makes it about nothing.
+    pub fn wanted(&self, key: &str) -> Option<&Setting> {
+        self.get(key).filter(|setting| self.first_needed(setting).is_none())
     }
 
-    /// The settings to show, by group: the usual ones, or those that are rarely needed. Those of the phone and of the
-    /// look have tabs of their own.
-    pub fn groups(&self, advanced: bool) -> Vec<(&str, Vec<&Setting>)> {
-        let mut groups: Vec<(&str, Vec<&Setting>)> = Vec::new();
-        for setting in self.settings.iter().filter(|it| {
-            it.advanced == advanced && ![PHONE, LOOK].contains(&it.group.as_str()) && self.is_wanted(it)
-        }) {
-            match groups.last_mut() {
-                Some((name, settings)) if *name == setting.group => settings.push(setting),
-                _ => groups.push((&setting.group, vec![setting])),
-            }
-        }
-        groups
-    }
-
-    /// The tab of the usual ones, or that of the rarely needed ones, has a field for `key` now.
-    pub fn shows(&self, key: &str, advanced: bool) -> bool {
-        self.groups(advanced).iter().any(|(_, settings)| settings.iter().any(|it| it.key == key))
-    }
-
-    fn is_wanted(&self, setting: &Setting) -> bool {
-        setting
-            .needs
-            .as_ref()
-            .is_none_or(|needs| self.get(&needs.key).is_some_and(|other| needs.values.contains(&other.value)))
+    /// The one that must have another value before `setting` is about something.
+    pub fn first_needed(&self, setting: &Setting) -> Option<&Setting> {
+        let needs = setting.needs.as_ref()?;
+        self.get(&needs.key).filter(|other| !needs.values.contains(&other.value))
     }
 }
 
@@ -287,26 +265,23 @@ mod tests {
 
     fn options(format: &str) -> Options {
         serde_json::from_value(json!({"settings": [
-            {"key": "a.format", "type": "choice", "group": "A", "value": format, "choices": [
+            {"key": "a.format", "type": "choice", "value": format, "choices": [
                 {"value": "mp3", "label": "MP3", "usable": true, "here": true},
                 {"value": "flac", "label": "FLAC", "usable": false, "here": true, "why": "ffmpeg is missing"},
                 {"value": "wav", "label": "WAV", "usable": false, "here": false}]},
-            {"key": "a.rate", "type": "number", "group": "A", "needs": {"key": "a.format", "values": ["mp3"]}},
-            {"key": "b.new", "type": "colour", "group": "B", "action": "dance", "path": "moon"},
-            {"key": "a.rare", "type": "text", "group": "A", "advanced": true}]}))
+            {"key": "a.rate", "type": "number", "needs": {"key": "a.format", "values": ["mp3"]}},
+            {"key": "b.new", "type": "colour", "action": "dance", "path": "moon"},
+            {"key": "a.rare", "type": "text", "advanced": true}]}))
         .unwrap()
     }
 
     #[test]
     fn a_setting_is_shown_only_while_what_it_needs_is_so() {
-        let keys = |format: &str| {
+        for (format, there) in [("mp3", true), ("flac", false)] {
             let options = options(format);
-            let groups = options.groups(false);
-            groups.iter().flat_map(|(_, all)| all.iter().map(|it| it.key.clone())).collect::<Vec<_>>()
-        };
-        assert_eq!(keys("mp3"), ["a.format", "a.rate", "b.new"]);
-        assert_eq!(keys("flac"), ["a.format", "b.new"]);
-        assert_eq!(options("mp3").groups(true)[0].1[0].key, "a.rare");
+            assert_eq!(options.wanted("a.rate").is_some(), there, "{format}");
+            assert!(options.wanted("a.format").is_some());
+        }
     }
 
     #[test]

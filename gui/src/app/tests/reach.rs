@@ -50,10 +50,13 @@ enum Way {
     Menu(&'static str, &'static str),
 }
 
+/// What the name of a group of the settings ends with; the arrows go up and down in their list.
+const OF_SETTINGS: &str = " settings";
+
 const ROWS: &str = "Table";
 const ARTIST: &str = "Go to artist";
 
-const OTHER_WAYS: [(Page, &str, Way); 9] = [
+const OTHER_WAYS: [(Page, &str, Way); 8] = [
     (Page::Home, "Link ليل", Way::Menu("Button On repeat", ARTIST)),
     (Page::Home, "Button Next: On repeat", Way::Same("Button On repeat 5, ليل")),
     (Page::Home, "Button Next: New", Way::Same("Button New 5, ليل")),
@@ -62,7 +65,6 @@ const OTHER_WAYS: [(Page, &str, Way); 9] = [
     (Page::Discover, "Button Play A - First", Way::Same("Button Preview: A - First")),
     (Page::Discover, "Button Play A - Second", Way::Same("Button Preview: A - Second")),
     (Page::Smart, "Button Show Mix", Way::Same("Link Mix")),
-    (Page::Settings, "Button Clear", Way::Same("ComboBox Days with a new playlist")),
 ];
 
 fn filled() -> (Arc<Fake>, Harness<Gui>) {
@@ -156,11 +158,14 @@ fn by_tab(harness: &mut Harness<Gui>) -> BTreeSet<String> {
 fn by_arrows(harness: &mut Harness<Gui>) -> BTreeSet<String> {
     let mut reached = BTreeSet::new();
     walk(harness, |harness, role| {
-        if !matches!(role, Role::Button | Role::RadioButton | Role::Tab | Role::TabList) {
+        let is_group = |it: &str| role == Role::Link && it.ends_with(OF_SETTINGS);
+        let is_group = harness.focused().and_then(|it| it.name().map(is_group)).unwrap_or(false);
+        if !is_group && !matches!(role, Role::Button | Role::RadioButton | Role::Tab | Role::TabList) {
             return;
         }
+        let on = if is_group { Key::Down } else { Key::Right };
         for _ in 0..GROUP {
-            harness.key(Key::Right);
+            harness.key(on);
             let chosen =
                 harness.all(Role::Tab).into_iter().filter(|tab| tab.node.is_selected() == Some(true));
             let chosen = chosen.map(|tab| label(Role::Tab, tab.name()));
@@ -227,11 +232,36 @@ fn out_of_reach(harness: &mut Harness<Gui>, page: Page) -> BTreeSet<String> {
 }
 
 #[test]
+fn the_keyboard_reaches_every_control_of_every_group_of_the_settings() {
+    let (_client, mut harness) = filled();
+    show(&mut harness, Page::Settings);
+    harness.app.themes.filter.words = "Dracula".into();
+    let groups = harness.app.shared.options.value.as_ref().unwrap().groups.clone();
+    for group in groups {
+        super::settings::open_group(&mut harness, &group.name);
+        let mut left = controls(&harness);
+        let mut reached = by_tab(&mut harness);
+        if group.has("gui.theme") {
+            super::settings::open_group(&mut harness, &group.name);
+            reached.extend(by_arrows(&mut harness));
+            assert!(left.contains("Button Theme Dracula"));
+        }
+        if reached.iter().any(|name| name.starts_with("ComboBox ")) {
+            left.remove("Button Clear");
+        }
+        left.retain(|name| !reached.contains(name) && !name.ends_with(OF_SETTINGS));
+        assert!(left.is_empty(), "{}: the keyboard does not reach {left:?}", group.name);
+    }
+}
+
+/// The settings have a test of their own, which opens each group.
+#[test]
 fn the_keyboard_reaches_every_control_of_every_page() {
     let (_client, mut harness) = filled();
     let left: Vec<_> = PAGES
-        .map(|page| (page, out_of_reach(&mut harness, page)))
         .into_iter()
+        .filter(|page| *page != Page::Settings)
+        .map(|page| (page, out_of_reach(&mut harness, page)))
         .filter(|(_, left)| !left.is_empty())
         .collect();
     assert!(left.is_empty(), "the keyboard does not reach {left:?}");

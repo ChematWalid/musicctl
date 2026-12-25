@@ -24,6 +24,7 @@ musicctl config path
 musicctl config edit            # $EDITOR
 musicctl config restore         # a broken file: back to the last one that could be read; the broken one is kept
 musicctl config options                      # every setting: what it is now, and what it can be
+musicctl config options dark mode            # only what these words find, also words that musicctl does not use
 musicctl config set sync.link_mode symlink   # one setting; comments stay (`unset KEY` removes it)
 musicctl config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/musicctl/
 
@@ -50,6 +51,28 @@ musicctl config secret lastfm.api_key --clear      # removes it
 They are in `~/.config/musicctl/secrets.toml`, which only you can read, and in no backup. An environment variable such
 as `MUSICCTL_LASTFM_API_KEY` counts before the file; `config secret` says so when one is set. No output ever has the value
 or a part of it, and it cannot be given as an argument: that would stay in the history of the terminal.
+
+### The settings
+
+The GUI and `musicctl config options` have the same groups in the same order. In each, the usual things come first and the
+rare ones last:
+
+| Group | What is in it |
+| --- | --- |
+| **Appearance** | Theme |
+| **Playback** | Playing music · What you listen to |
+| **Recommendations** | What you like · New playlist each day |
+| **Library** | Your library · Add songs from a folder · Setup · Paths of the folders |
+| **Downloads** | New songs · Where songs come from · spotDL |
+| **Lyrics and tags** | Lyrics · Lyrics written down by listening · Genres and covers |
+| **Accounts** | Logins · User names · Keys and passwords · Ways to log in |
+| **Sync** | Playlists to follow · What a sync deletes · After a sync |
+| **Phone** | Your songs on the phone · The way to the phone · What the app has to know · Apps |
+| **Players and devices** | Playlists as folders · Copies of your playlists for others |
+| **Plugins** | Plugins |
+
+The field **Find a setting** in the GUI looks in all of them, and knows other words too: “dark mode”, “colours”, “folder”,
+“login”. The arrows go from group to group, Tab goes into the open one.
 
 ---
 
@@ -462,7 +485,7 @@ musicctl phone status      # address, user, and when an app was here last
 musicctl phone off
 ```
 
-In the GUI all of this is in Settings, tab Phone.
+In the GUI all of this is in Settings, Phone.
 
 **It was tried with Tempus on a real Android phone in the network at home**, not through Tailscale yet, and not with an
 iPhone. In detail, Tempus 4.35.0 was tried in an Android emulator: it logged in, showed the songs, covers and playlists,
@@ -792,7 +815,7 @@ Build and use it as described in [gui/README.md](../gui/README.md).
 
 ## 10c. The look of the GUI
 
-Settings → Look has a card for each theme, and a click turns it on. The same in a terminal:
+Settings → Appearance has a card for each theme, and a click turns it on. The same in a terminal:
 
 ```sh
 musicctl theme                                # all, which one is on (*), and what is hard to read
@@ -1034,7 +1057,10 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
    {"key": "download.format", "type": "choice", "group": "Downloads", "advanced": false,
     "label": "Audio format", "help": "", "danger": "", "action": "", "example": "", "path": "",
     "default": "mp3", "value": "opus", "origin": "config", "min": null, "max": null, "others": false, "needs": null,
+    "words": "download format audio downloads new songs mp3 opus flac",
     "choices": [{"value": "mp3", "label": "MP3", "usable": true, "here": true, "why": "", "danger": ""}]}],
+ "parts": [{"name": "folders", "label": "Folders of your library", "command": "musicctl library", "words": "..."}],
+ "groups": [{"name": "Downloads", "sections": [{"title": "New songs", "items": ["download.format", "..."]}]}],
  "secrets": [{"key": "lastfm.api_key", "label": "Last.fm API key", "set": true, "origin": "environment", "...": ""}],
  "lists": {
    "push_privacy": [{"value": "PRIVATE", "label": "Private: only you", "usable": true, "here": true, "why": "", "danger": ""}],
@@ -1042,8 +1068,14 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
                        "usable": true, "here": true, "why": "", "danger": ""}]}}
 ```
 
-- `settings` are in the order to show them; those of one `group` follow each other. `advanced` ones are rarely
-  needed. `help` can be empty. `danger` is a text to confirm before a switch is turned on (empty: no need to ask).
+- `groups` says what is where, in the order to show it: `[{"name", "sections": [{"title", "items"}]}]`. An item is the `key`
+  of a setting or the `name` of one of `parts`. Those are things among the settings that are no keys of the config file:
+  `{"name", "label", "command", "words"}`, where `command` does the same in a terminal, or is `""`. Leave out a part whose
+  name you do not know.
+- `words` are all that a setting or part is found by: a search has found it when each typed word begins one of them.
+  `config options WORD [WORD]` gives only what these find.
+- `settings` are in the same order; those of one `group` follow each other. `advanced` ones are rarely needed, and the last
+  of their section. `help` can be empty. `danger` is a text to confirm before a switch is turned on (empty: no need to ask).
 - `action` is what these texts lead to, to be offered beside them, or `""`: see
   [above](#what-a-message-leads-to-for-programs).
 - A choice has a `danger` too: a text to confirm before that value is chosen (empty: no need to ask).

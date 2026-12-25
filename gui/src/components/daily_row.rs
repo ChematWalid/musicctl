@@ -86,7 +86,7 @@ fn nothing_yet(ui: &mut Ui<'_>, why: &str, helps: Action) -> Option<DailyEvent> 
 fn not_today(ui: &mut Ui<'_>) -> Option<DailyEvent> {
     line(ui, None, "No playlist today", "The days are chosen in the settings.", |ui| {
         if ui.button("Settings").large().ghost().aria_label("Choose the days").clicked() {
-            ui.trigger(Command::Settings);
+            ui.trigger(Command::Days);
         }
         None
     })

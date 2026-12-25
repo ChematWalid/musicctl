@@ -1,6 +1,9 @@
-"""The settings, in groups and in the order to show them. Defaults and limits are those of the code that uses them."""
+"""The settings. Defaults and limits are those of the code that uses them; `groups.py` says where each one is."""
 
 from __future__ import annotations
+
+from collections.abc import Iterable
+from fnmatch import fnmatchcase
 
 from ..core.config import plugins_enabled
 from ..core.daily_names import NAMES as DAYS
@@ -22,6 +25,7 @@ from ..themes.store import OF_THEME, PRESENT
 from . import choices
 from .base import Needs, Setting
 from .downloads import DOWNLOADS
+from .groups import GROUPS, Section
 from .sinks import sink_settings
 from .syncing import FOLDERS, SYNC
 
@@ -255,23 +259,29 @@ OTHER = [
 ]
 
 
+def definitions() -> dict[str, Setting]:
+    """All settings by their key, with those of the players and services that are there now."""
+    known = [LOOK, PLAYING, PLAYS, DOWNLOADS, DAILY, HOME, SYNC, PHONE, OTHER, FOLDERS, sink_settings()]
+    return {setting.key: setting for settings in known for setting in settings}
+
+
+def items(section: Section, keys: Iterable[str]) -> list[str]:
+    """What is in `section`, in order: those of `keys` in place of a name that stands for several."""
+    found: list[str] = []
+    for name in section.items:
+        found += [key for key in keys if fnmatchcase(key, name)] if "*" in name else [name]
+    return found
+
+
 def groups() -> dict[str, list[Setting]]:
-    """All settings by the heading they are under, with those of the players and services that are there now."""
+    """The settings by the group they are in, in the order to show them."""
+    known = definitions()
     return {
-        "Look": LOOK,
-        "Playing": PLAYING,
-        "What you listen to": PLAYS,
-        "Downloads": DOWNLOADS,
-        "New recommendations each day": DAILY,
-        "Home": HOME,
-        "Sync": SYNC,
-        "Phone": PHONE,
-        "Other": OTHER,
-        "Folders": FOLDERS,
-        "Playlists for other players and services": sink_settings(),
+        group.name: [known[name] for s in group.sections for name in items(s, known) if name in known]
+        for group in GROUPS
     }
 
 
 def find(key: str) -> Setting | None:
     """The setting with this name (None: musicctl does not know it, as those of a plugin)."""
-    return next((setting for group in groups().values() for setting in group if setting.key == key), None)
+    return definitions().get(key)

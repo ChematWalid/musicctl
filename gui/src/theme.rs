@@ -589,6 +589,9 @@ pub mod size {
     pub const INPUT_SEED: f32 = 280.0;
     pub const INPUT_NAMES: f32 = 300.0;
     pub const INPUT_CODE: f32 = 320.0;
+    /// The groups of Settings beside their page, and the least that leaves for it.
+    pub const SETTING_GROUPS: f32 = 190.0;
+    pub const SETTINGS_FROM: f32 = 340.0;
     /// Forms: their lines would be too long to read across a wide window.
     pub const FORM: f32 = 640.0;
     /// The most of what the editor of a theme takes, and the least of a field in it, without and with a slider.
