@@ -1,6 +1,6 @@
 //! How the GUI looks: the themes, light or dark, and the accent.
 
-use cpui::Ui;
+use cpui::{IconName, Ui};
 use serde_json::Value;
 
 use crate::components::colour_field::colour_field;
@@ -9,13 +9,14 @@ use crate::components::notice_line::notice_line;
 use crate::components::problem::problem_with_help;
 use crate::components::section::section;
 use crate::components::setting_field::{SettingEvent, setting_field};
-use crate::components::theme_card::{ThemeCard, ThemeEvent};
+use crate::components::theme_card::ThemeEvent;
 use crate::components::theme_editor::{HeadEvent, ThemeFields, editor_head};
+use crate::components::theme_grid::ThemeGrid;
 use crate::look::{COVER, OF_THEME, Side};
 use crate::state::config::Drafts;
 use crate::state::model::Model;
 use crate::state::problem::Problem;
-use crate::state::themes::{Listing, Theme};
+use crate::state::themes::{Kind, Listing, Theme, parts};
 use crate::theme::{self, grown, size, space};
 
 const BRIGHTNESS: &str = "gui.brightness";
@@ -28,8 +29,8 @@ pub fn show(ui: &mut Ui<'_>, model: &mut Model) {
             editor(ui, model, list);
         } else {
             draft_left(ui, model);
-            themes(ui, model, list);
             around_the_theme(ui, model);
+            themes(ui, model, list);
         }
     });
     model.themes.list = slot;
@@ -54,36 +55,90 @@ fn draft_left(ui: &mut Ui<'_>, model: &mut Model) {
 }
 
 fn themes(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
-    let (on, side) = (model.window.state.look.theme.clone(), side(ui));
-    let locked = model.shared.editing;
     let mut asked = None;
-    section(ui, "Theme", "A click turns it on. Copy one to make your own.", |ui| {
-        let least = grown(&ui.theme(), size::THEME_CARD);
-        ui.grid(least).w_fill().gap(space::MEDIUM).children(|ui| {
-            for theme in list.themes.iter().filter(|theme| theme.problem.is_empty()) {
-                let card = ThemeCard { theme, side, on: theme.name == on, locked };
-                let event = ui.key(&theme.name, |ui| card.show(ui));
-                asked = event.map(|event| (theme, event)).or(asked.take());
-            }
-        });
+    let about = format!(
+        "{} is on. A click turns another one on, and a copy is yours to change.",
+        model.window.state.look.theme
+    );
+    section(ui, "Theme", &about, |ui| {
+        toolbar(ui, model, list);
+        about_colours(ui, model);
         for theme in list.themes.iter().filter(|theme| !theme.problem.is_empty()) {
             let folder = list.folder.clone();
-            let why = Problem { text: theme.problem.clone(), folder, ..Problem::default() };
+            let text = format!("The theme “{}” cannot be used: {}.", theme.name, theme.problem);
+            let why = Problem { text, folder, ..Problem::default() };
             ui.key(&theme.name, |ui| problem_with_help(ui, &why));
         }
-        if ui.button("Import…").outline().disabled(locked).tooltip("Take a theme from a file").clicked() {
-            model.shared.choose_theme_file(ui);
-        }
+        let side = match model.themes.filter.kind {
+            Kind::Light => Side::Light,
+            Kind::Dark => Side::Dark,
+            _ => side(ui),
+        };
+        let grid = ThemeGrid {
+            themes: &list.themes,
+            filter: &model.themes.filter,
+            on: &model.window.state.look.theme,
+            side,
+            locked: model.shared.editing,
+        };
+        asked = grid.show(ui);
     });
     if let Some((theme, event)) = asked {
         follow(ui, model, theme, event);
     }
 }
 
+/// What is shown of the themes, and how new ones come.
+fn toolbar(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
+    let locked = model.shared.editing;
+    ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
+        let (filter, width) = (&mut model.themes.filter, grown(&ui.theme(), size::INPUT_SHORT));
+        ui.segmented(&mut filter.kind).aria_label("Which themes").children(|group| {
+            for (kind, name) in Kind::EACH {
+                group.item(kind, name);
+            }
+        });
+        let words = ui.text_input(&mut filter.words).placeholder("Find a theme").aria_label("Find a theme");
+        words.w(width);
+        if ui.button("New theme").icon(IconName::Plus).outline().disabled(locked).clicked()
+            && let Some(theme) = list.get(&model.window.state.look.theme).or(list.get(&list.present))
+        {
+            model.edit_theme(ui, theme, false);
+        }
+        let import = ui.button("Import…").icon(IconName::Folder).outline().disabled(locked);
+        if import.tooltip("Take a theme from a file, or drop the file here").clicked() {
+            model.shared.choose_theme_file(ui);
+        }
+    });
+}
+
+/// Which colours of the theme that is on are drawn as others, and the choice about that.
+fn about_colours(ui: &mut Ui<'_>, model: &mut Model) {
+    let look = &model.window.state.look;
+    let (text, button, keep) = if !look.corrections.is_empty() {
+        let parts = parts(&look.corrections);
+        let text =
+            format!("Drawn a little lighter or darker in {}, so that you can see it: {parts}.", look.theme);
+        (text, "Keep my colours", true)
+    } else if !look.unreadable.is_empty() {
+        (format!("{} keeps its colours, and some are hard to see.", look.theme), "Correct them", false)
+    } else {
+        return;
+    };
+    let locked = model.shared.editing;
+    ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
+        ui.text(&text).muted();
+        if ui.button(button).outline().small().disabled(locked).clicked() {
+            model.keep_colours(ui, keep);
+        }
+    });
+}
+
 fn follow(ui: &mut Ui<'_>, model: &mut Model, theme: &Theme, event: ThemeEvent) {
     let name = theme.name.clone();
     match event {
         ThemeEvent::Use => model.use_theme(ui, theme),
+        ThemeEvent::UseSide(brightness) => model.use_side(ui, theme, brightness),
         ThemeEvent::Edit => model.edit_theme(ui, theme, true),
         ThemeEvent::Copy => model.edit_theme(ui, theme, false),
         ThemeEvent::Rename => model.shared.rename_theme(ui, name),
@@ -96,8 +151,7 @@ fn follow(ui: &mut Ui<'_>, model: &mut Model, theme: &Theme, event: ThemeEvent) 
 fn around_the_theme(ui: &mut Ui<'_>, model: &mut Model) {
     let find = |key: &str| model.shared.options.value.as_ref()?.get(key).cloned();
     let (Some(brightness), Some(accent)) = (find(BRIGHTNESS), find(ACCENT)) else { return };
-    ui.column().w_fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
-        ui.heading("With every theme");
+    ui.grid(grown(&ui.theme(), size::FIELD)).w_fill().max_w(size::EDITOR).gap(space::LARGE).children(|ui| {
         if let Some(SettingEvent::Set(value)) = setting_field(ui, &brightness, &mut Drafts::default()) {
             model.window.state.look.brightness = serde_json::from_value(value.clone()).unwrap_or_default();
             model.shared.save_setting(ui, &brightness, &value);
@@ -144,6 +198,7 @@ fn editor(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
         values: &draft.values,
         origin: &draft.origin,
         unreadable: &model.themes.checked.unreadable,
+        corrected: model.themes.checked.of(draft, false).filter(|_| !draft.keep),
         side: seen,
     };
     if let Some((key, value)) = fields.show(ui) {
@@ -154,7 +209,6 @@ fn editor(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
         Some(HeadEvent::Save) => model.save_draft(ui),
         Some(HeadEvent::SaveAs) => draft.become_new(list),
         Some(HeadEvent::Close) => model.close_editor(),
-        Some(HeadEvent::Correct) => model.make_readable(ui),
         None => {}
     }
 }

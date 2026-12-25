@@ -472,7 +472,9 @@ pub mod size {
     /// The least width of the card of a theme, the picture on it, and the line below.
     pub const THEME_CARD: f32 = 220.0;
     pub const THEME_PREVIEW: f32 = 120.0;
-    pub const THEME_WORDS: f32 = 48.0;
+    pub const THEME_WORDS: f32 = 52.0;
+    /// Of a square with a colour.
+    pub const SAMPLE: f32 = 16.0;
     /// The text and the rows that the sizes here are made for.
     pub const USUAL_TEXT: f32 = 14.0;
     pub const USUAL_ROW: f32 = 32.0;
@@ -538,6 +540,7 @@ pub mod size {
     /// Inputs, by what goes into them.
     pub const INPUT_COUNT: f32 = 110.0;
     pub const INPUT_NUMBER: f32 = 120.0;
+    pub const INPUT_SHORT: f32 = 180.0;
     pub const INPUT_WORD: f32 = 160.0;
     pub const INPUT_KIND: f32 = 180.0;
     pub const INPUT_SERVICE: f32 = 200.0;
@@ -555,6 +558,10 @@ pub mod size {
     pub const INPUT_CODE: f32 = 320.0;
     /// Forms: their lines would be too long to read across a wide window.
     pub const FORM: f32 = 640.0;
+    /// The most of what the editor of a theme takes, and the least of a field in it, without and with a slider.
+    pub const EDITOR: f32 = 1080.0;
+    pub const FIELD: f32 = 280.0;
+    pub const FIELD_WIDE: f32 = 500.0;
     pub const FORM_SHORT: f32 = 560.0;
 
     /// How wide the window would be with the sidebar as it is at first, around a page that is `page` wide.
@@ -594,6 +601,7 @@ pub mod size {
 mod tests {
     use super::*;
     use crate::colour::contrast;
+    use crate::look::Values;
 
     /// Accents of many covers: all hues, from black to white, from grey to neon.
     fn tints() -> Vec<Tint> {
@@ -648,12 +656,13 @@ mod tests {
         }
     }
 
-    /// Those of musicctl, by name.
+    /// All ready-made ones as they are drawn, by name.
     fn ready() -> Vec<(String, Look)> {
-        let list: serde_json::Value = serde_json::from_str(crate::look::PRESENT).unwrap();
+        let list: serde_json::Value = serde_json::from_str(crate::app::tests::THEMES).unwrap();
         let look = |theme: &serde_json::Value| {
             let name = theme["name"].as_str().unwrap().to_owned();
-            let values = serde_json::from_value(theme["values"].clone()).unwrap();
+            let mut values: Values = serde_json::from_value(theme["values"].clone()).unwrap();
+            values.extend(serde_json::from_value::<Values>(theme["corrected"].clone()).unwrap());
             (name.clone(), Look { theme: name, values, ..Look::default() })
         };
         list["themes"].as_array().unwrap().iter().map(look).collect()

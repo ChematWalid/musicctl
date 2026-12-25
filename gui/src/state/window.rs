@@ -62,8 +62,8 @@ pub struct WindowState {
     pub look: Worn,
     /// A theme that is made and not saved.
     pub theme_draft: Option<Draft>,
-    /// The colours that are hard to read and stay so.
-    pub readable_enough: String,
+    /// The looks that were said to have colours which are hard to see.
+    pub colours_told: Vec<String>,
     /// The version that was here last.
     pub version: String,
     /// What a newer version wrote: it is still there when that one is back.
@@ -98,7 +98,7 @@ impl Default for WindowState {
             left_playing: None,
             look: Worn::default(),
             theme_draft: None,
-            readable_enough: String::new(),
+            colours_told: Vec::new(),
             version: String::new(),
             other: Map::new(),
         }
@@ -278,7 +278,7 @@ mod tests {
             left_playing: Some("mpv".into()),
             look: Worn { theme: "Night".into(), brightness: Brightness::Dark, ..Worn::default() },
             theme_draft: Some(Draft { base: "Night".into(), own: true, ..Draft::default() }),
-            readable_enough: "text".into(),
+            colours_told: vec!["Night: text".into()],
             version: "0.0.9".into(),
             other: Map::from_iter([("weather".to_owned(), Value::from(1))]),
         };

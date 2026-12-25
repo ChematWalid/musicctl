@@ -71,7 +71,7 @@ fn a_copy_is_saved_under_its_name_and_turned_on() {
     answer(&client, "theme save", json!({"theme": "Paper 2"}));
     harness.click(Role::Button, "Save");
     let lines = until_called(&client, &mut harness, "theme save");
-    assert_eq!(lines, ["theme save --use --from=Paper --set=corners=16 -- Paper 2"]);
+    assert_eq!(lines, ["theme save --use --correct-colours --from=Paper --set=corners=16 -- Paper 2"]);
     until(&mut harness, "Saved the theme Paper 2");
     assert!(harness.app.window.state.theme_draft.is_none() && !harness.app.themes.editing);
     harness.click(Role::Button, "Undo");
@@ -92,7 +92,7 @@ fn an_own_theme_is_changed_only_if_its_file_is_still_the_same() {
     client.answers.lock().unwrap().insert(0, ("theme save".into(), refused));
     harness.click(Role::Button, "Save");
     let lines = until_called(&client, &mut harness, "theme save");
-    assert_eq!(lines, ["theme save --use --was=s1 --set=corners=16 -- Mine"]);
+    assert_eq!(lines, ["theme save --use --correct-colours --was=s1 --set=corners=16 -- Mine"]);
     until(&mut harness, why);
     assert!(harness.app.themes.editing, "the draft is still there");
 
@@ -101,7 +101,7 @@ fn an_own_theme_is_changed_only_if_its_file_is_still_the_same() {
     answer(&client, "theme save", json!({"theme": "Mine 2"}));
     harness.click(Role::Button, "Save");
     let lines = until_called(&client, &mut harness, "theme save");
-    assert_eq!(lines, ["theme save --use --from=Mine --set=corners=16 -- Mine 2"]);
+    assert_eq!(lines, ["theme save --use --correct-colours --from=Mine --set=corners=16 -- Mine 2"]);
 }
 
 #[test]
@@ -146,7 +146,7 @@ fn every_field_of_the_table_is_in_the_editor_and_a_new_one_too() {
         let named =
             |role| harness.all(role).into_iter().any(|it| it.name().is_some_and(|it| it.starts_with(label)));
         let role = match field["kind"].as_str().unwrap() {
-            "colour" => Role::ColorWell,
+            "colour" => Role::ComboBox,
             "number" => Role::Slider,
             _ => Role::ComboBox,
         };
@@ -177,7 +177,7 @@ fn a_colour_is_typed_and_the_warning_is_beside_it() {
     let (client, mut harness) = start();
     open_editor(&client, &mut harness, listing(|_| {}), "Paper", "Copy and change");
     checked(&client, unreadable("#aaaaaa", "#eeeeee"), json!({"light.quiet_text": "#555555"}), true);
-    harness.click(Role::Button, "Quiet text");
+    harness.click(Role::ComboBox, "Quiet text");
     harness.settle();
     let typed = harness.all(Role::TextInput).pop().unwrap().center();
     harness.click_at(typed);
@@ -185,24 +185,23 @@ fn a_colour_is_typed_and_the_warning_is_beside_it() {
     harness.type_text("#aaaaaa");
     harness.key(Key::Enter);
     harness.settle();
-    assert_eq!(written(harness.ctx.theme().muted_foreground), "#aaaaaa");
+    let draft = harness.app.window.state.theme_draft.as_ref().unwrap();
+    assert_eq!(draft.values["light.quiet_text"], "#aaaaaa");
     harness.key(Key::Escape);
     draw_until(&mut harness, "checked", |harness| !harness.app.themes.checked.unreadable.is_empty());
     harness.settle();
-    let field = harness.get(Role::Button, "Quiet text").rect();
-    let warnings = harness.all(Role::Alert);
-    assert!(warnings.iter().any(|it| (it.rect().y - field.bottom()).abs() < field.h), "beside its field");
+    until(&mut harness, "Drawn as #555555, as yours would be hard to see");
+    assert_eq!(written(harness.ctx.theme().muted_foreground), "#555555", "as it will be");
     picture(&harness, "themes-editor-warning");
-    harness.click_at(
-        harness
-            .all(Role::Button)
-            .into_iter()
-            .find(|it| it.name() == Some("Make it readable"))
-            .unwrap()
-            .center(),
-    );
+    harness.click(Role::CheckBox, "Keep my colours, also where they are hard to see");
     harness.settle();
-    assert_eq!(written(harness.ctx.theme().muted_foreground), "#555555");
+    assert_eq!(written(harness.ctx.theme().muted_foreground), "#aaaaaa");
+    assert!(shows(&harness, "Quiet text on the sidebar is hard to read"));
+    answer(&client, "theme save", json!({"theme": "Paper 2"}));
+    harness.click(Role::Button, "Save");
+    let lines = until_called(&client, &mut harness, "theme save");
+    let set = "--from=Paper --set=light.quiet_text=#aaaaaa -- Paper 2";
+    assert_eq!(lines, [format!("theme save --use --keep-colours {set}")]);
 }
 
 #[test]
@@ -210,6 +209,8 @@ fn a_theme_is_made_with_the_keyboard_alone() {
     let (client, mut harness) = start();
     checked(&client, json!([]), json!({}), true);
     open_look(&client, &mut harness, listing(|_| {}));
+    harness.click(Role::Button, "Theme Paper");
+    until_called(&client, &mut harness, "theme use");
     tab_to(&mut harness, "More about Paper");
     harness.key(Key::Enter);
     harness.settle();
@@ -226,7 +227,7 @@ fn a_theme_is_made_with_the_keyboard_alone() {
     answer(&client, "theme save", json!({"theme": "Paper 2"}));
     harness.key(Key::Enter);
     let lines = until_called(&client, &mut harness, "theme save");
-    assert_eq!(lines, ["theme save --use --from=Paper --set=corners=16 -- Paper 2"]);
+    assert_eq!(lines, ["theme save --use --correct-colours --from=Paper --set=corners=16 -- Paper 2"]);
 }
 
 #[test]

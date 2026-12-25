@@ -9,7 +9,7 @@ mod navigation;
 mod remedies;
 mod remember;
 #[cfg(test)]
-mod tests;
+pub mod tests;
 mod tint;
 
 use std::ops::{Deref, DerefMut};

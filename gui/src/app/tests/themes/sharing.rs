@@ -14,10 +14,10 @@ fn menu_of(harness: &mut Harness<Gui>, name: &str) -> Vec<String> {
 fn a_ready_made_theme_can_only_be_copied_and_exported() {
     let (client, mut harness) = start();
     open_look(&client, &mut harness, mine(&[], json!([]), json!({})));
-    assert_eq!(menu_of(&mut harness, "Paper"), ["Use", "Copy and change", "Export…"]);
+    assert_eq!(menu_of(&mut harness, "Paper"), ["Use", "Use one side", "Copy and change", "Export…"]);
     harness.key(Key::Escape);
     harness.settle();
-    let own = ["Use", "Change", "Copy and change", "Rename…", "Export…", "Delete"];
+    let own = ["Use", "Use one side", "Change", "Copy and change", "Rename…", "Export…", "Delete"];
     assert_eq!(menu_of(&mut harness, "Mine"), own);
 }
 

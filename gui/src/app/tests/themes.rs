@@ -4,7 +4,7 @@ use cpui::Key;
 
 use super::features::{answer, until, until_called};
 use super::*;
-use crate::look::{Look, PRESENT, Side};
+use crate::look::{Look, Side};
 use crate::theme::{colour, written};
 
 mod editing;
@@ -12,7 +12,7 @@ mod sharing;
 
 /// The answer of `theme list` after `change`.
 fn listing(change: impl FnOnce(&mut Value)) -> Value {
-    let mut all: Value = serde_json::from_str(PRESENT).unwrap();
+    let mut all: Value = serde_json::from_str(THEMES).unwrap();
     change(&mut all);
     all
 }
@@ -38,9 +38,10 @@ fn mine(changes: &[(&str, Value)], unreadable: Value, corrected: Value) -> Value
         for (key, value) in changes {
             theme["values"][key] = value.clone();
         }
-        (theme["unreadable"], theme["corrected"]) = (unreadable, corrected);
+        (theme["unreadable"], theme["corrected"]) = (unreadable.clone(), corrected);
         all["themes"].as_array_mut().unwrap().push(theme);
         turn_on(all, "Mine");
+        all["look"]["unreadable"] = unreadable;
     })
 }
 
@@ -109,7 +110,14 @@ fn a_screen_reader_says_the_name_and_which_one_is_on() {
 fn a_theme_is_turned_on_by_keyboard_and_its_menu_opens() {
     let (client, mut harness) = start();
     open_look(&client, &mut harness, listing(|_| {}));
-    tab_to(&mut harness, paper());
+    tab_to(&mut harness, "Theme musicctl");
+    for _ in 0..20 {
+        if harness.focused().is_some_and(|it| it.name() == Some(paper())) {
+            break;
+        }
+        harness.key(Key::Right);
+        harness.settle();
+    }
     harness.key(Key::Enter);
     assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use -- Paper"]);
 }
@@ -218,21 +226,93 @@ fn unreadable(front: &str, back: &str) -> Value {
             "colours": [front, back]}])
 }
 
+/// The look when musicctl draws one colour of "Mine" as another.
+fn corrected() -> Value {
+    let mut all =
+        mine(&[("light.quiet_text", json!("#aaaaaa"))], json!([]), json!({"light.quiet_text": "#666666"}));
+    all["look"]["values"]["light.quiet_text"] = "#666666".into();
+    all["look"]["corrections"] = json!([{"side": "light", "key": "light.quiet_text", "label": "Quiet text",
+                                         "was": "#aaaaaa", "now": "#666666"}]);
+    all
+}
+
 #[test]
-fn colours_that_are_hard_to_read_are_told_and_corrected_with_one_click() {
+fn a_correction_is_told_once_and_the_user_can_keep_their_colours() {
     let (client, mut harness) = start();
-    let grey = [("light.quiet_text", json!("#aaaaaa"))];
-    let all = mine(&grey, unreadable("#aaaaaa", "#eeeeee"), json!({"light.quiet_text": "#666666"}));
-    reload(&client, &mut harness, all);
-    assert!(shows(&harness, "Quiet text on the sidebar is hard to read"));
-    assert_eq!(written(harness.ctx.theme().muted_foreground), "#aaaaaa", "it is allowed");
+    reload(&client, &mut harness, corrected());
+    let told = "Some colours of Mine were hard to see";
+    assert!(shows(&harness, told) && shows(&harness, "Drawn a little lighter or darker: quiet text."));
+    assert_eq!(written(harness.ctx.theme().muted_foreground), "#666666");
+    picture(&harness, "themes-corrected");
+    let kept = mine(&[("light.quiet_text", json!("#aaaaaa"))], unreadable("#aaaaaa", "#eeeeee"), json!({}));
+    answer(&client, "theme list", kept);
+    harness.click(Role::Button, "Keep my colours");
+    let lines = until_called(&client, &mut harness, "theme use");
+    assert_eq!(lines, ["theme use --keep-colours -- Mine"]);
+    until(&mut harness, "Quiet text on the sidebar is hard to read");
+    assert_eq!(written(harness.ctx.theme().muted_foreground), "#aaaaaa");
     picture(&harness, "themes-unreadable");
-    answer(&client, "theme list", mine(&[("light.quiet_text", json!("#666666"))], json!([]), json!({})));
-    harness.click(Role::Button, "Make it readable");
-    assert_eq!(until_called(&client, &mut harness, "theme save"), ["theme save --readable -- Mine"]);
+    answer(&client, "theme list", corrected());
+    harness.click(Role::Button, "Correct it");
+    let lines = until_called(&client, &mut harness, "theme use");
+    assert_eq!(lines, ["theme use --correct-colours -- Mine"]);
     draw_until(&mut harness, "readable", |it| written(it.ctx.theme().muted_foreground) == "#666666");
-    assert!(harness.find(Role::Button, "Make it readable").is_none());
-    assert!(harness.find(Role::Button, "Undo").is_some());
+    harness.advance(Duration::from_secs(60));
+    harness.settle();
+    assert!(!shows(&harness, told), "not a second time");
+}
+
+#[test]
+fn the_page_says_which_colours_are_corrected() {
+    let (client, mut harness) = start();
+    open_look(&client, &mut harness, corrected());
+    assert!(shows(&harness, "Drawn a little lighter or darker in Mine, so that you can see it: quiet text."));
+}
+
+#[test]
+fn many_themes_are_found_by_kind_and_words() {
+    let (client, mut harness) = start();
+    open_look(&client, &mut harness, mine(&[], json!([]), json!({})));
+    harness.resize(1200, 9000);
+    let cards = |harness: &Harness<Gui>| {
+        let all = harness.all(Role::Button).into_iter();
+        all.filter(|it| it.name().is_some_and(|name| name.starts_with("Theme "))).count()
+    };
+    let list = listing(|_| {});
+    let of = |tag: &str| {
+        let all = list["themes"].as_array().unwrap().iter();
+        all.filter(|it| it["tags"].as_array().unwrap().contains(&tag.into())).count()
+    };
+    assert_eq!(cards(&harness), list["themes"].as_array().unwrap().len() + 1);
+    harness.click(Role::RadioButton, "Yours");
+    harness.settle();
+    assert_eq!(cards(&harness), 1);
+    harness.click(Role::RadioButton, "Pink");
+    harness.settle();
+    assert_eq!(cards(&harness), of("pink"));
+    harness.click(Role::RadioButton, "All");
+    harness.click(Role::TextInput, "Find a theme");
+    harness.type_text("oled");
+    harness.settle();
+    assert!(harness.find(Role::Button, "Theme Black").is_some() && cards(&harness) < 4);
+    harness.type_text(" nothing");
+    harness.settle();
+    assert!(shows(&harness, "No theme like that"));
+}
+
+#[test]
+fn a_side_of_a_theme_is_a_click_in_its_menu() {
+    let (client, mut harness) = start();
+    open_look(&client, &mut harness, listing(|_| {}));
+    harness.click(Role::Button, paper());
+    until_called(&client, &mut harness, "theme use");
+    harness.click(Role::Button, "More about Paper");
+    harness.settle();
+    harness.click(Role::MenuItem, "Use one side");
+    harness.settle();
+    harness.click(Role::MenuItem, "Always dark");
+    let lines = until_called(&client, &mut harness, "theme use");
+    assert_eq!(lines, ["theme use --brightness=dark -- Paper"]);
 }
 
 #[test]

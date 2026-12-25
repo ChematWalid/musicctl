@@ -10,9 +10,11 @@ pub use self::calls::is_theme;
 pub use self::draft::{Checked, Draft};
 use super::activity::Entry;
 use super::loaded::{Loaded, answer};
+use super::message::message;
 use super::model::Model;
 use crate::args;
-use crate::look::{Look, Side, Values};
+use crate::look::{Correction, Look, Side, Unreadable, Values};
+use crate::nav::Command;
 
 /// The answer of `musicctl theme list`.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -40,22 +42,84 @@ pub struct Theme {
     /// Why it cannot be used.
     pub problem: String,
     pub values: Values,
+    /// What it has in common with others, such as `Catppuccin`.
+    pub family: String,
+    /// Where its colours are from; empty for those of musicctl and of the user.
+    pub source: String,
+    pub licence: String,
+    /// `light`, `dark`, `pink` and so on.
+    pub tags: Vec<String>,
+    /// What is hard to read in its own colours.
     pub unreadable: Vec<Unreadable>,
-    /// What to change so that all of it can be read.
+    /// The colours that are drawn instead of some of its own.
     pub corrected: Values,
+    /// The user wants its own colours all the same.
+    pub keeps: bool,
 }
 
-/// Two colours that are too alike.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
-#[serde(default)]
-pub struct Unreadable {
-    pub side: String,
-    /// The field of the text.
-    pub key: String,
-    /// `Quiet text on the sidebar and the player bar`
+/// Which themes are shown.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Filter {
+    pub kind: Kind,
+    /// Words of the name, the family or what it is about.
     pub words: String,
-    /// That of the text, and that behind it.
-    pub colours: (String, String),
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    #[default]
+    All,
+    Light,
+    Dark,
+    Pink,
+    Colourful,
+    Own,
+}
+
+impl Kind {
+    pub const EACH: [(Kind, &str); 6] = [
+        (Kind::All, "All"),
+        (Kind::Light, "Light"),
+        (Kind::Dark, "Dark"),
+        (Kind::Pink, "Pink"),
+        (Kind::Colourful, "Colourful"),
+        (Kind::Own, "Yours"),
+    ];
+
+    fn has(self, theme: &Theme) -> bool {
+        let tagged = |tag: &str| theme.tags.iter().any(|it| it == tag);
+        match self {
+            Kind::All => true,
+            Kind::Light => tagged("light"),
+            Kind::Dark => tagged("dark"),
+            Kind::Pink => tagged("pink"),
+            Kind::Colourful => tagged("colourful"),
+            Kind::Own => theme.own,
+        }
+    }
+}
+
+impl Filter {
+    pub fn fits(&self, theme: &Theme) -> bool {
+        let text = [&theme.name, &theme.family, &theme.about].map(|it| it.to_lowercase()).join(" ");
+        self.kind.has(theme) && self.words.to_lowercase().split_whitespace().all(|word| text.contains(word))
+    }
+}
+
+impl Theme {
+    /// What it stands with in the list.
+    pub fn family_name(&self) -> &str {
+        if self.family.is_empty() { &self.name } else { &self.family }
+    }
+
+    /// Its values as they are drawn.
+    pub fn worn(&self) -> Values {
+        let mut values = self.values.clone();
+        if !self.keeps {
+            values.extend(self.corrected.clone());
+        }
+        values
+    }
 }
 
 /// A thing that a theme can change, by the table of musicctl.
@@ -111,6 +175,7 @@ impl Listing {
 
 #[derive(Default)]
 pub struct Themes {
+    pub filter: Filter,
     pub list: Loaded<Listing>,
     /// The draft that the window remembers is worn.
     pub editing: bool,
@@ -136,12 +201,18 @@ impl Model {
         if self.themes.list.is_new() && !self.themes.list.loading {
             let request = self.themes.list.begin();
             let read = |client: &dyn super::client::Client| client.command(&args!["theme", "list"]);
-            self.shared.call(ui, read, move |model, _, result| model.take_themes(request, answer(result)));
+            self.shared.call(ui, read, move |model, ui, result| {
+                model.take_themes(request, answer(result));
+                model.tell_corrections(ui);
+            });
         }
         self.check_draft(ui);
-        let draft = self.window.state.theme_draft.as_ref().filter(|_| self.themes.editing);
-        let worn = draft.map(|draft| draft.look(self.themes.side, &self.window.state.look.accent));
-        let worn = worn.as_ref().unwrap_or(&self.window.state.look);
+        let down = ui.input().down;
+        let (themes, state) = (&self.themes, &self.window.state);
+        let draft = state.theme_draft.as_ref().filter(|_| themes.editing);
+        let worn =
+            draft.map(|draft| draft.look(themes.side, &state.look.accent, themes.checked.of(draft, down)));
+        let worn = worn.as_ref().unwrap_or(&state.look);
         if self.shared.look != *worn {
             self.shared.look = worn.clone();
         }
@@ -160,30 +231,53 @@ impl Model {
         }
     }
 
-    /// What is hard to read in what is worn, unless the user knows that already.
+    /// What stays hard to read in the theme that is on, unless the user knows that already.
     pub fn unreadable(&self) -> &[Unreadable] {
-        let known = |pairs: &[Unreadable]| noted(pairs) == self.window.state.readable_enough;
-        let list = self.themes.list.value.as_ref();
-        let found = match self.themes.editing {
-            true => &self.themes.checked.unreadable[..],
-            false => list
-                .and_then(|list| list.get(&self.window.state.look.theme))
-                .map_or(&[][..], |t| &t.unreadable),
-        };
-        if known(found) { &[] } else { found }
+        let look = &self.window.state.look;
+        let is_known = self.themes.editing || self.window.state.colours_told.contains(&noted(look));
+        if is_known { &[] } else { &look.unreadable }
     }
 
-    /// The warning about these colours does not come back.
-    pub fn leave_unreadable(&mut self) {
-        self.window.state.readable_enough = noted(self.unreadable());
+    /// What was said about the colours of this look is not said again.
+    pub fn note_colours(&mut self) {
+        let note = noted(&self.window.state.look);
+        let told = &mut self.window.state.colours_told;
+        if !told.contains(&note) {
+            told.push(note);
+            told.drain(..told.len().saturating_sub(TOLD));
+        }
+    }
+
+    /// Says once for each theme which of its colours are drawn as others.
+    fn tell_corrections(&mut self, ui: &mut Ui<'_>) {
+        let look = &self.window.state.look;
+        if self.themes.editing
+            || look.corrections.is_empty()
+            || self.window.state.colours_told.contains(&noted(look))
+        {
+            return;
+        }
+        let title = format!("Some colours of {} were hard to see", look.theme);
+        let text = format!("Drawn a little lighter or darker: {}.", parts(&look.corrections));
+        message(ui, title).description(text).action("Keep my colours", Command::KeepColours).key("colours");
+        self.note_colours();
     }
 }
 
-/// What the window remembers of `pairs`: another colour is another text.
-fn noted(pairs: &[Unreadable]) -> String {
-    pairs
-        .iter()
-        .map(|it| format!("{} {} {}", it.key, it.colours.0, it.colours.1))
-        .collect::<Vec<_>>()
-        .join(", ")
+/// How many looks the window remembers to have told about.
+const TOLD: usize = 200;
+
+/// `accent, quiet text`: what was corrected, on either side.
+pub fn parts(corrections: &[Correction]) -> String {
+    let mut names: Vec<_> = corrections.iter().map(|it| it.label.to_lowercase()).collect();
+    names.sort_unstable();
+    names.dedup();
+    names.join(", ")
+}
+
+/// What the window remembers of the colours of `look` that are hard to see: another colour is another text.
+fn noted(look: &Look) -> String {
+    let changed = look.corrections.iter().map(|it| format!("{} {}", it.key, it.was));
+    let left = look.unreadable.iter().map(|it| format!("{} {} {}", it.key, it.colours.0, it.colours.1));
+    format!("{}: {}", look.theme, changed.chain(left).collect::<Vec<_>>().join(", "))
 }

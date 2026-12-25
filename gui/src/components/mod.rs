@@ -96,6 +96,7 @@ pub mod suggestion_row;
 pub mod tag_form;
 pub mod theme_card;
 pub mod theme_editor;
+pub mod theme_grid;
 pub mod theme_preview;
 pub mod track_actions;
 pub mod track_columns;

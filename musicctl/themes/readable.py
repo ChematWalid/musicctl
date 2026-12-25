@@ -19,6 +19,8 @@ FOR_TEXT = 4.5
 FOR_SIGNS = 3.0
 FOR_EDGES = 1.75
 """For the borders of controls, which also have a name and a fill: as clear as in the present look."""
+FOR_LINES = 1.15
+"""For lines between parts, and for the empty part of the bars for the volume and the place in the song."""
 FOR_LIGHT = 1.1
 """For the light under the pointer and behind what is open, which is large."""
 TINT = 0.14
@@ -56,6 +58,7 @@ PAIRS = (
     Pair("success", ("background", "surface"), FOR_SIGNS),
     Pair("warning", ("background", "surface"), FOR_SIGNS),
     Pair("hint_text", ("hint",)),
+    Pair("border", ("background", "shelf"), FOR_LINES),
     Pair("strong_border", ("background", "surface"), FOR_EDGES),
 )
 """All that meet in the GUI, in the order in which they are corrected. Badges get a fitting text from CPUI.

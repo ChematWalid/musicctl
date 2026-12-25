@@ -16,6 +16,23 @@ from .readable import corrected
 from .store import Theme, chosen, find, folder, keeps, kept, named, ready, themes, usable_name
 
 
+@dataclass(frozen=True)
+class Wish:
+    """
+    What to save.
+
+    Attributes:
+        readable: Change what is hard to read too.
+        turn_on: Turn the theme on afterwards.
+        keep: Whether its colours stay where they are hard to read; None leaves that as it is.
+    """
+
+    values: Values
+    readable: bool = False
+    turn_on: bool = False
+    keep: bool | None = None
+
+
 def _keeping(place: Place, name: str, keep: bool) -> dict[str, Any]:
     """The setting with the themes that keep their colours, with `name` or without it; {} if that is so already."""
     if keeps(place.cfg, name) == keep:
@@ -100,27 +117,15 @@ def _edited(theme: Theme, values: Values) -> str:
     return text
 
 
-def _made(place: Place, name: str, text: str, turn_on: bool = False, was: str = "") -> Theme:
-    """Write the theme `name`, once `text` is known to be one, and turn it on if wanted."""
+def _made(place: Place, name: str, text: str, wish: Wish | None = None, was: str = "") -> Theme:
+    """Write the theme `name`, once `text` is known to be one, and turn it on if the `wish` is that."""
     data, file = text.encode(), f"{name}{ENDING}"
     said = parse(data)
-    apply(place, {file: data.decode(BYTES)}, {"theme": name} if turn_on else None, was)
+    chosen: dict[str, Any] = {"theme": name} if wish and wish.turn_on else {}
+    if wish and wish.keep is not None:
+        chosen |= _keeping(place, name, wish.keep)
+    apply(place, {file: data.decode(BYTES)}, chosen, was)
     return Theme(name, True, folder(place.cfg) / file, said)
-
-
-@dataclass(frozen=True)
-class Wish:
-    """
-    What to save.
-
-    Attributes:
-        readable: Change what is hard to read too.
-        turn_on: Turn the theme on afterwards.
-    """
-
-    values: Values
-    readable: bool = False
-    turn_on: bool = False
 
 
 def change(place: Place, name: str, wish: Wish, was: str = "") -> Theme:
@@ -128,7 +133,7 @@ def change(place: Place, name: str, wish: Wish, was: str = "") -> Theme:
     theme = _own(place, name)
     wanted = drafted(place, theme.name, wish.values, wish.readable).said.values
     other = {key: value for key, value in wanted.items() if theme.said.values.get(key) != value}
-    return _made(place, theme.name, _edited(theme, other), wish.turn_on, was)
+    return _made(place, theme.name, _edited(theme, other), wish, was)
 
 
 def copy(place: Place, source: str, name: str, wish: Wish) -> Theme:
@@ -140,7 +145,7 @@ def copy(place: Place, source: str, name: str, wish: Wish) -> Theme:
         place,
         usable,
         document({"name": usable, "copied_from": draft.name, **_credit(draft.said)}, own),
-        wish.turn_on,
+        wish,
     )
 
 

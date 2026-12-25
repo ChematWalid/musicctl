@@ -469,6 +469,581 @@
    "keeps": false
   },
   {
+   "name": "Ayu",
+   "about": "Bright and simple with a warm orange, light or nearly black.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/ayu-theme/ayu-colors",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#f8f9fa",
+    "light.surface": "#fcfcfc",
+    "light.shelf": "#ebeef0",
+    "light.text": "#5c6166",
+    "light.quiet_text": "#828e9f",
+    "light.accent": "#f29718",
+    "light.error": "#f07171",
+    "light.muted": "#ebeef0",
+    "light.button": "#e4e8eb",
+    "light.border": "#dfe3e7",
+    "light.strong_border": "#adaeb1",
+    "light.success": "#6cbf43",
+    "light.warning": "#eba400",
+    "light.hint": "#5c6166",
+    "light.hint_text": "#f8f9fa",
+    "dark.background": "#0d1017",
+    "dark.surface": "#141821",
+    "dark.shelf": "#0a0d13",
+    "dark.text": "#bfbdb6",
+    "dark.quiet_text": "#5a6378",
+    "dark.accent": "#e6b450",
+    "dark.error": "#f07178",
+    "dark.muted": "#161a24",
+    "dark.button": "#1b1f29",
+    "dark.border": "#1b1f29",
+    "dark.strong_border": "#5a6673",
+    "dark.success": "#70bf56",
+    "dark.warning": "#ffb454",
+    "dark.hint": "#bfbdb6",
+    "dark.hint_text": "#0d1017"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 2.2,
+     "least": 4.5,
+     "colours": [
+      "#f29718",
+      "#f8f9fa"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 2.2,
+     "least": 4.5,
+     "colours": [
+      "#f29718",
+      "#fcfcfc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 2.0,
+     "least": 4.5,
+     "colours": [
+      "#f29718",
+      "#ebeef0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 2.0,
+     "least": 4.5,
+     "colours": [
+      "#f29718",
+      "#ebeef0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 1.9,
+     "least": 4.5,
+     "colours": [
+      "#f29718",
+      "#f7ebda"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 3.2,
+     "least": 4.5,
+     "colours": [
+      "#828e9f",
+      "#f8f9fa"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 3.2,
+     "least": 4.5,
+     "colours": [
+      "#828e9f",
+      "#fcfcfc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 2.9,
+     "least": 4.5,
+     "colours": [
+      "#828e9f",
+      "#ebeef0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 2.9,
+     "least": 4.5,
+     "colours": [
+      "#828e9f",
+      "#ebeef0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 2.8,
+     "least": 4.5,
+     "colours": [
+      "#828e9f",
+      "#f7ebda"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 2.7,
+     "least": 4.5,
+     "colours": [
+      "#f07171",
+      "#f8f9fa"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 2.8,
+     "least": 4.5,
+     "colours": [
+      "#f07171",
+      "#fcfcfc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 2.5,
+     "least": 4.5,
+     "colours": [
+      "#f07171",
+      "#ebeef0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 2.5,
+     "least": 4.5,
+     "colours": [
+      "#f07171",
+      "#ebeef0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "background",
+     "words": "Signs that something worked on the page",
+     "contrast": 2.2,
+     "least": 3.0,
+     "colours": [
+      "#6cbf43",
+      "#f8f9fa"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "surface",
+     "words": "Signs that something worked on cards and fields",
+     "contrast": 2.2,
+     "least": 3.0,
+     "colours": [
+      "#6cbf43",
+      "#fcfcfc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.0,
+     "least": 3.0,
+     "colours": [
+      "#eba400",
+      "#f8f9fa"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.1,
+     "least": 3.0,
+     "colours": [
+      "#eba400",
+      "#fcfcfc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.border",
+     "back": "shelf",
+     "words": "Borders on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.15,
+     "colours": [
+      "#dfe3e7",
+      "#ebeef0"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.muted",
+     "back": "background",
+     "words": "Under the pointer on the page",
+     "contrast": 1.1,
+     "least": 1.1,
+     "colours": [
+      "#161a24",
+      "#0d1017"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 3.2,
+     "least": 4.5,
+     "colours": [
+      "#5a6378",
+      "#0d1017"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 3.0,
+     "least": 4.5,
+     "colours": [
+      "#5a6378",
+      "#141821"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 2.9,
+     "least": 4.5,
+     "colours": [
+      "#5a6378",
+      "#161a24"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 3.2,
+     "least": 4.5,
+     "colours": [
+      "#5a6378",
+      "#0a0d13"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 2.2,
+     "least": 4.5,
+     "colours": [
+      "#5a6378",
+      "#312e28"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#5b6676",
+    "light.border": "#dadfe4",
+    "light.error": "#d61717",
+    "light.accent": "#925808",
+    "light.warning": "#bf8500",
+    "light.success": "#5aa137",
+    "dark.quiet_text": "#8d95a9",
+    "dark.muted": "#171b25"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#828e9f",
+     "now": "#5b6676"
+    },
+    {
+     "side": "light",
+     "key": "light.border",
+     "label": "Borders",
+     "was": "#dfe3e7",
+     "now": "#dadfe4"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#f07171",
+     "now": "#d61717"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#f29718",
+     "now": "#925808"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#eba400",
+     "now": "#bf8500"
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#6cbf43",
+     "now": "#5aa137"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#5a6378",
+     "now": "#8d95a9"
+    },
+    {
+     "side": "dark",
+     "key": "dark.muted",
+     "label": "Under the pointer",
+     "was": "#161a24",
+     "now": "#171b25"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Ayu Mirage",
+   "about": "The middle one of Ayu: slate blue with gold.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/ayu-theme/ayu-colors",
+   "licence": "MIT",
+   "tags": [
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#242936",
+    "dark.surface": "#282e3b",
+    "dark.shelf": "#1f2430",
+    "dark.text": "#cccac2",
+    "dark.quiet_text": "#707a8c",
+    "dark.accent": "#ffcc66",
+    "dark.error": "#f28779",
+    "dark.muted": "#2d3444",
+    "dark.button": "#343c4d",
+    "dark.border": "#171b24",
+    "dark.strong_border": "#6e7c8f",
+    "dark.success": "#87d96c",
+    "dark.warning": "#ffcd66",
+    "dark.hint": "#cccac2",
+    "dark.hint_text": "#242936"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#707a8c",
+      "#242936"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 3.1,
+     "least": 4.5,
+     "colours": [
+      "#707a8c",
+      "#282e3b"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 2.9,
+     "least": 4.5,
+     "colours": [
+      "#707a8c",
+      "#2d3444"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#707a8c",
+      "#1f2430"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 2.2,
+     "least": 4.5,
+     "colours": [
+      "#707a8c",
+      "#464441"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.border",
+     "back": "shelf",
+     "words": "Borders on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.15,
+     "colours": [
+      "#171b24",
+      "#1f2430"
+     ]
+    }
+   ],
+   "corrected": {
+    "dark.quiet_text": "#abb1bb",
+    "dark.border": "#14171f"
+   },
+   "corrections": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#707a8c",
+     "now": "#abb1bb"
+    },
+    {
+     "side": "dark",
+     "key": "dark.border",
+     "label": "Borders",
+     "was": "#171b24",
+     "now": "#14171f"
+    }
+   ],
+   "keeps": false
+  },
+  {
    "name": "Black",
    "about": "Pure black for OLED screens, where black pixels are off.",
    "own": false,
@@ -524,6 +1099,2601 @@
    "unreadable": [],
    "corrected": {},
    "corrections": [],
+   "keeps": false
+  },
+  {
+   "name": "Catppuccin",
+   "about": "Pastels that are easy on the eyes: Latte by day, Mocha by night.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/catppuccin/palette",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#eff1f5",
+    "light.surface": "#eff1f5",
+    "light.shelf": "#e6e9ef",
+    "light.text": "#4c4f69",
+    "light.quiet_text": "#5c5f77",
+    "light.accent": "#8839ef",
+    "light.error": "#d20f39",
+    "light.muted": "#ccd0da",
+    "light.button": "#ccd0da",
+    "light.border": "#ccd0da",
+    "light.strong_border": "#9ca0b0",
+    "light.success": "#40a02b",
+    "light.warning": "#df8e1d",
+    "light.hint": "#dce0e8",
+    "light.hint_text": "#4c4f69",
+    "dark.background": "#1e1e2e",
+    "dark.surface": "#313244",
+    "dark.shelf": "#181825",
+    "dark.text": "#cdd6f4",
+    "dark.quiet_text": "#a6adc8",
+    "dark.accent": "#cba6f7",
+    "dark.error": "#f38ba8",
+    "dark.muted": "#313244",
+    "dark.button": "#45475a",
+    "dark.border": "#313244",
+    "dark.strong_border": "#6c7086",
+    "dark.success": "#a6e3a1",
+    "dark.warning": "#f9e2af",
+    "dark.hint": "#11111b",
+    "dark.hint_text": "#cdd6f4"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#8839ef",
+      "#ccd0da"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#8839ef",
+      "#e6e9ef"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#8839ef",
+      "#e1d7f4"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#5c5f77",
+      "#ccd0da"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#d20f39",
+      "#ccd0da"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#d20f39",
+      "#e6e9ef"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "background",
+     "words": "Signs that something worked on the page",
+     "contrast": 3.0,
+     "least": 3.0,
+     "colours": [
+      "#40a02b",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "surface",
+     "words": "Signs that something worked on cards and fields",
+     "contrast": 3.0,
+     "least": 3.0,
+     "colours": [
+      "#40a02b",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.3,
+     "least": 3.0,
+     "colours": [
+      "#df8e1d",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.3,
+     "least": 3.0,
+     "colours": [
+      "#df8e1d",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#a6adc8",
+      "#47425d"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#55586e",
+    "light.error": "#b20d30",
+    "light.accent": "#7113eb",
+    "light.warning": "#c17b19",
+    "light.success": "#3f9e2b",
+    "dark.quiet_text": "#abb2cb"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#5c5f77",
+     "now": "#55586e"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#d20f39",
+     "now": "#b20d30"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#8839ef",
+     "now": "#7113eb"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#df8e1d",
+     "now": "#c17b19"
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#40a02b",
+     "now": "#3f9e2b"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#a6adc8",
+     "now": "#abb2cb"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Catppuccin Frappé",
+   "about": "The softest dark flavour of Catppuccin: greyed blue, little contrast.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/catppuccin/palette",
+   "licence": "MIT",
+   "tags": [
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#303446",
+    "dark.surface": "#414559",
+    "dark.shelf": "#292c3c",
+    "dark.text": "#c6d0f5",
+    "dark.quiet_text": "#a5adce",
+    "dark.accent": "#ca9ee6",
+    "dark.error": "#e78284",
+    "dark.muted": "#414559",
+    "dark.button": "#51576d",
+    "dark.border": "#414559",
+    "dark.strong_border": "#737994",
+    "dark.success": "#a6d189",
+    "dark.warning": "#e5c890",
+    "dark.hint": "#232634",
+    "dark.hint_text": "#c6d0f5"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#ca9ee6",
+      "#414559"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#ca9ee6",
+      "#414559"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#ca9ee6",
+      "#54516d"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#a5adce",
+      "#414559"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#a5adce",
+      "#414559"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#a5adce",
+      "#54516d"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#e78284",
+      "#414559"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#e78284",
+      "#414559"
+     ]
+    }
+   ],
+   "corrected": {
+    "dark.quiet_text": "#cbcfe2",
+    "dark.error": "#ec9fa0",
+    "dark.accent": "#e0c6f0"
+   },
+   "corrections": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#a5adce",
+     "now": "#cbcfe2"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#e78284",
+     "now": "#ec9fa0"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#ca9ee6",
+     "now": "#e0c6f0"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Catppuccin Latte",
+   "about": "The light flavour of Catppuccin: cool milk with violet.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/catppuccin/palette",
+   "licence": "MIT",
+   "tags": [
+    "light"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "light",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#eff1f5",
+    "light.surface": "#eff1f5",
+    "light.shelf": "#e6e9ef",
+    "light.text": "#4c4f69",
+    "light.quiet_text": "#5c5f77",
+    "light.accent": "#8839ef",
+    "light.error": "#d20f39",
+    "light.muted": "#ccd0da",
+    "light.button": "#ccd0da",
+    "light.border": "#ccd0da",
+    "light.strong_border": "#9ca0b0",
+    "light.success": "#40a02b",
+    "light.warning": "#df8e1d",
+    "light.hint": "#dce0e8",
+    "light.hint_text": "#4c4f69",
+    "dark.background": "#222222",
+    "dark.surface": "#2b2b2b",
+    "dark.shelf": "#191919",
+    "dark.text": "#f0f0f0",
+    "dark.quiet_text": "#b0b0b0",
+    "dark.accent": "cover",
+    "dark.error": "#ff9a91",
+    "dark.muted": "#353535",
+    "dark.button": "#3d3d3d",
+    "dark.border": "#3a3a3a",
+    "dark.strong_border": "#565656",
+    "dark.success": "#22c55e",
+    "dark.warning": "#f59e0b",
+    "dark.hint": "#ececec",
+    "dark.hint_text": "#1a1a1a"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#8839ef",
+      "#ccd0da"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#8839ef",
+      "#e6e9ef"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#8839ef",
+      "#e1d7f4"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#5c5f77",
+      "#ccd0da"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#d20f39",
+      "#ccd0da"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#d20f39",
+      "#e6e9ef"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "background",
+     "words": "Signs that something worked on the page",
+     "contrast": 3.0,
+     "least": 3.0,
+     "colours": [
+      "#40a02b",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "surface",
+     "words": "Signs that something worked on cards and fields",
+     "contrast": 3.0,
+     "least": 3.0,
+     "colours": [
+      "#40a02b",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.3,
+     "least": 3.0,
+     "colours": [
+      "#df8e1d",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.3,
+     "least": 3.0,
+     "colours": [
+      "#df8e1d",
+      "#eff1f5"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#55586e",
+    "light.error": "#b20d30",
+    "light.accent": "#7113eb",
+    "light.warning": "#c17b19",
+    "light.success": "#3f9e2b"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#5c5f77",
+     "now": "#55586e"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#d20f39",
+     "now": "#b20d30"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#8839ef",
+     "now": "#7113eb"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#df8e1d",
+     "now": "#c17b19"
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#40a02b",
+     "now": "#3f9e2b"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Catppuccin Macchiato",
+   "about": "The middle dark flavour of Catppuccin: deep blue with pastels.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/catppuccin/palette",
+   "licence": "MIT",
+   "tags": [
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#24273a",
+    "dark.surface": "#363a4f",
+    "dark.shelf": "#1e2030",
+    "dark.text": "#cad3f5",
+    "dark.quiet_text": "#a5adcb",
+    "dark.accent": "#c6a0f6",
+    "dark.error": "#ed8796",
+    "dark.muted": "#363a4f",
+    "dark.button": "#494d64",
+    "dark.border": "#363a4f",
+    "dark.strong_border": "#6e738d",
+    "dark.success": "#a6da95",
+    "dark.warning": "#eed49f",
+    "dark.hint": "#181926",
+    "dark.hint_text": "#cad3f5"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#c6a0f6",
+      "#4a4866"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#a5adcb",
+      "#4a4866"
+     ]
+    }
+   ],
+   "corrected": {
+    "dark.quiet_text": "#b8bed6",
+    "dark.accent": "#d1b2f8"
+   },
+   "corrections": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#a5adcb",
+     "now": "#b8bed6"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#c6a0f6",
+     "now": "#d1b2f8"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Catppuccin Mocha",
+   "about": "The darkest flavour of Catppuccin.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/catppuccin/palette",
+   "licence": "MIT",
+   "tags": [
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#1e1e2e",
+    "dark.surface": "#313244",
+    "dark.shelf": "#181825",
+    "dark.text": "#cdd6f4",
+    "dark.quiet_text": "#a6adc8",
+    "dark.accent": "#cba6f7",
+    "dark.error": "#f38ba8",
+    "dark.muted": "#313244",
+    "dark.button": "#45475a",
+    "dark.border": "#313244",
+    "dark.strong_border": "#6c7086",
+    "dark.success": "#a6e3a1",
+    "dark.warning": "#f9e2af",
+    "dark.hint": "#11111b",
+    "dark.hint_text": "#cdd6f4"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#a6adc8",
+      "#47425d"
+     ]
+    }
+   ],
+   "corrected": {
+    "dark.quiet_text": "#abb2cb"
+   },
+   "corrections": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#a6adc8",
+     "now": "#abb2cb"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Catppuccin Pink",
+   "about": "Catppuccin with its pink instead of violet: Latte by day, Mocha by night.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/catppuccin/palette",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark",
+    "pink"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#eff1f5",
+    "light.surface": "#eff1f5",
+    "light.shelf": "#e6e9ef",
+    "light.text": "#4c4f69",
+    "light.quiet_text": "#5c5f77",
+    "light.accent": "#ea76cb",
+    "light.error": "#d20f39",
+    "light.muted": "#ccd0da",
+    "light.button": "#ccd0da",
+    "light.border": "#ccd0da",
+    "light.strong_border": "#9ca0b0",
+    "light.success": "#40a02b",
+    "light.warning": "#df8e1d",
+    "light.hint": "#dce0e8",
+    "light.hint_text": "#4c4f69",
+    "dark.background": "#1e1e2e",
+    "dark.surface": "#313244",
+    "dark.shelf": "#181825",
+    "dark.text": "#cdd6f4",
+    "dark.quiet_text": "#a6adc8",
+    "dark.accent": "#f5c2e7",
+    "dark.error": "#f38ba8",
+    "dark.muted": "#313244",
+    "dark.button": "#45475a",
+    "dark.border": "#313244",
+    "dark.strong_border": "#6c7086",
+    "dark.success": "#a6e3a1",
+    "dark.warning": "#f9e2af",
+    "dark.hint": "#11111b",
+    "dark.hint_text": "#cdd6f4"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 2.3,
+     "least": 4.5,
+     "colours": [
+      "#ea76cb",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 2.3,
+     "least": 4.5,
+     "colours": [
+      "#ea76cb",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 1.7,
+     "least": 4.5,
+     "colours": [
+      "#ea76cb",
+      "#ccd0da"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 2.2,
+     "least": 4.5,
+     "colours": [
+      "#ea76cb",
+      "#e6e9ef"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 2.1,
+     "least": 4.5,
+     "colours": [
+      "#ea76cb",
+      "#eee0ef"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#5c5f77",
+      "#ccd0da"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#d20f39",
+      "#ccd0da"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#d20f39",
+      "#e6e9ef"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "background",
+     "words": "Signs that something worked on the page",
+     "contrast": 3.0,
+     "least": 3.0,
+     "colours": [
+      "#40a02b",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "surface",
+     "words": "Signs that something worked on cards and fields",
+     "contrast": 3.0,
+     "least": 3.0,
+     "colours": [
+      "#40a02b",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.3,
+     "least": 3.0,
+     "colours": [
+      "#df8e1d",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.3,
+     "least": 3.0,
+     "colours": [
+      "#df8e1d",
+      "#eff1f5"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#a6adc8",
+      "#4c465b"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#55586e",
+    "light.error": "#b20d30",
+    "light.accent": "#a3197e",
+    "light.warning": "#c17b19",
+    "light.success": "#3f9e2b",
+    "dark.quiet_text": "#b1b7cf"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#5c5f77",
+     "now": "#55586e"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#d20f39",
+     "now": "#b20d30"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#ea76cb",
+     "now": "#a3197e"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#df8e1d",
+     "now": "#c17b19"
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#40a02b",
+     "now": "#3f9e2b"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#a6adc8",
+     "now": "#b1b7cf"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Cherry",
+   "about": "Soft cherry pink on midnight blue, from a skin for Spotify.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/spicetify/spicetify-themes",
+   "licence": "MIT",
+   "tags": [
+    "dark",
+    "pink"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#131c26",
+    "dark.surface": "#192531",
+    "dark.shelf": "#09111b",
+    "dark.text": "#f3dfe5",
+    "dark.quiet_text": "#d7d7d7",
+    "dark.accent": "#d98ba1",
+    "dark.error": "#ff84ac",
+    "dark.muted": "#192531",
+    "dark.button": "#233243",
+    "dark.border": "#233243",
+    "dark.strong_border": "#4f6379",
+    "dark.success": "#9fd3b8",
+    "dark.warning": "#e6c384",
+    "dark.hint": "#f3dfe5",
+    "dark.hint_text": "#131c26"
+   },
+   "unknown": [],
+   "unreadable": [],
+   "corrected": {},
+   "corrections": [],
+   "keeps": false
+  },
+  {
+   "name": "Dracula",
+   "about": "Violet and pink on dark slate, and its light brother Alucard by day.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/dracula/dracula-theme",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fffbeb",
+    "light.surface": "#ffffff",
+    "light.shelf": "#efebdb",
+    "light.text": "#1f1f1f",
+    "light.quiet_text": "#6c664b",
+    "light.accent": "#644ac9",
+    "light.error": "#cb3a2a",
+    "light.muted": "#f1edda",
+    "light.button": "#cfcfde",
+    "light.border": "#e2ddc8",
+    "light.strong_border": "#6c664b",
+    "light.success": "#14710a",
+    "light.warning": "#846e15",
+    "light.hint": "#1f1f1f",
+    "light.hint_text": "#fffbeb",
+    "dark.background": "#282a36",
+    "dark.surface": "#343746",
+    "dark.shelf": "#21222c",
+    "dark.text": "#f8f8f2",
+    "dark.quiet_text": "#6272a4",
+    "dark.accent": "#bd93f9",
+    "dark.error": "#ff5555",
+    "dark.muted": "#44475a",
+    "dark.button": "#44475a",
+    "dark.border": "#44475a",
+    "dark.strong_border": "#6272a4",
+    "dark.success": "#50fa7b",
+    "dark.warning": "#f1fa8c",
+    "dark.hint": "#191a21",
+    "dark.hint_text": "#f8f8f2"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#cb3a2a",
+      "#f1edda"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 4.2,
+     "least": 4.5,
+     "colours": [
+      "#cb3a2a",
+      "#efebdb"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.border",
+     "back": "shelf",
+     "words": "Borders on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.15,
+     "colours": [
+      "#e2ddc8",
+      "#efebdb"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#bd93f9",
+      "#44475a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#bd93f9",
+      "#47445f"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 3.0,
+     "least": 4.5,
+     "colours": [
+      "#6272a4",
+      "#282a36"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 2.5,
+     "least": 4.5,
+     "colours": [
+      "#6272a4",
+      "#343746"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 1.9,
+     "least": 4.5,
+     "colours": [
+      "#6272a4",
+      "#44475a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#6272a4",
+      "#21222c"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 2.0,
+     "least": 4.5,
+     "colours": [
+      "#6272a4",
+      "#47445f"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#ff5555",
+      "#343746"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 2.9,
+     "least": 4.5,
+     "colours": [
+      "#ff5555",
+      "#44475a"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.border": "#e1dcc7",
+    "light.error": "#c13728",
+    "dark.quiet_text": "#b1b9d2",
+    "dark.error": "#ff9b9b",
+    "dark.accent": "#cbaafa"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.border",
+     "label": "Borders",
+     "was": "#e2ddc8",
+     "now": "#e1dcc7"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#cb3a2a",
+     "now": "#c13728"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#6272a4",
+     "now": "#b1b9d2"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#ff5555",
+     "now": "#ff9b9b"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#bd93f9",
+     "now": "#cbaafa"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Everforest",
+   "about": "Green and soft like a forest, made for long hours.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/sainnhe/everforest",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fdf6e3",
+    "light.surface": "#fffbef",
+    "light.shelf": "#f4f0d9",
+    "light.text": "#5c6a72",
+    "light.quiet_text": "#829181",
+    "light.accent": "#8da101",
+    "light.error": "#f85552",
+    "light.muted": "#efebd4",
+    "light.button": "#e6e2cc",
+    "light.border": "#e0dcc7",
+    "light.strong_border": "#a6b0a0",
+    "light.success": "#8da101",
+    "light.warning": "#dfa000",
+    "light.hint": "#5c6a72",
+    "light.hint_text": "#fdf6e3",
+    "dark.background": "#2d353b",
+    "dark.surface": "#343f44",
+    "dark.shelf": "#232a2e",
+    "dark.text": "#d3c6aa",
+    "dark.quiet_text": "#9da9a0",
+    "dark.accent": "#a7c080",
+    "dark.error": "#e67e80",
+    "dark.muted": "#3d484d",
+    "dark.button": "#475258",
+    "dark.border": "#475258",
+    "dark.strong_border": "#7a8478",
+    "dark.success": "#83c092",
+    "dark.warning": "#dbbc7f",
+    "dark.hint": "#d3c6aa",
+    "dark.hint_text": "#2d353b"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 2.7,
+     "least": 4.5,
+     "colours": [
+      "#8da101",
+      "#fdf6e3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 2.8,
+     "least": 4.5,
+     "colours": [
+      "#8da101",
+      "#fffbef"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 2.4,
+     "least": 4.5,
+     "colours": [
+      "#8da101",
+      "#efebd4"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 2.5,
+     "least": 4.5,
+     "colours": [
+      "#8da101",
+      "#f4f0d9"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 2.4,
+     "least": 4.5,
+     "colours": [
+      "#8da101",
+      "#edeac3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.text",
+     "back": "button",
+     "words": "Text on plain buttons",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#5c6a72",
+      "#e6e2cc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 3.1,
+     "least": 4.5,
+     "colours": [
+      "#829181",
+      "#fdf6e3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 3.2,
+     "least": 4.5,
+     "colours": [
+      "#829181",
+      "#fffbef"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 2.8,
+     "least": 4.5,
+     "colours": [
+      "#829181",
+      "#efebd4"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 2.9,
+     "least": 4.5,
+     "colours": [
+      "#829181",
+      "#f4f0d9"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 2.7,
+     "least": 4.5,
+     "colours": [
+      "#829181",
+      "#edeac3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 3.0,
+     "least": 4.5,
+     "colours": [
+      "#f85552",
+      "#fdf6e3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 3.2,
+     "least": 4.5,
+     "colours": [
+      "#f85552",
+      "#fffbef"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 2.7,
+     "least": 4.5,
+     "colours": [
+      "#f85552",
+      "#efebd4"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 2.9,
+     "least": 4.5,
+     "colours": [
+      "#f85552",
+      "#f4f0d9"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "background",
+     "words": "Signs that something worked on the page",
+     "contrast": 2.7,
+     "least": 3.0,
+     "colours": [
+      "#8da101",
+      "#fdf6e3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "surface",
+     "words": "Signs that something worked on cards and fields",
+     "contrast": 2.8,
+     "least": 3.0,
+     "colours": [
+      "#8da101",
+      "#fffbef"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.1,
+     "least": 3.0,
+     "colours": [
+      "#dfa000",
+      "#fdf6e3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.2,
+     "least": 3.0,
+     "colours": [
+      "#dfa000",
+      "#fffbef"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 4.2,
+     "least": 4.5,
+     "colours": [
+      "#a7c080",
+      "#44514c"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#9da9a0",
+      "#343f44"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#9da9a0",
+      "#3d484d"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#9da9a0",
+      "#44514c"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#e67e80",
+      "#343f44"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#e67e80",
+      "#3d484d"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#5b685a",
+    "light.error": "#d50c09",
+    "light.accent": "#5e6b01",
+    "light.text": "#58666e",
+    "light.warning": "#b98500",
+    "light.success": "#849701",
+    "dark.quiet_text": "#bbc3bd",
+    "dark.error": "#eca0a1",
+    "dark.accent": "#b3c991"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#829181",
+     "now": "#5b685a"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#f85552",
+     "now": "#d50c09"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#8da101",
+     "now": "#5e6b01"
+    },
+    {
+     "side": "light",
+     "key": "light.text",
+     "label": "Text",
+     "was": "#5c6a72",
+     "now": "#58666e"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#dfa000",
+     "now": "#b98500"
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#8da101",
+     "now": "#849701"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#9da9a0",
+     "now": "#bbc3bd"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#e67e80",
+     "now": "#eca0a1"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#a7c080",
+     "now": "#b3c991"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Flexoki",
+   "about": "Inks on paper: warm and calm, for reading and writing.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/kepano/flexoki",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fffcf0",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f2f0e5",
+    "light.text": "#100f0f",
+    "light.quiet_text": "#6f6e69",
+    "light.accent": "#205ea6",
+    "light.error": "#af3029",
+    "light.muted": "#e6e4d9",
+    "light.button": "#dad8ce",
+    "light.border": "#dad8ce",
+    "light.strong_border": "#b7b5ac",
+    "light.success": "#66800b",
+    "light.warning": "#ad8301",
+    "light.hint": "#100f0f",
+    "light.hint_text": "#fffcf0",
+    "dark.background": "#100f0f",
+    "dark.surface": "#1c1b1a",
+    "dark.shelf": "#1c1b1a",
+    "dark.text": "#cecdc3",
+    "dark.quiet_text": "#878580",
+    "dark.accent": "#4385be",
+    "dark.error": "#d14d41",
+    "dark.muted": "#282726",
+    "dark.button": "#343331",
+    "dark.border": "#343331",
+    "dark.strong_border": "#575653",
+    "dark.success": "#879a39",
+    "dark.warning": "#d0a215",
+    "dark.hint": "#cecdc3",
+    "dark.hint_text": "#100f0f"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#6f6e69",
+      "#e6e4d9"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#6f6e69",
+      "#f2f0e5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#6f6e69",
+      "#e0e6e6"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#4385be",
+      "#1c1b1a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#4385be",
+      "#282726"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#4385be",
+      "#1c1b1a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#4385be",
+      "#212a31"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#878580",
+      "#282726"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#878580",
+      "#212a31"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#d14d41",
+      "#100f0f"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#d14d41",
+      "#1c1b1a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#d14d41",
+      "#282726"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#d14d41",
+      "#1c1b1a"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#676661",
+    "dark.quiet_text": "#94928d",
+    "dark.error": "#da6e64",
+    "dark.accent": "#5f97c8"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#6f6e69",
+     "now": "#676661"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#878580",
+     "now": "#94928d"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#d14d41",
+     "now": "#da6e64"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#4385be",
+     "now": "#5f97c8"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "GitHub",
+   "about": "As clear as the site for code, light and dark.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/primer/github-vscode-theme",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#ffffff",
+    "light.surface": "#fafbfc",
+    "light.shelf": "#f6f8fa",
+    "light.text": "#24292e",
+    "light.quiet_text": "#6a737d",
+    "light.accent": "#0366d6",
+    "light.error": "#cb2431",
+    "light.muted": "#ebf0f4",
+    "light.button": "#e1e4e8",
+    "light.border": "#e1e4e8",
+    "light.strong_border": "#d1d5da",
+    "light.success": "#28a745",
+    "light.warning": "#dbab09",
+    "light.hint": "#24292e",
+    "light.hint_text": "#ffffff",
+    "dark.background": "#24292e",
+    "dark.surface": "#2f363d",
+    "dark.shelf": "#1f2428",
+    "dark.text": "#e1e4e8",
+    "dark.quiet_text": "#959da5",
+    "dark.accent": "#79b8ff",
+    "dark.error": "#f97583",
+    "dark.muted": "#39414a",
+    "dark.button": "#444d56",
+    "dark.border": "#39414a",
+    "dark.strong_border": "#6a737d",
+    "dark.success": "#34d058",
+    "dark.warning": "#ffea7f",
+    "dark.hint": "#e1e4e8",
+    "dark.hint_text": "#24292e"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#0366d6",
+      "#d7e6f7"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.2,
+     "least": 4.5,
+     "colours": [
+      "#6a737d",
+      "#ebf0f4"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#6a737d",
+      "#d7e6f7"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.1,
+     "least": 3.0,
+     "colours": [
+      "#dbab09",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.1,
+     "least": 3.0,
+     "colours": [
+      "#dbab09",
+      "#fafbfc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.strong_border",
+     "back": "background",
+     "words": "Strong borders on the page",
+     "contrast": 1.5,
+     "least": 1.75,
+     "colours": [
+      "#d1d5da",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.strong_border",
+     "back": "surface",
+     "words": "Strong borders on cards and fields",
+     "contrast": 1.4,
+     "least": 1.75,
+     "colours": [
+      "#d1d5da",
+      "#fafbfc"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#959da5",
+      "#2f363d"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#959da5",
+      "#39414a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#959da5",
+      "#394858"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#f97583",
+      "#39414a"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#5f6770",
+    "light.accent": "#0362ce",
+    "light.strong_border": "#bbc1c8",
+    "light.warning": "#b38b07",
+    "dark.quiet_text": "#afb5bb",
+    "dark.error": "#fa8a96"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#6a737d",
+     "now": "#5f6770"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#0366d6",
+     "now": "#0362ce"
+    },
+    {
+     "side": "light",
+     "key": "light.strong_border",
+     "label": "Strong borders",
+     "was": "#d1d5da",
+     "now": "#bbc1c8"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#dbab09",
+     "now": "#b38b07"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#959da5",
+     "now": "#afb5bb"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#f97583",
+     "now": "#fa8a96"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Gruvbox",
+   "about": "Retro and warm: earth, moss and orange, dark or light.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/morhetz/gruvbox",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark",
+    "colourful"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fbf1c7",
+    "light.surface": "#f9f5d7",
+    "light.shelf": "#f2e5bc",
+    "light.text": "#3c3836",
+    "light.quiet_text": "#7c6f64",
+    "light.accent": "#af3a03",
+    "light.error": "#9d0006",
+    "light.muted": "#ebdbb2",
+    "light.button": "#d5c4a1",
+    "light.border": "#d5c4a1",
+    "light.strong_border": "#a89984",
+    "light.success": "#79740e",
+    "light.warning": "#b57614",
+    "light.hint": "#3c3836",
+    "light.hint_text": "#fbf1c7",
+    "dark.background": "#282828",
+    "dark.surface": "#3c3836",
+    "dark.shelf": "#1d2021",
+    "dark.text": "#ebdbb2",
+    "dark.quiet_text": "#a89984",
+    "dark.accent": "#fe8019",
+    "dark.error": "#fb4934",
+    "dark.muted": "#3c3836",
+    "dark.button": "#504945",
+    "dark.border": "#504945",
+    "dark.strong_border": "#7c6f64",
+    "dark.success": "#b8bb26",
+    "dark.warning": "#fabd2f",
+    "dark.hint": "#ebdbb2",
+    "dark.hint_text": "#282828"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#af3a03",
+      "#ebdbb2"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#af3a03",
+      "#f0d7ac"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#7c6f64",
+      "#fbf1c7"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#7c6f64",
+      "#f9f5d7"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#7c6f64",
+      "#ebdbb2"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#7c6f64",
+      "#f2e5bc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#7c6f64",
+      "#f0d7ac"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#fe8019",
+      "#574232"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.2,
+     "least": 4.5,
+     "colours": [
+      "#a89984",
+      "#3c3836"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.2,
+     "least": 4.5,
+     "colours": [
+      "#a89984",
+      "#3c3836"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#a89984",
+      "#574232"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#fb4934",
+      "#282828"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#fb4934",
+      "#3c3836"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#fb4934",
+      "#3c3836"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#695e55",
+    "light.accent": "#ab3903",
+    "dark.quiet_text": "#c3b8a9",
+    "dark.error": "#fc7c6d",
+    "dark.accent": "#fea45b"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#7c6f64",
+     "now": "#695e55"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#af3a03",
+     "now": "#ab3903"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#a89984",
+     "now": "#c3b8a9"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#fb4934",
+     "now": "#fc7c6d"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#fe8019",
+     "now": "#fea45b"
+    }
+   ],
    "keeps": false
   },
   {
@@ -586,6 +3756,823 @@
    "keeps": false
   },
   {
+   "name": "Horizon",
+   "about": "A warm sunset: coral pink on night blue, or on blush.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/jolaleye/horizon-theme-vscode",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark",
+    "pink",
+    "colourful"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fdf0ed",
+    "light.surface": "#fff8f6",
+    "light.shelf": "#fadad1",
+    "light.text": "#06060c",
+    "light.quiet_text": "#6b5d5c",
+    "light.accent": "#e84a72",
+    "light.error": "#f43e5c",
+    "light.muted": "#fadad1",
+    "light.button": "#f9cbbe",
+    "light.border": "#f9cbbe",
+    "light.strong_border": "#d99f92",
+    "light.success": "#1eb980",
+    "light.warning": "#af5427",
+    "light.hint": "#06060c",
+    "light.hint_text": "#fdf0ed",
+    "dark.background": "#1c1e26",
+    "dark.surface": "#232530",
+    "dark.shelf": "#1a1c23",
+    "dark.text": "#d5d8da",
+    "dark.quiet_text": "#9a9ca3",
+    "dark.accent": "#e95378",
+    "dark.error": "#f43e5c",
+    "dark.muted": "#2e303e",
+    "dark.button": "#2e303e",
+    "dark.border": "#2e303e",
+    "dark.strong_border": "#6c6f93",
+    "dark.success": "#29d398",
+    "dark.warning": "#fab795",
+    "dark.hint": "#d5d8da",
+    "dark.hint_text": "#1c1e26"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 3.3,
+     "least": 4.5,
+     "colours": [
+      "#e84a72",
+      "#fdf0ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#e84a72",
+      "#fff8f6"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 2.8,
+     "least": 4.5,
+     "colours": [
+      "#e84a72",
+      "#fadad1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 2.8,
+     "least": 4.5,
+     "colours": [
+      "#e84a72",
+      "#fadad1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 2.8,
+     "least": 4.5,
+     "colours": [
+      "#e84a72",
+      "#fad9dc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 3.3,
+     "least": 4.5,
+     "colours": [
+      "#f43e5c",
+      "#fdf0ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#f43e5c",
+      "#fff8f6"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 2.8,
+     "least": 4.5,
+     "colours": [
+      "#f43e5c",
+      "#fadad1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 2.8,
+     "least": 4.5,
+     "colours": [
+      "#f43e5c",
+      "#fadad1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "background",
+     "words": "Signs that something worked on the page",
+     "contrast": 2.3,
+     "least": 3.0,
+     "colours": [
+      "#1eb980",
+      "#fdf0ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "surface",
+     "words": "Signs that something worked on cards and fields",
+     "contrast": 2.4,
+     "least": 3.0,
+     "colours": [
+      "#1eb980",
+      "#fff8f6"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.border",
+     "back": "shelf",
+     "words": "Borders on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.15,
+     "colours": [
+      "#f9cbbe",
+      "#fadad1"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#e95378",
+      "#232530"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#e95378",
+      "#2e303e"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#e95378",
+      "#3f2b3a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#f43e5c",
+      "#232530"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#f43e5c",
+      "#2e303e"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#6a5c5b",
+    "light.border": "#f8c7b9",
+    "light.error": "#c70b2a",
+    "light.accent": "#ba1841",
+    "light.success": "#1a9f6e",
+    "dark.quiet_text": "#9b9da4",
+    "dark.error": "#f66a81",
+    "dark.accent": "#ee7895"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#6b5d5c",
+     "now": "#6a5c5b"
+    },
+    {
+     "side": "light",
+     "key": "light.border",
+     "label": "Borders",
+     "was": "#f9cbbe",
+     "now": "#f8c7b9"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#f43e5c",
+     "now": "#c70b2a"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#e84a72",
+     "now": "#ba1841"
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#1eb980",
+     "now": "#1a9f6e"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#9a9ca3",
+     "now": "#9b9da4"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#f43e5c",
+     "now": "#f66a81"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#e95378",
+     "now": "#ee7895"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Kanagawa",
+   "about": "The great wave of Hokusai: ink blue by night, the lotus by day.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/rebelot/kanagawa.nvim",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark",
+    "colourful"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#f2ecbc",
+    "light.surface": "#f7f3cf",
+    "light.shelf": "#e5ddb0",
+    "light.text": "#545464",
+    "light.quiet_text": "#716e61",
+    "light.accent": "#624c83",
+    "light.error": "#c84053",
+    "light.muted": "#e7dba0",
+    "light.button": "#e4d794",
+    "light.border": "#dcd5ac",
+    "light.strong_border": "#8a8980",
+    "light.success": "#6f894e",
+    "light.warning": "#de9800",
+    "light.hint": "#545464",
+    "light.hint_text": "#f2ecbc",
+    "dark.background": "#1f1f28",
+    "dark.surface": "#2a2a37",
+    "dark.shelf": "#16161d",
+    "dark.text": "#dcd7ba",
+    "dark.quiet_text": "#c8c093",
+    "dark.accent": "#7e9cd8",
+    "dark.error": "#e82424",
+    "dark.muted": "#2a2a37",
+    "dark.button": "#363646",
+    "dark.border": "#363646",
+    "dark.strong_border": "#54546d",
+    "dark.success": "#98bb6c",
+    "dark.warning": "#ff9e3b",
+    "dark.hint": "#dcd7ba",
+    "dark.hint_text": "#1f1f28"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#716e61",
+      "#f2ecbc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#716e61",
+      "#e7dba0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#716e61",
+      "#e5ddb0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#716e61",
+      "#ded6b4"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#c84053",
+      "#f2ecbc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#c84053",
+      "#f7f3cf"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#c84053",
+      "#e7dba0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#c84053",
+      "#e5ddb0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.0,
+     "least": 3.0,
+     "colours": [
+      "#de9800",
+      "#f2ecbc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.2,
+     "least": 3.0,
+     "colours": [
+      "#de9800",
+      "#f7f3cf"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.border",
+     "back": "shelf",
+     "words": "Borders on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.15,
+     "colours": [
+      "#dcd5ac",
+      "#e5ddb0"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#7e9cd8",
+      "#363a4e"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#e82424",
+      "#1f1f28"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 3.2,
+     "least": 4.5,
+     "colours": [
+      "#e82424",
+      "#2a2a37"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.2,
+     "least": 4.5,
+     "colours": [
+      "#e82424",
+      "#2a2a37"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#e82424",
+      "#16161d"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#605d52",
+    "light.border": "#d6ce9e",
+    "light.error": "#ae3243",
+    "light.warning": "#b47b00",
+    "dark.error": "#ef6565",
+    "dark.accent": "#8ca7dc"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#716e61",
+     "now": "#605d52"
+    },
+    {
+     "side": "light",
+     "key": "light.border",
+     "label": "Borders",
+     "was": "#dcd5ac",
+     "now": "#d6ce9e"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#c84053",
+     "now": "#ae3243"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#de9800",
+     "now": "#b47b00"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#e82424",
+     "now": "#ef6565"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#7e9cd8",
+     "now": "#8ca7dc"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Laserwave",
+   "about": "Hot pink and mint on dusky violet.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/Jaredk3nt/laserwave",
+   "licence": "MIT",
+   "tags": [
+    "dark",
+    "pink"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#27212e",
+    "dark.surface": "#3a3242",
+    "dark.shelf": "#221c28",
+    "dark.text": "#ffffff",
+    "dark.quiet_text": "#91889b",
+    "dark.accent": "#eb64b9",
+    "dark.error": "#eb64b9",
+    "dark.muted": "#3a3242",
+    "dark.button": "#4a4056",
+    "dark.border": "#3e3549",
+    "dark.strong_border": "#964c7b",
+    "dark.success": "#74dfc4",
+    "dark.warning": "#ffe261",
+    "dark.hint": "#ffffff",
+    "dark.hint_text": "#27212e"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#eb64b9",
+      "#3a3242"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#eb64b9",
+      "#3a3242"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#eb64b9",
+      "#533953"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#91889b",
+      "#3a3242"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#91889b",
+      "#3a3242"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.0,
+     "least": 4.5,
+     "colours": [
+      "#91889b",
+      "#533953"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#eb64b9",
+      "#3a3242"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#eb64b9",
+      "#3a3242"
+     ]
+    }
+   ],
+   "corrected": {
+    "dark.quiet_text": "#b8b2bf",
+    "dark.error": "#ed72bf",
+    "dark.accent": "#f297d0"
+   },
+   "corrections": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#91889b",
+     "now": "#b8b2bf"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#eb64b9",
+     "now": "#ed72bf"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#eb64b9",
+     "now": "#f297d0"
+    }
+   ],
+   "keeps": false
+  },
+  {
    "name": "Living room",
    "about": "Large and dim, to read and use from the sofa.",
    "own": false,
@@ -641,6 +4628,1388 @@
    "unreadable": [],
    "corrected": {},
    "corrections": [],
+   "keeps": false
+  },
+  {
+   "name": "Monokai",
+   "about": "Neon pink, green and yellow on olive black, as in Sublime Text.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/microsoft/vscode/tree/main/extensions/theme-monokai",
+   "licence": "MIT",
+   "tags": [
+    "dark",
+    "pink"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#272822",
+    "dark.surface": "#1e1f1c",
+    "dark.shelf": "#1e1f1c",
+    "dark.text": "#f8f8f2",
+    "dark.quiet_text": "#90908a",
+    "dark.accent": "#f92672",
+    "dark.error": "#f92672",
+    "dark.muted": "#3e3d32",
+    "dark.button": "#414339",
+    "dark.border": "#414339",
+    "dark.strong_border": "#75715e",
+    "dark.success": "#a6e22e",
+    "dark.warning": "#e6db74",
+    "dark.hint": "#f8f8f2",
+    "dark.hint_text": "#272822"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#f92672",
+      "#272822"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#f92672",
+      "#1e1f1c"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 2.9,
+     "least": 4.5,
+     "colours": [
+      "#f92672",
+      "#3e3d32"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#f92672",
+      "#1e1f1c"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#f92672",
+      "#44282d"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#90908a",
+      "#3e3d32"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#90908a",
+      "#44282d"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#f92672",
+      "#272822"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#f92672",
+      "#1e1f1c"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 2.9,
+     "least": 4.5,
+     "colours": [
+      "#f92672",
+      "#3e3d32"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#f92672",
+      "#1e1f1c"
+     ]
+    }
+   ],
+   "corrected": {
+    "dark.quiet_text": "#a7a7a3",
+    "dark.error": "#fb7eab",
+    "dark.accent": "#fb7eab"
+   },
+   "corrections": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#90908a",
+     "now": "#a7a7a3"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#f92672",
+     "now": "#fb7eab"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#f92672",
+     "now": "#fb7eab"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Night Owl",
+   "about": "Made for late nights: deep sea blue, and a soft light one.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/sdras/night-owl-vscode-theme",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark",
+    "colourful"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fbfbfb",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#403f53",
+    "light.quiet_text": "#5f6b75",
+    "light.accent": "#2aa298",
+    "light.error": "#de3d3b",
+    "light.muted": "#f0f0f0",
+    "light.button": "#e5e5e8",
+    "light.border": "#d9d9d9",
+    "light.strong_border": "#93a1a1",
+    "light.success": "#08916a",
+    "light.warning": "#e0af02",
+    "light.hint": "#403f53",
+    "light.hint_text": "#fbfbfb",
+    "dark.background": "#011627",
+    "dark.surface": "#0b253a",
+    "dark.shelf": "#011220",
+    "dark.text": "#d6deeb",
+    "dark.quiet_text": "#89a4bb",
+    "dark.accent": "#82aaff",
+    "dark.error": "#ef5350",
+    "dark.muted": "#0b2942",
+    "dark.button": "#122d42",
+    "dark.border": "#122d42",
+    "dark.strong_border": "#5f7e97",
+    "dark.success": "#22da6e",
+    "dark.warning": "#c5e478",
+    "dark.hint": "#d6deeb",
+    "dark.hint_text": "#011627"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 3.0,
+     "least": 4.5,
+     "colours": [
+      "#2aa298",
+      "#fbfbfb"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 3.1,
+     "least": 4.5,
+     "colours": [
+      "#2aa298",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 2.7,
+     "least": 4.5,
+     "colours": [
+      "#2aa298",
+      "#f0f0f0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 2.7,
+     "least": 4.5,
+     "colours": [
+      "#2aa298",
+      "#f0f0f0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 2.6,
+     "least": 4.5,
+     "colours": [
+      "#2aa298",
+      "#deefed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 4.2,
+     "least": 4.5,
+     "colours": [
+      "#de3d3b",
+      "#fbfbfb"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#de3d3b",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#de3d3b",
+      "#f0f0f0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#de3d3b",
+      "#f0f0f0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.0,
+     "least": 3.0,
+     "colours": [
+      "#e0af02",
+      "#fbfbfb"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.0,
+     "least": 3.0,
+     "colours": [
+      "#e0af02",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#ef5350",
+      "#0b253a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#ef5350",
+      "#0b2942"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#5c6872",
+    "light.error": "#d32624",
+    "light.accent": "#1e726b",
+    "light.warning": "#b48d02",
+    "dark.error": "#f05c59"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#5f6b75",
+     "now": "#5c6872"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#de3d3b",
+     "now": "#d32624"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#2aa298",
+     "now": "#1e726b"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#e0af02",
+     "now": "#b48d02"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#ef5350",
+     "now": "#f05c59"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Nord",
+   "about": "Arctic blue and frost: polar night, and snow by day.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/nordtheme/nord",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#eceff4",
+    "light.surface": "#ffffff",
+    "light.shelf": "#e5e9f0",
+    "light.text": "#2e3440",
+    "light.quiet_text": "#4c566a",
+    "light.accent": "#5e81ac",
+    "light.error": "#bf616a",
+    "light.muted": "#e5e9f0",
+    "light.button": "#d8dee9",
+    "light.border": "#d8dee9",
+    "light.strong_border": "#81a1c1",
+    "light.success": "#a3be8c",
+    "light.warning": "#d08770",
+    "light.hint": "#2e3440",
+    "light.hint_text": "#eceff4",
+    "dark.background": "#2e3440",
+    "dark.surface": "#3b4252",
+    "dark.shelf": "#2b303b",
+    "dark.text": "#eceff4",
+    "dark.quiet_text": "#d8dee9",
+    "dark.accent": "#88c0d0",
+    "dark.error": "#bf616a",
+    "dark.muted": "#3b4252",
+    "dark.button": "#434c5e",
+    "dark.border": "#434c5e",
+    "dark.strong_border": "#5e81ac",
+    "dark.success": "#a3be8c",
+    "dark.warning": "#ebcb8b",
+    "dark.hint": "#eceff4",
+    "dark.hint_text": "#2e3440"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.muted",
+     "back": "background",
+     "words": "Under the pointer on the page",
+     "contrast": 1.1,
+     "least": 1.1,
+     "colours": [
+      "#e5e9f0",
+      "#eceff4"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#5e81ac",
+      "#eceff4"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#5e81ac",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.3,
+     "least": 4.5,
+     "colours": [
+      "#5e81ac",
+      "#e5e9f0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 3.3,
+     "least": 4.5,
+     "colours": [
+      "#5e81ac",
+      "#e5e9f0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.0,
+     "least": 4.5,
+     "colours": [
+      "#5e81ac",
+      "#d8e0ea"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#bf616a",
+      "#eceff4"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#bf616a",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#bf616a",
+      "#e5e9f0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#bf616a",
+      "#e5e9f0"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "background",
+     "words": "Signs that something worked on the page",
+     "contrast": 1.8,
+     "least": 3.0,
+     "colours": [
+      "#a3be8c",
+      "#eceff4"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "surface",
+     "words": "Signs that something worked on cards and fields",
+     "contrast": 2.0,
+     "least": 3.0,
+     "colours": [
+      "#a3be8c",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.5,
+     "least": 3.0,
+     "colours": [
+      "#d08770",
+      "#eceff4"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.8,
+     "least": 3.0,
+     "colours": [
+      "#d08770",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.border",
+     "back": "shelf",
+     "words": "Borders on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.15,
+     "colours": [
+      "#d8dee9",
+      "#e5e9f0"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#88c0d0",
+      "#465464"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 3.1,
+     "least": 4.5,
+     "colours": [
+      "#bf616a",
+      "#2e3440"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 2.5,
+     "least": 4.5,
+     "colours": [
+      "#bf616a",
+      "#3b4252"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 2.5,
+     "least": 4.5,
+     "colours": [
+      "#bf616a",
+      "#3b4252"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 3.2,
+     "least": 4.5,
+     "colours": [
+      "#bf616a",
+      "#2b303b"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.border": "#d3dae6",
+    "light.error": "#a9454e",
+    "light.muted": "#dfe4ec",
+    "light.accent": "#456285",
+    "light.warning": "#c87358",
+    "light.success": "#719454",
+    "dark.error": "#d8a0a5",
+    "dark.accent": "#a6d0dc"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.border",
+     "label": "Borders",
+     "was": "#d8dee9",
+     "now": "#d3dae6"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#bf616a",
+     "now": "#a9454e"
+    },
+    {
+     "side": "light",
+     "key": "light.muted",
+     "label": "Under the pointer",
+     "was": "#e5e9f0",
+     "now": "#dfe4ec"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#5e81ac",
+     "now": "#456285"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#d08770",
+     "now": "#c87358"
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#a3be8c",
+     "now": "#719454"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#bf616a",
+     "now": "#d8a0a5"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#88c0d0",
+     "now": "#a6d0dc"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "One",
+   "about": "The dark and the light theme of the Atom editor.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/atom/atom",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#eeeff1",
+    "light.text": "#383a42",
+    "light.quiet_text": "#696c77",
+    "light.accent": "#4078f2",
+    "light.error": "#e45649",
+    "light.muted": "#ececee",
+    "light.button": "#e1e2e5",
+    "light.border": "#dcdde0",
+    "light.strong_border": "#a0a1a7",
+    "light.success": "#50a14f",
+    "light.warning": "#b76b01",
+    "light.hint": "#383a42",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#282c34",
+    "dark.surface": "#31363f",
+    "dark.shelf": "#20232a",
+    "dark.text": "#abb2bf",
+    "dark.quiet_text": "#828997",
+    "dark.accent": "#61afef",
+    "dark.error": "#e06c75",
+    "dark.muted": "#353b45",
+    "dark.button": "#3e4451",
+    "dark.border": "#3e4451",
+    "dark.strong_border": "#5c6370",
+    "dark.success": "#98c379",
+    "dark.warning": "#e5c07b",
+    "dark.hint": "#abb2bf",
+    "dark.hint_text": "#282c34"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#4078f2",
+      "#fafafa"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#4078f2",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#4078f2",
+      "#ececee"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#4078f2",
+      "#eeeff1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.3,
+     "least": 4.5,
+     "colours": [
+      "#4078f2",
+      "#e0e8f9"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#696c77",
+      "#ececee"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#696c77",
+      "#e0e8f9"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#e45649",
+      "#fafafa"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#e45649",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.1,
+     "least": 4.5,
+     "colours": [
+      "#e45649",
+      "#ececee"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 3.2,
+     "least": 4.5,
+     "colours": [
+      "#e45649",
+      "#eeeff1"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#61afef",
+      "#384758"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.text",
+     "back": "selected",
+     "words": "Text on a selected row",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#abb2bf",
+      "#384758"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#828997",
+      "#282c34"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#828997",
+      "#31363f"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.2,
+     "least": 4.5,
+     "colours": [
+      "#828997",
+      "#353b45"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#828997",
+      "#20232a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 2.7,
+     "least": 4.5,
+     "colours": [
+      "#828997",
+      "#384758"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#e06c75",
+      "#282c34"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#e06c75",
+      "#31363f"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#e06c75",
+      "#353b45"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#626570",
+    "light.error": "#cb2d1e",
+    "light.accent": "#1056ee",
+    "dark.quiet_text": "#b2b6bf",
+    "dark.text": "#b0b6c2",
+    "dark.error": "#e68a91",
+    "dark.accent": "#7abcf2"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#696c77",
+     "now": "#626570"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#e45649",
+     "now": "#cb2d1e"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#4078f2",
+     "now": "#1056ee"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#828997",
+     "now": "#b2b6bf"
+    },
+    {
+     "side": "dark",
+     "key": "dark.text",
+     "label": "Text",
+     "was": "#abb2bf",
+     "now": "#b0b6c2"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#e06c75",
+     "now": "#e68a91"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#61afef",
+     "now": "#7abcf2"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Palenight",
+   "about": "Violet blue with lilac, calm and dreamy.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/whizkydee/vscode-palenight-theme",
+   "licence": "MIT",
+   "tags": [
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#292d3e",
+    "dark.surface": "#31364a",
+    "dark.shelf": "#232635",
+    "dark.text": "#bfc7d5",
+    "dark.quiet_text": "#929ac9",
+    "dark.accent": "#c792ea",
+    "dark.error": "#ff5572",
+    "dark.muted": "#313850",
+    "dark.button": "#3a4160",
+    "dark.border": "#3a4160",
+    "dark.strong_border": "#6c739a",
+    "dark.success": "#c3e88d",
+    "dark.warning": "#ffcb6b",
+    "dark.hint": "#bfc7d5",
+    "dark.hint_text": "#292d3e"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#c792ea",
+      "#464360"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#929ac9",
+      "#31364a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.2,
+     "least": 4.5,
+     "colours": [
+      "#929ac9",
+      "#313850"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#929ac9",
+      "#464360"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#ff5572",
+      "#292d3e"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#ff5572",
+      "#31364a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#ff5572",
+      "#313850"
+     ]
+    }
+   ],
+   "corrected": {
+    "dark.quiet_text": "#b1b7d8",
+    "dark.error": "#ff758d",
+    "dark.accent": "#d2a8ee"
+   },
+   "corrections": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#929ac9",
+     "now": "#b1b7d8"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#ff5572",
+     "now": "#ff758d"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#c792ea",
+     "now": "#d2a8ee"
+    }
+   ],
    "keeps": false
   },
   {
@@ -763,6 +6132,2159 @@
    "keeps": false
   },
   {
+   "name": "Pink Candy",
+   "about": "Bright candy pink on white, or on dark violet grey.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/KubaP/vscode-pink-candy",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark",
+    "pink"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafbfc",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f3f3f3",
+    "light.text": "#565869",
+    "light.quiet_text": "#777777",
+    "light.accent": "#ff1277",
+    "light.error": "#da005f",
+    "light.muted": "#fbe3ee",
+    "light.button": "#e5e5e5",
+    "light.border": "#dddddd",
+    "light.strong_border": "#adb1c2",
+    "light.success": "#2dae58",
+    "light.warning": "#c69613",
+    "light.hint": "#565869",
+    "light.hint_text": "#fafbfc",
+    "dark.background": "#22222a",
+    "dark.surface": "#2b2b35",
+    "dark.shelf": "#1e1d24",
+    "dark.text": "#b9bfca",
+    "dark.quiet_text": "#828da0",
+    "dark.accent": "#ff2884",
+    "dark.error": "#ff6b66",
+    "dark.muted": "#392735",
+    "dark.button": "#3d434f",
+    "dark.border": "#3d434f",
+    "dark.strong_border": "#636d83",
+    "dark.success": "#3fc56b",
+    "dark.warning": "#f9c859",
+    "dark.hint": "#b9bfca",
+    "dark.hint_text": "#22222a"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#ff1277",
+      "#fafbfc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#ff1277",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.1,
+     "least": 4.5,
+     "colours": [
+      "#ff1277",
+      "#fbe3ee"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#ff1277",
+      "#f3f3f3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 2.9,
+     "least": 4.5,
+     "colours": [
+      "#ff1277",
+      "#fbdae9"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#777777",
+      "#fafbfc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#777777",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#777777",
+      "#fbe3ee"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#777777",
+      "#f3f3f3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#777777",
+      "#fbdae9"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 4.2,
+     "least": 4.5,
+     "colours": [
+      "#da005f",
+      "#fbe3ee"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "background",
+     "words": "Signs that something worked on the page",
+     "contrast": 2.8,
+     "least": 3.0,
+     "colours": [
+      "#2dae58",
+      "#fafbfc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "surface",
+     "words": "Signs that something worked on cards and fields",
+     "contrast": 2.9,
+     "least": 3.0,
+     "colours": [
+      "#2dae58",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.6,
+     "least": 3.0,
+     "colours": [
+      "#c69613",
+      "#fafbfc"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.7,
+     "least": 3.0,
+     "colours": [
+      "#c69613",
+      "#ffffff"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#ff2884",
+      "#22222a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#ff2884",
+      "#2b2b35"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#ff2884",
+      "#392735"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#ff2884",
+      "#492b40"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.2,
+     "least": 4.5,
+     "colours": [
+      "#828da0",
+      "#2b2b35"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#828da0",
+      "#392735"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#828da0",
+      "#492b40"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#626262",
+    "light.error": "#d0005b",
+    "light.accent": "#c30053",
+    "light.warning": "#b78b12",
+    "light.success": "#2ba654",
+    "dark.quiet_text": "#9da6b5",
+    "dark.accent": "#ff78b2"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#777777",
+     "now": "#626262"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#da005f",
+     "now": "#d0005b"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#ff1277",
+     "now": "#c30053"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#c69613",
+     "now": "#b78b12"
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#2dae58",
+     "now": "#2ba654"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#828da0",
+     "now": "#9da6b5"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#ff2884",
+     "now": "#ff78b2"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Poimandres",
+   "about": "Minimal night blue with mint.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/drcmda/poimandres-theme",
+   "licence": "MIT",
+   "tags": [
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#1b1e28",
+    "dark.surface": "#252b37",
+    "dark.shelf": "#171922",
+    "dark.text": "#e4f0fb",
+    "dark.quiet_text": "#a6accd",
+    "dark.accent": "#5de4c7",
+    "dark.error": "#d0679d",
+    "dark.muted": "#252b37",
+    "dark.button": "#303340",
+    "dark.border": "#303340",
+    "dark.strong_border": "#506477",
+    "dark.success": "#5de4c7",
+    "dark.warning": "#fffac2",
+    "dark.hint": "#e4f0fb",
+    "dark.hint_text": "#1b1e28"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#d0679d",
+      "#252b37"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#d0679d",
+      "#252b37"
+     ]
+    }
+   ],
+   "corrected": {
+    "dark.error": "#d372a4"
+   },
+   "corrections": [
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#d0679d",
+     "now": "#d372a4"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Rosé Pine",
+   "about": "Muted rose, pine and gold: Dawn by day, the dark one by night.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/rose-pine/rose-pine-palette",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark",
+    "pink"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#faf4ed",
+    "light.surface": "#fffaf3",
+    "light.shelf": "#f2e9e1",
+    "light.text": "#464261",
+    "light.quiet_text": "#797593",
+    "light.accent": "#b4637a",
+    "light.error": "#b4637a",
+    "light.muted": "#f4ede8",
+    "light.button": "#f2e9e1",
+    "light.border": "#dfdad9",
+    "light.strong_border": "#9893a5",
+    "light.success": "#56949f",
+    "light.warning": "#ea9d34",
+    "light.hint": "#f2e9e1",
+    "light.hint_text": "#464261",
+    "dark.background": "#191724",
+    "dark.surface": "#1f1d2e",
+    "dark.shelf": "#1f1d2e",
+    "dark.text": "#e0def4",
+    "dark.quiet_text": "#908caa",
+    "dark.accent": "#ebbcba",
+    "dark.error": "#eb6f92",
+    "dark.muted": "#26233a",
+    "dark.button": "#26233a",
+    "dark.border": "#26233a",
+    "dark.strong_border": "#6e6a86",
+    "dark.success": "#9ccfd8",
+    "dark.warning": "#f6c177",
+    "dark.hint": "#26233a",
+    "dark.hint_text": "#e0def4"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.muted",
+     "back": "background",
+     "words": "Under the pointer on the page",
+     "contrast": 1.1,
+     "least": 1.1,
+     "colours": [
+      "#f4ede8",
+      "#faf4ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#faf4ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#fffaf3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#f4ede8"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#f2e9e1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.3,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#f0e0dd"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#797593",
+      "#faf4ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.2,
+     "least": 4.5,
+     "colours": [
+      "#797593",
+      "#fffaf3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#797593",
+      "#f4ede8"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#797593",
+      "#f2e9e1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#797593",
+      "#f0e0dd"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#faf4ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#fffaf3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#f4ede8"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#f2e9e1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.1,
+     "least": 3.0,
+     "colours": [
+      "#ea9d34",
+      "#faf4ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.2,
+     "least": 3.0,
+     "colours": [
+      "#ea9d34",
+      "#fffaf3"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#908caa",
+      "#3c3342"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.border",
+     "back": "shelf",
+     "words": "Borders on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.15,
+     "colours": [
+      "#26233a",
+      "#1f1d2e"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#63607a",
+    "light.error": "#a34e66",
+    "light.muted": "#f1e8e1",
+    "light.accent": "#994a60",
+    "light.warning": "#c77c15",
+    "dark.quiet_text": "#a09cb6",
+    "dark.border": "#2b2841"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#797593",
+     "now": "#63607a"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#b4637a",
+     "now": "#a34e66"
+    },
+    {
+     "side": "light",
+     "key": "light.muted",
+     "label": "Under the pointer",
+     "was": "#f4ede8",
+     "now": "#f1e8e1"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#b4637a",
+     "now": "#994a60"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#ea9d34",
+     "now": "#c77c15"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#908caa",
+     "now": "#a09cb6"
+    },
+    {
+     "side": "dark",
+     "key": "dark.border",
+     "label": "Borders",
+     "was": "#26233a",
+     "now": "#2b2841"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Rosé Pine Dawn",
+   "about": "The light Rosé Pine: warm paper with dusty rose.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/rose-pine/rose-pine-palette",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "pink"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "light",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#faf4ed",
+    "light.surface": "#fffaf3",
+    "light.shelf": "#f2e9e1",
+    "light.text": "#464261",
+    "light.quiet_text": "#797593",
+    "light.accent": "#b4637a",
+    "light.error": "#b4637a",
+    "light.muted": "#f4ede8",
+    "light.button": "#f2e9e1",
+    "light.border": "#dfdad9",
+    "light.strong_border": "#9893a5",
+    "light.success": "#56949f",
+    "light.warning": "#ea9d34",
+    "light.hint": "#f2e9e1",
+    "light.hint_text": "#464261",
+    "dark.background": "#222222",
+    "dark.surface": "#2b2b2b",
+    "dark.shelf": "#191919",
+    "dark.text": "#f0f0f0",
+    "dark.quiet_text": "#b0b0b0",
+    "dark.accent": "cover",
+    "dark.error": "#ff9a91",
+    "dark.muted": "#353535",
+    "dark.button": "#3d3d3d",
+    "dark.border": "#3a3a3a",
+    "dark.strong_border": "#565656",
+    "dark.success": "#22c55e",
+    "dark.warning": "#f59e0b",
+    "dark.hint": "#ececec",
+    "dark.hint_text": "#1a1a1a"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.muted",
+     "back": "background",
+     "words": "Under the pointer on the page",
+     "contrast": 1.1,
+     "least": 1.1,
+     "colours": [
+      "#f4ede8",
+      "#faf4ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#faf4ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#fffaf3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#f4ede8"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#f2e9e1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.3,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#f0e0dd"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#797593",
+      "#faf4ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.2,
+     "least": 4.5,
+     "colours": [
+      "#797593",
+      "#fffaf3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#797593",
+      "#f4ede8"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#797593",
+      "#f2e9e1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#797593",
+      "#f0e0dd"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#faf4ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#fffaf3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#f4ede8"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#b4637a",
+      "#f2e9e1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.1,
+     "least": 3.0,
+     "colours": [
+      "#ea9d34",
+      "#faf4ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.2,
+     "least": 3.0,
+     "colours": [
+      "#ea9d34",
+      "#fffaf3"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#63607a",
+    "light.error": "#a34e66",
+    "light.muted": "#f1e8e1",
+    "light.accent": "#994a60",
+    "light.warning": "#c77c15"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#797593",
+     "now": "#63607a"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#b4637a",
+     "now": "#a34e66"
+    },
+    {
+     "side": "light",
+     "key": "light.muted",
+     "label": "Under the pointer",
+     "was": "#f4ede8",
+     "now": "#f1e8e1"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#b4637a",
+     "now": "#994a60"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#ea9d34",
+     "now": "#c77c15"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Rosé Pine Moon",
+   "about": "Rosé Pine by moonlight: lighter and more violet than the dark one.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/rose-pine/rose-pine-palette",
+   "licence": "MIT",
+   "tags": [
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#232136",
+    "dark.surface": "#2a273f",
+    "dark.shelf": "#2a273f",
+    "dark.text": "#e0def4",
+    "dark.quiet_text": "#908caa",
+    "dark.accent": "#ea9a97",
+    "dark.error": "#eb6f92",
+    "dark.muted": "#393552",
+    "dark.button": "#393552",
+    "dark.border": "#393552",
+    "dark.strong_border": "#6e6a86",
+    "dark.success": "#9ccfd8",
+    "dark.warning": "#f6c177",
+    "dark.hint": "#393552",
+    "dark.hint_text": "#e0def4"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#908caa",
+      "#2a273f"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#908caa",
+      "#393552"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#908caa",
+      "#2a273f"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#908caa",
+      "#45374b"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#eb6f92",
+      "#393552"
+     ]
+    }
+   ],
+   "corrected": {
+    "dark.quiet_text": "#a6a3bb",
+    "dark.error": "#ed7f9e"
+   },
+   "corrections": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#908caa",
+     "now": "#a6a3bb"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#eb6f92",
+     "now": "#ed7f9e"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Sakura",
+   "about": "Cherry blossoms in spring: pale pink with plum.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/tinted-theming/schemes",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "pink"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "light",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#feedf3",
+    "light.surface": "#fff7fa",
+    "light.shelf": "#f8e2e7",
+    "light.text": "#42383a",
+    "light.quiet_text": "#755f64",
+    "light.accent": "#ba0d35",
+    "light.error": "#df2d52",
+    "light.muted": "#f8e2e7",
+    "light.button": "#f1d3db",
+    "light.border": "#f1d3db",
+    "light.strong_border": "#c9aab2",
+    "light.success": "#2e916d",
+    "light.warning": "#c29461",
+    "light.hint": "#42383a",
+    "light.hint_text": "#feedf3",
+    "dark.background": "#222222",
+    "dark.surface": "#2b2b2b",
+    "dark.shelf": "#191919",
+    "dark.text": "#f0f0f0",
+    "dark.quiet_text": "#b0b0b0",
+    "dark.accent": "cover",
+    "dark.error": "#ff9a91",
+    "dark.muted": "#353535",
+    "dark.button": "#3d3d3d",
+    "dark.border": "#3a3a3a",
+    "dark.strong_border": "#565656",
+    "dark.success": "#22c55e",
+    "dark.warning": "#f59e0b",
+    "dark.hint": "#ececec",
+    "dark.hint_text": "#1a1a1a"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.muted",
+     "back": "background",
+     "words": "Under the pointer on the page",
+     "contrast": 1.1,
+     "least": 1.1,
+     "colours": [
+      "#f8e2e7",
+      "#feedf3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#755f64",
+      "#f4ced8"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#df2d52",
+      "#feedf3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#df2d52",
+      "#fff7fa"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#df2d52",
+      "#f8e2e7"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#df2d52",
+      "#f8e2e7"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 2.4,
+     "least": 3.0,
+     "colours": [
+      "#c29461",
+      "#feedf3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "surface",
+     "words": "Signs of warnings on cards and fields",
+     "contrast": 2.6,
+     "least": 3.0,
+     "colours": [
+      "#c29461",
+      "#fff7fa"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.border",
+     "back": "shelf",
+     "words": "Borders on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.15,
+     "colours": [
+      "#f1d3db",
+      "#f8e2e7"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#6d595d",
+    "light.border": "#f0d0d9",
+    "light.error": "#c81e42",
+    "light.muted": "#f8e0e6",
+    "light.warning": "#b58046"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#755f64",
+     "now": "#6d595d"
+    },
+    {
+     "side": "light",
+     "key": "light.border",
+     "label": "Borders",
+     "was": "#f1d3db",
+     "now": "#f0d0d9"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#df2d52",
+     "now": "#c81e42"
+    },
+    {
+     "side": "light",
+     "key": "light.muted",
+     "label": "Under the pointer",
+     "was": "#f8e2e7",
+     "now": "#f8e0e6"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#c29461",
+     "now": "#b58046"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Shades of Purple",
+   "about": "Loud purple with bright yellow.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/ahmadawais/shades-of-purple-vscode",
+   "licence": "MIT",
+   "tags": [
+    "dark",
+    "colourful"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#2d2b55",
+    "dark.surface": "#1e1e3f",
+    "dark.shelf": "#222244",
+    "dark.text": "#ffffff",
+    "dark.quiet_text": "#a599e9",
+    "dark.accent": "#fad000",
+    "dark.error": "#ec3a37",
+    "dark.muted": "#3b3868",
+    "dark.button": "#4d4a87",
+    "dark.border": "#3b3868",
+    "dark.strong_border": "#7857fe",
+    "dark.success": "#3ad900",
+    "dark.warning": "#ff9d00",
+    "dark.hint": "#ffffff",
+    "dark.hint_text": "#2d2b55"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#a599e9",
+      "#3b3868"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#a599e9",
+      "#4a4249"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 3.3,
+     "least": 4.5,
+     "colours": [
+      "#ec3a37",
+      "#2d2b55"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#ec3a37",
+      "#1e1e3f"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 2.7,
+     "least": 4.5,
+     "colours": [
+      "#ec3a37",
+      "#3b3868"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#ec3a37",
+      "#222244"
+     ]
+    }
+   ],
+   "corrected": {
+    "dark.quiet_text": "#b4a9ed",
+    "dark.error": "#f48b89"
+   },
+   "corrections": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#a599e9",
+     "now": "#b4a9ed"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#ec3a37",
+     "now": "#f48b89"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Solarized",
+   "about": "The classic with measured contrast: blue-green depth, or cream.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/altercation/solarized",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark",
+    "colourful"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fdf6e3",
+    "light.surface": "#fffcf2",
+    "light.shelf": "#eee8d5",
+    "light.text": "#586e75",
+    "light.quiet_text": "#657b83",
+    "light.accent": "#268bd2",
+    "light.error": "#dc322f",
+    "light.muted": "#eee8d5",
+    "light.button": "#eee8d5",
+    "light.border": "#ddd6c1",
+    "light.strong_border": "#93a1a1",
+    "light.success": "#859900",
+    "light.warning": "#b58900",
+    "light.hint": "#586e75",
+    "light.hint_text": "#fdf6e3",
+    "dark.background": "#002b36",
+    "dark.surface": "#073642",
+    "dark.shelf": "#00212b",
+    "dark.text": "#93a1a1",
+    "dark.quiet_text": "#839496",
+    "dark.accent": "#268bd2",
+    "dark.error": "#dc322f",
+    "dark.muted": "#073642",
+    "dark.button": "#0b4452",
+    "dark.border": "#0b4452",
+    "dark.strong_border": "#586e75",
+    "dark.success": "#859900",
+    "dark.warning": "#b58900",
+    "dark.hint": "#93a1a1",
+    "dark.hint_text": "#002b36"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#268bd2",
+      "#fdf6e3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#268bd2",
+      "#fffcf2"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.0,
+     "least": 4.5,
+     "colours": [
+      "#268bd2",
+      "#eee8d5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "shelf",
+     "words": "Accent on the sidebar and the player bar",
+     "contrast": 3.0,
+     "least": 4.5,
+     "colours": [
+      "#268bd2",
+      "#eee8d5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 2.9,
+     "least": 4.5,
+     "colours": [
+      "#268bd2",
+      "#dfe7e1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.text",
+     "back": "muted",
+     "words": "Text on what is under the pointer",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#586e75",
+      "#eee8d5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.text",
+     "back": "shelf",
+     "words": "Text on the sidebar and the player bar",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#586e75",
+      "#eee8d5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.text",
+     "back": "button",
+     "words": "Text on plain buttons",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#586e75",
+      "#eee8d5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.text",
+     "back": "selected",
+     "words": "Text on a selected row",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#586e75",
+      "#dfe7e1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#657b83",
+      "#fdf6e3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#657b83",
+      "#fffcf2"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#657b83",
+      "#eee8d5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#657b83",
+      "#eee8d5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#657b83",
+      "#dfe7e1"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#dc322f",
+      "#fdf6e3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#dc322f",
+      "#eee8d5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#dc322f",
+      "#eee8d5"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "back": "background",
+     "words": "Signs that something worked on the page",
+     "contrast": 3.0,
+     "least": 3.0,
+     "colours": [
+      "#859900",
+      "#fdf6e3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "back": "background",
+     "words": "Signs of warnings on the page",
+     "contrast": 3.0,
+     "least": 3.0,
+     "colours": [
+      "#b58900",
+      "#fdf6e3"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "background",
+     "words": "Accent on the page",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#268bd2",
+      "#002b36"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "surface",
+     "words": "Accent on cards and fields",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#268bd2",
+      "#073642"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "muted",
+     "words": "Accent on what is under the pointer",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#268bd2",
+      "#073642"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 3.0,
+     "least": 4.5,
+     "colours": [
+      "#268bd2",
+      "#0b4256"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.text",
+     "back": "button",
+     "words": "Text on plain buttons",
+     "contrast": 4.0,
+     "least": 4.5,
+     "colours": [
+      "#93a1a1",
+      "#0b4452"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.text",
+     "back": "selected",
+     "words": "Text on a selected row",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#93a1a1",
+      "#0b4256"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#839496",
+      "#073642"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 4.1,
+     "least": 4.5,
+     "colours": [
+      "#839496",
+      "#073642"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.4,
+     "least": 4.5,
+     "colours": [
+      "#839496",
+      "#0b4256"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 3.2,
+     "least": 4.5,
+     "colours": [
+      "#dc322f",
+      "#002b36"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 2.8,
+     "least": 4.5,
+     "colours": [
+      "#dc322f",
+      "#073642"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 2.8,
+     "least": 4.5,
+     "colours": [
+      "#dc322f",
+      "#073642"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "shelf",
+     "words": "Errors on the sidebar and the player bar",
+     "contrast": 3.6,
+     "least": 4.5,
+     "colours": [
+      "#dc322f",
+      "#00212b"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#54676e",
+    "light.error": "#c92522",
+    "light.accent": "#1d689d",
+    "light.text": "#52666d",
+    "light.warning": "#b38700",
+    "light.success": "#839700",
+    "dark.quiet_text": "#a5b1b2",
+    "dark.text": "#a5b1b1",
+    "dark.error": "#e87775",
+    "dark.accent": "#72b6e6"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#657b83",
+     "now": "#54676e"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#dc322f",
+     "now": "#c92522"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#268bd2",
+     "now": "#1d689d"
+    },
+    {
+     "side": "light",
+     "key": "light.text",
+     "label": "Text",
+     "was": "#586e75",
+     "now": "#52666d"
+    },
+    {
+     "side": "light",
+     "key": "light.warning",
+     "label": "Signs of warnings",
+     "was": "#b58900",
+     "now": "#b38700"
+    },
+    {
+     "side": "light",
+     "key": "light.success",
+     "label": "Signs that something worked",
+     "was": "#859900",
+     "now": "#839700"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#839496",
+     "now": "#a5b1b2"
+    },
+    {
+     "side": "dark",
+     "key": "dark.text",
+     "label": "Text",
+     "was": "#93a1a1",
+     "now": "#a5b1b1"
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#dc322f",
+     "now": "#e87775"
+    },
+    {
+     "side": "dark",
+     "key": "dark.accent",
+     "label": "Accent",
+     "was": "#268bd2",
+     "now": "#72b6e6"
+    }
+   ],
+   "keeps": false
+  },
+  {
    "name": "Studio",
    "about": "More songs at once, and no colour but that of the covers.",
    "own": false,
@@ -819,6 +8341,604 @@
    "unreadable": [],
    "corrected": {},
    "corrections": [],
+   "keeps": false
+  },
+  {
+   "name": "Synthwave '84",
+   "about": "Neon pink on midnight violet, straight from the eighties.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/robb0wen/synthwave-vscode",
+   "licence": "MIT",
+   "tags": [
+    "dark",
+    "pink"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#262335",
+    "dark.surface": "#2a2139",
+    "dark.shelf": "#241b2f",
+    "dark.text": "#ffffff",
+    "dark.quiet_text": "#b6b1b1",
+    "dark.accent": "#ff7edb",
+    "dark.error": "#fe4450",
+    "dark.muted": "#37294d",
+    "dark.button": "#463465",
+    "dark.border": "#37294d",
+    "dark.strong_border": "#614d85",
+    "dark.success": "#72f1b8",
+    "dark.warning": "#fede5d",
+    "dark.hint": "#171520",
+    "dark.hint_text": "#ffffff"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "background",
+     "words": "Errors on the page",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#fe4450",
+      "#262335"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "surface",
+     "words": "Errors on cards and fields",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#fe4450",
+      "#2a2139"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "back": "muted",
+     "words": "Errors on what is under the pointer",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#fe4450",
+      "#37294d"
+     ]
+    }
+   ],
+   "corrected": {
+    "dark.error": "#fe626c"
+   },
+   "corrections": [
+    {
+     "side": "dark",
+     "key": "dark.error",
+     "label": "Errors",
+     "was": "#fe4450",
+     "now": "#fe626c"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Tokyo Night",
+   "about": "The lights of Tokyo at night on deep blue, and a light one by day.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/tokyo-night/tokyo-night-vscode-theme",
+   "licence": "MIT",
+   "tags": [
+    "light",
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#e6e7ed",
+    "light.surface": "#e1e2e8",
+    "light.shelf": "#d6d8df",
+    "light.text": "#343b59",
+    "light.quiet_text": "#707280",
+    "light.accent": "#2959aa",
+    "light.error": "#8c4351",
+    "light.muted": "#dadce3",
+    "light.button": "#d6d8df",
+    "light.border": "#c1c2c7",
+    "light.strong_border": "#9da0ab",
+    "light.success": "#33635c",
+    "light.warning": "#8f5e15",
+    "light.hint": "#343b59",
+    "light.hint_text": "#e6e7ed",
+    "dark.background": "#1a1b26",
+    "dark.surface": "#14141b",
+    "dark.shelf": "#16161e",
+    "dark.text": "#a9b1d6",
+    "dark.quiet_text": "#787c99",
+    "dark.accent": "#7aa2f7",
+    "dark.error": "#f7768e",
+    "dark.muted": "#202330",
+    "dark.button": "#3b4261",
+    "dark.border": "#292e42",
+    "dark.strong_border": "#545c7e",
+    "dark.success": "#73daca",
+    "dark.warning": "#e0af68",
+    "dark.hint": "#a9b1d6",
+    "dark.hint_text": "#1a1b26"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#2959aa",
+      "#c7cfdf"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#707280",
+      "#e6e7ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#707280",
+      "#e1e2e8"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#707280",
+      "#dadce3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 3.3,
+     "least": 4.5,
+     "colours": [
+      "#707280",
+      "#d6d8df"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.0,
+     "least": 4.5,
+     "colours": [
+      "#707280",
+      "#c7cfdf"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.muted",
+     "back": "background",
+     "words": "Under the pointer on the page",
+     "contrast": 1.1,
+     "least": 1.1,
+     "colours": [
+      "#202330",
+      "#1a1b26"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 4.2,
+     "least": 4.5,
+     "colours": [
+      "#787c99",
+      "#1a1b26"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 4.5,
+     "least": 4.5,
+     "colours": [
+      "#787c99",
+      "#14141b"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.8,
+     "least": 4.5,
+     "colours": [
+      "#787c99",
+      "#202330"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 4.4,
+     "least": 4.5,
+     "colours": [
+      "#787c99",
+      "#16161e"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.3,
+     "least": 4.5,
+     "colours": [
+      "#787c99",
+      "#272e43"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#565762",
+    "light.accent": "#2756a4",
+    "dark.quiet_text": "#9194ac",
+    "dark.muted": "#212431"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#707280",
+     "now": "#565762"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#2959aa",
+     "now": "#2756a4"
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#787c99",
+     "now": "#9194ac"
+    },
+    {
+     "side": "dark",
+     "key": "dark.muted",
+     "label": "Under the pointer",
+     "was": "#202330",
+     "now": "#212431"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Tokyo Night Day",
+   "about": "The light Tokyo Night: cool grey with ink blue.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/tokyo-night/tokyo-night-vscode-theme",
+   "licence": "MIT",
+   "tags": [
+    "light"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "light",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#e6e7ed",
+    "light.surface": "#e1e2e8",
+    "light.shelf": "#d6d8df",
+    "light.text": "#343b59",
+    "light.quiet_text": "#707280",
+    "light.accent": "#2959aa",
+    "light.error": "#8c4351",
+    "light.muted": "#dadce3",
+    "light.button": "#d6d8df",
+    "light.border": "#c1c2c7",
+    "light.strong_border": "#9da0ab",
+    "light.success": "#33635c",
+    "light.warning": "#8f5e15",
+    "light.hint": "#343b59",
+    "light.hint_text": "#e6e7ed",
+    "dark.background": "#222222",
+    "dark.surface": "#2b2b2b",
+    "dark.shelf": "#191919",
+    "dark.text": "#f0f0f0",
+    "dark.quiet_text": "#b0b0b0",
+    "dark.accent": "cover",
+    "dark.error": "#ff9a91",
+    "dark.muted": "#353535",
+    "dark.button": "#3d3d3d",
+    "dark.border": "#3a3a3a",
+    "dark.strong_border": "#565656",
+    "dark.success": "#22c55e",
+    "dark.warning": "#f59e0b",
+    "dark.hint": "#ececec",
+    "dark.hint_text": "#1a1a1a"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.accent",
+     "back": "selected",
+     "words": "Accent on a selected row",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#2959aa",
+      "#c7cfdf"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 3.9,
+     "least": 4.5,
+     "colours": [
+      "#707280",
+      "#e6e7ed"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "surface",
+     "words": "Quiet text on cards and fields",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#707280",
+      "#e1e2e8"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.5,
+     "least": 4.5,
+     "colours": [
+      "#707280",
+      "#dadce3"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "shelf",
+     "words": "Quiet text on the sidebar and the player bar",
+     "contrast": 3.3,
+     "least": 4.5,
+     "colours": [
+      "#707280",
+      "#d6d8df"
+     ]
+    },
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.0,
+     "least": 4.5,
+     "colours": [
+      "#707280",
+      "#c7cfdf"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.quiet_text": "#565762",
+    "light.accent": "#2756a4"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.quiet_text",
+     "label": "Quiet text",
+     "was": "#707280",
+     "now": "#565762"
+    },
+    {
+     "side": "light",
+     "key": "light.accent",
+     "label": "Accent",
+     "was": "#2959aa",
+     "now": "#2756a4"
+    }
+   ],
+   "keeps": false
+  },
+  {
+   "name": "Tokyo Night Storm",
+   "about": "Tokyo Night on a lighter, stormy blue.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "https://github.com/tokyo-night/tokyo-night-vscode-theme",
+   "licence": "MIT",
+   "tags": [
+    "dark"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#24283b",
+    "dark.surface": "#1b1e2e",
+    "dark.shelf": "#1f2335",
+    "dark.text": "#a9b1d6",
+    "dark.quiet_text": "#8089b3",
+    "dark.accent": "#7aa2f7",
+    "dark.error": "#f7768e",
+    "dark.muted": "#2c324a",
+    "dark.button": "#3b4261",
+    "dark.border": "#2c324a",
+    "dark.strong_border": "#545c7e",
+    "dark.success": "#73daca",
+    "dark.warning": "#e0af68",
+    "dark.hint": "#a9b1d6",
+    "dark.hint_text": "#24283b"
+   },
+   "unknown": [],
+   "unreadable": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "background",
+     "words": "Quiet text on the page",
+     "contrast": 4.3,
+     "least": 4.5,
+     "colours": [
+      "#8089b3",
+      "#24283b"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "muted",
+     "words": "Quiet text on what is under the pointer",
+     "contrast": 3.7,
+     "least": 4.5,
+     "colours": [
+      "#8089b3",
+      "#2c324a"
+     ]
+    },
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "back": "selected",
+     "words": "Quiet text on a selected row",
+     "contrast": 3.3,
+     "least": 4.5,
+     "colours": [
+      "#8089b3",
+      "#303955"
+     ]
+    }
+   ],
+   "corrected": {
+    "dark.quiet_text": "#9ca3c3"
+   },
+   "corrections": [
+    {
+     "side": "dark",
+     "key": "dark.quiet_text",
+     "label": "Quiet text",
+     "was": "#8089b3",
+     "now": "#9ca3c3"
+    }
+   ],
    "keeps": false
   }
  ]

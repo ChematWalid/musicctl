@@ -7,10 +7,14 @@ use crate::components::look_notice::{LookEvent, look_problem, unreadable_notice}
 use crate::nav::{Command, Page};
 
 impl Gui {
-    /// The key for the usual look. It works on every page, also while somebody types.
+    /// The key for the usual look, and the button of the message about colours. On every page, also while somebody
+    /// types.
     pub(super) fn look_keys(&mut self, ui: &Ui<'_>) {
         if ui.action(Command::UsualLook) {
             self.model.use_present_look(ui);
+        }
+        if ui.action(Command::KeepColours) {
+            self.model.keep_colours(ui, true);
         }
     }
 
@@ -35,9 +39,9 @@ impl Gui {
 
     fn on_look(&mut self, ui: &mut Ui<'_>, event: LookEvent) {
         match event {
-            LookEvent::Correct => self.model.make_readable(ui),
+            LookEvent::Correct => self.model.keep_colours(ui, false),
             LookEvent::Usual => self.model.use_present_look(ui),
-            LookEvent::Leave => self.model.leave_unreadable(),
+            LookEvent::Leave => self.model.note_colours(),
             LookEvent::Folder => {
                 let folder = self.themes.list.value.as_ref().map(|list| list.folder.clone());
                 self.shared.open_folder(ui, folder.unwrap_or_default());

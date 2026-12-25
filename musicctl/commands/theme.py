@@ -33,7 +33,7 @@ ALLOWED = {
     "list": {"names"},
     "check": {"set", "name"},
     "use": {"brightness", "keep_colours", "correct_colours"},
-    "save": {"set", "source", "readable", "use", "was"},
+    "save": {"set", "source", "readable", "use", "was", "keep_colours", "correct_colours"},
     "rename": {"other"},
     "export": {"output"},
     "import": {"name"},
@@ -61,12 +61,14 @@ def configure(p: argparse.ArgumentParser) -> None:
         "--brightness", choices=list(BRIGHTNESS), help="use: which side, for this and every other theme"
     )
     p.add_argument(
-        "--keep-colours", action="store_true", help="use: leave its colours, also where they are hard to read"
+        "--keep-colours",
+        action="store_true",
+        help="use, save: leave its colours, also where they are hard to read",
     )
     p.add_argument(
         "--correct-colours",
         action="store_true",
-        help="use: draw what is hard to read a little lighter or darker",
+        help="use, save: draw what is hard to read a little lighter or darker",
     )
     p.add_argument("--was", default="", metavar="STAMP", help="save: only if the file is still this one")
     p.add_argument("--name", default="", help="import: the name that it gets; check: whether it is free")
@@ -136,9 +138,13 @@ def _check(ctx: Context) -> None:
     ctx.out.emit(data, text if lines else f"All of '{theme.name}' can be read.")
 
 
+def _keep(ctx: Context) -> bool | None:
+    return True if ctx.args.keep_colours else False if ctx.args.correct_colours else None
+
+
 def _use(ctx: Context) -> None:
     args = ctx.args
-    keep = True if args.keep_colours else False if args.correct_colours else None
+    keep = _keep(ctx)
     theme = editing.use(_place(ctx), args.theme, args.brightness or "", keep)
     if keep is None:
         keep = keeps(ctx.cfg, theme.name)
@@ -148,14 +154,14 @@ def _use(ctx: Context) -> None:
 
 def _save(ctx: Context) -> None:
     args, place = ctx.args, _place(ctx)
-    wish = editing.Wish(_values(ctx), args.readable, args.use)
+    wish = editing.Wish(_values(ctx), args.readable, args.use, _keep(ctx))
     if args.source:
         theme = editing.copy(place, args.source, args.theme, wish)
     else:
         theme = editing.change(place, args.theme, wish, args.was)
     ctx.out.emit(
         {"theme": theme.name, "file": str(theme.path)},
-        _with_warning(ctx, f"Saved '{theme.name}' in {theme.path}", theme),
+        _with_warning(ctx, f"Saved '{theme.name}' in {theme.path}", theme, _keep(ctx)),
     )
 
 

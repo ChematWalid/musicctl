@@ -7,9 +7,9 @@ use serde_json::Value;
 use super::super::client::Client;
 use super::super::envelope::read;
 use super::super::model::Model;
-use super::{Listing, Theme, Unreadable};
+use super::{Listing, Theme};
 use crate::args;
-use crate::look::{Brightness, Look, OF_THEME, Side, Values};
+use crate::look::{Brightness, Look, OF_THEME, Side, Unreadable, Values};
 
 /// It is kept with the state of the window, so that it is there after a restart too.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -26,6 +26,10 @@ pub struct Draft {
     pub values: Values,
     /// Those of `base`.
     pub start: Values,
+    /// Its colours are drawn as they are, also where they are hard to see.
+    pub keep: bool,
+    /// That was so at the start.
+    pub kept: bool,
     /// Where each field can go back to: the theme that this was copied from.
     pub origin: Values,
 }
@@ -33,9 +37,11 @@ pub struct Draft {
 /// What musicctl says about a draft.
 #[derive(Default)]
 pub struct Checked {
-    /// The command that asked.
+    /// The command that asked, and the one that was answered.
     asked: Vec<String>,
+    answered: Vec<String>,
     waits: bool,
+    /// In its own colours.
     pub unreadable: Vec<Unreadable>,
     pub corrected: Values,
     /// The name as a file can have it.
@@ -61,6 +67,8 @@ impl Draft {
             own,
             stamp: theme.stamp.clone(),
             name: if own { theme.name.clone() } else { free_name(&theme.name, list) },
+            keep: theme.keeps,
+            kept: theme.keeps,
             values: theme.values.clone(),
             start: theme.values.clone(),
             origin: origin.unwrap_or(theme).values.clone(),
@@ -80,31 +88,43 @@ impl Draft {
             .any(|key| self.values.get(key) != self.start.get(key))
     }
 
-    /// How the GUI looks in it on `side`. The `accent` that the user has for all themes gives way to a new one.
-    pub fn look(&self, side: Option<Side>, accent: &str) -> Look {
+    /// How the GUI looks in it on `side`, with these colours `corrected`. The `accent` that the user has for all themes
+    /// gives way to a new one.
+    pub fn look(&self, side: Option<Side>, accent: &str, corrected: Option<&Values>) -> Look {
         let brightness = match side {
             Some(Side::Light) => Brightness::Light,
             Some(Side::Dark) => Brightness::Dark,
             None => Brightness::Desktop,
         };
         let accent = if self.has_new_accent() { OF_THEME } else { accent };
-        Look {
-            theme: self.name.clone(),
-            values: self.values.clone(),
-            brightness,
-            accent: accent.into(),
-            problem: String::new(),
-        }
+        let mut values = self.values.clone();
+        values.extend(corrected.filter(|_| !self.keep).cloned().unwrap_or_default());
+        Look { theme: self.name.clone(), values, brightness, accent: accent.into(), ..Look::default() }
     }
 
     pub fn is_changed(&self) -> bool {
         self.values != self.start
     }
 
+    /// What to ask musicctl about it.
+    fn question(&self) -> Vec<String> {
+        let name = Some(format!("--name={}", self.name)).filter(|_| !self.name.trim().is_empty());
+        [args!["theme", "check"], self.options(), name.into_iter().collect(), args!["--", self.base.as_str()]]
+            .concat()
+    }
+
     /// `--set` for each field that is another one than at the start.
     pub fn options(&self) -> Vec<String> {
         let changed = self.values.iter().filter(|(key, value)| self.start.get(*key) != Some(value));
         changed.map(|(key, value)| format!("--set={key}={}", plain(value))).collect()
+    }
+}
+
+impl Checked {
+    /// What is drawn instead of some colours of `draft`. While something is dragged, or as long as musicctl has not
+    /// looked at it, the colours are those that the user chooses.
+    pub fn of(&self, draft: &Draft, dragging: bool) -> Option<&Values> {
+        (!dragging && self.answered == draft.question()).then_some(&self.corrected)
     }
 }
 
@@ -126,14 +146,7 @@ impl Model {
         let Some(draft) = self.window.state.theme_draft.as_ref().filter(|_| self.themes.editing) else {
             return;
         };
-        let name = Some(format!("--name={}", draft.name)).filter(|_| !draft.name.trim().is_empty());
-        let args = [
-            args!["theme", "check"],
-            draft.options(),
-            name.into_iter().collect(),
-            args!["--", draft.base.as_str()],
-        ]
-        .concat();
+        let args = draft.question();
         let checked = &mut self.themes.checked;
         if checked.waits || checked.asked == args {
             return;
@@ -145,6 +158,7 @@ impl Model {
                 result.ok().and_then(|envelope| read::<Answer>(envelope.data).ok()).unwrap_or_default();
             let checked = &mut model.themes.checked;
             checked.waits = false;
+            checked.answered.clone_from(&checked.asked);
             (checked.unreadable, checked.corrected) = (answer.theme.unreadable, answer.theme.corrected);
             (checked.taken, checked.name) = (!answer.name.is_empty() && !answer.free, answer.name);
             ui.request_repaint();
@@ -157,7 +171,7 @@ mod tests {
     use super::*;
 
     fn list() -> Listing {
-        let list: Value = serde_json::from_str(crate::look::PRESENT).unwrap();
+        let list: Value = serde_json::from_str(crate::app::tests::THEMES).unwrap();
         serde_json::from_value(list).unwrap()
     }
 

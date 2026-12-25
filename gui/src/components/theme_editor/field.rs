@@ -4,15 +4,17 @@ use cpui::{IconName, Ui};
 use serde_json::Value;
 
 use crate::components::colour_field::{accent_field, colour_field};
-use crate::state::themes::{Field, FieldKind, Unreadable};
-use crate::theme::{grown, size, space};
+use crate::look::Unreadable;
+use crate::state::themes::{Field, FieldKind};
+use crate::theme::{self, grown, size, space};
 
-/// `origin` is what it can go back to. Returns the new value.
+/// `origin` is what it can go back to, and `instead` what is drawn as this colour is hard to see. Returns the new
+/// value.
 pub fn field_row(
     ui: &mut Ui<'_>,
     field: &Field,
     (value, origin): (&Value, Option<&Value>),
-    unreadable: &[&Unreadable],
+    (unreadable, instead): (&[&Unreadable], Option<&str>),
 ) -> Option<Value> {
     let mut changed = None;
     let labelled = ui.field(&field.label);
@@ -29,6 +31,10 @@ pub fn field_row(
                 }
             }
         });
+        if let Some(colour) = instead {
+            corrected(ui, colour);
+            return;
+        }
         for (place, pair) in unreadable.iter().enumerate() {
             ui.key(place, |ui| {
                 ui.alert(format_args!("{} is hard to read", pair.words)).warning();
@@ -36,6 +42,18 @@ pub fn field_row(
         }
     });
     changed
+}
+
+/// Says that it is drawn as `colour`, with a sample of that.
+fn corrected(ui: &mut Ui<'_>, colour: &str) {
+    ui.row().gap(space::SMALL).items_center().children(|ui| {
+        if let Some(sample) = theme::colour(colour) {
+            let t = ui.theme();
+            let side = size::SAMPLE;
+            ui.stack().size(side, side).rounded(t.radius_sm).bg(sample).border(1, t.border).children(|_| {});
+        }
+        ui.text(format_args!("Drawn as {colour}, as yours would be hard to see")).muted().text_sm();
+    });
 }
 
 fn widget(ui: &mut Ui<'_>, field: &Field, value: &Value, origin: Option<&Value>) -> Option<Value> {
@@ -54,8 +72,8 @@ fn widget(ui: &mut Ui<'_>, field: &Field, value: &Value, origin: Option<&Value>)
 
 /// The own accent at first: that of the origin if it has one, or the one that is seen now.
 fn first_colour(ui: &Ui<'_>, origin: Option<&Value>) -> String {
-    let of_origin = origin.and_then(Value::as_str).filter(|word| crate::theme::colour(word).is_some());
-    of_origin.map_or_else(|| crate::theme::written(ui.theme().accent), str::to_owned)
+    let of_origin = origin.and_then(Value::as_str).filter(|word| theme::colour(word).is_some());
+    of_origin.map_or_else(|| theme::written(ui.theme().accent), str::to_owned)
 }
 
 fn number(ui: &mut Ui<'_>, field: &Field, value: i64) -> Option<i64> {

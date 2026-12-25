@@ -71,12 +71,85 @@ fn look_at_all(harness: &mut Harness<Gui>, name: &str) {
     }
 }
 
+/// Puts `look` on as if musicctl said so.
+fn wear(harness: &mut Harness<Gui>, theme: &Value) {
+    let mut values: crate::look::Values = serde_json::from_value(theme["values"].clone()).unwrap();
+    values.extend(serde_json::from_value::<crate::look::Values>(theme["corrected"].clone()).unwrap());
+    let name = theme["name"].as_str().unwrap().to_owned();
+    let look = crate::look::Look { theme: name, values, ..crate::look::Look::default() };
+    harness.app.window.state.look = look;
+    harness.settle();
+}
+
+/// The sides that `theme` has.
+fn sides(theme: &Value) -> Vec<bool> {
+    let has = |side: &str| theme["tags"].as_array().unwrap().contains(&side.into());
+    [("light", false), ("dark", true)]
+        .into_iter()
+        .filter(|(side, _)| has(side))
+        .map(|(_, dark)| dark)
+        .collect()
+}
+
+fn side_name(dark: bool) -> &'static str {
+    if dark { "dark" } else { "light" }
+}
+
+/// A list with a song that plays and one that is selected, the menu of a row, a question, and the tab with the themes.
+fn look_at_the_rest(harness: &mut Harness<Gui>, name: &str) {
+    harness.app.page = Page::Tracks;
+    harness.app.browse.select([1]);
+    harness.settle();
+    harness.app.shared.send(Box::new(|model, ui| {
+        let text = "Their songs stay in the library.";
+        model.shared.ask(ui, "Delete the playlist Mix?", text, "Delete", |_, _| {});
+    }));
+    harness.frame();
+    harness.advance(Duration::from_secs(1));
+    picture(harness, &format!("{name}-dialog"));
+    harness.click(Role::Button, "Cancel");
+    harness.app.page = Page::Settings;
+    harness.app.settings.show_look();
+    harness.settle();
+    harness.advance(Duration::from_secs(1));
+    picture(harness, &format!("{name}-look"));
+}
+
 #[test]
 fn every_page_can_be_looked_at_in_light_and_dark() {
     let mut harness = full_window();
-    for (dark, side) in [(false, "light"), (true, "dark")] {
-        harness.ctx.set_themes(crate::theme::light(Tint::default()), crate::theme::dark(Tint::default()));
+    for dark in [false, true] {
         harness.ctx.set_system_dark(dark);
-        look_at_all(&mut harness, &format!("gallery-{side}"));
+        look_at_all(&mut harness, &format!("gallery-{}", side_name(dark)));
+    }
+}
+
+/// `MUSICCTL_THEMES=name,name` makes the pictures of only these; without `MUSICCTL_PICTURES` there is nothing to see.
+#[test]
+fn every_page_can_be_looked_at_in_every_theme() {
+    if std::env::var_os("MUSICCTL_PICTURES").is_none() {
+        return;
+    }
+    let wanted = std::env::var("MUSICCTL_THEMES").unwrap_or_default();
+    let all: Value = serde_json::from_str(THEMES).unwrap();
+    let mut harness = full_window();
+    for theme in all["themes"].as_array().unwrap() {
+        let name = theme["name"].as_str().unwrap();
+        if !wanted.is_empty() && !wanted.split(',').any(|it| it == name) {
+            continue;
+        }
+        for dark in sides(theme) {
+            harness.ctx.set_system_dark(dark);
+            for (size, large, kind) in
+                [((1200, 760), 1.0, "usual"), ((900, 480), 1.0, "small"), ((1200, 760), 1.6, "large")]
+            {
+                harness.resize(size.0, size.1);
+                harness.ctx.set_system_text_scale(large);
+                wear(&mut harness, theme);
+                let name = format!("{name}-{}-{kind}", side_name(dark));
+                look_at_all(&mut harness, &name);
+                look_at_the_rest(&mut harness, &name);
+            }
+        }
     }
 }

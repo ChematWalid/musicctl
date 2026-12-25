@@ -2,13 +2,12 @@
 
 use cpui::{IconName, Ui};
 
-use crate::look::{Look, Side};
-use crate::state::themes::Unreadable;
+use crate::look::{Look, Side, Unreadable};
 use crate::theme::{self, Tint, colour, space};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LookEvent {
-    /// Change what is hard to read.
+    /// Draw what is hard to read in other colours.
     Correct,
     /// Go back to the usual look.
     Usual,
@@ -37,8 +36,7 @@ pub fn unreadable_notice(ui: &mut Ui<'_>, pairs: &[Unreadable], busy: bool) -> O
             }
         });
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
-            let buttons =
-                [("Make it readable", LookEvent::Correct), ("Use the usual look", LookEvent::Usual)];
+            let buttons = [("Correct it", LookEvent::Correct), ("Use the usual look", LookEvent::Usual)];
             for (i, (name, does)) in buttons.into_iter().enumerate() {
                 let button = ui.button(name).disabled(busy);
                 let button = if i == 0 { button.primary() } else { button.outline() };

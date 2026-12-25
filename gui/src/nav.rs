@@ -217,6 +217,8 @@ cpui::actions! {
         Details = "details",
         /// Goes back to the look that the GUI has at first.
         UsualLook = "usual-look",
+        /// Draws the colours of the theme as they are, also where they are hard to see.
+        KeepColours = "keep-colours",
         /// Shows the playlist in its own order, in which songs can be moved.
         OwnOrder = "own-order",
         /// Previews the song after the one that could not be played.

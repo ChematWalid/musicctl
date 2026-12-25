@@ -12,9 +12,8 @@ use crate::theme::colour;
 /// Every field by its key: `corners`, or `dark.background` for what each side has.
 pub type Values = BTreeMap<String, Value>;
 
-/// The answer of `musicctl theme list` when nobody has a theme of their own; a test in `tests/test_themes.py` keeps it
-/// as it is.
-pub const PRESENT: &str = include_str!("../assets/themes.json");
+/// What `musicctl theme list` says of the present look; a test in `tests/test_themes.py` keeps it as it is.
+const PRESENT: &str = include_str!("../assets/look.json");
 
 /// What the GUI wears.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -22,12 +21,41 @@ pub const PRESENT: &str = include_str!("../assets/themes.json");
 pub struct Look {
     /// The name of the theme.
     pub theme: String,
+    /// As they are drawn: what is hard to see is corrected, unless the user keeps their colours.
     pub values: Values,
+    pub corrections: Vec<Correction>,
+    /// What stays hard to read.
+    pub unreadable: Vec<Unreadable>,
     pub brightness: Brightness,
     /// Where the accent comes from: [`OF_THEME`], [`COVER`] or a colour.
     pub accent: String,
     /// What is wrong in the settings or in the file of a theme.
     pub problem: String,
+}
+
+/// Two colours that are too alike.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Unreadable {
+    pub side: String,
+    /// The field of the text.
+    pub key: String,
+    /// `Quiet text on the sidebar and the player bar`
+    pub words: String,
+    /// That of the text, and that behind it.
+    pub colours: (String, String),
+}
+
+/// A colour that is drawn as another one, so that it can be seen.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Correction {
+    pub side: String,
+    pub key: String,
+    /// `Quiet text`
+    pub label: String,
+    pub was: String,
+    pub now: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,17 +91,18 @@ pub enum Accent {
 static USUAL: LazyLock<Look> = LazyLock::new(|| {
     /// Without the values of [`Look::default`], which are these.
     fn read() -> Result<Look, serde_json::Error> {
-        let list: Value = serde_json::from_str(PRESENT)?;
-        let look = &list["look"];
+        let look: Value = serde_json::from_str(PRESENT)?;
         Ok(Look {
             theme: serde_json::from_value(look["theme"].clone())?,
             values: serde_json::from_value(look["values"].clone())?,
+            corrections: Vec::new(),
+            unreadable: Vec::new(),
             brightness: Brightness::Desktop,
             accent: OF_THEME.into(),
             problem: String::new(),
         })
     }
-    read().expect("assets/themes.json is tested")
+    read().expect("assets/look.json is tested")
 });
 
 /// The present look, which is on when nothing else is chosen.
@@ -84,6 +113,15 @@ impl Default for Look {
 }
 
 impl Brightness {
+    /// As the settings have it.
+    pub fn word(self) -> &'static str {
+        match self {
+            Brightness::Light => "light",
+            Brightness::Dark => "dark",
+            Brightness::Desktop => "desktop",
+        }
+    }
+
     pub fn appearance(self) -> Appearance {
         match self {
             Brightness::Light => Appearance::Light,

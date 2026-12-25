@@ -12,12 +12,16 @@ use super::super::problem::Problem;
 use super::super::shared::{Shared, Undo};
 use super::{Draft, Theme};
 use crate::args;
-use crate::look::{Look, OF_THEME};
+use crate::look::{Brightness, Look, OF_THEME};
 use crate::nav::Command;
 
 /// What the error is called when another theme has the name.
 const TAKEN: &str = "NameTakenError";
 const ENDING: &str = "toml";
+
+fn way(keep: bool) -> &'static str {
+    if keep { "--keep-colours" } else { "--correct-colours" }
+}
 
 /// Whether `file` can be a theme.
 pub fn is_theme(file: &Path) -> bool {
@@ -147,7 +151,7 @@ impl Model {
     /// Turns `theme` on. It is worn at once, and musicctl hears of it then.
     pub fn use_theme(&mut self, ui: &Ui<'_>, theme: &Theme) {
         self.themes.editing = false;
-        self.wear(theme.name.clone(), theme.values.clone());
+        self.wear(theme.name.clone(), theme.worn());
         let args = args!["theme", "use", "--", theme.name.as_str()];
         self.shared.change_themes(ui, args, |name| format!("The theme is {name}"), "Undo", |_, _, _| {});
     }
@@ -160,18 +164,29 @@ impl Model {
 
     fn wear(&mut self, theme: String, values: crate::look::Values) {
         let look = &mut self.window.state.look;
-        *look = Look { theme, values, problem: String::new(), ..look.clone() };
+        let (brightness, accent) = (look.brightness, look.accent.clone());
+        *look = Look { theme, values, brightness, accent, ..Look::default() };
     }
 
-    /// Changes what is hard to read: in the draft, or in the theme that is on.
-    pub fn make_readable(&mut self, ui: &Ui<'_>) {
-        if let Some(draft) = self.window.state.theme_draft.as_mut().filter(|_| self.themes.editing) {
-            draft.values.extend(self.themes.checked.corrected.clone());
-            return;
-        }
+    /// Turns `theme` on with that side, which every other theme has then too.
+    pub fn use_side(&mut self, ui: &Ui<'_>, theme: &Theme, brightness: Brightness) {
+        self.themes.editing = false;
+        self.wear(theme.name.clone(), theme.worn());
+        self.window.state.look.brightness = brightness;
+        let args =
+            args!["theme", "use", format!("--brightness={}", brightness.word()), "--", theme.name.as_str()];
+        self.shared.change_themes(ui, args, |name| format!("The theme is {name}"), "Undo", |_, _, _| {});
+    }
+
+    /// Draws the colours of the theme that is on as they are, or with `keep` off corrects what is hard to see.
+    pub fn keep_colours(&mut self, ui: &Ui<'_>, keep: bool) {
         let name = self.window.state.look.theme.clone();
-        let args = args!["theme", "save", "--readable", "--", name];
-        self.shared.change_themes(ui, args, |name| format!("{name} can be read now"), "Undo", |_, _, _| {});
+        let args = args!["theme", "use", way(keep), "--", name];
+        let done = move |name: &str| match keep {
+            true => format!("{name} keeps its colours"),
+            false => format!("What is hard to see in {name} is corrected"),
+        };
+        self.shared.change_themes(ui, args, done, "Undo", |_, _, _| {});
     }
 
     /// Opens the editor with a copy of `theme`, or with `own` with that theme. Asks before it forgets another draft.
@@ -216,14 +231,19 @@ impl Model {
         } else {
             (format!("--from={}", draft.base), draft.name.clone())
         };
-        let args =
-            [args!["theme", "save", "--use", from], draft.options(), args!["--", name.as_str()]].concat();
+        let args = [
+            args!["theme", "save", "--use", way(draft.keep), from],
+            draft.options(),
+            args!["--", name.as_str()],
+        ]
+        .concat();
         let done = |name: &str| format!("Saved the theme {name}");
+        let worn = draft.look(None, OF_THEME, self.themes.checked.of(&draft, false)).values;
         let frees_accent = draft.has_new_accent() && self.window.state.look.accent != OF_THEME;
         self.shared.change_themes(ui, args, done, "Undo", move |model, ui, worked| {
             if worked {
                 model.discard_draft();
-                model.wear(name, draft.values);
+                model.wear(name, worn);
             }
             if worked && frees_accent {
                 model.window.state.look.accent = OF_THEME.into();

@@ -71,6 +71,10 @@ use crate::state::client::{Client, Event, JobId, Started, State};
 use crate::state::envelope::Envelope;
 use crate::state::library::Source;
 
+/// The answer of `musicctl theme list` when nobody has a theme of their own; a test in `tests/test_themes.py` keeps it
+/// as it is.
+pub const THEMES: &str = include_str!("tests/themes.json");
+
 /// Playlist "Mix" with three entries, two of them the same file. Records what it is asked to do.
 #[derive(Default)]
 pub struct Fake {
@@ -122,7 +126,7 @@ impl Fake {
             "home" => json!({"greeting": "Good evening", "songs": 3, "plays": 3, "sections": []}),
             "recommend last" => json!({"recommendations": []}),
             "config options" => settings::options(&[]),
-            "theme list" => serde_json::from_str(crate::look::PRESENT).unwrap(),
+            "theme list" => serde_json::from_str(THEMES).unwrap(),
             _ if line.starts_with("query -- list") => json!({"tracks": [row(1, "One")]}),
             _ if line.starts_with("list") => json!([row(1, "One"), row(2, "Two"), row(3, "One")]),
             _ => json!({}),
