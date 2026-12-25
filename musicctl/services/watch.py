@@ -186,12 +186,36 @@ def _own_mpv(cfg: MusicConfig, started: Started) -> Playback | None:
     return Playback("mpv", now.artist, now.title, path, "", int(now.duration or 0), playing, position)
 
 
+class Ears:
+    """
+    What plays, each time it is asked for.
+
+    When the players cannot be read once, as on a busy computer, they are taken to go on as before: a play must
+    not end for that.
+    """
+
+    def __init__(self, cfg: MusicConfig, players: list[str]) -> None:
+        self._cfg, self._players = cfg, players
+        self._last: dict[int, Playback] = {}
+        self._missed = False
+
+    def now(self) -> dict[int, Playback]:
+        """Nothing when they could not be read twice in a row."""
+        try:
+            self._last, self._missed = _heard(self._cfg, self._players), False
+        except MusicctlError as exc:
+            log.warning("Cannot read the players: %s", exc)
+            self._last, self._missed = {} if self._missed else self._last, True
+        return self._last
+
+
 def _watch(cfg: MusicConfig, players: list[str], sender: Sender | None) -> int:
     """`SimpleQueue.put` is safe in signal handlers. What plays when it stops ends here for it."""
     changes: queue.SimpleQueue[None] = queue.SimpleQueue()
     stopped = threading.Event()
     tracker = Tracker(recorded_before(cfg))
     count = 0
+    ears = Ears(cfg, players)
 
     def stop() -> None:
         stopped.set()
@@ -202,13 +226,7 @@ def _watch(cfg: MusicConfig, players: list[str], sender: Sender | None) -> int:
         signals.start()
         log.info("Watching %s", ", ".join(players))
         while not stopped.is_set():
-            try:
-                states = _heard(cfg, players)
-            except MusicctlError as exc:
-                if not stopped.is_set():
-                    log.warning("Cannot read the players: %s", exc)
-                states = {}
-            for kind, play in tracker.update(states, time.monotonic()):
+            for kind, play in tracker.update(ears.now(), time.monotonic()):
                 count += kind == "play"
                 _handle(cfg, kind, play, sender)
             try:

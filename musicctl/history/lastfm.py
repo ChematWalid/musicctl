@@ -161,7 +161,8 @@ class LastFM:
                 params["from"] = str(int(since.timestamp()) + 1)
             data = call(params).get("recenttracks", {})
             total_pages = int(data.get("@attr", {}).get("totalPages", 1) or 1)
-            for item in data.get("track", []):
+            tracks = data.get("track", [])
+            for item in [tracks] if isinstance(tracks, dict) else tracks:
                 if "date" in item:
                     plays.append(self._to_play(item))
             page += 1

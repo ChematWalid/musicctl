@@ -19,6 +19,7 @@ from musicctl.errors import MusicctlError
 from musicctl.history import HISTORY, Play
 from musicctl.history.mpris import MPRIS, journal_path
 from musicctl.history.scrobble import load_cursors, scrobble
+from musicctl.services import watch
 from musicctl.services.listening import Playback, Tracker, to_playback
 from musicctl.services.watch import watched_players
 from tests.conftest import OTHER_PLAYERS, executable, on_linux, wait_for
@@ -170,6 +171,21 @@ def test_scrobble_waits_for_another_one(cfg: MusicConfig, target: Target) -> Non
             library_lock(cfg.state_dir, timeout=0, filename="scrobble.lock"),
         ):
             pass
+
+
+def test_a_play_goes_on_when_the_players_cannot_be_read_once(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    answers = [{1: SONG}, None, {1: SONG}, None, None]
+
+    def heard(*_: object) -> dict[int, Playback]:
+        if (answer := answers.pop(0)) is None:
+            raise MusicctlError("no answer in time")
+        return answer
+
+    monkeypatch.setattr(watch, "read_players", heard)
+    ears = watch.Ears(cfg, ["vlc"])
+    assert [ears.now() for _ in range(5)] == [{1: SONG}, {1: SONG}, {1: SONG}, {1: SONG}, {}]
 
 
 def test_players_setting(sandbox: Path, cfg: MusicConfig) -> None:
