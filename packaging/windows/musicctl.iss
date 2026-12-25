@@ -49,6 +49,7 @@ Name: "{autoprograms}\musicctl"; Filename: "{app}\musicctl-gui.exe"
 [Run]
 Filename: "{app}\musicctl-gui.exe"; Description: "Open musicctl"; Flags: nowait postinstall skipifsilent
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask musicctl-* | Where-Object {{ $_.State -ne 'Disabled' -and $_.Triggers.Repetition.Interval } | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion; BeforeInstall: ReleaseTasks
+Filename: "{app}\musicctl-gui.exe"; Flags: nowait skipifnotsilent; Check: GuiWasOpen
 
 [UninstallRun]
 Filename: "{app}\musicctl.exe"; Parameters: "-q timer disable all"; Flags: runhidden; RunOnceId: "timers"
@@ -71,7 +72,6 @@ const
 var
   VersionBefore: String;
   GuisBefore: Integer;
-  WhatRanIsEnded: Boolean;
   Unticked: String;
 
 function ReplacesAVersion: Boolean;
@@ -79,10 +79,9 @@ begin
   Result := VersionBefore <> '';
 end;
 
-function GuiIsWanted: Boolean;
+function GuiWasOpen: Boolean;
 begin
-  Result := WizardSilent and WhatRanIsEnded and
-    ((GuisBefore > 0) or (ExpandConstant('{param:OPENGUI|0}') = '1'));
+  Result := GuisBefore > 0;
 end;
 
 function IsOlderThanBefore: Boolean;
@@ -109,7 +108,6 @@ var
 begin
   Folder := ExpandConstant('{app}');
   StringChangeEx(Folder, '''', '''''', True);
-  WhatRanIsEnded := True;
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     '-NoProfile -Command "' + FmtMessage(EndAndCountGuis, [Folder, SecondsForUnfinishedWork]) + '"',
     '', SW_HIDE, ewWaitUntilTerminated, GuisBefore) then
@@ -133,21 +131,6 @@ end;
 
 #include "old-version.pas"
 #include "tasks.pas"
-
-procedure OpenGui;
-var
-  Code: Integer;
-begin
-  if not Exec(InApp('musicctl-gui.exe'), '', '', SW_SHOWNORMAL, ewNoWait, Code) then
-    Log('The GUI does not open: ' + SysErrorMessage(Code));
-end;
-
-procedure DeinitializeSetup;
-begin
-  ReleaseTasks;
-  if GuiIsWanted then
-    OpenGui;
-end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin

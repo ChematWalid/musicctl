@@ -58,3 +58,8 @@ begin
     RunPowerShell(TurnOnScript);
   TasksAreOff := False;
 end;
+
+procedure DeinitializeSetup;
+begin
+  ReleaseTasks;
+end;
