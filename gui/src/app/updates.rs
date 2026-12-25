@@ -7,6 +7,7 @@ use crate::args;
 use crate::components::update_dialog::{Step, UpdateEvent, UpdateView};
 use crate::nav::Command;
 use crate::state::message::close_message;
+use crate::state::news::page_of;
 use crate::state::updates::UPDATE;
 use crate::state::window::WhenClosed;
 
@@ -59,6 +60,7 @@ impl Gui {
                 self.model.skip_update(ui);
                 ui.close_dialog(UPDATE);
             }
+            Some(UpdateEvent::Read) => shared.open_url(ui, page_of(&update.newest)),
             Some(UpdateEvent::Cancel) => self.model.cancel_update(ui),
             None => {}
         }

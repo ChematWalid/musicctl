@@ -82,11 +82,13 @@ impl UpdateState<'_> {
         let when = unix_time(&update.checked).map(|at| ago(now() - at).unwrap_or_else(|| date(at)));
         match when {
             _ if self.job.is_some() => format!("Downloading musicctl {newest}…"),
-            _ if update.is_newer && update.skipped => format!("musicctl {newest} is there. You skipped it."),
+            _ if update.is_newer && update.skipped => {
+                format!("musicctl {newest} is available. You skipped it.")
+            }
             _ if self.comes_at_the_end => {
                 format!("musicctl {newest} is ready. It is put in place when you close the GUI.")
             }
-            _ if update.is_newer => format!("musicctl {newest} is there."),
+            _ if update.is_newer => format!("musicctl {newest} is available."),
             None => "Not looked for a newer version yet.".to_owned(),
             Some(when) => format!("This is the newest version. Last checked: {when}."),
         }

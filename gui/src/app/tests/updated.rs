@@ -7,6 +7,7 @@ use cpui_test::Role;
 use serde_json::json;
 
 use super::basics::restart;
+use super::features::answer;
 use super::{Fake, Harness, Window, calls, play, shows, start, wait};
 use crate::nav::Page;
 use crate::state::client::Client;
@@ -38,6 +39,14 @@ fn a_new_user_is_told_of_no_update() {
     assert!(!shows(&harness, "Updated to"));
 }
 
+/// The player says that `file` plays, also to whoever asks: an answer may come after the event.
+fn plays(client: &Fake, harness: &mut Harness<super::Gui>, file: &str) {
+    let now = json!({"player": "mpv", "state": "playing", "title": "Song", "file": file, "position": 1.0,
+        "duration": 200.0, "can_seek": true});
+    answer(client, "player status", now);
+    play(client, harness, file, 1.0);
+}
+
 /// The installer ends the GUI, and the music goes on.
 #[test]
 fn a_gui_that_was_ended_has_noted_whose_music_plays() {
@@ -46,7 +55,7 @@ fn a_gui_that_was_ended_has_noted_whose_music_plays() {
     let client = Arc::new(Fake::default());
     let mut harness = Harness::new(super::Gui::new(client.clone(), Window::load(Some(path.clone()))));
     client.own_player(Some("mpv"));
-    play(&client, &mut harness, "Song.mp3", 1.0);
+    plays(&client, &mut harness, "Song.mp3");
     harness.advance(Duration::from_millis(1100));
     harness.frame();
     let left = Window::load(Some(path)).state.left_playing;
@@ -54,7 +63,7 @@ fn a_gui_that_was_ended_has_noted_whose_music_plays() {
 
     calls(&client);
     client.own_player(None);
-    play(&client, &mut harness, "Two.mp3", 1.0);
+    plays(&client, &mut harness, "Two.mp3");
     wait(&mut harness, |gui| gui.window.state.left_playing.is_none());
     assert_eq!(calls(&client), ["own nothing"], "what it gave up it does not take again");
     std::fs::remove_dir_all(folder).unwrap();

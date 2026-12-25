@@ -18,6 +18,8 @@ pub enum UpdateEvent {
     Begin,
     Later,
     Skip,
+    /// Open the page of the release.
+    Read,
     /// Stop what is under way.
     Cancel,
 }
@@ -52,7 +54,7 @@ impl UpdateView<'_> {
     pub fn show(&self, ui: &mut Ui<'_>) -> Option<UpdateEvent> {
         let Update { newest, is_newer, .. } = self.update;
         let title = if *is_newer {
-            format!("musicctl {newest} is there")
+            format!("musicctl {newest} is available")
         } else {
             format!("What is new in musicctl {newest}")
         };
@@ -136,11 +138,13 @@ impl UpdateView<'_> {
     fn choices(&self, ui: &mut Ui<'_>) -> Option<UpdateEvent> {
         let Update { is_newer, skipped, possible, .. } = self.update;
         let can = *is_newer && *possible;
-        if can {
-            let about = "The GUI closes and opens again. Music that plays goes on.";
-            ui.text(about).muted().text_sm().w_fill();
-        }
+        let about = if can { "The GUI closes and opens again. Music that plays goes on." } else { "" };
         let mut event = None;
+        ui.row().w_fill().gap(space::MEDIUM).children(|ui| {
+            ui.text(about).muted().text_sm().w_fill();
+            let page = ui.rich_text(|line| drop(line.link("Read it on GitHub", ()))).text_sm();
+            event = page.clicked_key().map(|()| UpdateEvent::Read);
+        });
         ui.flow().w_fill().gap(space::SMALL).justify_end().children(|ui| {
             if *is_newer && !skipped && ui.button("Skip this version").ghost().clicked() {
                 event = Some(UpdateEvent::Skip);

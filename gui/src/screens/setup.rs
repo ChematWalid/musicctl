@@ -256,7 +256,7 @@ fn done(ui: &mut Ui<'_>, shared: &mut Shared, _: &mut Around<'_>, found: &Found)
 fn updates(ui: &mut Ui<'_>, shared: &mut Shared) {
     let Some(mode) = shared.options.value.as_ref().and_then(|options| options.get(MODE)) else { return };
     let Some(chosen) = mode.offered().into_iter().find(|choice| mode.value == choice.value) else { return };
-    let text = format!("Updates of musicctl: {}", chosen.label);
+    let text = format!("Updates: {}", chosen.label);
     if notice_line(ui, &text, "Change", "Change what musicctl does about updates") {
         shared.later(ui, |model, _| model.show_setting(MODE));
     }

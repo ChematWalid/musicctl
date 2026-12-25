@@ -82,7 +82,7 @@ impl Model {
         } else if update.is_newer && !update.skipped && !self.is_told(&update.newest) {
             if !update.comes_by_itself() {
                 self.note_told(&update.newest);
-                let toast = message(ui, format_args!("musicctl {} is there", update.newest));
+                let toast = message(ui, format_args!("musicctl {} is available", update.newest));
                 toast.action("See", Command::SeeUpdate).key(UPDATE).persistent();
             }
             self.updates.tells = update.comes_by_itself();

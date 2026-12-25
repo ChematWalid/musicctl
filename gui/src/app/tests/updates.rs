@@ -11,7 +11,7 @@ use crate::state::updates::MODE;
 use crate::state::window::WhenClosed;
 
 const CHECK: &str = "update check";
-const NEW: &str = "musicctl 0.9.0 is there";
+const NEW: &str = "musicctl 0.9.0 is available";
 const READY: &str = "musicctl 0.9.0 is ready";
 const NOTES: &str = include_str!("notes.md");
 
@@ -149,6 +149,10 @@ fn the_dialog_shows_what_is_new_and_its_buttons_are_in_sight() {
                 "{name}: {button:?} {window:?}"
             );
         }
+        let link = harness.get(Role::Link, "Read it on GitHub").rect();
+        let beside =
+            harness.get(Role::Label, "The GUI closes and opens again. Music that plays goes on.").rect();
+        assert!((link.y - beside.y).abs() < 2.0, "it takes no line of its own: {link:?} {beside:?}");
     });
     harness.click(Role::Button, "Later");
     harness.settle();
@@ -171,7 +175,7 @@ fn the_dialog_is_used_with_the_keyboard() {
     harness.key(Key::Home);
     harness.settle();
     assert_eq!(place(&harness), before);
-    for name in ["Skip this version", "Later", "Update now"] {
+    for name in ["Read it on GitHub", "Skip this version", "Later", "Update now"] {
         harness.key(Key::Tab);
         harness.settle();
         assert_eq!(focused(&harness).as_deref(), Some(name));
@@ -400,7 +404,10 @@ fn where_it_is_not_possible_the_dialog_says_what_to_do() {
     let (_, mut harness) = looked(update(json!({"possible": false, "why_not": why, "mode": "auto"})));
     see(&mut harness);
     assert!(shows(&harness, why) && !has(&harness, "Update now"));
-    picture(&harness, "update-impossible");
+    pictures(&mut harness, "update-impossible", |harness| {
+        let button = harness.get(Role::Button, "Later").rect();
+        assert!(button.bottom() <= harness.app.window.state.size.1, "{button:?}");
+    });
 }
 
 #[test]
@@ -421,7 +428,7 @@ fn the_page_has_one_clear_line_for_each_state() {
             "Not looked for a newer version yet.",
         ),
         ("newer", json!({}), NEW),
-        ("skipped", json!({"skipped": true}), "musicctl 0.9.0 is there. You skipped it."),
+        ("skipped", json!({"skipped": true}), "musicctl 0.9.0 is available. You skipped it."),
         ("comes", json!({"mode": "auto", "ready": true}), "It is put in place when you close the GUI."),
         ("impossible", json!({"possible": false, "why_not": "Update it with pip."}), "Update it with pip."),
     ] {
@@ -460,7 +467,7 @@ fn the_choice_is_saved_and_followed_at_once() {
     let (client, mut harness) = page(update(json!({"checked": ""})));
     let looks = *client.looks.lock().unwrap();
     answer(&client, CHECK, update(json!({"mode": "auto"})));
-    harness.click(Role::ComboBox, "New versions of musicctl");
+    harness.click(Role::ComboBox, "When there is a new version");
     harness.settle();
     harness.click(Role::ListBoxOption, "Update by itself");
     draw_until(&mut harness, "another look", |_| *client.looks.lock().unwrap() > looks);
@@ -483,7 +490,7 @@ fn the_first_start_names_what_happens_about_updates() {
     harness.app.shared.options.reload();
     harness.app.model.setup.step = crate::screens::setup::LAST;
     harness.app.page = Page::Setup;
-    until(&mut harness, "Updates of musicctl: Only when I look");
+    until(&mut harness, "Updates: Only when I look");
     harness.settle();
     picture(&harness, "setup-updates");
     harness.click(Role::Button, "Change what musicctl does about updates");

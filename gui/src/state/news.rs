@@ -13,9 +13,13 @@ pub const NEWS: (&str, &str) = (
     "57 themes and your own, settings in groups with a search, and Cancel for a change that waits.",
 );
 
-/// The page of the release.
+/// The page of the release of this version.
 pub fn page() -> String {
-    format!("https://github.com/ChematWalid/musicctl/releases/tag/v{VERSION}")
+    page_of(VERSION)
+}
+
+pub fn page_of(version: &str) -> String {
+    format!("https://github.com/ChematWalid/musicctl/releases/tag/v{version}")
 }
 
 impl Model {
