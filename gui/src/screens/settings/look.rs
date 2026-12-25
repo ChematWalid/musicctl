@@ -7,31 +7,32 @@ use crate::components::colour_field::colour_field;
 use crate::components::loaded::loaded;
 use crate::components::notice_line::notice_line;
 use crate::components::problem::problem_with_help;
-use crate::components::section::section;
-use crate::components::setting_field::{SettingEvent, setting_field};
 use crate::components::theme_card::ThemeEvent;
 use crate::components::theme_editor::{HeadEvent, ThemeFields, editor_head};
 use crate::components::theme_grid::ThemeGrid;
 use crate::look::{COVER, OF_THEME, Side};
-use crate::state::config::Drafts;
 use crate::state::model::Model;
+use crate::state::options::Setting;
 use crate::state::problem::Problem;
-use crate::state::themes::{Kind, Listing, Theme, parts};
+use crate::state::themes::{Focus, Kind, Listing, Theme, parts};
 use crate::theme::{self, grown, size, space};
 
 const BRIGHTNESS: &str = "gui.brightness";
 const ACCENT: &str = "gui.accent";
 
+/// The head of the editor stays where it is while the fields scroll.
 pub fn show(ui: &mut Ui<'_>, model: &mut Model) {
     let slot = std::mem::take(&mut model.themes.list);
     loaded(ui, &slot, |ui, list| {
         if model.themes.editing && model.window.state.theme_draft.is_some() {
             editor(ui, model, list);
-        } else {
+            return;
+        }
+        ui.scroll().fill().gap(space::LARGE).children(|ui| {
             draft_left(ui, model);
             around_the_theme(ui, model);
             themes(ui, model, list);
-        }
+        });
     });
     model.themes.list = slot;
 }
@@ -46,21 +47,18 @@ fn draft_left(ui: &mut Ui<'_>, model: &mut Model) {
     let text = format!("Your theme “{}” is not saved yet.", draft.name);
     ui.key("draft", |ui| {
         if notice_line(ui, &text, "Go on", "Go on with your theme") {
-            model.themes.editing = true;
+            model.go_on();
         }
         if ui.button("Throw it away").outline().small().clicked() {
-            model.discard_draft();
+            model.discard_draft(ui);
         }
     });
 }
 
 fn themes(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
     let mut asked = None;
-    let about = format!(
-        "It is {} now. A click turns on another one, and a copy is yours to change.",
-        model.window.state.look.theme
-    );
-    section(ui, "Theme", &about, |ui| {
+    let focus = model.themes.focus.take_if(|focus| matches!(focus, Focus::Card(_)));
+    ui.column().w_fill().pb(space::PAGE).gap(space::MEDIUM).children(|ui| {
         toolbar(ui, model, list);
         about_colours(ui, model);
         for theme in list.themes.iter().filter(|theme| !theme.problem.is_empty()) {
@@ -80,6 +78,9 @@ fn themes(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
             on: &model.window.state.look.theme,
             side,
             locked: model.shared.editing,
+            focus: focus
+                .as_ref()
+                .and_then(|focus| if let Focus::Card(name) = focus { Some(&**name) } else { None }),
         };
         asked = grid.show(ui);
     });
@@ -147,17 +148,18 @@ fn follow(ui: &mut Ui<'_>, model: &mut Model, theme: &Theme, event: ThemeEvent) 
     }
 }
 
-/// Light or dark, and the accent, which stay when another theme is turned on.
+/// Light or dark, and the accent, which stay when another theme is turned on. In one line, so that the themes are near.
 fn around_the_theme(ui: &mut Ui<'_>, model: &mut Model) {
     let find = |key: &str| model.shared.options.value.as_ref()?.get(key).cloned();
     let (Some(brightness), Some(accent)) = (find(BRIGHTNESS), find(ACCENT)) else { return };
-    ui.grid(grown(&ui.theme(), size::FIELD)).w_fill().max_w(size::EDITOR).gap(space::LARGE).children(|ui| {
-        if let Some(SettingEvent::Set(value)) = setting_field(ui, &brightness, &mut Drafts::default()) {
+    ui.flow().w_fill().gap(space::LARGE).items_center().children(|ui| {
+        let chosen = beside(ui, &brightness.label, |ui| brightness_choice(ui, &brightness, model));
+        if let Some(value) = chosen {
             model.window.state.look.brightness = serde_json::from_value(value.clone()).unwrap_or_default();
             model.shared.save_setting(ui, &brightness, &value);
         }
-        let field = ui.field(&accent.label).description(&accent.help);
-        let chosen = field.children(|ui| accent_choice(ui, &accent.label, &model.window.state.look.accent));
+        let chosen =
+            beside(ui, &accent.label, |ui| accent_choice(ui, &accent.label, &model.window.state.look.accent));
         if let Some(chosen) = chosen {
             model.window.state.look.accent = chosen;
             model.themes.accent_waits = true;
@@ -170,26 +172,46 @@ fn around_the_theme(ui: &mut Ui<'_>, model: &mut Model) {
     });
 }
 
+/// `label` with what is chosen beside it.
+fn beside<T>(ui: &mut Ui<'_>, label: &str, choice: impl FnOnce(&mut Ui<'_>) -> T) -> T {
+    ui.row().gap(space::SMALL).items_center().children(|ui| {
+        ui.text(label);
+        choice(ui)
+    })
+}
+
+fn brightness_choice(ui: &mut Ui<'_>, setting: &Setting, model: &Model) -> Option<Value> {
+    let mut chosen = model.window.state.look.brightness.word().to_owned();
+    let items: Vec<_> = setting.choices.iter().map(|it| (it.value.clone(), it.label.clone())).collect();
+    let width = grown(&ui.theme(), size::INPUT_SHORT);
+    let select = ui.select(&mut chosen, &items).aria_label(&setting.label).w(width);
+    let select = select.tooltip("A theme that is only light or only dark stays so");
+    select.changed().then(|| Value::from(chosen))
+}
+
 /// Returns another accent while somebody chooses it.
 fn accent_choice(ui: &mut Ui<'_>, label: &str, value: &str) -> Option<String> {
     let mut kind = if theme::colour(value).is_some() { "" } else { value };
     let choices = [(OF_THEME, "As the theme says"), (COVER, "Of the cover"), ("", "Always the same")];
-    let width = grown(&ui.theme(), size::INPUT_CHOICE);
-    ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
+    let width = grown(&ui.theme(), size::INPUT_SHORT);
+    ui.row().gap(space::SMALL).items_center().children(|ui| {
         let source = ui.select(&mut kind, &choices).aria_label(label).w(width);
+        let source = source.tooltip("It is made lighter or darker where it could not be read");
         if source.changed() {
             let seen = theme::written(ui.theme().accent);
             return Some(if kind.is_empty() { seen } else { kind.to_owned() });
         }
-        if kind.is_empty() { colour_field(ui, "The accent for every theme", value) } else { None }
+        if kind.is_empty() { colour_field(ui, "The accent for every theme", value, &mut false) } else { None }
     })
 }
 
 fn editor(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
-    let mut seen = model.themes.side.unwrap_or(side(ui));
-    let (ready, before) = (!model.shared.editing, seen);
+    let mut first = model.themes.focus.take_if(|focus| *focus == Focus::Editor).is_some();
+    let ready = !model.shared.editing;
     let Some(draft) = &mut model.window.state.theme_draft else { return };
-    let event = editor_head(ui, draft, &model.themes.checked, &mut seen, ready);
+    let before = draft.only_side().or(model.themes.side).unwrap_or(side(ui));
+    let mut seen = before;
+    let event = editor_head(ui, draft, &model.themes.checked, &mut seen, (ready, &mut first));
     if seen != before {
         model.themes.side = Some(seen);
     }
@@ -201,8 +223,9 @@ fn editor(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
         corrected: model.themes.checked.of(draft, false).filter(|_| !draft.keep),
         side: seen,
     };
-    if let Some((key, value)) = fields.show(ui) {
-        draft.values.insert(key, value);
+    let changed = ui.scroll().fill().children(|ui| fields.show(ui, &mut first));
+    if let Some((key, value)) = changed {
+        draft.set(key, value, ui.input().down);
         ui.request_repaint();
     }
     match event {

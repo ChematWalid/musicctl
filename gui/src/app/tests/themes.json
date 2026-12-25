@@ -16,7 +16,7 @@
    "light.quiet_text": "#5c5c5c",
    "light.accent": "cover",
    "light.error": "#b4000f",
-   "light.muted": "#ebebeb",
+   "light.muted": "#e5e5e5",
    "light.button": "#e4e4e4",
    "light.border": "#dedede",
    "light.strong_border": "#bdbdbd",
@@ -49,33 +49,6 @@
  "present": "musicctl",
  "folder": "",
  "fields": [
-  {
-   "name": "sides",
-   "kind": "choice",
-   "group": "Light or dark",
-   "label": "It is for",
-   "help": "",
-   "min": 0,
-   "max": 0,
-   "more": false,
-   "keys": [
-    "sides"
-   ],
-   "choices": [
-    {
-     "value": "both",
-     "label": "Light and dark"
-    },
-    {
-     "value": "light",
-     "label": "Light only"
-    },
-    {
-     "value": "dark",
-     "label": "Dark only"
-    }
-   ]
-  },
   {
    "name": "background",
    "kind": "colour",
@@ -406,6 +379,33 @@
      "label": "None"
     }
    ]
+  },
+  {
+   "name": "sides",
+   "kind": "choice",
+   "group": "Light or dark",
+   "label": "It is for",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": false,
+   "keys": [
+    "sides"
+   ],
+   "choices": [
+    {
+     "value": "both",
+     "label": "Light and dark"
+    },
+    {
+     "value": "light",
+     "label": "Light only"
+    },
+    {
+     "value": "dark",
+     "label": "Dark only"
+    }
+   ]
   }
  ],
  "themes": [
@@ -438,7 +438,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -497,7 +497,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -578,7 +578,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -1076,7 +1076,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -1225,7 +1225,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -1342,7 +1342,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -1712,7 +1712,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -1770,7 +1770,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -1829,7 +1829,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -1955,7 +1955,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -2013,7 +2013,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -2194,7 +2194,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -2345,6 +2345,18 @@
    },
    "unknown": [],
    "unreadable": [
+    {
+     "side": "light",
+     "key": "light.muted",
+     "back": "shelf",
+     "words": "Under the pointer on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.1,
+     "colours": [
+      "#e6e2cc",
+      "#efebd4"
+     ]
+    },
     {
      "side": "light",
      "key": "light.accent",
@@ -2614,7 +2626,8 @@
     "light.text": "#556269",
     "light.quiet_text": "#566269",
     "light.accent": "#546730",
-    "light.error": "#ca0c08",
+    "light.error": "#c80c08",
+    "light.muted": "#e5e0c9",
     "light.border": "#dfdbc6",
     "light.success": "#319b73",
     "light.warning": "#b38000"
@@ -2646,7 +2659,14 @@
      "key": "light.error",
      "label": "Errors",
      "was": "#f85552",
-     "now": "#ca0c08"
+     "now": "#c80c08"
+    },
+    {
+     "side": "light",
+     "key": "light.muted",
+     "label": "Under the pointer",
+     "was": "#e6e2cc",
+     "now": "#e5e0c9"
     },
     {
      "side": "light",
@@ -2702,7 +2722,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -2760,7 +2780,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -2866,9 +2886,32 @@
     "dark.hint_text": "#1a1a1a"
    },
    "unknown": [],
-   "unreadable": [],
-   "corrected": {},
-   "corrections": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.muted",
+     "back": "shelf",
+     "words": "Under the pointer on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.1,
+     "colours": [
+      "#e6eaef",
+      "#eff2f5"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.muted": "#e2e7ed"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.muted",
+     "label": "Under the pointer",
+     "was": "#e6eaef",
+     "now": "#e2e7ed"
+    }
+   ],
    "keeps": false
   },
   {
@@ -2899,7 +2942,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -3050,9 +3093,32 @@
     "dark.hint_text": "#1a1a1a"
    },
    "unknown": [],
-   "unreadable": [],
-   "corrected": {},
-   "corrections": [],
+   "unreadable": [
+    {
+     "side": "light",
+     "key": "light.muted",
+     "back": "shelf",
+     "words": "Under the pointer on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.1,
+     "colours": [
+      "#ebdbb2",
+      "#f2e5bc"
+     ]
+    }
+   ],
+   "corrected": {
+    "light.muted": "#ebdab0"
+   },
+   "corrections": [
+    {
+     "side": "light",
+     "key": "light.muted",
+     "label": "Under the pointer",
+     "was": "#ebdbb2",
+     "now": "#ebdab0"
+    }
+   ],
    "keeps": false
   },
   {
@@ -3084,7 +3150,7 @@
     "light.quiet_text": "#655a78",
     "light.accent": "#ab2f6b",
     "light.error": "#a62a0c",
-    "light.muted": "#f8dbe6",
+    "light.muted": "#f6d1df",
     "light.button": "#c9dcef",
     "light.border": "#edcddb",
     "light.strong_border": "#a59bc0",
@@ -3202,7 +3268,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -3315,7 +3381,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -3423,6 +3489,18 @@
    },
    "unknown": [],
    "unreadable": [
+    {
+     "side": "light",
+     "key": "light.muted",
+     "back": "shelf",
+     "words": "Under the pointer on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.1,
+     "colours": [
+      "#e7dba0",
+      "#dcd5ac"
+     ]
+    },
     {
      "side": "light",
      "key": "light.accent",
@@ -3536,6 +3614,7 @@
     "light.quiet_text": "#535363",
     "light.accent": "#5f4a7f",
     "light.error": "#a63040",
+    "light.muted": "#e9dfaa",
     "light.border": "#cfc797",
     "light.success": "#6c854c",
     "light.warning": "#be6600"
@@ -3561,6 +3640,13 @@
      "label": "Errors",
      "was": "#c84053",
      "now": "#a63040"
+    },
+    {
+     "side": "light",
+     "key": "light.muted",
+     "label": "Under the pointer",
+     "was": "#e7dba0",
+     "now": "#e9dfaa"
     },
     {
      "side": "light",
@@ -3614,7 +3700,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -3775,7 +3861,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -3834,7 +3920,7 @@
     "light.quiet_text": "#584b7d",
     "light.accent": "#6433b5",
     "light.error": "#a81e33",
-    "light.muted": "#e4daf7",
+    "light.muted": "#e6ddf8",
     "light.button": "#cfc1ee",
     "light.border": "#cfc3ea",
     "light.strong_border": "#9581c4",
@@ -3892,7 +3978,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -3950,7 +4036,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -4068,7 +4154,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -4181,7 +4267,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -4350,7 +4436,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -4523,6 +4609,18 @@
    "unreadable": [
     {
      "side": "light",
+     "key": "light.muted",
+     "back": "shelf",
+     "words": "Under the pointer on the sidebar and the player bar",
+     "contrast": 1.0,
+     "least": 1.1,
+     "colours": [
+      "#e5e5e6",
+      "#eaeaeb"
+     ]
+    },
+    {
+     "side": "light",
      "key": "light.accent",
      "back": "background",
      "words": "Accent on the page",
@@ -4619,8 +4717,10 @@
     }
    ],
    "corrected": {
-    "light.quiet_text": "#626570",
-    "light.accent": "#1056ee"
+    "light.quiet_text": "#60626c",
+    "light.accent": "#1054e8",
+    "light.error": "#c31141",
+    "light.muted": "#dfdfe0"
    },
    "corrections": [
     {
@@ -4628,14 +4728,28 @@
      "key": "light.quiet_text",
      "label": "Quiet text",
      "was": "#696c77",
-     "now": "#626570"
+     "now": "#60626c"
     },
     {
      "side": "light",
      "key": "light.accent",
      "label": "Accent",
      "was": "#4078f2",
-     "now": "#1056ee"
+     "now": "#1054e8"
+    },
+    {
+     "side": "light",
+     "key": "light.error",
+     "label": "Errors",
+     "was": "#ca1243",
+     "now": "#c31141"
+    },
+    {
+     "side": "light",
+     "key": "light.muted",
+     "label": "Under the pointer",
+     "was": "#e5e5e6",
+     "now": "#dfdfe0"
     }
    ],
    "keeps": false
@@ -4668,7 +4782,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -4749,7 +4863,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -4919,7 +5033,7 @@
     "light.quiet_text": "#66543e",
     "light.accent": "#234f7d",
     "light.error": "#a3120b",
-    "light.muted": "#eadfc8",
+    "light.muted": "#e7dabf",
     "light.button": "#e3d6bb",
     "light.border": "#dccfb4",
     "light.strong_border": "#b5a27f",
@@ -4977,9 +5091,9 @@
     "light.shelf": "#f5e2e8",
     "light.text": "#472a36",
     "light.quiet_text": "#7a5263",
-    "light.accent": "#a43d63",
+    "light.accent": "#a33c62",
     "light.error": "#a3120b",
-    "light.muted": "#f3dce4",
+    "light.muted": "#f0d5de",
     "light.button": "#efd2dc",
     "light.border": "#ecd0da",
     "light.strong_border": "#c597a8",
@@ -5038,7 +5152,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -5123,6 +5237,18 @@
    },
    "unknown": [],
    "unreadable": [
+    {
+     "side": "light",
+     "key": "light.muted",
+     "back": "shelf",
+     "words": "Under the pointer on the sidebar and the player bar",
+     "contrast": 1.0,
+     "least": 1.1,
+     "colours": [
+      "#ebeced",
+      "#fbe3ee"
+     ]
+    },
     {
      "side": "light",
      "key": "light.accent",
@@ -5282,7 +5408,8 @@
    ],
    "corrected": {
     "light.accent": "#c30053",
-    "light.error": "#d40600",
+    "light.error": "#c80600",
+    "light.muted": "#dddfe1",
     "light.success": "#2ba654",
     "light.warning": "#b98b00"
    },
@@ -5299,7 +5426,14 @@
      "key": "light.error",
      "label": "Errors",
      "was": "#ff5c57",
-     "now": "#d40600"
+     "now": "#c80600"
+    },
+    {
+     "side": "light",
+     "key": "light.muted",
+     "label": "Under the pointer",
+     "was": "#ebeced",
+     "now": "#dddfe1"
     },
     {
      "side": "light",
@@ -5346,7 +5480,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -5440,7 +5574,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -5498,7 +5632,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -5816,7 +5950,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -5942,7 +6076,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -6056,7 +6190,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -6277,6 +6411,18 @@
    "unreadable": [
     {
      "side": "light",
+     "key": "light.muted",
+     "back": "shelf",
+     "words": "Under the pointer on the sidebar and the player bar",
+     "contrast": 1.1,
+     "least": 1.1,
+     "colours": [
+      "#e6e0cd",
+      "#eee8d5"
+     ]
+    },
+    {
+     "side": "light",
      "key": "light.accent",
      "back": "background",
      "words": "Accent on the page",
@@ -6471,7 +6617,8 @@
    "corrected": {
     "light.quiet_text": "#4f636a",
     "light.accent": "#1b6497",
-    "light.error": "#c12320",
+    "light.error": "#bd2320",
+    "light.muted": "#e3ddc8",
     "light.success": "#809300",
     "light.warning": "#ad8300"
    },
@@ -6495,7 +6642,14 @@
      "key": "light.error",
      "label": "Errors",
      "was": "#dc322f",
-     "now": "#c12320"
+     "now": "#bd2320"
+    },
+    {
+     "side": "light",
+     "key": "light.muted",
+     "label": "Under the pointer",
+     "was": "#e6e0cd",
+     "now": "#e3ddc8"
     },
     {
      "side": "light",
@@ -6543,7 +6697,7 @@
     "light.quiet_text": "#505c41",
     "light.accent": "#a8264f",
     "light.error": "#9a3000",
-    "light.muted": "#f3dfe0",
+    "light.muted": "#efd3d5",
     "light.button": "#cfddb6",
     "light.border": "#e3d3cd",
     "light.strong_border": "#93a876",
@@ -6602,7 +6756,7 @@
     "light.quiet_text": "#535353",
     "light.accent": "#303030",
     "light.error": "#a3000e",
-    "light.muted": "#e2e2e2",
+    "light.muted": "#dddddd",
     "light.button": "#d8d8d8",
     "light.border": "#d0d0d0",
     "light.strong_border": "#a8a8a8",
@@ -6662,7 +6816,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -6720,7 +6874,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -7107,7 +7261,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",
@@ -7165,7 +7319,7 @@
     "light.quiet_text": "#5c5c5c",
     "light.accent": "cover",
     "light.error": "#b4000f",
-    "light.muted": "#ebebeb",
+    "light.muted": "#e5e5e5",
     "light.button": "#e4e4e4",
     "light.border": "#dedede",
     "light.strong_border": "#bdbdbd",

@@ -3,25 +3,26 @@
 use cpui::{IconName, Ui};
 use serde_json::Value;
 
-use crate::components::colour_field::{accent_field, colour_field};
+use crate::components::colour_field::{accent_field, colour_field, focus_first};
 use crate::look::Unreadable;
 use crate::state::themes::{Field, FieldKind};
 use crate::theme::{self, grown, size, space};
 
 /// `origin` is what it can go back to, and `instead` what is drawn as this colour is hard to see. Returns the new
-/// value.
+/// value. The `first` field gets the keyboard, once.
 pub fn field_row(
     ui: &mut Ui<'_>,
     field: &Field,
     (value, origin): (&Value, Option<&Value>),
     (unreadable, instead): (&[&Unreadable], Option<&str>),
+    first: &mut bool,
 ) -> Option<Value> {
     let mut changed = None;
     let labelled = ui.field(&field.label);
     let labelled = if field.help.is_empty() { labelled } else { labelled.description(&field.help) };
     labelled.children(|ui| {
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
-            changed = widget(ui, field, value, origin);
+            changed = widget(ui, field, (value, origin), first);
             if let Some(origin) = origin.filter(|origin| *origin != value) {
                 let back = ui.button("Back").icon(IconName::Undo).ghost().small();
                 let back =
@@ -56,13 +57,21 @@ fn corrected(ui: &mut Ui<'_>, colour: &str) {
     });
 }
 
-fn widget(ui: &mut Ui<'_>, field: &Field, value: &Value, origin: Option<&Value>) -> Option<Value> {
+fn widget(
+    ui: &mut Ui<'_>,
+    field: &Field,
+    (value, origin): (&Value, Option<&Value>),
+    first: &mut bool,
+) -> Option<Value> {
     let word = value.as_str().unwrap_or_default();
     match field.kind {
-        FieldKind::Colour => colour_field(ui, &field.label, word).map(Value::from),
-        FieldKind::Accent => accent_field(ui, &field.label, word, &first_colour(ui, origin)).map(Value::from),
-        FieldKind::Number => number(ui, field, value.as_i64()?).map(Value::from),
-        FieldKind::Choice => choice(ui, field, word).map(Value::from),
+        FieldKind::Colour => colour_field(ui, &field.label, word, first).map(Value::from),
+        FieldKind::Accent => {
+            let start = first_colour(ui, origin);
+            accent_field(ui, &field.label, (word, &start), first).map(Value::from)
+        }
+        FieldKind::Number => number(ui, field, value.as_i64()?, first).map(Value::from),
+        FieldKind::Choice => choice(ui, field, word, first).map(Value::from),
         FieldKind::Unknown => {
             ui.text(value).muted();
             None
@@ -76,18 +85,32 @@ fn first_colour(ui: &Ui<'_>, origin: Option<&Value>) -> String {
     of_origin.map_or_else(|| theme::written(ui.theme().accent), str::to_owned)
 }
 
-fn number(ui: &mut Ui<'_>, field: &Field, value: i64) -> Option<i64> {
-    let (mut chosen, range) = (value, field.min..=field.max);
+fn number(ui: &mut Ui<'_>, field: &Field, value: i64, first: &mut bool) -> Option<i64> {
+    let mut slid = value;
     let width = grown(&ui.theme(), size::INPUT_CHOICE);
-    let slid = ui.slider(&mut chosen, range.clone()).aria_label(&field.label).w(width).changed();
-    let typed = ui.number_input(&mut chosen, range).aria_label(format_args!("{} as a number", field.label));
-    let typed = typed.w(size::INPUT_NUMBER).changed();
-    (slid || typed).then_some(chosen)
+    let slider = ui.slider(&mut slid, field.min..=field.max).aria_label(&field.label).w(width).response();
+    focus_first(ui, first, &slider);
+    typed(ui, field, value).or(slider.changed().then_some(slid))
 }
 
-fn choice(ui: &mut Ui<'_>, field: &Field, value: &str) -> Option<String> {
+/// The number as text beside the slider, whose arrows go step by step. While it is typed it may be none, or too large.
+fn typed(ui: &mut Ui<'_>, field: &Field, value: i64) -> Option<i64> {
+    let kept = ui.local("typed", || None::<String>);
+    let mut text = kept.unwrap_or_else(|| value.to_string());
+    let input = ui.text_input(&mut text).aria_label(format_args!("{} as a number", field.label));
+    let about = format!("From {} to {}", field.min, field.max);
+    let input = input.w(size::INPUT_NUMBER).tooltip(about).response();
+    let typing = input.focused();
+    let found = text.trim().parse().ok().filter(|found| (field.min..=field.max).contains(found));
+    ui.local_mut("typed", || None, |kept| *kept = typing.then_some(text));
+    found.filter(|_| input.changed())
+}
+
+fn choice(ui: &mut Ui<'_>, field: &Field, value: &str, first: &mut bool) -> Option<String> {
     let mut chosen = value.to_owned();
     let items: Vec<_> = field.choices.iter().map(|it| (it.value.clone(), it.label.clone())).collect();
     let width = grown(&ui.theme(), size::INPUT_CHOICE);
-    ui.select(&mut chosen, &items).aria_label(&field.label).w(width).changed().then_some(chosen)
+    let select = ui.select(&mut chosen, &items).aria_label(&field.label).w(width).response();
+    focus_first(ui, first, &select);
+    select.changed().then_some(chosen)
 }

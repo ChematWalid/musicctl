@@ -82,13 +82,6 @@ class Field:
 COLOURS, SHAPE, TEXT, MOTION = "Colours", "Shape", "Text", "Motion"
 
 FIELDS = (
-    Field(
-        "sides",
-        "choice",
-        "Light or dark",
-        "It is for",
-        choices=(("both", "Light and dark"), ("light", "Light only"), ("dark", "Dark only")),
-    ),
     Field("background", "colour", COLOURS, "Page"),
     Field("surface", "colour", COLOURS, "Cards and fields"),
     Field("shelf", "colour", COLOURS, "Sidebar and player bar"),
@@ -123,6 +116,13 @@ FIELDS = (
         "Motion",
         "Where the desktop asks for less, nothing moves.",
         choices=(("normal", "Normal"), ("less", "Less"), ("none", "None")),
+    ),
+    Field(
+        "sides",
+        "choice",
+        "Light or dark",
+        "It is for",
+        choices=(("both", "Light and dark"), ("light", "Light only"), ("dark", "Dark only")),
     ),
 )
 

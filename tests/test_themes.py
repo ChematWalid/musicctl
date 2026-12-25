@@ -491,3 +491,14 @@ def test_the_gui_knows_the_present_look_and_is_tested_with_all_themes(run: Run) 
     tested = json.loads((gui / "src" / "app" / "tests" / "themes.json").read_text(encoding="utf-8"))
     built = json.loads((gui / "assets" / "look.json").read_text(encoding="utf-8"))
     assert tested == found and built == found["look"]
+
+
+def test_the_gui_counts_with_the_same_limits() -> None:
+    code = (Path(__file__).parents[1] / "gui/src/theme.rs").read_text(encoding="utf-8")
+    for name, value in {
+        "SELECTED": readable.TINT,
+        "READABLE": readable.FOR_TEXT,
+        "READABLE_LARGE": readable.FOR_SIGNS,
+        "ACCENT_READS": readable.COVER_READS,
+    }.items():
+        assert re.search(rf"const {name}: f32 = ([0-9.]+);", code)[1] == str(value), name  # type: ignore[index]

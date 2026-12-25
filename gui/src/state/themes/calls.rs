@@ -10,7 +10,7 @@ use super::super::message::message;
 use super::super::model::Model;
 use super::super::problem::Problem;
 use super::super::shared::{Shared, Undo};
-use super::{Draft, Theme};
+use super::{Draft, Focus, Theme};
 use crate::args;
 use crate::look::{Brightness, Look, OF_THEME};
 use crate::nav::Command;
@@ -29,14 +29,14 @@ pub fn is_theme(file: &Path) -> bool {
 }
 
 impl Shared {
-    /// Runs a command that changes the themes. `done` gets the name as musicctl saved it, `then` whether it worked.
+    /// Runs a command that changes the themes. `done` gets the name as musicctl saved it, `then` what it said if it worked.
     fn change_themes(
         &mut self,
         ui: &Ui<'_>,
         args: Vec<String>,
         done: impl FnOnce(&str) -> String + Send + 'static,
         next: &'static str,
-        then: impl FnOnce(&mut Model, &mut Ui<'_>, bool) + Send + 'static,
+        then: impl FnOnce(&mut Model, &mut Ui<'_>, Option<&Value>) + Send + 'static,
     ) {
         self.editing = true;
         self.call(
@@ -47,7 +47,7 @@ impl Shared {
                 model.themes.list.reload();
                 model.shared.options.reload();
                 let result = result.map_err(Problem::from).and_then(Envelope::worked);
-                then(model, ui, result.is_ok());
+                then(model, ui, result.as_ref().ok().map(|envelope| &envelope.data));
                 match result {
                     Ok(envelope) => {
                         model.shared.undo = Some(Undo::Themes);
@@ -195,32 +195,42 @@ impl Model {
         let begin = move |model: &mut Model| {
             if let Some(list) = &model.themes.list.value {
                 model.window.state.theme_draft = Some(Draft::of(&theme, list, own));
-                (model.themes.editing, model.themes.side) = (true, None);
+                model.themes.side = None;
+                model.go_on();
             }
         };
-        let left = self.window.state.theme_draft.as_ref().filter(|draft| draft.is_changed());
-        let title = left.map(|draft| format!("Throw away your theme “{}”?", draft.name));
-        match title {
-            Some(title) => {
-                let text = "It is not saved, and you can work on one theme at a time.";
-                self.shared.ask(ui, title, text, "Throw it away", move |model, _| begin(model));
-            }
-            None => self.shared.later(ui, move |model, _| begin(model)),
+        if self.window.state.theme_draft.as_ref().is_some_and(Draft::is_changed) {
+            self.ask_to_forget(ui, "You can work on one theme at a time.", begin);
+        } else {
+            self.shared.later(ui, move |model, _| begin(model));
         }
+    }
+
+    fn ask_to_forget(&mut self, ui: &mut Ui<'_>, why: &str, then: impl FnOnce(&mut Model) + Send + 'static) {
+        let Some(draft) = &self.window.state.theme_draft else { return };
+        let title = format!("Throw away your theme “{}”?", draft.name);
+        let text = format!("It is not saved, and this cannot be undone. {why}");
+        self.shared.ask(ui, title, text.trim_end(), "Throw it away", move |model, _| then(model));
+    }
+
+    /// Shows the editor with the draft.
+    pub fn go_on(&mut self) {
+        (self.themes.editing, self.themes.focus) = (true, Some(Focus::Editor));
     }
 
     /// The GUI is in the theme from before again. What was changed stays as a draft.
     pub fn close_editor(&mut self) {
-        self.themes.editing = false;
-        if self.window.state.theme_draft.as_ref().is_some_and(|draft| !draft.is_changed()) {
+        let Some(draft) = &self.window.state.theme_draft else { return };
+        let theme = draft.base.clone();
+        if !draft.is_changed() {
             self.window.state.theme_draft = None;
         }
+        (self.themes.editing, self.themes.focus) = (false, Some(Focus::Card(theme)));
     }
 
-    /// Closes the editor, and forgets the draft.
-    pub fn discard_draft(&mut self) {
-        self.window.state.theme_draft = None;
-        self.themes.editing = false;
+    /// Forgets the draft, after a question.
+    pub fn discard_draft(&mut self, ui: &mut Ui<'_>) {
+        self.ask_to_forget(ui, "", |model| model.window.state.theme_draft = None);
     }
 
     /// Saves the draft and turns it on: under its name as a new theme if it is no change of one.
@@ -240,23 +250,41 @@ impl Model {
         let done = |name: &str| format!("Saved the theme {name}");
         let worn = draft.look(None, OF_THEME, self.themes.checked.of(&draft, false)).values;
         let frees_accent = draft.has_new_accent() && self.window.state.look.accent != OF_THEME;
-        self.shared.change_themes(ui, args, done, "Undo", move |model, ui, worked| {
-            if worked {
-                model.discard_draft();
-                model.wear(name, worn);
-            }
-            if worked && frees_accent {
-                model.window.state.look.accent = OF_THEME.into();
-                let args = args!["config", "set", "--", "gui.accent", OF_THEME];
-                model.shared.call(
-                    ui,
-                    move |client| client.command(&args),
-                    |model, _, result| {
-                        model.shared.error = result.map_err(Problem::from).and_then(Envelope::worked).err();
-                        model.config_changed();
-                    },
-                );
+        self.shared.change_themes(ui, args, done, "Undo", move |model, ui, data| {
+            let Some(data) = data else { return };
+            let name = data["theme"].as_str().unwrap_or(&name).to_owned();
+            model.after_saving(draft, &name, data["stamp"].as_str().unwrap_or_default());
+            model.wear(name, worn);
+            if frees_accent {
+                model.free_accent(ui);
             }
         });
+    }
+
+    /// Closes the editor, unless something was changed since `sent` went to musicctl.
+    fn after_saving(&mut self, sent: Draft, name: &str, stamp: &str) {
+        let Some(draft) = &mut self.window.state.theme_draft else { return };
+        if !draft.is_like(&sent) {
+            draft.follow_saved(sent, name, stamp);
+            return;
+        }
+        self.window.state.theme_draft = None;
+        if self.themes.editing {
+            (self.themes.editing, self.themes.focus) = (false, Some(Focus::Card(name.to_owned())));
+        }
+    }
+
+    /// The accent is that of the theme again, which has a new one.
+    fn free_accent(&mut self, ui: &Ui<'_>) {
+        self.window.state.look.accent = OF_THEME.into();
+        let args = args!["config", "set", "--", "gui.accent", OF_THEME];
+        self.shared.call(
+            ui,
+            move |client| client.command(&args),
+            |model, _, result| {
+                model.shared.error = result.map_err(Problem::from).and_then(Envelope::worked).err();
+                model.config_changed();
+            },
+        );
     }
 }

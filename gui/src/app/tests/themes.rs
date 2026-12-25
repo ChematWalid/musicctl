@@ -395,3 +395,13 @@ fn larger_buttons_do_not_cover_the_seek_bar() {
     assert!(play.y + play.h < track, "the button ends at {}, the bar is at {track}", play.y + play.h);
     assert!(play.y >= 760.0 - size::PLAYER_BAR);
 }
+
+#[test]
+fn the_empty_part_of_the_bars_is_seen_in_every_theme() {
+    let all: crate::state::themes::Listing = serde_json::from_str(THEMES).unwrap();
+    for (theme, side) in all.themes.iter().flat_map(|theme| Side::BOTH.map(|side| (theme, side))) {
+        let (drawn, shelf) = theme.drawn(side);
+        let found = crate::colour::contrast(drawn.muted, shelf);
+        assert!(found >= 1.09, "{} {side:?}: {found}", theme.name);
+    }
+}

@@ -844,9 +844,9 @@ musicctl theme rename "Night" "Evening"
 musicctl theme delete "Evening"
 ```
 
-**What is hard to see is corrected.** Where a theme makes texts, borders of controls, the ring of the keyboard or
-selected rows hard to see, musicctl draws those colours a little lighter or darker, just as far as needed, and says
-which. The file stays as it is. To have your colours all the same, use “Keep my colours” in the GUI, or:
+**What is hard to see is corrected.** Where a theme makes texts, borders, the ring of the keyboard, selected rows,
+the open page in the sidebar or the empty part of the bars of the player hard to see, musicctl draws those colours a
+little lighter or darker, just as far as needed, and says which. The file stays as it is. To have your colours all the same, use “Keep my colours” in the GUI, or:
 
 ```sh
 musicctl theme use "Night" --keep-colours       # and it says what stays hard to see

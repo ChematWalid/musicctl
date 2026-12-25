@@ -73,13 +73,14 @@ impl Settings {
         }
         let Some(group) = options.groups.iter().find(|it| it.name == *group).cloned() else { return };
         ui.key(&group.name, |ui| {
+            if group.has(THEME) {
+                wrong_elsewhere(ui, model, &group);
+                look::show(ui, model);
+                return;
+            }
             ui.scroll().fill().gap(space::LARGE).children(|ui| {
                 wrong_elsewhere(ui, model, &group);
-                if group.has(THEME) {
-                    look::show(ui, model);
-                } else {
-                    options::show(ui, model, &mut self.time, &group);
-                }
+                options::show(ui, model, &mut self.time, &group);
             });
         });
     }

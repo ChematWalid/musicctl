@@ -2,7 +2,7 @@
 
 use cpui::{Font, Painter, Rect, Sizing, Theme, Ui};
 
-use crate::theme::{cover_radius, size, text};
+use crate::theme::{SELECTED, cover_radius, size, text};
 
 /// The picture is this many parts high; everything in it is measured in them.
 const PARTS: f32 = 24.0;
@@ -51,7 +51,7 @@ fn songs(p: &mut Painter<'_>, theme: &Theme, page: Rect, part: f32) {
     for line in 0..2 {
         let row = Rect::new(page.x + part, (6.5 + 6.0 * line as f32) * part, page.w - 2.0 * part, 5.5 * part);
         if line == 1 {
-            p.rounded(row, theme.radius, theme.background.mix(theme.accent, 0.14));
+            p.rounded(row, theme.radius, theme.background.mix(theme.accent, SELECTED));
         }
         let cover = Rect::new(left, row.y + 0.75 * part, 4.0 * part, 4.0 * part);
         p.rounded(cover, cover_radius(cover.w), theme.border_strong);
