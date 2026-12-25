@@ -113,9 +113,10 @@ pub fn serves(address: &Address, config: &Path) -> bool {
     let answer = address.call_within("command", &question, Some(Duration::from_secs(5)));
     let envelope = answer.ok().and_then(Result::ok).and_then(|value| read::<Envelope>(value).ok());
     envelope.is_some_and(|e| !e.meta.dry_run && e.data["path"].as_str().map(Path::new) == Some(config))
-        && has_jobs(address)
+        && is_new_enough(address)
 }
 
-pub fn has_jobs(address: &Address) -> bool {
-    matches!(address.call("capabilities", &json!({})), Ok(Ok(it)) if !it["methods"]["start"].is_null())
+/// Whether it has all that this GUI asks for: the method that came last stands for the others.
+pub fn is_new_enough(address: &Address) -> bool {
+    matches!(address.call("capabilities", &json!({})), Ok(Ok(it)) if !it["methods"]["cancel_request"].is_null())
 }

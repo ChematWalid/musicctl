@@ -1,14 +1,22 @@
 name: Windows
 on:
-  push:
-    branches: [main]
-  pull_request:
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  workflow_call:
+    inputs:
+      python:
+        type: boolean
+        required: true
+      gui:
+        type: boolean
+        required: true
 jobs:
   python:
+    if: inputs.python
     runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/3", "2/3", "3/3"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -50,14 +58,16 @@ jobs:
           "MUSICCTL_TEST_DRIVE=S:\" >> $env:GITHUB_ENV
       - run: uv run mypy musicctl --exclude 'platform/posix|mpris_server'
       - name: The tests, whose own files are in UTF-8; musicctl itself names its encoding
-        run: uv run pytest -q
+        run: uv run python -m pytest -q -p tests.parts --part ${{ matrix.part }}
         env:
           PYTHONUTF8: "1"
   winget:
+    if: inputs.python
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
       - run: uv sync --group dev
@@ -66,8 +76,10 @@ jobs:
         env:
           PYTHONUTF8: "1"
           MUSICCTL_TEST_WINGET: "1"
-  window:
+  gui-tests:
+    if: inputs.gui
     runs-on: windows-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: gui
@@ -76,6 +88,15 @@ jobs:
       - run: rustup toolchain install $(cat rust-version) --profile minimal --component clippy && rustup default $(cat rust-version)
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+  gui:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install $(cat rust-version) --profile minimal && rustup default $(cat rust-version)
       - run: cargo build --release --locked
       - name: The program has its version and opens no terminal
         shell: pwsh
@@ -127,25 +148,5 @@ jobs:
           path: pictures
   installer:
     uses: ./.github/workflows/windows-installer.yml
-  programs:
-    needs: installer
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: windows-installer*
-          path: setups
-          merge-multiple: true
-      - name: The page of the installer, on a Windows without winget
-        run: >
-          packaging/windows/try-programs.ps1 -Setup (Get-Item setups/*-windows-setup.exe).FullName
-          -LargeText (Resolve-Path setups/setup-large-text.exe).Path -Winget
-        shell: powershell
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: windows-winget-pictures
-          path: |
-            pictures
-            *.log
+    with:
+      programs: '["with winget", "without winget"]'

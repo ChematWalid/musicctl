@@ -8,7 +8,7 @@ from collections.abc import Collection
 from pathlib import Path
 
 from ..core.config import MusicConfig
-from ..core.downloading import take_turn
+from ..core.downloading import keep_song, take_turn
 from ..core.fsutil import leads_to, link_or_copy, on_another_computer
 from ..core.merged import merged_files
 from ..core.models import TrackResult
@@ -42,6 +42,7 @@ def into_library(cfg: MusicConfig, src: Path, dry_run: bool = False) -> Path:
     target = cfg.tracks_dir / src.name
     if src == target or dry_run:
         return target
+    keep_song(target.name)
     if not target.exists():
         link_or_copy(src, target)
     elif not filecmp.cmp(src, target, shallow=False):

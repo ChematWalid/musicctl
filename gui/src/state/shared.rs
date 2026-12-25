@@ -7,6 +7,7 @@ use cpui::Ui;
 use serde::de::DeserializeOwned;
 
 use super::activity::Activity;
+use super::changing::Changing;
 use super::client::Client;
 use super::controls::Controls;
 use super::covers::{Art, Covers};
@@ -68,6 +69,7 @@ pub struct Shared {
     pub without_timers: bool,
     /// A playlist is being changed.
     pub editing: bool,
+    pub changing: Changing,
     pub patience: Patience,
     /// The music that was asked for and does not play yet.
     pub starting: Option<Vec<String>>,
@@ -121,6 +123,7 @@ impl Shared {
             offline: None,
             without_timers: false,
             editing: false,
+            changing: Changing::default(),
             patience: Patience::default(),
             starting: None,
             undo: None,

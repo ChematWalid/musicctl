@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 
 use super::Server;
-use super::http::{Address, has_jobs};
+use super::http::{Address, is_new_enough};
 use crate::platform::programs::{command, command_apart};
 use crate::state::envelope::Envelope;
 
@@ -77,7 +77,7 @@ impl Server {
         loop {
             if let Some(address) = read_state(state_file).filter(|a| Some(a) != before.as_ref()) {
                 let own = (child, keeper);
-                if has_jobs(&address) {
+                if is_new_enough(&address) {
                     return Ok((address, own));
                 }
                 stop(own);

@@ -31,6 +31,7 @@ from musicctl.events import EventHub
 from musicctl.server import RpcServer, Service
 from musicctl.services.control import Status
 from musicctl.smart.tags import TagCache, Tags
+from musicctl.sources.spotify import auth as spotify
 from tests.conftest import executable
 from tests.test_serve import call
 
@@ -223,6 +224,107 @@ def test_jobs_wait_for_each_other_but_not_for_other_programs(
         take(other)
         job = call(rpc, "start", args=["--lock-timeout", "0", "quick"])["job"]
         assert client.finished(job)[-1]["envelope"]["error"]["exit_code"] == 3
+
+
+@pytest.fixture
+def waiting(rpc: RpcServer) -> Iterator[tuple[Path, Callable[[], None], list[dict[str, Any]]]]:
+    """A shuffle that waits for another program: the playlist, what ends the wait, and where the answer will be."""
+    from musicctl.platform.locks import release, take
+
+    songs = [f"{name} - Song.mp3" for name in "ABCDEFGHIJ"]
+    playlist = rpc.service.app().cfg.playlists_dir / "Long.m3u"
+    playlist.write_text("".join(f"../Tracks/{song}\n" for song in songs))
+    answers: list[dict[str, Any]] = []
+    lock = rpc.service.app().cfg.state_dir / "sync.lock"
+    lock.parent.mkdir(exist_ok=True)
+    with lock.open("a") as other:
+        take(other)
+        args = {"args": ["shuffle", "--", "Long"], "request": "gui-1"}
+        asked = threading.Thread(target=lambda: answers.append(call(rpc, "command", **args)))
+        asked.start()
+        wait_for(lambda: "gui-1" in rpc.service._requests._running)
+
+        def go_on() -> None:
+            if asked.is_alive():
+                release(other)
+            asked.join(10)
+
+        yield playlist, go_on, answers
+        go_on()
+
+
+def test_a_change_that_waits_is_cancelled_and_the_playlist_is_as_before(
+    rpc: RpcServer, waiting: tuple[Path, Callable[[], None], list[dict[str, Any]]]
+) -> None:
+    playlist, go_on, answers = waiting
+    before = playlist.read_text()
+    assert call(rpc, "cancel_request", request="gui-1") == {"request": "gui-1", "cancelled": True}
+    wait_for(lambda: answers)
+    assert answers[0]["error"]["type"] == "JobCancelled"
+    go_on()
+    assert playlist.read_text() == before
+    assert call(rpc, "cancel_request", request="gui-1") == {"request": "gui-1", "cancelled": False}
+
+
+def test_a_change_that_has_begun_is_finished(
+    command: Callable[..., None], request: pytest.FixtureRequest
+) -> None:
+    begun, go = threading.Event(), threading.Event()
+    done: list[int] = []
+
+    def two_steps(ctx: Context) -> int:
+        bar = ctx.steps()
+        for step in (1, 2):
+            bar(step, 2, "changing")
+            done.append(step)
+            begun.set()
+            go.wait(10)
+        return 0
+
+    command("two-steps", two_steps, mutates=True)
+    rpc: RpcServer = request.getfixturevalue("rpc")
+    answers: list[dict[str, Any]] = []
+    args = {"args": ["two-steps"], "request": "gui-2"}
+    asked = threading.Thread(target=lambda: answers.append(call(rpc, "command", **args)))
+    asked.start()
+    assert begun.wait(10)
+    assert call(rpc, "command", args=["list"], request="gui-2")["code"] == -32602, "the name is taken"
+    assert not call(rpc, "cancel_request", request="gui-2")["cancelled"]
+    go.set()
+    asked.join(10)
+    assert answers[0]["ok"] and done == [1, 2]
+
+
+SLOW_LOGIN = """
+import json, pathlib, sys, time
+folder = pathlib.Path(__file__).parent
+json.load(sys.stdin)
+(folder / "token").write_text("saved")
+while not (folder / "go").exists():
+    time.sleep(0.01)
+print(json.dumps(True))
+"""
+"""The program that saves a login of Spotify, and then takes a while to end."""
+
+
+def test_a_login_is_never_called_cancelled_once_it_is_saved(
+    rpc: RpcServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It takes no lock, so nobody can tell whether it has written something."""
+    helpers = tmp_path / "helpers"
+    helpers.mkdir()
+    (helpers / "spotify_auth.py").write_text(SLOW_LOGIN)
+    monkeypatch.setattr(spotify, "HELPERS_DIR", helpers)
+    monkeypatch.setattr(spotify, "spotdl_python", lambda: sys.executable)
+    answers: list[dict[str, Any]] = []
+    args = {"args": ["auth", "spotify", "--finish=http://127.0.0.1:9900/?code=x"], "request": "gui-3"}
+    asked = threading.Thread(target=lambda: answers.append(call(rpc, "command", **args)))
+    asked.start()
+    wait_for((helpers / "token").exists)
+    call(rpc, "cancel_request", request="gui-3")
+    (helpers / "go").touch()
+    asked.join(10)
+    assert answers[0]["ok"], answers[0]["error"]
 
 
 def test_only_the_last_finished_jobs_are_kept(rpc: RpcServer, monkeypatch: pytest.MonkeyPatch) -> None:

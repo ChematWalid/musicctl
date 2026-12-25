@@ -43,6 +43,7 @@ pub mod lyric_line;
 pub mod lyrics;
 pub mod lyrics_gap;
 pub mod menus;
+pub mod messages;
 pub mod missing_library;
 pub mod more_button;
 pub mod new_smart_menu;

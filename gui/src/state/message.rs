@@ -1,30 +1,172 @@
-//! Short messages at the edge of the window. All of them are made here.
+//! Short messages at the end of the page. All of them are made here.
+//!
+//! They take room instead of covering what is below them, so the GUI draws them itself: CPUI does not tell where its
+//! toasts are, nor when one goes. Only a toast is read out by a screen reader when it comes, so each message is one
+//! too, outside of what is seen.
 
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::fmt::Display;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::time::Duration;
 
-use cpui::{Toast, Ui};
+use cpui::{Action, Edges, Tone, Ui};
 
-/// CPUI hides a new message at first, measures it the second time and puts it in its place the third. With
-/// motion off it does not ask to be drawn again for that.
-const DRAWN_AGAIN: u8 = 2;
+const LASTS: Duration = Duration::from_secs(4);
+const LASTS_WITH_ACTION: Duration = Duration::from_secs(8);
+/// The toast for screen readers.
+const SPOKEN: &str = "spoken";
+const SPOKEN_FOR: Duration = Duration::from_secs(1);
+
+type Press = Box<dyn Fn(&mut Ui<'_>)>;
 
 thread_local! {
-    /// How often the window is still to be drawn. Here, as whoever has a message has only the [`Ui`].
-    static DUE: Cell<u8> = const { Cell::new(0) };
+    /// The oldest first. Here, as whoever has a message has only the [`Ui`].
+    static MESSAGES: RefCell<Vec<Message>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Shows `text`. The window is drawn until it is in its place.
+pub struct Message {
+    pub key: u64,
+    pub title: String,
+    pub description: String,
+    pub tone: Tone,
+    /// The name of its button, and what that does.
+    pub action: Option<(String, Press)>,
+    /// `None` stays until it is closed.
+    lasts: Option<Duration>,
+    until: Option<Duration>,
+}
+
+impl Message {
+    /// It does not go while somebody is at it.
+    pub fn hold(&mut self, ui: &Ui<'_>) {
+        self.until = self.lasts.map(|lasts| ui.elapsed() + lasts);
+    }
+}
+
+/// A message that is being made. It is shown when this is dropped.
+pub struct Toast<'u, 'a> {
+    ui: &'u mut Ui<'a>,
+    made: Option<Message>,
+}
+
+/// Shows `text`. One with the same key, which is the text unless another is given, is replaced.
 pub fn message<'u, 'a>(ui: &'u mut Ui<'a>, text: impl Display) -> Toast<'u, 'a> {
-    DUE.set(DRAWN_AGAIN);
-    ui.toast(text)
+    let title = text.to_string();
+    let made = Message {
+        key: hash(&title),
+        title,
+        description: String::new(),
+        tone: Tone::Neutral,
+        action: None,
+        lasts: Some(LASTS),
+        until: None,
+    };
+    Toast { ui, made: Some(made) }
 }
 
-/// Has the window drawn again for new messages. For the end of every time that it is drawn.
-pub fn place_messages(ui: &mut Ui<'_>) {
-    let due = DUE.get();
-    if due > 0 {
-        DUE.set(due - 1);
+impl Toast<'_, '_> {
+    fn with(mut self, change: impl FnOnce(&mut Message)) -> Self {
+        if let Some(made) = &mut self.made {
+            change(made);
+        }
+        self
+    }
+
+    pub fn success(self) -> Self {
+        self.with(|it| it.tone = Tone::Success)
+    }
+
+    pub fn warning(self) -> Self {
+        self.with(|it| it.tone = Tone::Warning)
+    }
+
+    pub fn danger(self) -> Self {
+        self.with(|it| it.tone = Tone::Danger)
+    }
+
+    pub fn description(self, text: impl Display) -> Self {
+        self.with(|it| it.description = text.to_string())
+    }
+
+    /// A button that triggers `action` and closes the message.
+    pub fn action<A: Action>(self, name: impl Display, action: A) -> Self {
+        self.with(|it| {
+            it.action = Some((name.to_string(), Box::new(move |ui| ui.trigger(action))));
+            it.lasts = it.lasts.map(|_| LASTS_WITH_ACTION);
+        })
+    }
+
+    pub fn key(self, key: impl Hash) -> Self {
+        self.with(|it| it.key = hash(key))
+    }
+
+    /// Keeps it until somebody closes it.
+    pub fn persistent(self) -> Self {
+        self.with(|it| it.lasts = None)
+    }
+}
+
+impl Drop for Toast<'_, '_> {
+    fn drop(&mut self) {
+        let Some(mut made) = self.made.take() else { return };
+        made.hold(self.ui);
+        let spoken = self.ui.toast(&made.title).tone(made.tone).key(SPOKEN).duration(SPOKEN_FOR);
+        if !made.description.is_empty() {
+            drop(spoken.description(&made.description));
+        } else {
+            drop(spoken);
+        }
+        MESSAGES.with_borrow_mut(|all| {
+            all.retain(|it| it.key != made.key);
+            all.push(made);
+        });
+        self.ui.request_repaint();
+    }
+}
+
+fn hash(key: impl Hash) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    key.hash(&mut hasher);
+    hasher.finish()
+}
+
+pub fn close_message(ui: &mut Ui<'_>, key: impl Hash) {
+    let key = hash(key);
+    let closed = MESSAGES.with_borrow_mut(|all| {
+        let before = all.len();
+        all.retain(|it| it.key != key);
+        all.len() < before
+    });
+    if closed {
+        ui.close_toast(SPOKEN);
         ui.request_repaint();
     }
+}
+
+/// For a window that opens: it has none of another one.
+pub fn forget_messages() {
+    MESSAGES.take();
+}
+
+/// Puts the toasts for screen readers beside what is seen.
+pub fn hide_toasts(ui: &mut Ui<'_>) {
+    let left = ui.window_size().0;
+    ui.set_toast_insets(Edges { left, ..Edges::default() });
+}
+
+/// Has the messages of now drawn. `draw` returns the keys of those that were closed.
+pub fn follow_messages(ui: &mut Ui<'_>, draw: impl FnOnce(&mut Ui<'_>, &mut [Message]) -> Vec<u64>) {
+    let now = ui.elapsed();
+    let mut all = MESSAGES.take();
+    all.retain(|it| it.until.is_none_or(|until| until > now));
+    let closed = draw(ui, &mut all);
+    if !closed.is_empty() {
+        all.retain(|it| !closed.contains(&it.key));
+        ui.close_toast(SPOKEN);
+        ui.request_repaint();
+    }
+    if let Some(next) = all.iter().filter_map(|it| it.until).min() {
+        ui.request_repaint_after(next.saturating_sub(now));
+    }
+    MESSAGES.with_borrow_mut(|came| drop(came.splice(0..0, all)));
 }

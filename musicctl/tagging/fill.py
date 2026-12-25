@@ -152,7 +152,9 @@ def _album_and_year(song: Song, tags: Tags, releases: Releases, misses: MissCach
         found["album"] = [release.album]
     if release and release.year and not tags.year:
         found["date"] = [str(release.year)]
-    if not found:
+    if found:
+        misses.hit(song.key)
+    else:
         misses.miss(song.key)
     return found
 
@@ -216,6 +218,7 @@ def cover(run: TagRun) -> None:
                 misses.miss(song.key)
                 run.report.not_found += 1
                 continue
+            misses.hit(song.key)
             run.write(path, f"cover of {release.album}", partial(write_cover, image=image))
     finally:
         if not run.dry_run:

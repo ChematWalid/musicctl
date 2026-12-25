@@ -168,6 +168,7 @@ class Gui:
             "type": self.type,
             "key": self.press,
             "keep": self.keep_without_error,
+            "picture": self.keep,
         }
         for what, *arguments in steps:
             ways[what](*arguments)

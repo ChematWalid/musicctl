@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any
 
@@ -80,16 +81,25 @@ def _pins(store: PlaylistStore) -> dict[str, list[dict[str, Any]]]:
 
 
 def _pins_of(store: PlaylistStore, snapshots: Snapshots, playlist: str) -> list[dict[str, Any]]:
-    """The pins of the newest snapshot that can be read, and what came after it, by whomever."""
+    """The pins of the newest snapshot that can be read, and what came or was moved after it, by whomever."""
     taken = snapshots.list(playlist)
     entries = store.load(playlist) if store.exists(playlist) else _last_entries(store, taken)
     before, pins = _newest_readable(store, snapshots, taken)
     added = Counter(entry.filename for entry in entries) - Counter(entry.filename for entry in before)
+    changed = added.keys() | _moved(before, entries)
     rows = {str(pin.get("file")): pin for pin in pins}
     for position, entry in enumerate(entries, start=1):
-        if entry.filename in added:
+        if entry.filename in changed:
             rows.setdefault(entry.filename, pin_row(entry, position))
     return list(rows.values())
+
+
+def _moved(before: list[PlaylistEntry], entries: list[PlaylistEntry]) -> set[str | None]:
+    """The songs in both that have another place among these: the one that was moved, and those it passed."""
+    old, new = [entry.filename for entry in before], [entry.filename for entry in entries]
+    both = set(old).intersection(new)
+    places = zip_longest((name for name in old if name in both), (name for name in new if name in both))
+    return {name for place in places if len(set(place)) > 1 for name in place}
 
 
 def _last_entries(store: PlaylistStore, taken: list[Path]) -> list[PlaylistEntry]:

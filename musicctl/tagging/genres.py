@@ -12,7 +12,7 @@ from pathlib import Path
 
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
-from ..core.lock import Changing, LibraryBusyError
+from ..core.lock import Changing, LibraryBusyError, brief_lock
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
 from ..core.rewriting import rewriting
@@ -45,21 +45,50 @@ class GenreReport:
     examples: list[str] = field(default_factory=list)
 
 
+type Item = dict[str, object]
+
+
+def _asked(item: Item) -> list[str]:
+    """The providers that gave a result."""
+    return [str(p) for p in item.get("providers", ["musicbrainz"])]  # type: ignore[attr-defined]
+
+
+def _when(item: Item) -> datetime:
+    return datetime.fromisoformat(str(item["checked"]))
+
+
+def _joined(other: Item, own: Item) -> Item:
+    """One result of two runs: genres that one of them found count, else what both asked, unless it is long ago."""
+    if other.get("genres") and not own["genres"]:
+        return other
+    if own["genres"] or _when(own) - _when(other) > RETRY_UNKNOWN_AFTER:
+        return own
+    return {**own, "providers": sorted({*_asked(other), *_asked(own)})}
+
+
 class GenreCache:
-    """`genre_cache.json`: artist -> {genres, checked}; empty results are retried after 30 days."""
+    """
+    `genre_cache.json`: artist -> {genres, checked}; empty results are retried after 30 days.
+
+    Several runs may note at the same time.
+    """
 
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / CACHE_FILENAME
-        self.items: dict[str, dict[str, object]] = {}
+        self.items = self._stored()
+        self._looked_up: set[str] = set()
+
+    def _stored(self) -> dict[str, Item]:
         try:
-            self.items = read_json_if_there(self.path, {})
+            return dict(read_json_if_there(self.path, {}))
         except ValueError as exc:
             log.warning("Rebuilding unreadable %s: %s", self.path, exc)
+            return {}
 
     def tried(self, artist: str) -> list[str]:
         """Providers already asked about `artist` (none when unknown)."""
         item = self.items.get(artist.casefold())
-        return [str(p) for p in item.get("providers", ["musicbrainz"])] if item else []  # type: ignore[attr-defined]
+        return _asked(item) if item else []
 
     def get(self, artist: str, now: datetime, providers: list[str]) -> list[str] | None:
         """
@@ -72,12 +101,12 @@ class GenreCache:
         genres = [str(g) for g in item.get("genres", [])]  # type: ignore[attr-defined]
         if genres:
             return genres
-        tried = {str(p) for p in item.get("providers", ["musicbrainz"])}  # type: ignore[attr-defined]
-        stale = now - datetime.fromisoformat(str(item["checked"])) > RETRY_UNKNOWN_AFTER
-        return None if stale or not set(providers) <= tried else genres
+        stale = now - _when(item) > RETRY_UNKNOWN_AFTER
+        return None if stale or not set(providers) <= set(_asked(item)) else genres
 
     def put(self, artist: str, genres: list[str], now: datetime, providers: list[str]) -> None:
         """Remember a lookup result and which providers produced it."""
+        self._looked_up.add(artist.casefold())
         self.items[artist.casefold()] = {
             "genres": genres,
             "checked": now.isoformat(timespec="seconds"),
@@ -85,8 +114,14 @@ class GenreCache:
         }
 
     def save(self) -> None:
-        """Persist the cache."""
-        atomic_write_text(self.path, json.dumps(self.items, indent=1, ensure_ascii=False, sort_keys=True))
+        """Persist what was looked up here, together with what other runs saved meanwhile."""
+        with brief_lock(self.path.with_suffix(".lock")):
+            stored = self._stored()
+            for artist in self._looked_up:
+                own = self.items[artist]
+                stored[artist] = _joined(stored[artist], own) if artist in stored else own
+            atomic_write_text(self.path, json.dumps(stored, indent=1, ensure_ascii=False, sort_keys=True))
+        self.items, self._looked_up = stored, set()
 
 
 def primary_artist(path: Path) -> str:

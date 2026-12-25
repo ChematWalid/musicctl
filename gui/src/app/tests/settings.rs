@@ -142,14 +142,42 @@ fn a_setting_appears_when_the_one_it_needs_is_on() {
     draw_until(&mut harness, "the folder of cmus", has_folder);
 }
 
+/// The settings while VLC is not installed, as the one at `key` says.
+fn without_vlc(key: &str) -> Value {
+    let mut all = options(&[]);
+    let choices = setting(&mut all, key)["choices"].as_array_mut().unwrap();
+    let vlc = choices.iter_mut().find(|choice| choice["value"] == "vlc").unwrap();
+    (vlc["usable"], vlc["why"]) = (false.into(), "VLC is not installed".into());
+    all
+}
+
+#[test]
+fn a_player_that_is_not_installed_is_taken_out_of_a_list_and_put_back() {
+    let (client, mut harness) = start();
+    show(&client, &mut harness, without_vlc("watch.players"));
+    show_more(&mut harness);
+    picture(&harness, "players-counted");
+    let vlc = "VLC (VLC is not installed)";
+    let buttons = harness.all(Role::Button);
+    let mut fewer = without_vlc("watch.players");
+    setting(&mut fewer, "watch.players")["value"] = json!(["mpv", "cliamp", "audacious"]);
+    answer(&client, "config options", fewer);
+    let cross = buttons.iter().find(|it| it.node.description() == Some(vlc)).expect("its cross");
+    harness.click_at(cross.center());
+    let without = "config set -- watch.players [\"mpv\",\"cliamp\",\"audacious\"]";
+    assert_eq!(until_called(&client, &mut harness, "config")[0], without);
+    wait(&mut harness, |gui| !gui.shared.options.loading && !gui.shared.options.is_new());
+    harness.click(Role::ComboBox, "Players whose plays are counted");
+    harness.settle();
+    harness.click(Role::ListBoxOption, vlc);
+    let again = "config set -- watch.players [\"mpv\",\"cliamp\",\"audacious\",\"vlc\"]";
+    assert_eq!(until_called(&client, &mut harness, "config")[0], again);
+}
+
 #[test]
 fn a_choice_that_cannot_be_used_says_why_and_is_not_taken() {
     let (client, mut harness) = start();
-    let mut all = options(&[]);
-    let choices = setting(&mut all, "play.player")["choices"].as_array_mut().unwrap();
-    let vlc = choices.iter_mut().find(|choice| choice["value"] == "vlc").unwrap();
-    (vlc["usable"], vlc["why"]) = (false.into(), "VLC is not installed".into());
-    show(&client, &mut harness, all);
+    show(&client, &mut harness, without_vlc("play.player"));
     picture(&harness, "settings");
     harness.click(Role::ComboBox, "Player");
     harness.settle();
