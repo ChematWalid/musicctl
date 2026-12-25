@@ -176,7 +176,7 @@ fn without_vlc(key: &str) -> Value {
 fn a_player_that_is_not_installed_is_taken_out_of_a_list_and_put_back() {
     let (client, mut harness) = start();
     show(&client, &mut harness, without_vlc("watch.players"));
-    show_more(&mut harness);
+    open_group(&mut harness, "Playback");
     picture(&harness, "players-counted");
     let vlc = "VLC (VLC is not installed)";
     let buttons = harness.all(Role::Button);
