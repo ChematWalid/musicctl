@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 
+from ..core.activity import Entry
 from ..core.config import DEFAULT_CONFIG_PATH, MusicConfig
 from ..core.lock import lock_holder
 from ..core.own import own_command
@@ -30,6 +32,7 @@ class Timer:
         delay: How much later than planned it may start, so that not all timers start at once.
         instead: What to do where the system cannot run it.
         lock: Of a command that runs all the time: the file it locks, so that it runs only once.
+        last_run: Finds its last run in the activity log, where one is written there.
     """
 
     unit: str
@@ -38,6 +41,7 @@ class Timer:
     instead: str
     delay: str = "20m"
     lock: str = ""
+    last_run: Callable[[Path], Entry | None] = lambda state_dir: None
 
 
 TIMERS = {
@@ -46,6 +50,7 @@ TIMERS = {
         "Daily music recommendation playlist",
         ("--lock-timeout", "3600", "recommend", "--daily", "--if-due"),
         "`musicctl recommend --daily` makes the playlist of today.",
+        last_run=lambda state_dir: daily.last_run(state_dir, "timer"),
     ),
     "watch": Timer(
         "musicctl-watch",
@@ -60,6 +65,13 @@ TIMERS = {
         ("phone", "serve", "--wait"),
         "`musicctl phone serve` answers the phone as long as it runs.",
         lock=PHONE_LOCK,
+    ),
+    "update": Timer(
+        "musicctl-update",
+        "Updates of musicctl",
+        ("update", "install", "--if-idle"),
+        "`musicctl update` looks for a new version and puts it in place.",
+        delay="2h",
     ),
 }
 
@@ -152,7 +164,7 @@ def status(cfg: MusicConfig, name: str) -> TimerStatus:
     with _or_instead(timer):
         now = system.state(_task(cfg, timer))
     holder = lock_holder(cfg.state_dir, timer.lock) if timer.lock else None
-    run = None if timer.lock else daily.last_run(cfg.state_dir, "timer")
+    run = timer.last_run(cfg.state_dir)
     failed = run is not None and run.state == "failed"
     nothing_yet = run.summary if run is not None and run.state == "done" and run.action else None
     return TimerStatus(
@@ -167,6 +179,19 @@ def status(cfg: MusicConfig, name: str) -> TimerStatus:
         elsewhere=holder is not None and holder != now.pid,
         nothing_yet=nothing_yet,
     )
+
+
+def restart_steady(cfg: MusicConfig) -> list[str]:
+    """
+    Start again those that the system runs all the time and that run now, as with a new musicctl.
+
+    Returns their names. Raises `MusicctlError` when the system refuses.
+    """
+    names = [name for name, timer in TIMERS.items() if timer.lock and runs(cfg, name)]
+    found = [name for name in names if not (now := status(cfg, name)).elsewhere and now.enabled]
+    for name in found:
+        system.restart(_task(cfg, TIMERS[name]))
+    return found
 
 
 def runs(cfg: MusicConfig, name: str) -> bool:

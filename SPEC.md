@@ -35,6 +35,8 @@ Songs/                          # wherever `[paths]` says
 ├── player.json                # Volume, mute, shuffle and repeat for the next player
 ├── activity.jsonl             # What musicctl did (`musicctl activity`), bounded, mode 600
 ├── covers/                    # Cache of embedded art (`musicctl cover`)
+├── update/                     # New versions of musicctl: `known.json` (the last look, and how the last update went) and the files of a version
+├── update.lock                 # Who updates musicctl
 ├── sync.log                    # Rotating log (5 MiB)
 ├── downloads.lock              # Who downloads songs; taken before sync.lock
 └── sync.lock                   # flock() lockfile of everything that changes the library
@@ -74,6 +76,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `history/` | `HistoryProvider` registry: `all` (every local play), `cliamp` (with those it has dropped), `mpris` (plays recorded by `watch`), `phone` (told by an app on the phone), `imported`, `listenbrainz`, `lastfm`; `journal` (the files of plays), `scrobble` (cursors per target and source), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `settings/` | The one description of the settings, for `config options`, `config set` and the window |
+| `updates/` | New versions of musicctl itself: `source` (the only place that asks GitHub, and builds its addresses), `release` (the answer, checked), `memory` (`<state_dir>/update/known.json`), `files` (getting and checking), `kinds` (the ways to be installed: `with_setup`, `with_uv`, `clone`), `swap` (the new environment takes the place of the old one, and back), `gui`, `idle`, `mode` (the setting and its timer), `looking`, `installing` |
 | `themes/` | The looks of the GUI: `fields` (the one table of what a theme can say), `ready/` (the themes of musicctl, as files), `file` (reading and checking a file, which may be from anybody), `store` (which ones there are), `readable` (what is hard to read, and the nearest colours that are not), `changes` (writing, and undo), `editing`, `describe` (all of it for the GUI) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets`, `missing-songs`, `lost-links` (each with optional `fix`) |
 | `core/snapshots.py` | Previous playlist contents and pins (last 20 per playlist) for `undo` |
@@ -110,6 +113,7 @@ Both tools read `[paths]`, `[download]`, and `[sync]`:
 - `sync.link_mode` — `"hardlink"` (or `"symlink"`, `"m3u"`)
 - `sync.mpd_playlists_dir` — `"~/.mpd/playlists"`
 - `plugins.enabled` — default `true`; `false` stops loading the plugin directory
+- `update.mode` — new versions of musicctl: `ask` (default), `auto` or `off`
 - `gui.theme` — the look of the GUI, default `musicctl`; `gui.brightness` — `desktop`, `light` or `dark`; `gui.accent` — `theme`, `cover` or a colour like `#1a7f5a`
 - `spotify.ignore_playlists` — list of Spotify playlist URLs/IDs skipped during daily sync
 
@@ -626,9 +630,20 @@ Opens the playlist in a player (`[play] player`, else the first installed). With
 
 - `play --url URL... [--start N] [--background]` streams YouTube videos in mpv through yt-dlp, without saving them; other addresses are refused (exit `2`). With `--background`, what plays goes on until the first song is ready, then it is paused, not ended; when the preview ends or is stopped, it is what `player` controls again. If no song can be played, the music goes on and the error says why. `next` and `previous` go through the URLs. A preview has no shuffle, repeat or queue, is not in `last_played.json`, and `watch` does not count it. mpv runs without the user's scripts.
 
-#### `musicctl timer enable|disable|status daily|watch|phone [--at HH:MM]`, `timer disable all`
+#### `musicctl timer enable|disable|status daily|watch|phone [--at HH:MM]`, `timer status update`, `timer disable all`
 `disable all` turns each of them off and returns a list; the uninstaller of Windows does that. While its installer replaces the files, the tasks that start this musicctl are off, in whatever name (`packaging/windows/tasks.pas`): they are turned on again when it ends, however it ends, and by the task `musicctl-after-setup` when it could not. The version before is kept in `old-version` of the program folder until the new one is complete (`old-version.pas`); a setup that fails puts it back, and so does that task. One that the user turned off stays off. Timers of the user's systemd (`services/timers.py`). `enable` writes `musicctl-daily-recommend.service` and `.timer` to `~/.config/systemd/user` and turns the timer on: soon after midnight, or at the given time; a day that was missed is caught up. `disable` turns it off and deletes them. Units without the mark of musicctl belong to the user: they are turned on and off, never written or deleted, and `--at` is refused. All return `{"name", "enabled", "own", "at", "next", "last", "ok", "possible", "nothing_yet"}`; times are ISO 8601, unknown values `null`, `ok` is null while it runs, and when its last run had nothing to start from yet: `nothing_yet` then says why (else null). Nothing is written before `enable`. Where no systemd of the user runs (a container, WSL, another init system), every action ends with exit `1` and an error that says so and what to do instead; `status` then also returns the row, with `possible` false (else true). Nothing is written then. What systemd refuses for another reason is told as it says it.
 - `watch` is `musicctl-watch.service`, `musicctl watch --wait` from login to logout, with no `--at`. The status also has `running` (somebody counts now: `watch.lock` is held) and `elsewhere` (that is a `musicctl watch` which was started otherwise; the service waits for its end, so nothing is counted twice). `ok` tells whether systemd has it running.
+
+#### `musicctl update [now | check | get | install | skip VERSION | seen]`
+New versions of musicctl itself; [the guide](docs/GUIDE.md#updates-for-programs) has the JSON.
+- `now` (default) looks, shows what is new, asks (only in a terminal, and not with `--yes`) and updates. `-n` changes nothing, for every action.
+- `check` asks GitHub for the newest release, which is neither a draft nor a prerelease. `--if-due` asks at most once in 24 hours and never with `update.mode` `off`; then, and without a network, it gives what is remembered.
+- `get` downloads what this computer needs into `<state_dir>/update/VERSION/`. A file gets its name only when its size and SHA-256 are those that GitHub gives and that `SHA256SUMS` of the release has.
+- `install` puts it in place without a question, after `get` without a network for that. `--after PID` waits until that process has ended (at most 3 minutes); `--open-gui` opens the GUI at the end, also after an error. One update runs at a time (`update.lock`), and none while musicctl changes, syncs or downloads (exit `3`, with what runs), or, except on Windows, while the GUI is open.
+- `install --if-idle` is what `musicctl-update` runs once a day with `update.mode` `auto`. It does nothing in another mode, for a skipped version, and while the GUI is open, music plays or musicctl is busy. `config set update.mode` turns this timer on and off, and `update check` does it after a change by hand.
+- `skip VERSION` is remembered as `skipped`; `seen` forgets `failed`.
+- How: with uv (`uv`, `checkout`), `uv tool install` makes the new environment in `.musicctl-update` beside the present one, with the packages, extras and Python of `uv-receipt.toml`; the new command and GUI have to run and say their version. Then the two environments trade places in one step (`renameat2`), the GUI is installed with its `install.sh`, and a clone goes forward to the tag (`git merge --ff-only`), in this order. After an error all of it is taken back. The new environment has the file `musicctl-update.json` until everything is done: whoever starts musicctl and finds it after the updating process has ended takes the update back, or finishes it if both are new, and begins again. An installation with options of uv that musicctl does not know is not touched. On Windows the installer of the release runs apart from musicctl, which it ends; whether it worked is told by the version that is there afterwards.
+- Addresses are built from the version (`N.N.N`) and one constant. Only https, and only servers of GitHub. For tests, `MUSICCTL_RELEASES` may be `http://127.0.0.1:PORT`.
 
 #### `musicctl phone on|off|status|password|serve [--wait]`
 The songs and playlists for a music app on the phone, over the Subsonic API (`musicctl/phone/`, a process of its own, apart from `serve`).

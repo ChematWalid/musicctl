@@ -61,7 +61,12 @@ powershell -NoProfile -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv
 
 ## A new version
 
-Start the new installer; the old version need not be removed. It says “Update musicctl 0.1.0 to 0.2.0” and asks
+musicctl looks once a day while its GUI is open, and offers it: Settings → Updates, or `musicctl update` in a terminal. It
+gets the installer, compares it with the checksums of the release, and runs it without questions. The GUI closes for about
+a minute and opens again. If something goes wrong, the GUI says why, and the log of the installer is in
+`%LOCALAPPDATA%\musicctl\update`. With “Update by itself” this happens once a day while nobody uses musicctl.
+
+Or start the new installer yourself; the old version need not be removed. It says “Update musicctl 0.1.0 to 0.2.0” and asks
 nothing else, except for programs that are missing. It closes the GUI, and the end of the installer opens it again where it was. Music that plays goes on, and
 counting is on again if it was. Songs, playlists, plays, settings and logins stay as they are. If the installer cannot
 finish, the old version is put back.

@@ -57,6 +57,7 @@ from . import theme as theme
 from . import timer as timer
 from . import undo as undo
 from . import unpin as unpin
+from . import update as update
 from . import watch as watch
 from . import wrapped as wrapped
 from .base import COMMANDS as COMMANDS

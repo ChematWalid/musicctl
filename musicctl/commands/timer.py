@@ -9,6 +9,8 @@ from datetime import datetime
 from ..core.config import MusicConfig
 from ..errors import NoTimersError, UsageError
 from ..services.timers import TIMERS, TimerStatus, disable, enable, status, where_to_look
+from ..updates.mode import SETTING
+from ..updates.mode import TIMER as BY_SETTING
 from .base import CommandSpec, Context, register
 
 ALL = "all"
@@ -24,17 +26,22 @@ def configure(p: argparse.ArgumentParser) -> None:
         "name",
         choices=(*TIMERS, ALL),
         help="daily: make the recommendation playlist of the day; watch: count what players play, all the time; "
-        "phone: the same as `phone on`; all: each of them, for disable",
+        "phone: the same as `phone on`; update: only its status, as the setting `update.mode` turns it on and off; "
+        "all: each of them, for disable",
     )
     p.add_argument("--at", metavar="HH:MM", help="enable: time of day (default: soon after midnight)")
 
 
 def check(args: argparse.Namespace, interactive: bool = True) -> None:
-    """Raises `UsageError` for `--at` without `enable`, and for `all` without `disable`."""
+    """Raises `UsageError` for `--at` without `enable`, `all` without `disable`, and what only a setting does."""
     if args.at is not None and args.action != "enable":
         raise UsageError("--at goes with `timer enable`.")
     if args.name == ALL and args.action != "disable":
         raise UsageError("all goes with `timer disable`.")
+    if args.name == BY_SETTING and args.action != "status":
+        raise UsageError(
+            f"The setting `{SETTING}` turns it on and off: `musicctl config set {SETTING} auto`."
+        )
 
 
 def _steady(cfg: MusicConfig, now: TimerStatus) -> str:

@@ -98,6 +98,11 @@ def replace(source: Path, target: Path) -> None:
     _patiently(lambda: os.replace(source, target), target)
 
 
+def trade(one: Path, other: Path) -> bool:
+    """Let two folders trade places in one step. Windows has none for that, so this is False."""
+    return False
+
+
 def remove(path: Path, missing_ok: bool = False) -> None:
     """Delete a file. Raises `FileInUseError`."""
     _patiently(lambda: path.unlink(missing_ok=missing_ok), path)
