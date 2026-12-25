@@ -33,6 +33,11 @@ def _summary(report: RestoreReport, dry_run: bool) -> str:
         f"{report.playlists_dir}, {count(len(report.themes), 'theme')}, {count(len(report.state), 'state file')}, {count(report.lyrics, 'lyrics file')}, "
         f"{count(report.audio_added, 'audio file')}; config: {report.config}."
     ]
+    if report.themes_not_used:
+        lines.append(
+            "Themes that this version of musicctl cannot read, so they were left out: "
+            f"{'; '.join(report.themes_not_used)}. They are still in the backup: a newer musicctl may be able to read them."
+        )
     if report.audio_kept:
         lines.append(f"Already here, so kept as they are: {count(report.audio_kept, 'audio file')}.")
     if report.paths_not_used:

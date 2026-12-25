@@ -48,12 +48,14 @@ class RestoreReport:
     What a restore changed.
 
     Attributes:
+        themes_not_used: Those that this version cannot read, with the reason.
         config: "restored", "unchanged" or "none".
         queries_not_used: Of `spotify.queries`, those that are no links: see `without_searches`.
     """
 
     playlists: list[str]
     themes: list[str]
+    themes_not_used: list[str]
     state: list[str]
     lyrics: int
     audio_added: int
@@ -120,6 +122,7 @@ def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False
     report = RestoreReport(
         playlists=list(contents.playlists),
         themes=[Path(name).stem for name in contents.themes],
+        themes_not_used=[f"{Path(name).stem}: {why}" for name, why in contents.themes_not_used.items()],
         state=list(contents.state),
         lyrics=len(contents.tracks) - len(audio),
         audio_added=len(audio - kept),

@@ -14,7 +14,7 @@ from typing import Any
 from ..core.models import PlaylistEntry
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
-from ..themes.file import ENDING, MAX_BYTES
+from ..themes.file import ENDING, MAX_BYTES, why_not
 from ..themes.file import parse as parse_theme
 from .layout import (
     CONFIG,
@@ -35,6 +35,7 @@ class Contents:
     A checked archive.
 
     Attributes:
+        themes_not_used: Why this version cannot read a theme, by the name of its file.
         tracks: Name of the file and its modification time.
     """
 
@@ -42,6 +43,7 @@ class Contents:
     playlists: dict[str, list[PlaylistEntry]] = field(default_factory=dict)
     state: dict[str, dict[str, Any]] = field(default_factory=dict)
     themes: dict[str, str] = field(default_factory=dict)
+    themes_not_used: dict[str, str] = field(default_factory=dict)
     tracks: dict[str, float] = field(default_factory=dict)
 
 
@@ -63,7 +65,7 @@ def _check_member(info: zipfile.ZipInfo) -> None:
         or not allowed.get(folder, False)
     ):
         raise ValueError(f"unexpected entry {info.orig_filename!r}")
-    if folder != "tracks" and info.file_size > (MAX_BYTES if folder == THEMES else MAX_TEXT_BYTES):
+    if folder != "tracks" and info.file_size > MAX_TEXT_BYTES:
         raise ValueError(f"{info.filename} is too large")
 
 
@@ -89,6 +91,17 @@ def _check_listing(zf: zipfile.ZipFile) -> dict[str, dict[str, float]]:
     return listing
 
 
+def _read_theme(name: str, data: bytes, contents: Contents) -> None:
+    """One that this version cannot read, such as one of a newer version, does not stop the others."""
+    try:
+        if len(data) > MAX_BYTES:
+            raise ValueError(f"it is larger than {MAX_BYTES // 1024} KB")
+        parse_theme(data)
+        contents.themes[name] = data.decode("utf-8")
+    except ValueError as exc:
+        contents.themes_not_used[name] = why_not(exc)
+
+
 def _read(zf: zipfile.ZipFile) -> Contents:
     listing = _check_listing(zf)
     contents = Contents()
@@ -100,12 +113,12 @@ def _read(zf: zipfile.ZipFile) -> Contents:
                 raise ValueError(f"{name} has an impossible date")
             contents.tracks[base] = mtime
             continue
+        if folder == THEMES:
+            _read_theme(base, zf.read(name), contents)
+            continue
         text = zf.read(name).decode("utf-8")
         if folder == "state":
             contents.state[base] = parse_state(base, text)
-        elif folder == THEMES:
-            parse_theme(text.encode())
-            contents.themes[base] = text
         elif folder == "playlists":
             entries = M3U.loads(text)
             if bad := next((e.path_str for e in entries if name_problem(e.filename)), None):

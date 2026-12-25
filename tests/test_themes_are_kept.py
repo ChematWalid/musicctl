@@ -12,6 +12,7 @@ import pytest
 from musicctl.core.config import MusicConfig
 from musicctl.core.lock import library_lock
 from musicctl.themes import changes
+from tests.test_backup import rebuild
 from tests.test_themes import Run, theme
 from tests.test_themes import place as place
 from tests.test_themes import run as run
@@ -125,3 +126,17 @@ def test_undo_takes_back_what_was_last(run: Run, meanwhile: Callable[..., None])
 def test_a_restore_waits_for_a_change_of_the_themes(run: Run, cfg: MusicConfig, archive: Path) -> None:
     with library_lock(cfg.state_dir, filename=changes.LOCK):
         assert "already running" in run("--lock-timeout", "0", "restore", str(archive), code=3)
+
+
+@pytest.mark.parametrize("data", [NEWER, b"\xff\xfe", b"[broken", b"#" * 70_000])
+def test_a_theme_that_cannot_be_read_does_not_stop_a_restore(run: Run, archive: Path, data: bytes) -> None:
+    rebuild(archive, lambda members: members.update({"themes/Newer.toml": data}))
+    run("theme", "delete", "Night")
+    planned = run("-n", "restore", str(archive))
+    done = run("restore", str(archive))
+    for report in (planned, done):
+        assert report["themes"] == ["Night"]
+        [left_out] = report["themes_not_used"]
+        assert left_out.startswith("Newer: ")
+    names = {it["name"] for it in run("theme", "list")["themes"]}
+    assert "Night" in names and "Newer" not in names

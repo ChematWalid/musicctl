@@ -399,6 +399,7 @@ registry.py register 1
 backup/archive.py _check_listing 5
 backup/archive.py _check_member 2
 backup/archive.py _read 2
+backup/archive.py _read_theme 1
 backup/config.py _table 1
 backup/config.py scrub_config 1
 backup/create.py _playlists 1
