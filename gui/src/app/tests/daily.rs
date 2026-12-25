@@ -98,14 +98,13 @@ fn a_missing_one_is_made_after_a_click() {
     until(&mut harness, "Today's playlist · 20 songs");
 }
 
-/// The short sleep is for the number of the job.
 #[test]
 fn it_says_how_far_it_is() {
     let (client, mut harness) = discover(days(old(), "ask", Value::Null));
     client.ended.lock().unwrap().push((json!(0), json!({"ok": true, "meta": {"warnings": []}})));
     harness.click(Role::Button, "Make today's playlist");
     until(&mut harness, "Making today's playlist");
-    std::thread::sleep(Duration::from_millis(100));
+    super::suggestions::job(&mut harness, |job| job.entry.is_some());
     client.say(json!({"type": "progress", "job": 1, "done": 12.0, "total": 20.0, "message": ""}));
     until(&mut harness, "12 of 20");
 }

@@ -93,7 +93,7 @@ fn found_lyrics_show_at_once_for_the_song_that_plays() {
     hold(&client);
     tab_to(&mut harness, "Fetch lyrics");
     harness.key(cpui::Key::Enter);
-    job(&mut harness, |job| job.can_cancel());
+    job(&mut harness, |job| job.entry.is_some());
     assert!(shows(&harness, "Looking for lyrics…"));
     assert_eq!(buttons(&harness, "Fetch lyrics"), 0, "it is not asked twice");
     assert_eq!(calls(&client), ["lyrics fix -- Two.mp3"]);

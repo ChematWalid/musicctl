@@ -318,6 +318,14 @@ fn idle(gui: &Gui) -> bool {
         && !gui.browse.tracks.is_new()
 }
 
+/// All that is read at the start is there. What came later could move the page away from under a click of a test.
+fn is_begun(gui: &Gui) -> bool {
+    fn is_there<T>(slot: &crate::state::loaded::Loaded<T>) -> bool {
+        !slot.is_new() && !slot.loading
+    }
+    is_there(&gui.model.themes.list) && is_there(&gui.shared.options) && is_there(&gui.shared.activity)
+}
+
 /// A window that shows "Mix".
 pub fn start() -> (Arc<Fake>, Harness<Gui>) {
     start_with(Setup::new().theme(theme::light(Tint::default())))
@@ -335,7 +343,7 @@ fn start_with(setup: Setup) -> (Arc<Fake>, Harness<Gui>) {
     wait(&mut harness, idle);
     harness.app.browse.source = Source::Playlist("Mix".into());
     harness.app.shared.stale = true;
-    wait(&mut harness, idle);
+    wait(&mut harness, |gui| idle(gui) && is_begun(gui));
     (client, harness)
 }
 
