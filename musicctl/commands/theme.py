@@ -15,7 +15,7 @@ from ..themes.changes import Place
 from ..themes.fields import Values, assigned, label
 from ..themes.file import ENDING
 from ..themes.readable import unreadable
-from ..themes.store import BRIGHTNESS, Theme, find, keeps, usable_name
+from ..themes.store import BRIGHTNESS, Theme, find, keeps, themes, usable_name
 from .base import CommandSpec, Context, register
 
 TITLES = {
@@ -106,11 +106,11 @@ def _with_warning(ctx: Context, text: str, theme: Theme, keep: bool | None = Non
 
 
 def _list(ctx: Context) -> None:
-    found = describe.listing(ctx.cfg)
     if ctx.args.names:
-        names = [theme["name"] for theme in found["themes"]]
+        names = [theme.name for theme in themes(ctx.cfg)]
         ctx.out.emit(names, "\n".join(names))
         return
+    found = describe.listing(ctx.cfg)
     lines = []
     for theme in found["themes"]:
         on = "*" if theme["name"] == found["look"]["theme"] else " "
