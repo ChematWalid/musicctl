@@ -857,7 +857,7 @@ Settings → Updates shows your version, looks for a newer one, and has the choi
 Music that plays goes on during an update, and it waits for a sync, a download or a change. If an update does not work,
 the version that you had opens and says why, with “Try again”.
 
-The first time that a new version opens, it shows what is new in it. “What is new” in Settings → Updates shows that
+The first time that a new version opens, it shows what is new in it. “What is new in this version” in Settings → Updates shows that
 again. To have it, the GUI may ask GitHub once, but not with “Only when I look”.
 
 ---

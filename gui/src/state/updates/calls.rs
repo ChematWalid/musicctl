@@ -19,9 +19,12 @@ const FIRST_LOOK: Duration = Duration::from_secs(5);
 const NEXT_LOOK: Duration = Duration::from_secs(60 * 60);
 /// For so many seconds nobody is told of the same version again.
 const DAY: f64 = 24.0 * 60.0 * 60.0;
+pub const AT_THE_END: &str = "It is put in place when you close the GUI and no music plays.";
 
 impl Model {
     /// Looks when it is time, gets what comes by itself, and says when it is ready. For every frame.
+    ///
+    /// The page of updates says that too, so the message waits until somebody leaves it.
     pub fn follow_updates(&mut self, ui: &mut Ui<'_>) {
         self.follow_welcome(ui);
         self.look_when_due(ui);
@@ -30,7 +33,8 @@ impl Model {
         if updates.wanted && !ui.is_dialog_open(UPDATE) {
             (updates.wanted, updates.tells) = (false, true);
         }
-        if updates.tells && updates.is_ready() && self.shared.at_work(None).is_none() {
+        let may_tell = updates.tells && updates.is_ready() && self.shared.at_work(None).is_none();
+        if may_tell && !self.shows_updates() {
             self.updates.tells = false;
             self.tell_ready(ui);
         }
@@ -110,7 +114,7 @@ impl Model {
         let Some(update) = self.updates.now.value.clone() else { return };
         self.note_told(&update.newest);
         let what = if update.comes_by_itself() {
-            "It is put in place when you close the GUI."
+            AT_THE_END
         } else {
             "The GUI closes, and opens again as the new version."
         };
@@ -121,10 +125,13 @@ impl Model {
     /// musicctl forgets the failure once it is told.
     fn tell_failure(&mut self, ui: &mut Ui<'_>, update: &Update, why: String) {
         self.note_told(&update.newest);
-        let toast = message(ui, "musicctl was not updated").danger().key(UPDATE).persistent();
-        let toast = toast.description(format_args!("{why}\nYou still have musicctl {}.", update.installed));
-        let can = update.is_newer && update.possible;
-        drop(if can { toast.action("Try again", Command::UpdateAgain) } else { toast });
+        if !self.shows_updates() {
+            let toast = message(ui, "musicctl was not updated").danger().key(UPDATE).persistent();
+            let toast =
+                toast.description(format_args!("{why}\nYou still have musicctl {}.", update.installed));
+            let can = update.is_newer && update.possible;
+            drop(if can { toast.action("Try again", Command::UpdateAgain) } else { toast });
+        }
         self.updates.problem = Some(why.into());
         self.shared.call(
             ui,
@@ -158,6 +165,7 @@ impl Model {
         let title = format!("Download musicctl {}", update.newest);
         self.updates.problem = None;
         let job = self.shared.start(ui, title, args!["update", "get"], |model, ui, result| {
+            let is_on_page = model.shows_updates();
             let updates = &mut model.updates;
             updates.getting = None;
             let was_cancelled = result.as_ref().is_err_and(|why| why == CANCELLED);
@@ -173,7 +181,7 @@ impl Model {
                 return;
             }
             let why = error.unwrap_or_else(|| "The files did not come.".into());
-            if !in_sight {
+            if !in_sight && !is_on_page {
                 let toast = message(ui, "The new musicctl was not downloaded").warning();
                 let toast = toast.description(&why.text).action("Try again", Command::UpdateAgain);
                 toast.key(UPDATE).persistent();

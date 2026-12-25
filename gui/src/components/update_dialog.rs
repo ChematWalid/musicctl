@@ -132,7 +132,8 @@ impl UpdateView<'_> {
         ui.text(format_args!("Downloading…{how_far}")).tabular_nums(true).w_fill();
         ui.progress(fraction).w_fill().aria_label("Download of the new version");
         let (asked, can) = (job.is_some_and(|job| job.cancelled), job.is_some_and(Job::can_cancel));
-        under_way(ui, asked, can || asked)
+        let about = "Close this to go on working. A message says when the new version is ready.";
+        under_way(ui, about, asked, can || asked)
     }
 
     fn waits(&self, ui: &mut Ui<'_>) -> Option<UpdateEvent> {
@@ -141,13 +142,13 @@ impl UpdateView<'_> {
             None => "The GUI restarts…".to_owned(),
         };
         ui.text(&text).w_fill().aria_role(Role::Status).aria_label(&text);
-        under_way(ui, false, true)
+        let about = "Close this to go on working. A message then offers the restart.";
+        under_way(ui, about, false, true)
     }
 }
 
 /// The buttons while something is done. Whoever goes on working is asked before the GUI closes.
-fn under_way(ui: &mut Ui<'_>, asked: bool, can: bool) -> Option<UpdateEvent> {
-    let about = "Close this to go on working. A message says when the new version is ready.";
+fn under_way(ui: &mut Ui<'_>, about: &str, asked: bool, can: bool) -> Option<UpdateEvent> {
     ui.text(about).muted().text_sm().w_fill();
     let mut event = None;
     ui.flow().w_fill().gap(space::SMALL).justify_end().children(|ui| {

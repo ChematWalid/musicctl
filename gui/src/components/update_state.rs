@@ -7,7 +7,7 @@ use super::activity::cancel_button;
 use super::problem::problem_with_help;
 use crate::state::jobs::Job;
 use crate::state::problem::Problem;
-use crate::state::updates::Update;
+use crate::state::updates::{AT_THE_END, Update};
 use crate::text::{ago, date, now, unix_time};
 use crate::theme::space;
 
@@ -55,7 +55,7 @@ impl UpdateState<'_> {
             if look.disabled(self.looking).clicked() {
                 event = Some(StateEvent::Look);
             }
-            if ui.button("What is new").outline().clicked() {
+            if ui.button("What is new in this version").outline().clicked() {
                 event = Some(StateEvent::Notes);
             }
         });
@@ -88,7 +88,10 @@ impl UpdateState<'_> {
                 format!("musicctl {newest} is available. You skipped it.")
             }
             _ if self.comes_at_the_end => {
-                format!("musicctl {newest} is ready. It is put in place when you close the GUI.")
+                format!("musicctl {newest} is ready. {AT_THE_END}")
+            }
+            _ if update.is_newer && update.ready && update.possible => {
+                format!("musicctl {newest} is ready. “Update…” restarts the GUI.")
             }
             _ if update.is_newer => format!("musicctl {newest} is available."),
             None => "Not looked for a newer version yet.".to_owned(),

@@ -289,6 +289,7 @@ fn it_waits_for_what_runs_and_says_what_that_is() {
     picture(&harness, "update-waits-offer");
     harness.click(Role::Button, "Update after that");
     until(&mut harness, "The GUI restarts when “Sync everything” has ended.");
+    assert!(shows(&harness, "Close this to go on working. A message then offers the restart."));
     picture(&harness, "update-waits");
     harness.advance(Duration::from_secs(5));
     harness.frame();
@@ -386,7 +387,7 @@ fn by_itself_it_is_downloaded_and_put_in_place_when_the_gui_closes() {
     calls(&client);
     look(&mut harness);
     until(&mut harness, READY);
-    assert!(shows(&harness, "It is put in place when you close the GUI."));
+    assert!(shows(&harness, "It is put in place when you close the GUI and no music plays."));
     harness.settle();
     picture(&harness, "update-ready");
     assert_eq!(calls(&client), ["update get"]);
@@ -457,15 +458,64 @@ fn the_page_has_one_clear_line_for_each_state() {
         ),
         ("newer", json!({}), NEW),
         ("skipped", json!({"skipped": true}), "musicctl 0.9.0 is available. You skipped it."),
-        ("comes", json!({"mode": "auto", "ready": true}), "It is put in place when you close the GUI."),
+        (
+            "comes",
+            json!({"mode": "auto", "ready": true}),
+            "It is put in place when you close the GUI and no music plays.",
+        ),
+        ("ready", json!({"ready": true}), "musicctl 0.9.0 is ready. “Update…” restarts the GUI."),
         ("impossible", json!({"possible": false, "why_not": "Update it with pip."}), "Update it with pip."),
     ] {
         let (_, harness) = page(update(changes));
         assert!(shows(&harness, words), "{name}");
         assert!(!has(&harness, "See"), "{name}: the page says it already");
-        assert_eq!(has(&harness, "Update…"), ["newer", "skipped", "comes"].contains(&name), "{name}");
+        assert_eq!(
+            has(&harness, "Update…"),
+            ["newer", "skipped", "comes", "ready"].contains(&name),
+            "{name}"
+        );
         picture(&harness, &format!("update-page-{name}"));
     }
+}
+
+/// The message has “Restart now”, so it comes when somebody leaves the page.
+#[test]
+fn the_page_says_that_it_is_ready_and_a_message_only_elsewhere() {
+    let (client, mut harness) = page(update(json!({})));
+    harness.click(Role::Button, "Update…");
+    draw_until(&mut harness, "the dialog", |harness| has(harness, "Update now"));
+    hold(&client);
+    harness.click(Role::Button, "Update now");
+    job(&mut harness, |job| job.entry.is_some());
+    draw_until(&mut harness, "its button", |harness| has(harness, "Go on working"));
+    harness.click(Role::Button, "Go on working");
+    draw_until(&mut harness, "it is closed", |harness| !has(harness, "Go on working"));
+    end_job(&client, &mut harness, update(json!({"ready": true})));
+    until(&mut harness, "musicctl 0.9.0 is ready. “Update…” restarts the GUI.");
+    harness.settle();
+    assert!(!has(&harness, "Restart now"));
+    harness.click(Role::Link, "Statistics");
+    until(&mut harness, READY);
+    assert!(has(&harness, "Restart now"));
+}
+
+#[test]
+fn what_failed_is_said_once_on_the_page() {
+    let why = "The disk is full.";
+    let (client, mut harness) = page(update(json!({"failed": why})));
+    until(&mut harness, why);
+    until_called(&client, &mut harness, "update seen");
+    assert!(!shows(&harness, "musicctl was not updated"));
+
+    let (client, mut harness) = page(update(json!({"mode": "auto", "is_newer": false})));
+    let error = json!({"type": "MusicctlError", "message": why, "exit_code": 1});
+    let failed = json!({"ok": false, "data": null, "error": error, "meta": {"warnings": []}});
+    client.answers.lock().unwrap().insert(0, ("update get".into(), failed));
+    answer(&client, CHECK, update(json!({"mode": "auto"})));
+    harness.click(Role::Button, "Check for updates");
+    until(&mut harness, why);
+    harness.settle();
+    assert!(!shows(&harness, "The new musicctl was not downloaded"));
 }
 
 #[test]
@@ -509,7 +559,7 @@ fn the_page_shows_what_is_new_in_the_version_that_runs() {
     let same = json!({"installed": VERSION, "newest": VERSION, "is_newer": false});
     for found in [mine, same] {
         let (_, mut harness) = page(update(found));
-        harness.click(Role::Button, "What is new");
+        harness.click(Role::Button, "What is new in this version");
         until(&mut harness, &format!("What is new in musicctl {VERSION}"));
         harness.settle();
         assert!(harness.find(Role::Heading, "Themes").is_some());
