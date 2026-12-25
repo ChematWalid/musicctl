@@ -202,7 +202,7 @@ def test_another_file_than_expected_is_not_installed(
     without_winget: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(fetching, "DOWNLOADS", {"mpv": ("https://example.org/mpv.zip", "0" * 64)})
-    assert "is another file than it should be" in fetching.fetch("mpv")
+    assert "is damaged, or not the file that was released" in fetching.fetch("mpv")
     assert not list((without_winget / "got" / "mpv").iterdir())
 
 

@@ -75,7 +75,8 @@ def test_it_is_shown_and_controlled(cfg: MusicConfig, theirs: subprocess.Popen[b
     assert act(cfg, "pause").state == "paused"
     assert act(cfg, "seek", 40).position == pytest.approx(40, abs=3)
     assert act(cfg, "resume").state == "playing"
-    assert act(cfg, "next").position == pytest.approx(0, abs=5)
+    act(cfg, "next")
+    wait_for(lambda: (status(cfg).position or 0) < 5 and status(cfg).state == "playing")
     with pytest.raises(MusicctlError, match="mpv has no volume control"):
         act(cfg, "volume", 30)
 
