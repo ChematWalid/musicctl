@@ -33,7 +33,7 @@ jobs:
           /tmp/try/bin/musicctl --version
       - name: Every file of the package is in the wheel, the example config and the cliamp plugin too
         run: |
-          diff <(git ls-files musicctl | sort) <(unzip -Z1 dist/*.whl 'musicctl/*' | sort)
+          diff <(git -c core.quotePath=false ls-files musicctl | sort) <(unzip -Z1 dist/*.whl 'musicctl/*' | sort)
       - name: Build the GUI for glibc 2.28 and later
         run: docker run --rm -v "$PWD:/src" almalinux:8.10@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342 /src/gui/package.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
