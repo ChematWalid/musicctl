@@ -14,6 +14,7 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..download import patient, tell_left
 from ..errors import EXIT_PARTIAL, UsageError
 from ..formats import FORMATS, TrackRef, format_for_path
+from ..formats.base import told_if_odd
 from ..ops.importing import ImportOptions, ImportReport, resolve_ref
 from ..ops.playlists import Wanted
 from ..ops.tracks import still_there
@@ -59,7 +60,8 @@ def import_file(ctx: Context, path: Path, options: ImportOptions) -> tuple[str, 
     """Resolve every track of `path` and write them into the target playlist."""
     if not path.is_file():
         raise UsageError(f"File not found: {path}")
-    refs = format_for_path(path).parse(read_text(path).removeprefix("\ufeff"))
+    with told_if_odd(path):
+        refs = format_for_path(path).parse(read_text(path).removeprefix("\ufeff"))
     if not refs:
         log.warning("musicctl found no songs in %s.", path.name)
     return _write(ctx, ctx.args.playlist or path.stem, refs, path.parent, options)

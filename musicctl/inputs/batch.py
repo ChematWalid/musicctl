@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..formats.base import told_if_odd
 from ..formats.csv_format import read_rows
 from ..platform.files import read_bytes
 from ..platform.reading import read_text
@@ -106,8 +107,9 @@ def parse_json(path: Path) -> list[BatchItem]:
 def load_batch_file(path: Path) -> list[BatchItem]:
     """Load a `.csv` or `.json` batch file."""
     suffix = path.suffix.lower()
-    if suffix == ".csv":
-        return parse_csv(path)
-    if suffix == ".json":
-        return parse_json(path)
+    with told_if_odd(path):
+        if suffix == ".csv":
+            return parse_csv(path)
+        if suffix == ".json":
+            return parse_json(path)
     raise ValueError(f"Unsupported batch file extension '{suffix}'. Use .csv or .json.")

@@ -86,6 +86,15 @@ def fold(text: str) -> str:
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).translate(_SAME_LETTERS)
 
 
+def is_text(name: str) -> bool:
+    """Whether the name of a file is text; one from an old disk or archive can have bytes that are none."""
+    try:
+        name.encode()
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def sort_text(text: str) -> str:
     """`text` as it is compared: without case, accents and a leading "The"."""
     folded = " ".join(fold(text).split())

@@ -38,7 +38,7 @@ tagging/genres.py _stored 1
 
 # By itself: a service was away for a moment: it is asked again now, or at the next run
 download/spotdl_env.py run_json_helper 1
-lyrics/fix.py _ask 2
+lyrics/fix.py _ask 3
 remotes.py push_finished 1
 services/ytm_push.py _finish 1
 sources/spotify/download.py _download_batch 1
@@ -51,7 +51,7 @@ services/control/following.py follow 1
 services/control/start.py offer_media_keys 1
 services/mpris_server/__main__.py main 1
 services/watch.py _guard 1
-services/watch.py _watch 1
+services/watch.py now 1
 
 # By itself: a service does not answer: reading is tried again, and what may have arrived is not sent twice
 download/same_song.py _search 1
@@ -123,7 +123,9 @@ backup/state.py parse_plays 1
 commands/backup.py run 1
 commands/batch.py run 2
 commands/import_cmd.py _import_songs 1
-commands/import_cmd.py import_file 1
+commands/import_cmd.py import_file 2
+formats/base.py told_if_odd 1
+smart/tags.py _has_usable_name 1
 commands/lyrics.py _transcribe 1
 commands/restore.py run 2
 core/tag_writing.py open_tags 2
@@ -219,6 +221,8 @@ settings/secrets.py cleaned 2
 settings/secrets.py known 1
 
 # Message only: wrong options: only who types them can correct them
+download/providers.py _refuse_lists 1
+download/spotdl.py download_via_spotdl 1
 cli.py _tell_wrong 1
 cli.py dispatch 3
 commands/activity.py check 1
@@ -488,6 +492,7 @@ core/secrets.py _load_file 1
 ops/library/checking.py check 1
 
 # Message only: something beside the point was not saved: what was asked for is done
+history/listenbrainz.py _submit_batch 1
 download/ytdlp.py _name 1
 history/cliamp.py _keep 1
 ops/library/emptying.py clear 1

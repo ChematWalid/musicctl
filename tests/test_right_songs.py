@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 import unicodedata
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -141,13 +143,69 @@ def test_a_table_with_semicolons_is_read(cfg: MusicConfig, tmp_path: Path, files
 
 
 def test_a_file_without_songs_does_not_empty_a_playlist(
-    cfg: MusicConfig, tmp_path: Path, files: Songs, caplog: pytest.LogCaptureFixture
+    cfg: MusicConfig, tmp_path: Path, files: Songs
 ) -> None:
     fill(cfg, "Mix", "Alpha - One")
     table = tmp_path / "odd.csv"
     table.write_text("what|who\nTwo|Beta\n", encoding="utf-8")
     files("import", str(table), "--no-download", "-p", "Mix", "--replace", "--no-refresh")
     assert files("list", "Mix") == ["Alpha - One"]
+
+
+DEEP = "[" * 100_000
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("a.jspf", "[]"),
+        ("a.jspf", '{"playlist": null}'),
+        ("a.jspf", DEEP),
+        ("a.csv", f"title\n{'x' * 200_000}\n"),
+        ("a.json", '{"tracks": 5}'),
+        ("a.json", DEEP),
+    ],
+)
+def test_a_damaged_list_is_told_with_its_name(
+    sandbox: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str, text: str
+) -> None:
+    (tmp_path / name).write_text(text, encoding="utf-8")
+    command = "batch" if name.endswith("json") else "import"
+    assert main(["-c", str(sandbox / "config.toml"), command, str(tmp_path / name), "-p", "Mix"]) == 2
+    assert f"{name} is damaged" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("odd", ["~nobody1/x.mp3", f"{'x' * 300}.mp3", "a\0b.mp3"])
+def test_an_odd_place_in_a_playlist_stops_no_other_song(tmp_path: Path, files: Songs, odd: str) -> None:
+    (tmp_path / "Tape.m3u").write_text(f"#EXTM3U\n{odd}\nBeta - Two.mp3\n", encoding="utf-8")
+    files("import", str(tmp_path / "Tape.m3u"), "--no-download", "--no-refresh")
+    assert files("list", "Tape") == ["Beta - Two"]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="names are always text there")
+def test_a_name_with_damaged_characters_hides_no_other_song(
+    sandbox: Path, cfg: MusicConfig, files: Songs, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (cfg.tracks_dir / os.fsdecode(b"Bj\xf6rk - Joga.mp3")).write_bytes(b"ID3")
+    assert files("search", "alpha") == ["Alpha - One"]
+    main(["-c", str(sandbox / "config.toml"), "search", "alpha"])
+    assert "rk - Joga.mp3" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://www.youtube.com/playlist?list=PL1",
+        "https://www.youtube.com/@somebody",
+        "https://open.spotify.com/playlist/1",
+        "https://open.spotify.com/intl-de/artist/1",
+    ],
+)
+def test_a_link_with_many_songs_is_refused_before_the_download(
+    sandbox: Path, capsys: pytest.CaptureFixture[str], link: str
+) -> None:
+    assert main(["-c", str(sandbox / "config.toml"), "add", link, "-p", "Mix"]) == 2
+    assert "many songs" in capsys.readouterr().err
 
 
 def test_the_file_that_a_playlist_names_is_not_the_song_of_another_artist(

@@ -18,7 +18,7 @@ from mutagen.id3 import ID3
 
 from ..core.fsutil import atomic_write_text
 from ..core.lock import brief_lock
-from ..core.naming import AUDIO_EXTENSIONS
+from ..core.naming import AUDIO_EXTENSIONS, is_text
 from ..core.progress import StepProgress, no_progress
 from ..platform.reading import read_json_if_there
 
@@ -149,6 +149,13 @@ def _id3_only(path: Path) -> Any:
         return {}
 
 
+def _has_usable_name(name: str) -> bool:
+    if is_text(name):
+        return True
+    log.warning("Left out, since its name has characters that are damaged (rename the file): %s", ascii(name))
+    return False
+
+
 class TagCache:
     """
     `<state_dir>/tags_cache.json`; entries are re-read when a file's mtime changes.
@@ -198,7 +205,9 @@ class TagCache:
             with os.scandir(tracks_dir) as entries:
                 audio = (e for e in entries if os.path.splitext(e.name)[1].lower() in AUDIO_EXTENSIONS)
                 there = (e for e in audio if not e.is_symlink() or os.path.exists(e))
-                files = [(entry.name, entry.stat().st_mtime) for entry in there]
+                files = [
+                    (entry.name, entry.stat().st_mtime) for entry in there if _has_usable_name(entry.name)
+                ]
         result: dict[str, Tags] = {}
         saved = monotonic()
         try:

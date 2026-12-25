@@ -131,7 +131,11 @@ class _Handler(BaseHTTPRequestHandler):
             self.server.service.hub.unsubscribe(events)
 
     def _send(self, status: HTTPStatus, payload: Any) -> None:
-        body = b"" if payload is None else json.dumps(payload, ensure_ascii=False, default=str).encode()
+        body = (
+            b""
+            if payload is None
+            else json.dumps(payload, ensure_ascii=False, default=str).encode(errors="replace")
+        )
         self.send_response(status)
         if payload is not None:
             self.send_header("Content-Type", "application/json")
