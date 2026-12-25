@@ -50,6 +50,11 @@ impl Discover {
         rename(chosen, old, new);
     }
 
+    /// Whether a song is typed that was not added.
+    pub fn has_song(&self) -> bool {
+        !self.add.song.trim().is_empty()
+    }
+
     /// Shows where a song can be downloaded with its name filled in, or looks for what `wish` says.
     pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
         self.tab = Tab::Add;

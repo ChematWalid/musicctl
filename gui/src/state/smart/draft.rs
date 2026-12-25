@@ -58,6 +58,10 @@ impl Draft {
         &self.begun.name
     }
 
+    pub fn is_changed(&self) -> bool {
+        self.rule != self.begun
+    }
+
     pub fn unsaved(self) -> Option<Unsaved> {
         let Draft { rule, begun, is_new, .. } = self;
         (rule != begun).then_some(Unsaved { rule, begun, is_new })

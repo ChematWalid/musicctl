@@ -179,6 +179,7 @@ impl Gui {
     /// Goes where the buttons of messages lead.
     fn follow_messages(&mut self, ui: &mut Ui<'_>) {
         self.follow_remedies(ui);
+        self.follow_update_buttons(ui);
         if ui.action(Command::Accounts) {
             self.model.show_setting("logins");
         }

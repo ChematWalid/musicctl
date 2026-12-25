@@ -99,6 +99,20 @@ impl Server {
         }
     }
 
+    /// Nobody waits for it or reads what it says: it is there when this program has ended.
+    pub(super) fn spawn_apart(&self, args: &[String]) -> Result<(), String> {
+        let line = self.musicctl();
+        let started = command_apart(&line[0])
+            .args(&line[1..])
+            .args(args)
+            .env("PYTHONUTF8", "1")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        started.map(drop).map_err(|e| format!("Cannot run {}: {e}", self.program.to_string_lossy()))
+    }
+
     /// Ctrl+C in a terminal is for the window, which then ends the server.
     fn spawn(&self) -> std::io::Result<Child> {
         let line = self.musicctl();

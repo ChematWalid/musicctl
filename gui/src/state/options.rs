@@ -9,6 +9,7 @@ use super::problem::Action;
 use super::secrets::Secret;
 use super::setting_groups::{Group, Part};
 use super::shared::Shared;
+use super::updates::MODE;
 use crate::args;
 
 #[derive(Debug, Default, Deserialize)]
@@ -236,6 +237,9 @@ impl Shared {
     fn write_setting(&mut self, ui: &Ui<'_>, args: Vec<String>, key: String, done: String, earlier: bool) {
         self.act_then(ui, args, done, move |model, ui| {
             model.phone.status.reload();
+            if key == MODE {
+                model.updates.look_again();
+            }
             if earlier {
                 model.daily.offer_earlier(ui, &mut model.shared);
             }

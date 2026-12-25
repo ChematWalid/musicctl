@@ -98,6 +98,12 @@ fn pick<'a>(tracks: impl Iterator<Item = &'a Track>) -> Option<Picked> {
 }
 
 impl Query {
+    /// Whether something is typed that did not run.
+    pub fn is_typed(&self, asked: &str) -> bool {
+        let text = self.text.trim();
+        !text.is_empty() && text != asked.trim()
+    }
+
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, query: &mut query::Query, player: &Player) {
         self.is_answered = query.result.value.is_some();
         header(ui, "Query", "Ask your library questions and change many songs at once.");

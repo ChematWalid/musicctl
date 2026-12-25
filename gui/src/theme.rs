@@ -629,6 +629,15 @@ pub mod size {
     pub const RESULT_MAX: f32 = 120.0;
     /// The list of earlier versions.
     pub const VERSIONS_MAX: f32 = 360.0;
+    /// The notes of a release: their least height, how far an arrow key moves them, and how far a point is below another.
+    pub const NOTES_MIN: f32 = 96.0;
+    pub const NOTES_LINE: f32 = 40.0;
+    pub const NOTES_STEP: f32 = 18.0;
+    /// What the dialog about a new version has above and below them, what a hint there needs, and what stays free around
+    /// the dialog.
+    pub const AROUND_NOTES: f32 = 170.0;
+    pub const NOTES_HINT: f32 = 70.0;
+    pub const AROUND_DIALOG: f32 = 56.0;
     /// What a dialog has above and below its fields, also an error, and what stays free around it.
     pub const AROUND_FIELDS: f32 = 250.0;
 }

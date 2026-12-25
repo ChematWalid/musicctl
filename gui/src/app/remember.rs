@@ -66,6 +66,7 @@ impl Gui {
             }
             choice => {
                 self.leave(choice.unwrap_or(WhenClosed::Stop));
+                self.update_at_the_end();
                 true
             }
         }
@@ -82,6 +83,7 @@ impl Gui {
                 self.window.state.when_closed = Some(choice);
             }
             self.leave(choice);
+            self.update_at_the_end();
             ui.close_window();
         }
     }
@@ -90,7 +92,7 @@ impl Gui {
     /// paused does too, as nobody would find it again.
     ///
     /// The preview has ended, and what plays now may belong to somebody else.
-    fn leave(&mut self, choice: WhenClosed) {
+    pub(super) fn leave(&mut self, choice: WhenClosed) {
         if !self.player.now.preview {
             self.shared.own_preview(None);
         }

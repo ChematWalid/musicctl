@@ -13,12 +13,13 @@ use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::secrets::SECRET;
 use crate::state::smart::DELETE;
 use crate::state::tags::EDIT_TAGS;
+use crate::state::updates::UPDATE;
 use crate::state::versions::VERSIONS;
 use crate::state::waiting::PROGRAM;
 
-const ALL: [&str; 18] = [
+const ALL: [&str; 19] = [
     AFTER, BEFORE, CLOSE, DELETE, DETAILS, EDIT_TAGS, EXPORT, IMPORT, MERGE, OVER, PASSWORD, PROGRAM, PROMPT,
-    QUESTION, SECRET, SHORTCUTS, SLICE, VERSIONS,
+    QUESTION, SECRET, SHORTCUTS, SLICE, UPDATE, VERSIONS,
 ];
 
 pub(super) fn is_any_open(ui: &Ui<'_>) -> bool {
