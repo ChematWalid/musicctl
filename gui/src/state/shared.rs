@@ -67,7 +67,7 @@ pub struct Shared {
     pub offline: Option<String>,
     /// Nothing here can run musicctl by itself: what it does, it does while something of it is open.
     pub without_timers: bool,
-    /// A playlist is being changed.
+    /// Something is being changed: from `hold` to `release`, which count.
     pub editing: bool,
     pub changing: Changing,
     pub patience: Patience,

@@ -184,6 +184,8 @@ pub struct Themes {
     pub checked: Checked,
     /// The accent for every theme was chosen, and is saved when the pointer lets go.
     pub accent_waits: bool,
+    /// The usual look is worn, and musicctl hears of it when the change of now has ended.
+    usual_waits: bool,
 }
 
 impl Themes {
@@ -198,6 +200,9 @@ impl Themes {
 impl Model {
     /// Reads the themes when they may be others, and puts on what is to be worn. For the start of every frame.
     pub fn follow_themes(&mut self, ui: &mut Ui<'_>) {
+        if self.themes.usual_waits {
+            self.use_present_look(ui);
+        }
         if self.themes.list.is_new() && !self.themes.list.loading {
             let request = self.themes.list.begin();
             let read = |client: &dyn super::client::Client| client.command(&args!["theme", "list"]);

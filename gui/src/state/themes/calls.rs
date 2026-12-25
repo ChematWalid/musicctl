@@ -38,12 +38,14 @@ impl Shared {
         next: &'static str,
         then: impl FnOnce(&mut Model, &mut Ui<'_>, bool) + Send + 'static,
     ) {
-        self.editing = true;
+        self.hold();
+        self.changing.themes += 1;
         self.call(
             ui,
             move |client| client.command(&args),
             move |model, ui, result| {
-                model.shared.editing = false;
+                model.shared.release();
+                model.shared.changing.themes -= 1;
                 model.themes.list.reload();
                 model.shared.options.reload();
                 let result = result.map_err(Problem::from).and_then(Envelope::worked);
@@ -102,12 +104,14 @@ impl Shared {
         let args: Vec<_> =
             [args!["theme", "import"], named.into_iter().collect(), args!["--", shown.as_str()]].concat();
         let (file, asks) = (file.to_owned(), name.is_none());
-        self.editing = true;
+        self.hold();
+        self.changing.themes += 1;
         self.call(
             ui,
             move |client| client.command(&args),
             move |model, ui, result| {
-                model.shared.editing = false;
+                model.shared.release();
+                model.shared.changing.themes -= 1;
                 model.themes.list.reload();
                 let is_taken = |e: &Envelope| e.error.as_ref().is_some_and(|why| why.kind == TAKEN);
                 if asks && result.as_ref().is_ok_and(is_taken) {
@@ -157,8 +161,17 @@ impl Model {
     }
 
     /// Goes back to the present look, whatever is on. A draft stays, but is not worn.
+    ///
+    /// It is worn at once. While another change of the themes runs, musicctl hears of it after that one: which of two
+    /// comes last is not sure.
     pub fn use_present_look(&mut self, ui: &Ui<'_>) {
         let Look { theme: name, values, .. } = Look::default();
+        self.themes.usual_waits = self.shared.changing.themes > 0;
+        if self.themes.usual_waits {
+            self.themes.editing = false;
+            self.wear(name, values);
+            return;
+        }
         self.use_theme(ui, &Theme { name, values, ..Theme::default() });
     }
 

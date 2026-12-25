@@ -1,4 +1,4 @@
-//! The change that runs now, and how somebody calls it off.
+//! The changes that run now, and how somebody calls them off.
 
 use cpui::Ui;
 
@@ -10,9 +10,12 @@ use super::shared::Shared;
 #[derive(Default)]
 pub struct Changing {
     count: u64,
-    /// The name of the request, as musicctl knows it.
-    running: Option<String>,
-    called_off: bool,
+    /// The names of the requests, as musicctl knows them, and whether each was called off.
+    running: Vec<(String, bool)>,
+    /// How many changes run, also those that cannot be called off.
+    all: usize,
+    /// How many of them are about the themes.
+    pub(super) themes: usize,
 }
 
 /// What can be done about a change that takes long.
@@ -27,27 +30,39 @@ pub enum CallOff {
 
 impl Changing {
     pub fn call_off(&self) -> CallOff {
-        match (&self.running, self.called_off) {
-            (None, _) => CallOff::Impossible,
-            (Some(_), false) => CallOff::Possible,
-            (Some(_), true) => CallOff::Asked,
+        match self.running.as_slice() {
+            [] => CallOff::Impossible,
+            all if all.iter().all(|(_, called_off)| *called_off) => CallOff::Asked,
+            _ => CallOff::Possible,
         }
     }
 
     fn begin(&mut self) -> String {
         self.count += 1;
         let name = format!("gui-{}-{}", std::process::id(), self.count);
-        (self.running, self.called_off) = (Some(name.clone()), false);
+        self.running.push((name.clone(), false));
         name
     }
 
     /// Whether somebody wanted to call off the change `name`, which has ended.
     fn end(&mut self, name: &str) -> bool {
-        self.running.take_if(|running| running == name).is_some() && std::mem::take(&mut self.called_off)
+        let ended = self.running.iter().position(|(running, _)| running == name);
+        ended.is_some_and(|i| self.running.swap_remove(i).1)
     }
 }
 
 impl Shared {
+    /// Something is changed from now on, until [`release`](Self::release). Others may run at the same time.
+    pub(super) fn hold(&mut self) {
+        self.changing.all += 1;
+        self.editing = true;
+    }
+
+    pub(super) fn release(&mut self) {
+        self.changing.all -= 1;
+        self.editing = self.changing.all > 0;
+    }
+
     /// Runs a command that changes something. `then` gets its result, unless it was called off in time.
     pub(super) fn change(
         &mut self,
@@ -55,7 +70,7 @@ impl Shared {
         args: Vec<String>,
         then: impl FnOnce(&mut Model, &mut Ui<'_>, Result<Envelope, String>) + Send + 'static,
     ) {
-        self.editing = true;
+        self.hold();
         let name = self.changing.begin();
         let request = name.clone();
         self.call(
@@ -63,7 +78,7 @@ impl Shared {
             move |client| client.change(&args, &request),
             move |model, ui, result| {
                 let shared = &mut model.shared;
-                shared.editing = false;
+                shared.release();
                 let wanted = shared.changing.end(&name);
                 if result.as_ref().is_ok_and(Envelope::was_cancelled) {
                     shared.stale = true;
@@ -79,18 +94,25 @@ impl Shared {
         );
     }
 
-    /// Asks musicctl to leave the change that runs. The answer to the change itself says what became of it.
+    /// Asks musicctl to leave what is changed now. The answer to each change itself says what became of it.
     pub fn call_off_change(&mut self, ui: &Ui<'_>) {
-        let Some(name) = self.changing.running.clone() else { return };
-        self.changing.called_off = true;
-        self.call(
-            ui,
-            move |client| client.cancel_change(&name),
-            |model, _, result| {
-                if let Err(error) = result {
-                    model.shared.error = Some(error.into());
-                }
-            },
-        );
+        let running = self.changing.running.iter_mut().filter(|(_, called_off)| !called_off);
+        let names: Vec<_> = running
+            .map(|(name, called_off)| {
+                *called_off = true;
+                name.clone()
+            })
+            .collect();
+        for name in names {
+            self.call(
+                ui,
+                move |client| client.cancel_change(&name),
+                |model, _, result| {
+                    if let Err(error) = result {
+                        model.shared.error = Some(error.into());
+                    }
+                },
+            );
+        }
     }
 }

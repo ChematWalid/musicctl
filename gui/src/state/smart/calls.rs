@@ -158,11 +158,11 @@ impl Shared {
             self.write_smart(ui, &rule);
             return;
         }
-        self.editing = true;
+        self.hold();
         let name = typed.clone();
         let ask = move |client: &dyn Client| stored_name(client, &name);
         self.call(ui, ask, move |model, ui, stored| {
-            model.shared.editing = false;
+            model.shared.release();
             let Smart { draft: Some(draft), rules, .. } = &mut model.smart else { return };
             match stored {
                 Ok(stored) => draft.stored = Some((typed, stored)),
