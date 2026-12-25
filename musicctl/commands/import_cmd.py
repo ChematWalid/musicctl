@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,8 @@ from ..ui.plural import count
 from ..ui.prompt import ask_duplicate_policy
 from .args import add_dup_flags, add_no_pin, add_no_refresh, add_position, dup_mode
 from .base import CommandSpec, Context, register
+
+log = logging.getLogger("musicctl")
 
 
 def configure(p: argparse.ArgumentParser) -> None:
@@ -57,6 +60,8 @@ def import_file(ctx: Context, path: Path, options: ImportOptions) -> tuple[str, 
     if not path.is_file():
         raise UsageError(f"File not found: {path}")
     refs = format_for_path(path).parse(read_text(path).removeprefix("\ufeff"))
+    if not refs:
+        log.warning("musicctl found no songs in %s.", path.name)
     return _write(ctx, ctx.args.playlist or path.stem, refs, path.parent, options)
 
 
@@ -97,7 +102,7 @@ def _put(
             daily_runs.chosen_by_user(ctx.cfg.state_dir, (entry.filename for entry in entries))
         return "", {}
     name = ctx.store.resolve(playlist)
-    if wanted and not entries:
+    if not entries and (wanted or ctx.store.exists(name)):
         counts = {"added": 0, "skipped": 0, "total": len(ctx.store.load(name))}
     elif ctx.args.replace:
         ctx.store.save(name, entries, dry_run=ctx.dry_run)

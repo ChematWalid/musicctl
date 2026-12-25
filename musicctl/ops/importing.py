@@ -94,7 +94,7 @@ def find_in_library(cfg: MusicConfig, ref: TrackRef, local: Path | None) -> Path
     same_name = cfg.tracks_dir / name
     if name and same_name.is_file() and (local is None or filecmp.cmp(local, same_name, shallow=False)):
         return same_name
-    if ref.title:
+    if ref.title and (ref.artist or local is None):
         return find_existing_in_tracks(
             cfg.tracks_dir, ref.artist.split(",")[0].strip(), ref.title, merged_files(cfg)
         )
