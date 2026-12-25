@@ -53,14 +53,14 @@ class Program:
 
 
 _SYSTEMS = ("pacman", "apt", "dnf", "zypper", "brew")
+ITSELF = "musicctl"
+"""The one of `INSTALLERS` that is always there."""
 TOOLS = {
-    "winget": {"powershell": "Microsoft.WinGet.Client"},
-    "uv": {"winget": "astral-sh.uv"} | dict.fromkeys(("pacman", "dnf", "brew"), "uv"),
+    "uv": {"winget": "astral-sh.uv", "powershell": "uv"} | dict.fromkeys(("pacman", "dnf", "brew"), "uv"),
     "pipx": {"apt": "pipx"},
 }
 """Those of `INSTALLERS` that may have to be installed first, with their own packages."""
 TOOL_PAGES = {
-    "winget": "https://learn.microsoft.com/windows/package-manager/winget/",
     "uv": "https://docs.astral.sh/uv/getting-started/installation/",
     "pipx": "https://pipx.pypa.io/stable/installation/",
 }
@@ -70,7 +70,7 @@ PROGRAMS = {
     "mpv": Program(
         "playing",
         "https://mpv.io/installation/",
-        {"winget": "shinchiro.mpv"} | dict.fromkeys(_SYSTEMS, "mpv"),
+        {"winget": "shinchiro.mpv", "musicctl": "mpv"} | dict.fromkeys(_SYSTEMS, "mpv"),
         partial(find_bin, "mpv"),
     ),
     "yt-dlp": Program(
@@ -91,7 +91,7 @@ PROGRAMS = {
     "ffmpeg": Program(
         "converting new songs, and reading their length",
         "https://ffmpeg.org/download.html",
-        {"winget": "Gyan.FFmpeg", "dnf": "ffmpeg-free"}
+        {"winget": "Gyan.FFmpeg", "musicctl": "ffmpeg", "dnf": "ffmpeg-free"}
         | dict.fromkeys(("pacman", "apt", "zypper", "brew"), "ffmpeg"),
         find_ffmpeg,
         title="FFmpeg",
@@ -153,14 +153,13 @@ def install_steps(packages: dict[str, str]) -> list[str]:
     """
     The commands that install a program here, one after the other (none: no way is known).
 
-    `packages` has its name for each of `INSTALLERS`. When only `TOOLS` have it, the steps before
-    the last get the tool, which may need another one itself.
+    `packages` has its name for each of `INSTALLERS`. When only `TOOLS` have it, the first step gets the tool.
     """
     if command := _install_command(packages):
         return [command]
     for tool, its_packages in TOOLS.items():
-        if tool in packages and (first := install_steps(its_packages)):
-            return [*first, INSTALLERS[tool].format(packages[tool])]
+        if tool in packages and (first := _install_command(its_packages)):
+            return [first, INSTALLERS[tool].format(packages[tool])]
     return []
 
 
@@ -171,7 +170,7 @@ def asks(steps: list[str]) -> str:
 
 def _install_command(packages: dict[str, str]) -> str:
     for installer, command in INSTALLERS.items():
-        if installer in packages and find_program(installer):
+        if installer in packages and (installer == ITSELF or find_program(installer)):
             return command.format(packages[installer])
     return ""
 

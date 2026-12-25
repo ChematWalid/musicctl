@@ -20,19 +20,14 @@ INSTALLERS = {
     "winget": "winget install --id {}",
     "uv": "uv tool install {}",
     "pipx": "pipx install {}",
-    "powershell": (
-        "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "
-        '"Set-Variable ProgressPreference SilentlyContinue; Set-Variable ErrorActionPreference Stop; '
-        "[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; "
-        "Install-PackageProvider NuGet -Scope CurrentUser -Force; "
-        'Install-Module {} -Scope CurrentUser -Force; Repair-WinGetPackageManager"'
-    ),
+    "powershell": 'powershell -NoProfile -ExecutionPolicy ByPass -Command "irm https://astral.sh/{}/install.ps1 | iex"',
+    "musicctl": "musicctl setup --install {}",
 }
 """
 How each package manager installs something; those of the system come first.
 
-PowerShell gets winget itself, in the way that Microsoft documents. Its line has no `$`, which the PowerShell that a
-user copies it to would replace.
+A Windows may be without winget, and the way of Microsoft to get it often fails. Then PowerShell runs the installer of
+uv, and musicctl itself gets what is in `DOWNLOADS`.
 """
 UNATTENDED: dict[str, tuple[str, ...]] = {
     "winget": (
@@ -42,8 +37,22 @@ UNATTENDED: dict[str, tuple[str, ...]] = {
     "uv": (),
     "pipx": (),
     "powershell": ("; trap { Write-Output $_.Exception.Message; exit 1 }",),
+    "musicctl": (),
 }
 """Those of `INSTALLERS` that ask nothing with these options: musicctl can start them itself."""
+DOWNLOADED = "%LOCALAPPDATA%/musicctl/programs"
+"""The folder for `DOWNLOADS`, each in one with its name."""
+DOWNLOADS = {
+    "mpv": (
+        "https://github.com/mpv-player/mpv/releases/download/v0.42.0/mpv-v0.42.0-x86_64-w64-mingw32-full.zip",
+        "c7d4ff6a67dd33659f71d81efa56335fea2213c7522fd67235f3abf0d9ea1dbd",
+    ),
+    "ffmpeg": (
+        "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+        "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+    ),
+}
+"""Archives of programs that need nothing else, with their SHA-256. The other mpv needs Visual C++."""
 UPDATERS = {
     "winget": ("/WinGet/", "winget upgrade --id {}"),
 }
@@ -65,14 +74,13 @@ Browsers whose logins yt-dlp cannot read here: they lock the file while they run
 (yt-dlp #7271 and #10927).
 """
 FOLDERS = (
-    "%LOCALAPPDATA%/Microsoft/WindowsApps",
     "%LOCALAPPDATA%/Microsoft/WinGet/Links",
     "%ProgramFiles%/WinGet/Links",
     "%USERPROFILE%/.local/bin",
     "%ProgramFiles%/MPV Player",
     "%ProgramFiles%/VideoLAN/VLC",
 )
-"""Where winget is, and where it, uv and pipx, and the installers of mpv and VLC put programs."""
+"""Where winget, uv and pipx, and the installers of mpv and VLC put programs."""
 PATHS = (
     r"HKEY_CURRENT_USER\Environment",
     r"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
@@ -94,8 +102,9 @@ def program_folders() -> list[str]:
     """
     on_path = [folder for key in PATHS for folder in _registered(key, "Path").split(";")]
     commands = [_registered(rf"HKEY_CLASSES_ROOT\{name}\shell\open\command") for name in PLAYERS]
+    downloaded = [f"{DOWNLOADED}/{name}" for name in DOWNLOADS]
     players = [str(Path(found[1]).parent) for command in commands if (found := _STARTED.match(command))]
-    return [str(Path(ntpath.expandvars(folder))) for folder in (*on_path, *players, *FOLDERS)]
+    return [str(Path(ntpath.expandvars(folder))) for folder in (*on_path, *players, *FOLDERS, *downloaded)]
 
 
 def _registered(key: str, name: str = "") -> str:

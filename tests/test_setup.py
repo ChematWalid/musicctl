@@ -121,9 +121,12 @@ def test_programs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     assert steps["spotdl"] == ["winget install --id astral-sh.uv", "uv tool install spotdl"]
     there.remove("winget")
     there.add("powershell")
-    gets, *mpv = next(it["steps"] for it in setup.programs() if it["name"] == "mpv")
-    assert mpv == steps["mpv"]
-    steps["winget"] = [gets]
+    without = {it["name"]: it["steps"] for it in setup.programs()}
+    assert without["mpv"] == ["musicctl setup --install mpv"]
+    assert (
+        without["yt-dlp"][1:] == ["uv tool install yt-dlp"] and without["yt-dlp"][0] == without["spotdl"][0]
+    )
+    steps["uv"] = without["spotdl"][:1]
     guide = Path(__file__).parent.parent.joinpath("docs", "WINDOWS.md").read_text(encoding="utf-8")
     assert [step for each in steps.values() for step in each if step not in guide] == []
 

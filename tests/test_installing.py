@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import sys
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import cast
@@ -19,7 +21,7 @@ from musicctl.core.store import PlaylistStore
 from musicctl.download import YouTubeRefusesError
 from musicctl.download.spotdl_env import find_spotdl
 from musicctl.platform.windows import programs as windows
-from musicctl.services import installing, setup
+from musicctl.services import fetching, installing, setup
 from tests.conftest import REAL_PATH, executable, on_linux
 
 pytestmark = on_linux("the stand-ins are shell scripts; the installer in CI uses the real winget")
@@ -144,40 +146,80 @@ def test_without_a_package_manager_the_page_is_named(
 
 @pytest.fixture
 def without_winget(computer: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Only PowerShell is there, as on a Windows without App Installer. It can get winget."""
-    managers = {name: windows.INSTALLERS[name] for name in ("winget", "uv", "powershell")}
-    monkeypatch.setattr(setup, "INSTALLERS", managers)
+    """Only what each Windows has is there: PowerShell and curl."""
+    (computer / "winget").unlink()
+    monkeypatch.setattr(setup, "INSTALLERS", {name: windows.INSTALLERS[name] for name in LEFT})
+    archive = computer / "made.zip"
+    with zipfile.ZipFile(archive, "w") as zipped:
+        for name in setup.PROGRAMS:
+            zipped.writestr(f"build/bin/{name}.exe", "#!/bin/sh\n")
+        zipped.writestr("build/bin/ffprobe.exe", "#!/bin/sh\n")
+        zipped.writestr("../outside", "")
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    downloads = {name: (f"https://example.org/{name}.zip", digest) for name in windows.DOWNLOADS}
+    monkeypatch.setattr(fetching, "DOWNLOADS", downloads)
+    monkeypatch.setattr(fetching, "DOWNLOADED", str(computer / "got"))
     for module in (installing, setup):
         monkeypatch.setattr(module, "UNATTENDED", windows.UNATTENDED)
-    (computer / "winget").rename(computer / "winget-to-come")
-    gets = f'printf "%s\\n" "$@" > {computer}/told\nmv {computer}/winget-to-come {computer}/winget'
-    program(computer, "powershell", gets)
+    program(
+        computer,
+        "powershell",
+        f'printf "%s\\n" "$@" > {computer}/told\nmv {computer}/uv-to-come {computer}/uv',
+    )
+    program(computer, "curl", f"while [ $# -gt 2 ]; do shift; done\ncp {archive} $1")
     return computer
 
 
-def test_without_winget_everything_can_be_ticked_and_is_installed(
+LEFT = ("winget", "uv", "powershell", "musicctl")
+
+
+def test_without_winget_everything_can_be_ticked(without_winget: Path) -> None:
+    offers = installing.offers()
+    assert {it.state for it in offers} == {"needed"}
+    assert {it.name: it.brings for it in offers} == {"mpv": "", "yt-dlp": "uv", "spotdl": "uv", "ffmpeg": ""}
+    assert all(it["installs"] for it in setup.programs())
+
+
+def test_without_winget_uv_comes_from_its_makers(
     without_winget: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    brings = {it.name: it.brings for it in installing.offers()}
-    assert brings == {"mpv": "winget", "yt-dlp": "winget", "spotdl": "winget and uv", "ffmpeg": "winget"}
-    before = states(cfg, capsys)
-    assert set(before.values()) == {"needed"}
-    assert all(it["installs"] for it in setup.programs())
-    code, lines = ask(cfg, capsys, "--install", *before)
-    assert (code, lines) == (0, [f"{name}: installed." for name in before])
+    code, lines = ask(cfg, capsys, "--install", "yt-dlp", "spotdl")
+    assert (code, lines) == (0, ["yt-dlp: installed.", "spotdl: installed."])
     *_, command, script, trap = (without_winget / "told").read_text().splitlines()
     assert command == "-Command" and trap.startswith("; trap {")
-    assert "Install-Module Microsoft.WinGet.Client " in script and '"' not in script
+    assert script == "irm https://astral.sh/uv/install.ps1 | iex"
 
 
-def test_without_winget_the_reason_and_its_page_are_named(
+def test_a_download_is_unpacked_into_a_folder_of_its_own(without_winget: Path) -> None:
+    got = without_winget / "got" / "ffmpeg"
+    assert fetching.fetch("ffmpeg") == ""
+    assert {"ffmpeg.exe", "ffprobe.exe"} <= {it.name for it in got.iterdir()}
+    assert not [it for it in got.iterdir() if it.suffix == ".part" or it.name == "outside"]
+    assert not (without_winget / "outside").exists()
+
+
+def test_another_file_than_expected_is_not_installed(
+    without_winget: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(fetching, "DOWNLOADS", {"mpv": ("https://example.org/mpv.zip", "0" * 64)})
+    assert "is another file than it should be" in fetching.fetch("mpv")
+    assert not list((without_winget / "got" / "mpv").iterdir())
+
+
+def test_without_internet_the_reason_is_named(
     without_winget: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    program(without_winget, "curl", "echo 'curl: (6) Could not resolve host: github.com' >&2; exit 6")
     program(without_winget, "powershell", "echo There is no internet.; exit 1")
-    code, lines = ask(cfg, capsys, "--install", "mpv")
-    page = setup.TOOL_PAGES["winget"]
-    reason = f"It needs winget, which could not be installed. powershell: There is no internet. See {page}"
-    assert (code, lines) == (1, [f"mpv: {reason}"])
+    code, lines = ask(cfg, capsys, "--install", "mpv", "spotdl")
+    needs = f"It needs uv, which could not be installed. powershell: There is no internet. See {setup.TOOL_PAGES['uv']}"
+    assert (code, lines) == (1, ["mpv: curl: (6) Could not resolve host: github.com", f"spotdl: {needs}"])
+
+
+def test_what_is_downloaded_is_found_afterwards() -> None:
+    assert windows.DOWNLOADS.keys() == {
+        name for name, it in setup.PROGRAMS.items() if setup.ITSELF in it.packages
+    }
 
 
 def test_every_tool_that_may_be_missing_has_a_page() -> None:

@@ -24,8 +24,9 @@ has a licence of its own. “Cancel” stops after the present one. When one can
 musicctl itself is installed all the same. What you unticked is not ticked again by a later installer. Removing musicctl
 leaves the programs.
 
-A Windows without winget gets that first, for your user only, with the module `Microsoft.WinGet.Client` of Microsoft.
-When that does not work, the page says why.
+Without winget they come from their makers: mpv and FFmpeg from their releases on GitHub, into
+`%LOCALAPPDATA%\musicctl\programs`, and yt-dlp and spotDL with uv, whose installer is run first. When that does not work,
+the page says why.
 
 Later, or in a terminal:
 
@@ -45,17 +46,17 @@ winget install --id yt-dlp.yt-dlp     # new songs from YouTube
 winget install --id Gyan.FFmpeg       # converts new songs, and reads their length
 ```
 
-When `winget` is not known there, this gets it:
-
-```powershell
-powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Set-Variable ProgressPreference SilentlyContinue; Set-Variable ErrorActionPreference Stop; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; Install-PackageProvider NuGet -Scope CurrentUser -Force; Install-Module Microsoft.WinGet.Client -Scope CurrentUser -Force; Repair-WinGetPackageManager"
-```
-
 spotDL, for Spotify, YouTube Music and recommendations, comes with [uv](https://docs.astral.sh/uv/):
 
 ```powershell
 winget install --id astral-sh.uv
 uv tool install spotdl
+```
+
+Without winget, `musicctl setup --install mpv ffmpeg` gets those two, and this gets uv:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
 ## A new version

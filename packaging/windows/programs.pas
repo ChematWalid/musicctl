@@ -202,8 +202,8 @@ end;
 procedure InitializeWizard;
 begin
   ProgramsPage := CreateInputOptionPage(wpInstalling, 'Programs', 'What musicctl works with.',
-    'What is ticked is installed now. It comes from winget, the package manager of Microsoft, and each program has ' +
-    'a licence of its own. They stay when you uninstall musicctl, as other programs may use them.', False, True);
+    'What is ticked is installed now. It comes from winget, the package manager of Microsoft, or from its makers, ' +
+    'and each program has a licence of its own. They stay when you uninstall musicctl, as other programs may use them.', False, True);
   ProgramsPage.CheckListBox.OnClickCheck := @NameNextButton;
   ProgramsBar := TNewProgressBar.Create(ProgramsPage);
   ProgramsBar.Parent := ProgramsPage.Surface;

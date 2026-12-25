@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 from ..core import jobs
 from ..errors import MusicctlError
 from ..platform.programs import UNATTENDED, find_program
-from .setup import PROGRAMS, TOOL_PAGES, Program, asks, install_steps
+from .fetching import fetch
+from .setup import ITSELF, PROGRAMS, TOOL_PAGES, Program, asks, install_steps
 
 _LETTERS = re.compile(r"[^\W\d_]{2}")
 """What a line of a progress bar does not have."""
@@ -66,7 +67,7 @@ def _offer(name: str, program: Program) -> Offer:
     steps = install_steps(program.packages)
     if by_hand := _by_hand(steps, program.page):
         return Offer(name, title, "impossible", f"{text} {by_hand}", steps)
-    brings = " and ".join(map(_tool, steps[1:]))
+    brings = _tool(steps[1]) if len(steps) > 1 else ""
     also = f" It brings {brings}, which it needs." if brings else ""
     return Offer(name, title, "needed", text + also, steps, brings)
 
@@ -110,6 +111,8 @@ def _run_all(steps: list[str]) -> str:
 def _run(step: str) -> str:
     """Carry out a line of `install_steps`, and return why it did not work ("" if it did)."""
     tool, *words = shlex.split(step)
+    if tool == ITSELF:
+        return fetch(words[-1])
     path = find_program(tool)
     if path is None:
         return f"{tool} is not there."
