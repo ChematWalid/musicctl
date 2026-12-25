@@ -75,11 +75,16 @@ function Assert-NoWindowCameUp($Watch) {
 
 function Invoke-Update {
     <# .SYNOPSIS
-    Presses the buttons, and goes on in the GUI that is open afterwards. #>
+    Presses the buttons, and goes on in the GUI that is open afterwards. The log of the setup is kept in any case. #>
     $before = $script:window
-    Invoke-Steps $Tour.update
-    [void](Wait-For "the end of the GUI" { $before.HasExited })
-    Join-Window "musicctl-gui"
+    try {
+        Invoke-Steps $Tour.update
+        [void](Wait-For "the end of the GUI" { $before.HasExited })
+        Join-Window "musicctl-gui"
+    } finally {
+        Get-ChildItem "$remembered\update" -Recurse -Filter *.log -ErrorAction SilentlyContinue |
+            ForEach-Object { Copy-Item $_.FullName "update-$(Get-Date -Format HHmmss).log" }
+    }
 }
 
 function Assert-Installed([string]$Version, [string]$After) {
