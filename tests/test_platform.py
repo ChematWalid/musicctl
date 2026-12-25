@@ -27,7 +27,7 @@ from musicctl.language.syntax import Source, Word
 from musicctl.platform import files, folders, links, processes, writing
 from musicctl.platform.windows import names as windows_names
 from musicctl.platform.windows import programs as windows_programs
-from tests.conftest import wait_for
+from tests.conftest import on_linux, wait_for
 
 on_windows = pytest.mark.skipif(sys.platform != "win32", reason="what only Windows does")
 
@@ -240,3 +240,60 @@ def test_a_write_that_fails_leaves_nothing_behind(tmp_path: Path, monkeypatch: p
     with pytest.raises(PermissionError):
         writing.atomic_write_text(path, "hunter2", 0o600)
     assert [it.read_text() for it in tmp_path.iterdir()] == ["old"]
+
+
+@on_linux("Windows asks the system for it")
+@pytest.mark.parametrize(
+    ("written", "folder"),
+    [
+        ("$HOME/Musik", "Musik"),
+        ("$HOME/", "Music"),
+        ("$HOME", "Music"),
+        (r"$HOME/My \"best\" songs", 'My "best" songs'),
+        ("/mnt/music", "/mnt/music"),
+        ("", "Music"),
+    ],
+)
+def test_the_music_folder_of_the_desktop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, written: str, folder: str
+) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    (tmp_path / "user-dirs.dirs").write_text(f'XDG_DESKTOP_DIR="$HOME/x"\nXDG_MUSIC_DIR="{written}"\n')
+    assert folders.music() == Path.home() / folder
+
+
+@on_linux("the monitor is busctl")
+def test_a_monitor_that_ends_leaves_no_thread(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from musicctl.platform.posix import media
+
+    program = tmp_path / "busctl"
+    program.write_text("#!/bin/sh\n")
+    program.chmod(0o755)
+    monkeypatch.setattr(media, "BUSCTL", [str(program)])
+    monkeypatch.setattr(media, "ENDED_AFTER", 0.01)
+
+    class Stopped(threading.Event):
+        rounds = 0
+
+        def wait(self, timeout: float | None = None) -> bool:
+            if timeout == 2.0:
+                self.rounds += 1
+                return self.rounds == 8 and (self.set() or True)
+            return super().wait(timeout)
+
+    before = threading.active_count()
+    stopped = Stopped()
+    watcher = threading.Thread(target=media.monitor, args=(lambda: None, stopped), daemon=True)
+    most = 0
+    real = media.log.warning
+
+    def warn(*args: object) -> None:
+        nonlocal most
+        time.sleep(0.1)
+        most = max(most, threading.active_count() - before)
+        real(*args)
+
+    monkeypatch.setattr(media.log, "warning", warn)
+    watcher.start()
+    watcher.join(60)
+    assert stopped.rounds == 8 and most <= 2
