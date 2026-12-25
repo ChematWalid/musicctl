@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
+from pathlib import Path
 from typing import Any
 
+from ..core.config import MusicConfig
+from ..core.fsutil import file_named
 from ..core.models import TrackResult
+from ..core.naming import AUDIO_EXTENSIONS
 from ..download import SPOTDL, YOUTUBE, NoSameSongError, refusal, resolve_and_download, way_out
-from ..errors import EXIT_PARTIAL
+from ..errors import EXIT_PARTIAL, UsageError
 from ..ops.duplicates import DuplicatePolicy
 from ..ops.edit import add_track
 from ..ops.playlists import Wanted, check_targets
@@ -45,10 +50,17 @@ def configure(p: argparse.ArgumentParser) -> None:
     add_target_playlists(p, required=True, help_text="Target playlists")
     add_position(p, "Position: 'start', 'end' (default), or 1-based index")
     add_dup_flags(p)
-    p.add_argument("--yt", action="store_true", help="Search on YouTube only, not with spotDL")
-    p.add_argument("--no-fallback-yt", action="store_true", help="Search with spotDL only")
+    search = p.add_mutually_exclusive_group()
+    search.add_argument("--yt", action="store_true", help="Search on YouTube only, not with spotDL")
+    search.add_argument("--no-fallback-yt", action="store_true", help="Search with spotDL only")
     add_no_pin(p)
     add_no_refresh(p)
+
+
+def check(args: argparse.Namespace, interactive: bool = True) -> None:
+    """Raises `UsageError` for a song beside playlists: only these would be added."""
+    if args.from_playlist and (args.query or args.artist or args.title):
+        raise UsageError("Add either a song or the songs of --from-playlist.")
 
 
 def add_piped(ctx: Context) -> int:
@@ -139,16 +151,27 @@ def _show_choices(ctx: Context, song: str, error: NoSameSongError) -> int:
     return EXIT_PARTIAL
 
 
+def _refuse_path(cfg: MusicConfig, query: str) -> None:
+    """Raises `UsageError` for a folder, or a file that is not there: neither is anything to search for."""
+    path = os.path.expanduser(query)
+    is_path = os.path.isabs(path) or query.startswith(("./", "../", ".\\", "..\\"))
+    if is_path and os.path.isdir(path):
+        raise UsageError(f"{query} is a folder, and only one song can be added here.", action="add_songs")
+    is_song = "://" not in query and Path(query).suffix.lower() in AUDIO_EXTENSIONS
+    if (is_path or is_song) and not file_named(query) and not file_named(cfg.tracks_dir / query):
+        raise UsageError(f"There is no file {query}.")
+
+
 def _get(ctx: Context) -> TrackResult:
     """The one song that the arguments name, from the library or downloaded."""
     args, tracker = ctx.args, ctx.progress()
-    spotdl_only = args.no_fallback_yt and not args.yt
+    _refuse_path(ctx.cfg, args.query)
     track = resolve_and_download(
         ctx.cfg,
         query=args.query,
         artist=args.artist,
         title=args.title,
-        searches=(YOUTUBE,) if args.yt else (SPOTDL,) if spotdl_only else (SPOTDL, YOUTUBE),
+        searches=(YOUTUBE,) if args.yt else (SPOTDL,) if args.no_fallback_yt else (SPOTDL, YOUTUBE),
         dry_run=ctx.dry_run,
         on_progress=tracker.update,
     )
@@ -159,6 +182,7 @@ def _get(ctx: Context) -> TrackResult:
 def run(ctx: Context) -> int:
     """Execute `add`."""
     args = ctx.args
+    check(args)
     policy = dup_mode(args, default="ask")
     check_targets(ctx.store, args.playlist)
     if not (args.query or args.artist or args.title or args.from_playlist):
@@ -197,6 +221,7 @@ COMMAND = register(
         configure,
         run,
         locks_itself=True,
+        check=check,
         title=lambda args: (
             f"Add {args.query or ' - '.join(filter(None, (args.artist, args.title))) or ', '.join(args.from_playlist) or 'songs'} to {', '.join(args.playlist)}"
         ),
