@@ -2,7 +2,7 @@
   a musicctl that works: PutBackOldVersion runs at its end, or in the safety task of tasks.pas. Inno Setup comes to
   ssPostInstall only after the section Run, whose first entry turns the tasks on: the old version is forgotten before.
   From the moment that the file IsReplaced is there the new version is complete, and the old one is only deleted. What
-  could not be put back stays for another time, and the script ends with 1. }
+  could not be put back stays for another time, and the script leaves. Leave and Note are in tasks.pas. }
 const
   PartsOfAVersion = '_internal|musicctl.exe|musicctl-gui.exe';
   OldVersion = 'old-version';
@@ -17,7 +17,8 @@ const
     '@(Get-ChildItem -LiteralPath $old) | ForEach-Object { $place = [IO.Path]::Combine(''%1'', $_.Name); ' +
     'Remove-Item -LiteralPath $place -Recurse -Force -ErrorAction SilentlyContinue; ' +
     '[IO.Directory]::Move($_.FullName, $place) }; ' +
-    'if (@(Get-ChildItem -LiteralPath $old).Count) { exit 1 }; [IO.Directory]::Delete($old) }; ';
+    'if (@(Get-ChildItem -LiteralPath $old).Count) { Leave ''The version before is not back yet.'' }; ' +
+    '[IO.Directory]::Delete($old); Note ''The version before is back.'' }; ';
 
 function InApp(Name: String): String;
 begin

@@ -16,6 +16,10 @@ TASKS = (FOLDER / "tasks.pas").read_text(encoding="utf-8")
 OLD = (FOLDER / "old-version.pas").read_text(encoding="utf-8")
 [KEPT] = re.findall(r"^  OldVersion = '(.+)';$", OLD, re.MULTILINE)
 [REPLACED] = re.findall(r"^  IsReplaced = '(.+)';$", OLD, re.MULTILINE)
+LOG = "said/after-setup.log"
+SYSTEM = Path(os.environ.get("SYSTEMROOT", ""), "System32")
+POWERSHELL = SYSTEM / "WindowsPowerShell/v1.0/powershell.exe"
+"""By its place: the tests have no PATH."""
 on_windows = pytest.mark.skipif(sys.platform != "win32", reason="PowerShell of Windows")
 
 
@@ -43,14 +47,18 @@ def constant(code: str, name: str, *values: str) -> str:
 
 
 def put_back(app: Path) -> str:
-    return constant(OLD, "PutBackOldVersion", str(app), KEPT, REPLACED)
+    return notes(app) + constant(OLD, "PutBackOldVersion", str(app), KEPT, REPLACED)
+
+
+def notes(app: Path) -> str:
+    return constant(TASKS, "Notes", str(app / LOG))
 
 
 def powershell(script: str) -> tuple[int, str]:
     """What `script` ends with and says, started as the installer does it."""
     assert '"' not in script
     done = subprocess.run(
-        f'powershell.exe -NoProfile -Command "{script}"',
+        f'{POWERSHELL} -NoProfile -Command "{script}"',
         capture_output=True,
         text=True,
         check=False,
@@ -61,18 +69,16 @@ def powershell(script: str) -> tuple[int, str]:
 
 def test_a_second_setup_and_the_safety_task_know_that_one_runs() -> None:
     assert '#define Mutex "musicctl-setup"' in SETUP and "\nSetupMutex={#Mutex}\n" in SETUP
-    assert "Quoted(FmtMessage(UnlessASetupRuns, ['{#Mutex}']) + TurnOnScript), SafetyTask" in TASKS
+    assert "NotesScript + FmtMessage(UnlessASetupRuns, ['{#Mutex}']) + TurnOnScript;" in TASKS
     assert TASKS.count("UnlessASetupRuns,") == 1, "the setup has the mutex itself"
 
 
 def test_the_safety_task_goes_only_when_all_is_done() -> None:
     assert "-RepetitionInterval" in constant(TASKS, "TurnOffTasks")
     turns_on = constant(TASKS, "TurnOnTasks")
-    assert (
-        turns_on.index("'Disabled'") < turns_on.index("exit 1") < turns_on.index("Unregister-ScheduledTask")
-    )
+    assert turns_on.index("'Disabled'") < turns_on.index("Leave") < turns_on.index("Unregister-ScheduledTask")
     puts_back = put_back(Path("app"))
-    assert puts_back.index("::Move") < puts_back.index("exit 1") < puts_back.index("::Delete")
+    assert puts_back.index("::Move") < puts_back.index("Leave '") < puts_back.index("::Delete")
 
 
 @pytest.fixture
@@ -114,8 +120,30 @@ def test_what_is_in_use_is_put_back_another_time(app: Path) -> None:
 
 
 @on_windows
-def test_nothing_is_done_while_a_setup_has_the_mutex() -> None:
+def test_nothing_is_done_while_a_setup_has_the_mutex(tmp_path: Path) -> None:
     name = f"musicctl-test-{os.getpid()}"
-    guard = constant(TASKS, "UnlessASetupRuns", name)
+    guard = notes(tmp_path) + constant(TASKS, "UnlessASetupRuns", name)
     assert powershell(guard + "'done'") == (0, "done")
     assert powershell(f"$other = [Threading.Mutex]::new($false, '{name}'); {guard}'done'") == (0, "")
+    assert (tmp_path / LOG).read_text().rstrip().endswith("A setup runs, so nothing was done.")
+
+
+@on_windows
+def test_the_task_runs_the_script_from_its_file(app: Path) -> None:
+    """Started as the task does it, after another one kept away."""
+    name = f"musicctl-task-{os.getpid()}"
+    file = app / "after-setup.ps1"
+    file.write_text(
+        notes(app) + constant(TASKS, "UnlessASetupRuns", name) + put_back(app), encoding="utf-8-sig"
+    )
+    run = constant(TASKS, "RunFile", str(file))
+    assert powershell(f"$other = [Threading.Mutex]::new($false, '{name}'); {run}") == (0, "")
+    assert (app / KEPT).exists()
+    task = f'{SYSTEM / "conhost.exe"} --headless {POWERSHELL} -NoProfile -Command "{run}"'
+    subprocess.run(task, check=False, timeout=60)
+    said = (app / LOG).read_text().splitlines()
+    assert [line.partition(" ")[2] for line in said] == [
+        "A setup runs, so nothing was done.",
+        "The version before is back.",
+    ]
+    assert (app / "_internal/part").read_text() == "old"
