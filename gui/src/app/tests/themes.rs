@@ -305,6 +305,7 @@ fn a_side_of_a_theme_is_a_click_in_its_menu() {
     open_look(&client, &mut harness, listing(|_| {}));
     harness.click(Role::Button, paper());
     until_called(&client, &mut harness, "theme use");
+    wait(&mut harness, idle);
     harness.click(Role::Button, "More about Paper");
     harness.settle();
     harness.click(Role::MenuItem, "Use one side");

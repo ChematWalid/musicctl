@@ -43,12 +43,19 @@ use crate::state::shared::Task;
 use crate::state::window::{Window, WindowState};
 use crate::theme::{self, Tint, size};
 
-/// How the window opens: as `state` says it was.
+/// The GUI with what `window` remembers, and how it opens.
+pub fn opened(client: Arc<dyn Client>, window: Window) -> (Options, Gui) {
+    let still = wants_no_motion();
+    let options = options(&window.state, still);
+    (options, Gui { still, ..Gui::new(client, window) })
+}
+
+/// How the window opens: as `state` says it was. On a desktop that is `still`, nothing moves.
 ///
 /// The icon is `assets/musicctl-gui.svg` at 128 px. On Wayland it comes from the menu entry instead.
-pub fn options(state: &WindowState) -> Options {
+fn options(state: &WindowState, still: bool) -> Options {
     let icon = Bitmap::from_png(include_bytes!("../../assets/icon.png")).expect("icon.png is a valid PNG");
-    let themes = theme::themes(&state.look, Tint::default(), wants_no_motion());
+    let themes = theme::themes(&state.look, Tint::default(), still);
     Options::new("musicctl")
         .app_id("musicctl-gui")
         .icon(icon)
@@ -162,7 +169,7 @@ impl App for Gui {
         if !self.started {
             self.started = true;
             let own = self.shared.look.word("motion") == "none";
-            self.still = (ui.theme().motion == 0.0 && !own) || wants_no_motion();
+            self.still |= ui.theme().motion == 0.0 && !own;
             forget_messages();
             ui.set_keymap(keymap());
             ui.set_locale(locale());
