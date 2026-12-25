@@ -28,7 +28,7 @@ def configure(p: argparse.ArgumentParser) -> None:
 def _summary(report: RestoreReport, dry_run: bool) -> str:
     lines = [
         f"{'Would restore' if dry_run else 'Restored'} {count(len(report.playlists), 'playlist')} in "
-        f"{report.playlists_dir}, {count(len(report.state), 'state file')}, {count(report.lyrics, 'lyrics file')}, "
+        f"{report.playlists_dir}, {count(len(report.themes), 'theme')}, {count(len(report.state), 'state file')}, {count(report.lyrics, 'lyrics file')}, "
         f"{count(report.audio_added, 'audio file')}; config: {report.config}."
     ]
     if report.audio_kept:

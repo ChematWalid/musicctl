@@ -39,6 +39,7 @@ def run(ctx: Context) -> int:
         asdict(report),
         f"{'Would write' if ctx.dry_run else 'Wrote'} {target}: {count(report.playlists, 'playlist')}, "
         f"{count(len(report.state), 'state file')}, {count(report.lyrics, 'lyrics file')}, "
+        f"{count(report.themes, 'theme') + ', ' if report.themes else ''}"
         f"{'config, ' if report.config else 'no config, '}{audio}.\n"
         "Passwords, tokens and logins are never included; on a new machine set them up again."
         + "".join(f"\n  left out: {name}" for name in report.secrets_left_out),

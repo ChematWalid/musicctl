@@ -1,0 +1,126 @@
+"""Changes to the themes of the user, and which one is on. The last one can be taken back."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..core.config import MusicConfig
+from ..core.fsutil import atomic_write_bytes, atomic_write_text
+from ..core.lock import library_lock
+from ..core.toml import set_key
+from ..errors import UnusableFileError, UsageError
+from ..ops.config_file import rewrite
+from ..platform.files import remove
+from ..platform.reading import read_json_if_there
+from .file import read
+from .store import folder, settings, stamp
+
+LAST = ".themes_before.json"
+"""In the folder of the state: hidden, so that no backup has it."""
+LOCK = "themes.lock"
+KEY = ("gui", "theme")
+BYTES = "latin-1"
+"""Any file can be kept as a text in this, also a damaged one."""
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where changes are made, and how."""
+
+    cfg: MusicConfig
+    dry_run: bool = False
+    timeout: float = 10.0
+
+
+def _kept(path: Path) -> str | None:
+    """What is in the file, None without one of exactly this name, also where the disk ignores capitals."""
+    there = path.parent.iterdir() if path.parent.is_dir() else ()
+    if path.name not in {file.name for file in there}:
+        return None
+    try:
+        return read(path.resolve()).decode(BYTES)
+    except ValueError as exc:
+        raise UnusableFileError(f"{path.name} is no theme: {exc}. Remove it yourself.", path.parent) from exc
+
+
+def _set_chosen(place: Place, name: str | None) -> None:
+    def change(text: str) -> str:
+        return set_key(text, KEY, name)
+
+    if name is not None or "theme" in place.cfg.section("gui"):
+        rewrite(place.cfg, settings(place.cfg), change, timeout=place.timeout)
+
+
+def _write(files: Mapping[Path, str | None], place: Place, theme: str | None, switches: bool) -> None:
+    """
+    New files come first and old ones go last, so that the theme that is on is there all the time.
+
+    One that only gets other capitals goes first: on some disks both names are the same file.
+    """
+    new = {path.name.casefold() for path, text in files.items() if text is not None}
+    old = [path for path, text in files.items() if text is None]
+    for path in old:
+        if path.name.casefold() in new:
+            remove(path, missing_ok=True)
+    for path, text in files.items():
+        if text is not None:
+            atomic_write_bytes(path.resolve(), text.encode(BYTES), lasting=True)
+    if switches:
+        _set_chosen(place, theme)
+    for path in old:
+        if path.name.casefold() not in new:
+            remove(path, missing_ok=True)
+
+
+def apply(
+    place: Place,
+    files: Mapping[str, str | None],
+    theme: str | None = None,
+    switches: bool = False,
+    was: str = "",
+) -> None:
+    """
+    Make `files` of the folder of themes be so, and remember how it was.
+
+    Args:
+        files: The contents by name, None for a file that goes.
+        theme: The one that is on afterwards if this `switches` it; None for the present look.
+        was: The `stamp` that the files must have still.
+
+    Raises:
+        UsageError: If a file is another one than `was` says.
+    """
+    if place.dry_run:
+        return
+    paths = {folder(place.cfg) / name: text for name, text in files.items()}
+    with library_lock(place.cfg.state_dir, timeout=place.timeout, filename=LOCK):
+        before = {path.name: _kept(path) for path in paths}
+        for name, text in before.items():
+            if was and text is not None and stamp(text.encode(BYTES)) != was:
+                raise UsageError(
+                    f"{name} was changed by something else since you opened it. Nothing was saved: "
+                    "save yours under another name, or open it again."
+                )
+        now = place.cfg.section("gui").get("theme")
+        record = {"files": before, "theme": now, "switches": switches}
+        try:
+            atomic_write_text(place.cfg.state_dir / LAST, json.dumps(record))
+            _write(paths, place, theme, switches)
+        except OSError as exc:
+            raise UnusableFileError(f"Cannot write the theme: {exc}", folder(place.cfg)) from exc
+
+
+def undo(place: Place) -> None:
+    """
+    Make the themes what they were before the last change; a second time does it again.
+
+    Raises:
+        UsageError: If nothing was changed yet.
+    """
+    record = read_json_if_there(place.cfg.state_dir / LAST, None)
+    if not record:
+        raise UsageError("No theme was changed yet.")
+    apply(place, record["files"], record["theme"], record["switches"])

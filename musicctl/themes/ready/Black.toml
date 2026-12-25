@@ -1,0 +1,17 @@
+name = "Black"
+format = 1
+about = "Pure black for OLED screens, where black pixels are off."
+sides = "dark"
+now_playing = "plain"
+
+[dark]
+background = "#000000"
+surface = "#0e0e0e"
+shelf = "#000000"
+text = "#ececec"
+quiet_text = "#a8a8a8"
+muted = "#1e1e1e"
+button = "#262626"
+border = "#262626"
+strong_border = "#4d4d4d"
+hint_text = "#000000"

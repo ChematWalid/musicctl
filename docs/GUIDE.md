@@ -765,7 +765,7 @@ If you delete or move files that you added with `--link` from another drive, the
 ### Backup, restore, moving to another computer
 
 ```sh
-musicctl backup                    # musicctl-backup-<time>.zip here: playlists, pins, state, lyrics, config
+musicctl backup                    # musicctl-backup-<time>.zip here: playlists, pins, state, themes, lyrics, config
 musicctl backup -o /media/usb --audio    # also the songs
 musicctl -n restore FILE.zip       # check a backup and show what would change
 musicctl restore FILE.zip          # playlists and songs you added since stay
@@ -787,6 +787,92 @@ Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, opt
 `gui/` holds a native window for everything in this guide: playlists, playing with synced lyrics,
 recommendations, queries, sync, maintenance and settings.
 Build and use it as described in [gui/README.md](../gui/README.md).
+
+---
+
+## 10c. The look of the GUI
+
+Settings → Look has a card for each theme, and a click turns it on. The same in a terminal:
+
+```sh
+musicctl theme                                # all, which one is on (*), and what is hard to read
+musicctl theme use "Paper"
+musicctl undo --theme                         # the one from before
+musicctl config set gui.brightness dark       # or light, or desktop: as the desktop is
+musicctl config set gui.accent "#1a7f5a"      # or cover: that of the cover that plays; or theme: as the theme says
+```
+
+- **musicctl**: Quiet greys, so that the covers bring the colour.
+- **Black**: Pure black for OLED screens, where black pixels are off.
+- **High contrast**: All text at 7 to 1 or more, and an edge around everything.
+- **Living room**: Large and dim, to read and use from the sofa.
+- **Paper**: Larger text on warm paper, and little blue light in the evening: for reading lyrics.
+- **Studio**: More songs at once, and no colour but that of the covers.
+
+These stay as they are. A copy is yours:
+
+```sh
+musicctl theme save "Night" --from "Black" --set corners=0 --set dark.text=#e0d8c8 --use
+musicctl theme save "Night" --set row_height=28     # change it later
+musicctl theme check "Night"                        # what is hard to read
+musicctl theme save "Night" --readable              # change that, and only that
+musicctl theme rename "Night" "Evening"
+musicctl theme delete "Evening"
+```
+
+Colours that make text hard to read are allowed: musicctl says so, and `--readable` (in the GUI “Make it readable”)
+moves the lightness of the text just as far as needed. If you cannot read the GUI at all, press Ctrl+Shift+T there or
+run `musicctl theme use musicctl`.
+
+**To share a theme**, and to use one from somebody else:
+
+```sh
+musicctl theme export "Night"                 # Night.toml here; -o for another place
+musicctl theme import Night.toml              # does not turn it on; --name "Other" if there is one of that name
+```
+
+A theme has only colours, numbers and choices. Whatever else is in such a file is left out and named, so it can do no
+harm. In the GUI, drop the file on it.
+
+**As a file.** Your themes are in `~/.config/musicctl/themes/`, one `NAME.toml` for each, and you can write them by
+hand. Say only what is to be another one than in the usual look. Colours stand under `[light]` and `[dark]`, the rest above
+them:
+
+```toml
+corners = 0
+sides = "dark"
+
+[dark]
+background = "#101418"
+accent = "cover"
+```
+
+| Field | What it is | What it can be |
+| --- | --- | --- |
+| `sides` | It is for | `both`, `light`, `dark` |
+| `background` | Page | a colour like `#1a2b3c` |
+| `surface` | Cards and fields | a colour like `#1a2b3c` |
+| `shelf` | Sidebar and player bar | a colour like `#1a2b3c` |
+| `text` | Text | a colour like `#1a2b3c` |
+| `quiet_text` | Quiet text | a colour like `#1a2b3c` |
+| `accent` | Accent | a colour, or `cover`: that of the cover that plays |
+| `error` | Errors | a colour like `#1a2b3c` |
+| `muted` | Under the pointer | a colour like `#1a2b3c` |
+| `button` | Plain buttons | a colour like `#1a2b3c` |
+| `border` | Borders | a colour like `#1a2b3c` |
+| `strong_border` | Strong borders | a colour like `#1a2b3c` |
+| `success` | Signs that something worked | a colour like `#1a2b3c` |
+| `warning` | Signs of warnings | a colour like `#1a2b3c` |
+| `hint` | Hints | a colour like `#1a2b3c` |
+| `hint_text` | Text of hints | a colour like `#1a2b3c` |
+| `now_playing` | Now playing | `cover`, `plain` |
+| `corners` | Roundness of corners | 0 to 16 |
+| `row_height` | Height of rows | 24 to 48 |
+| `control_height` | Height of buttons and fields | 28 to 44 |
+| `text_size` | Size of text | 12 to 18 |
+| `motion` | Motion | `normal`, `less`, `none` |
+
+A file with a mistake is not used: the usual look is on instead, and the GUI and `musicctl theme` say which field it is.
 
 ---
 
@@ -1119,6 +1205,7 @@ registry. Raise `musicctl.errors.MusicctlError` for expected failures such as a 
 | Playlists (`.m3u8` + link folders) | `[paths] playlists_dir` |
 | Config | `~/.config/musicctl/config.toml` (fallback `~/.config/spotify-sync/config.toml`) |
 | Plugins | `~/.config/musicctl/plugins/*.py` |
+| Themes of the GUI | `~/.config/musicctl/themes/*.toml` |
 | Secrets | `~/.config/musicctl/secrets.toml`, `ytmusic_auth.json` |
 | State, caches, snapshots, sync.log | `~/.local/state/musicctl/` |
 | Completion / navi / tldr | `~/.zsh/completions/_musicctl`, `~/.local/share/navi/cheats/musicctl.cheat`, `~/.local/share/tealdeer/pages/musicctl.page.md` |

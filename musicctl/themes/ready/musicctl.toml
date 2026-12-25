@@ -1,0 +1,44 @@
+name = "musicctl"
+format = 1
+about = "Quiet greys, so that the covers bring the colour."
+sides = "both"
+now_playing = "cover"
+corners = 6
+row_height = 32
+control_height = 32
+text_size = 14
+motion = "normal"
+
+[light]
+background = "#fafafa"
+surface = "#ffffff"
+shelf = "#f0f0f0"
+text = "#1a1a1a"
+quiet_text = "#5c5c5c"
+accent = "cover"
+error = "#b4000f"
+muted = "#ebebeb"
+button = "#e4e4e4"
+border = "#dedede"
+strong_border = "#bdbdbd"
+success = "#16a34a"
+warning = "#d97706"
+hint = "#2a2a2a"
+hint_text = "#fafafa"
+
+[dark]
+background = "#222222"
+surface = "#2b2b2b"
+shelf = "#191919"
+text = "#f0f0f0"
+quiet_text = "#b0b0b0"
+accent = "cover"
+error = "#ff9a91"
+muted = "#353535"
+button = "#3d3d3d"
+border = "#3a3a3a"
+strong_border = "#565656"
+success = "#22c55e"
+warning = "#f59e0b"
+hint = "#ececec"
+hint_text = "#1a1a1a"

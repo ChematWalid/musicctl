@@ -73,6 +73,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `history/` | `HistoryProvider` registry: `all` (every local play), `cliamp` (with those it has dropped), `mpris` (plays recorded by `watch`), `phone` (told by an app on the phone), `imported`, `listenbrainz`, `lastfm`; `journal` (the files of plays), `scrobble` (cursors per target and source), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `settings/` | The one description of the settings, for `config options`, `config set` and the window |
+| `themes/` | The looks of the GUI: `fields` (the one table of what a theme can say), `ready/` (the themes of musicctl, as files), `file` (reading and checking a file, which may be from anybody), `store` (which ones there are), `readable` (what is hard to read, and the nearest colours that are not), `changes` (writing, and undo), `editing`, `describe` (all of it for the GUI) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets`, `missing-songs`, `lost-links` (each with optional `fix`) |
 | `core/snapshots.py` | Previous playlist contents and pins (last 20 per playlist) for `undo` |
 | `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes); `fill` (`TAGGERS`: clean, cover, gain), `edit` (the tags of one song, and undo), `releases` (album/year lookup), `write` (tags per format) |
@@ -108,6 +109,7 @@ Both tools read `[paths]`, `[download]`, and `[sync]`:
 - `sync.link_mode` — `"hardlink"` (or `"symlink"`, `"m3u"`)
 - `sync.mpd_playlists_dir` — `"~/.mpd/playlists"`
 - `plugins.enabled` — default `true`; `false` stops loading the plugin directory
+- `gui.theme` — the look of the GUI, default `musicctl`; `gui.brightness` — `desktop`, `light` or `dark`; `gui.accent` — `theme`, `cover` or a colour like `#1a7f5a`
 - `spotify.ignore_playlists` — list of Spotify playlist URLs/IDs skipped during daily sync
 
 ---
@@ -572,7 +574,7 @@ Health checks (one module each in `health/`): missing external programs (those t
 #### `musicctl plugins`
 Shows the plugin directory and, per file, what it registered or why it was not loaded. Exit `1` when something was refused or failed.
 
-#### `musicctl undo [PLAYLIST] [--list | --to VERSION]`, `musicctl undo --batch ID`, `musicctl undo --tags FILE`
+#### `musicctl undo [PLAYLIST] [--list | --to VERSION]`, `musicctl undo --batch ID`, `musicctl undo --tags FILE`, `musicctl undo --theme`
 A list of songs (`batch`) counts as one change, unless something else changes the playlist in between. Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. `--no-refresh` skips reloading players. Undoing a rename gives the old name back. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
 - `--list`: `{"playlist", "snapshots": [id], "versions": [{"id", "until" (when it was changed, ISO 8601), "tracks", "change" (what was done then, in words)}]}`, the newest version first; without the times when the playlist did not exist.
 - `--to VERSION` (an `id`) makes PLAYLIST what it was then, pins included, under its present name. The present songs become a version, so `undo` takes that back; the version stays in the list.
@@ -580,8 +582,21 @@ A list of songs (`batch`) counts as one change, unless something else changes th
   - `{"playlist", "tracks", "songs_back": [file], "taken": [file], "whole"}`: `taken` stay in the trash, since the library has another file of that name; `whole` is false for a batch of an older musicctl, of which only its own songs are known, and the date is the one on which it went.
   - When nothing can come back (it is back, deleted for good, or there is no such batch), nothing changes: exit code 2.
 
+- `--theme` takes back the last change of the themes of the GUI (`theme use`, `save`, `rename`, `delete` or `import`), also of which one is on; a second time does it again. It needs no lock of the library.
+
+#### `musicctl theme [list | check | use | save | rename | delete | export | import] [NAME]`
+The looks of the GUI. A theme is a file `NAME.toml` in the folder `themes` beside the settings, with only colours, numbers and choices; [the guide](docs/GUIDE.md#10c-the-look-of-the-gui) has all fields. What a file does not say is as in the present look, `musicctl`. Fields that this version does not know stay in the file.
+- `list`: `{"look": {"theme", "values", "brightness", "accent", "problem"}, "present", "folder", "fields": [...], "themes": [{"name", "about", "own", "copied_from", "stamp", "problem", "values", "unknown", "unreadable": [{"side", "key", "back", "words", "contrast", "least", "colours"}], "corrected"}]}`. `values` has every field by its key, such as `corners` or `dark.background`. A file with a mistake has a `problem` and is never on: then `look` is the present one and says why. `--names` has only the names.
+- `check NAME [--set FIELD=VALUE ...] [--name TEXT]`: the theme as it would be with these values: what is hard to read in it, and in `corrected` the nearest colours that can be read. `--name` also tells what a theme of that name would be called, and whether the name is free. Nothing is written.
+- `use NAME` turns a theme on (`gui.theme`).
+- `save NAME --from THEME [--set FIELD=VALUE ...]` makes a copy; without `--from` it changes a theme of the user. `--readable` changes what is hard to read, as little as needed: the text moves before what is behind it, and the hue stays. `--use` turns it on too. With `--was STAMP` (from `list`) nothing is written if the file is another one by now.
+- `rename NAME NEW`, `delete NAME`. The themes of musicctl cannot be changed. A name that no file can have on some system is changed, as for playlists; the answer has the one that was used.
+- `export NAME [-o, --output FILE|FOLDER|-]` writes a file with every field.
+- `import FILE [--name TEXT]` takes a theme over without turning it on. The file may be from anybody: at most 64 KB of UTF-8 and 200 fields, no link; what it says that it is called goes through the same cleaning as any name and never says where it is written; fields that are not known are left out and named (`left_out`).
+- `--dry-run` writes nothing.
+
 #### `musicctl backup [-o, --output FILE|DIR] [--audio]`
-Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index, scrobble positions, lyrics and genre caches...), `.lrc`/`.words.lrc` files, `config.toml` and, with `--audio`, the audio. Not included: `secrets.toml`, the YouTube Music login, the Last.fm session (each is listed in the output), undo snapshots, and the rebuildable tag cache and search index. Secret values in config.toml (`client_secret`, passwords, tokens, API keys, logins in URLs) are emptied; a config whose secrets cannot be removed is left out. Names in the archive are relative; playlist entries are written as `../tracks/<file>`. Exit `1` when something could not be read (it is named).
+Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index, scrobble positions, lyrics and genre caches...), the themes of the user, `.lrc`/`.words.lrc` files, `config.toml` and, with `--audio`, the audio. Not included: `secrets.toml`, the YouTube Music login, the Last.fm session (each is listed in the output), undo snapshots, and the rebuildable tag cache and search index. Secret values in config.toml (`client_secret`, passwords, tokens, API keys, logins in URLs) are emptied; a config whose secrets cannot be removed is left out. Names in the archive are relative; playlist entries are written as `../tracks/<file>`. Exit `1` when something could not be read (it is named).
 
 #### `musicctl restore FILE [--with-paths]`
 - The whole archive is checked first (names, links, sizes, checksums, every JSON/playlist/TOML file, free space); on any problem nothing changes. `--dry-run` stops after the checks.

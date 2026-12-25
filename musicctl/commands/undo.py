@@ -13,6 +13,7 @@ from ..ops.bring_batch import bring_batch
 from ..ops.undo import undo_last
 from ..ops.versions import go_back, versions
 from ..tagging.edit import undo_edit
+from ..themes import changes
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
@@ -28,12 +29,14 @@ def configure(p: argparse.ArgumentParser) -> None:
         "--batch", metavar="ID", help="Bring back the songs that went with a day (`activity` names the ID)"
     )
     p.add_argument("--tags", metavar="FILE", help="Take back the last `tag edit` of this song")
+    p.add_argument("--theme", action="store_true", help="Take back the last change of the themes of the GUI")
     p.add_argument("--no-refresh", action="store_true", help="Skip refreshing players")
 
 
 def check(args: argparse.Namespace, interactive: bool = True) -> None:
     """Raises `UsageError` for `--to` without a playlist, and for options that exclude each other."""
     alone = [f"--{name}" for name in ("batch", "tags") if getattr(args, name) is not None]
+    alone += ["--theme"] * args.theme
     if len(alone) > 1 or (alone and (args.playlist or args.list or args.to is not None)):
         raise UsageError(f"{alone[0]} goes with neither a playlist nor another option.")
     if args.to is not None and (args.list or not args.playlist):
@@ -92,20 +95,36 @@ def _undo_tags(ctx: Context) -> int:
     return 0
 
 
+def _undo_theme(ctx: Context) -> int:
+    changes.undo(changes.Place(ctx.cfg, ctx.dry_run, ctx.args.lock_timeout))
+    ctx.out.emit({}, "The themes are as before. Run undo again to redo.")
+    return 0
+
+
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run ("" for `--list`)."""
     if args.batch is not None:
         return "Bring back the songs of a day"
     if args.tags is not None:
         return "Undo the edit of the tags of a song"
+    if args.theme:
+        return "Undo the last change of the themes"
     if args.to is not None:
         return f"Restore an earlier version of {args.playlist}"
     return "" if args.list else f"Undo the last change of {args.playlist or 'a playlist'}"
 
 
 def run(ctx: Context) -> int:
-    """Execute `undo`. Undoing twice redoes (the undo itself is snapshotted)."""
+    """Execute `undo`. A theme can be taken back while a sync has the library."""
     check(ctx.args)
+    if ctx.args.theme:
+        return _undo_theme(ctx)
+    with ctx.changing():
+        return _undo_playlist(ctx)
+
+
+def _undo_playlist(ctx: Context) -> int:
+    """Undoing twice redoes (the undo itself is snapshotted)."""
     if ctx.args.batch is not None:
         return _bring_batch(ctx)
     if ctx.args.tags is not None:
@@ -139,6 +158,7 @@ COMMAND = register(
         "Restore a playlist to before its last change",
         configure,
         run,
+        locks_itself=True,
         title=title,
         check=check,
     )

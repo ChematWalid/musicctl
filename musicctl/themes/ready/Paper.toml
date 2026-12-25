@@ -1,0 +1,41 @@
+name = "Paper"
+format = 1
+about = "Larger text on warm paper, and little blue light in the evening: for reading lyrics."
+sides = "both"
+corners = 3
+text_size = 16
+motion = "less"
+
+[light]
+background = "#f6efe0"
+surface = "#fcf7ec"
+shelf = "#efe5d0"
+text = "#33271a"
+quiet_text = "#66543e"
+accent = "#92361a"
+error = "#a3120b"
+muted = "#eadfc8"
+button = "#e3d6bb"
+border = "#dccfb4"
+strong_border = "#b5a27f"
+success = "#4b7a1e"
+warning = "#a86200"
+hint = "#33271a"
+hint_text = "#f6efe0"
+
+[dark]
+background = "#201a14"
+surface = "#2a231b"
+shelf = "#18130e"
+text = "#efe2cc"
+quiet_text = "#c2b197"
+accent = "#e8a05c"
+error = "#ff9f8a"
+muted = "#372e24"
+button = "#3f3529"
+border = "#3f352a"
+strong_border = "#665741"
+success = "#9cc060"
+warning = "#f0b040"
+hint = "#efe2cc"
+hint_text = "#201a14"

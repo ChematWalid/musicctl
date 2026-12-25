@@ -1,0 +1,22 @@
+name = "Living room"
+format = 1
+about = "Large and dim, to read and use from the sofa."
+sides = "dark"
+corners = 12
+row_height = 44
+control_height = 40
+text_size = 18
+
+[dark]
+background = "#12172b"
+surface = "#1a2140"
+shelf = "#0c1020"
+text = "#f2f4ff"
+quiet_text = "#bcc3e6"
+error = "#ffa39b"
+muted = "#262e55"
+button = "#2e3766"
+border = "#2c355f"
+strong_border = "#54609a"
+hint = "#f2f4ff"
+hint_text = "#12172b"

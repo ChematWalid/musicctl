@@ -27,6 +27,7 @@ from ..formats.m3u import M3U
 from ..history.journal import FILENAMES as PLAYS
 from ..platform.files import read_bytes, remove, replace
 from ..platform.reading import read_if_there
+from ..themes.store import folder as themes_folder
 from .archive import Contents, read_archive
 from .config import merge_config, without_searches
 from .create import create_backup
@@ -50,6 +51,7 @@ class RestoreReport:
     """
 
     playlists: list[str]
+    themes: list[str]
     state: list[str]
     lyrics: int
     audio_added: int
@@ -115,6 +117,7 @@ def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False
     wanted = {e.filename for entries in contents.playlists.values() for e in entries}
     report = RestoreReport(
         playlists=list(contents.playlists),
+        themes=[Path(name).stem for name in contents.themes],
         state=list(contents.state),
         lyrics=len(contents.tracks) - len(audio),
         audio_added=len(audio - kept),
@@ -157,6 +160,8 @@ def apply_restore(
                 for e in entries
             ]
             store.save(name, local)
+    for name, text in plan.contents.themes.items():
+        atomic_write_text(themes_folder(cfg) / name, text)
     if plan.new_config is not None and cfg.path is not None:
         target = cfg.path.resolve()
         if target.is_file():

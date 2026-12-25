@@ -1,0 +1,711 @@
+{
+ "look": {
+  "theme": "musicctl",
+  "values": {
+   "sides": "both",
+   "now_playing": "cover",
+   "corners": 6,
+   "row_height": 32,
+   "control_height": 32,
+   "text_size": 14,
+   "motion": "normal",
+   "light.background": "#fafafa",
+   "light.surface": "#ffffff",
+   "light.shelf": "#f0f0f0",
+   "light.text": "#1a1a1a",
+   "light.quiet_text": "#5c5c5c",
+   "light.accent": "cover",
+   "light.error": "#b4000f",
+   "light.muted": "#ebebeb",
+   "light.button": "#e4e4e4",
+   "light.border": "#dedede",
+   "light.strong_border": "#bdbdbd",
+   "light.success": "#16a34a",
+   "light.warning": "#d97706",
+   "light.hint": "#2a2a2a",
+   "light.hint_text": "#fafafa",
+   "dark.background": "#222222",
+   "dark.surface": "#2b2b2b",
+   "dark.shelf": "#191919",
+   "dark.text": "#f0f0f0",
+   "dark.quiet_text": "#b0b0b0",
+   "dark.accent": "cover",
+   "dark.error": "#ff9a91",
+   "dark.muted": "#353535",
+   "dark.button": "#3d3d3d",
+   "dark.border": "#3a3a3a",
+   "dark.strong_border": "#565656",
+   "dark.success": "#22c55e",
+   "dark.warning": "#f59e0b",
+   "dark.hint": "#ececec",
+   "dark.hint_text": "#1a1a1a"
+  },
+  "brightness": "desktop",
+  "accent": "theme",
+  "problem": ""
+ },
+ "present": "musicctl",
+ "folder": "",
+ "fields": [
+  {
+   "name": "sides",
+   "kind": "choice",
+   "group": "Light or dark",
+   "label": "It is for",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": false,
+   "keys": [
+    "sides"
+   ],
+   "choices": [
+    {
+     "value": "both",
+     "label": "Light and dark"
+    },
+    {
+     "value": "light",
+     "label": "Light only"
+    },
+    {
+     "value": "dark",
+     "label": "Dark only"
+    }
+   ]
+  },
+  {
+   "name": "background",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Page",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": false,
+   "keys": [
+    "light.background",
+    "dark.background"
+   ],
+   "choices": []
+  },
+  {
+   "name": "surface",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Cards and fields",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": false,
+   "keys": [
+    "light.surface",
+    "dark.surface"
+   ],
+   "choices": []
+  },
+  {
+   "name": "shelf",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Sidebar and player bar",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": false,
+   "keys": [
+    "light.shelf",
+    "dark.shelf"
+   ],
+   "choices": []
+  },
+  {
+   "name": "text",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Text",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": false,
+   "keys": [
+    "light.text",
+    "dark.text"
+   ],
+   "choices": []
+  },
+  {
+   "name": "quiet_text",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Quiet text",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": false,
+   "keys": [
+    "light.quiet_text",
+    "dark.quiet_text"
+   ],
+   "choices": []
+  },
+  {
+   "name": "accent",
+   "kind": "accent",
+   "group": "Colours",
+   "label": "Accent",
+   "help": "Buttons, links and what is selected.",
+   "min": 0,
+   "max": 0,
+   "more": false,
+   "keys": [
+    "light.accent",
+    "dark.accent"
+   ],
+   "choices": []
+  },
+  {
+   "name": "error",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Errors",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": false,
+   "keys": [
+    "light.error",
+    "dark.error"
+   ],
+   "choices": []
+  },
+  {
+   "name": "muted",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Under the pointer",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": true,
+   "keys": [
+    "light.muted",
+    "dark.muted"
+   ],
+   "choices": []
+  },
+  {
+   "name": "button",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Plain buttons",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": true,
+   "keys": [
+    "light.button",
+    "dark.button"
+   ],
+   "choices": []
+  },
+  {
+   "name": "border",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Borders",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": true,
+   "keys": [
+    "light.border",
+    "dark.border"
+   ],
+   "choices": []
+  },
+  {
+   "name": "strong_border",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Strong borders",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": true,
+   "keys": [
+    "light.strong_border",
+    "dark.strong_border"
+   ],
+   "choices": []
+  },
+  {
+   "name": "success",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Signs that something worked",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": true,
+   "keys": [
+    "light.success",
+    "dark.success"
+   ],
+   "choices": []
+  },
+  {
+   "name": "warning",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Signs of warnings",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": true,
+   "keys": [
+    "light.warning",
+    "dark.warning"
+   ],
+   "choices": []
+  },
+  {
+   "name": "hint",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Hints",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": true,
+   "keys": [
+    "light.hint",
+    "dark.hint"
+   ],
+   "choices": []
+  },
+  {
+   "name": "hint_text",
+   "kind": "colour",
+   "group": "Colours",
+   "label": "Text of hints",
+   "help": "",
+   "min": 0,
+   "max": 0,
+   "more": true,
+   "keys": [
+    "light.hint_text",
+    "dark.hint_text"
+   ],
+   "choices": []
+  },
+  {
+   "name": "now_playing",
+   "kind": "choice",
+   "group": "Colours",
+   "label": "Now playing",
+   "help": "Also the background of “Your year”.",
+   "min": 0,
+   "max": 0,
+   "more": false,
+   "keys": [
+    "now_playing"
+   ],
+   "choices": [
+    {
+     "value": "cover",
+     "label": "In the colours of the cover"
+    },
+    {
+     "value": "plain",
+     "label": "In the colours of the theme"
+    }
+   ]
+  },
+  {
+   "name": "corners",
+   "kind": "number",
+   "group": "Shape",
+   "label": "Roundness of corners",
+   "help": "",
+   "min": 0,
+   "max": 16,
+   "more": false,
+   "keys": [
+    "corners"
+   ],
+   "choices": []
+  },
+  {
+   "name": "row_height",
+   "kind": "number",
+   "group": "Shape",
+   "label": "Height of rows",
+   "help": "",
+   "min": 24,
+   "max": 48,
+   "more": false,
+   "keys": [
+    "row_height"
+   ],
+   "choices": []
+  },
+  {
+   "name": "control_height",
+   "kind": "number",
+   "group": "Shape",
+   "label": "Height of buttons and fields",
+   "help": "",
+   "min": 28,
+   "max": 44,
+   "more": false,
+   "keys": [
+    "control_height"
+   ],
+   "choices": []
+  },
+  {
+   "name": "text_size",
+   "kind": "number",
+   "group": "Text",
+   "label": "Size of text",
+   "help": "That of the desktop is added to it.",
+   "min": 12,
+   "max": 18,
+   "more": false,
+   "keys": [
+    "text_size"
+   ],
+   "choices": []
+  },
+  {
+   "name": "motion",
+   "kind": "choice",
+   "group": "Motion",
+   "label": "Motion",
+   "help": "Where the desktop asks for less, nothing moves.",
+   "min": 0,
+   "max": 0,
+   "more": false,
+   "keys": [
+    "motion"
+   ],
+   "choices": [
+    {
+     "value": "normal",
+     "label": "Normal"
+    },
+    {
+     "value": "less",
+     "label": "Less"
+    },
+    {
+     "value": "none",
+     "label": "None"
+    }
+   ]
+  }
+ ],
+ "themes": [
+  {
+   "name": "musicctl",
+   "about": "Quiet greys, so that the covers bring the colour.",
+   "own": false,
+   "copied_from": "",
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#222222",
+    "dark.surface": "#2b2b2b",
+    "dark.shelf": "#191919",
+    "dark.text": "#f0f0f0",
+    "dark.quiet_text": "#b0b0b0",
+    "dark.accent": "cover",
+    "dark.error": "#ff9a91",
+    "dark.muted": "#353535",
+    "dark.button": "#3d3d3d",
+    "dark.border": "#3a3a3a",
+    "dark.strong_border": "#565656",
+    "dark.success": "#22c55e",
+    "dark.warning": "#f59e0b",
+    "dark.hint": "#ececec",
+    "dark.hint_text": "#1a1a1a"
+   },
+   "unknown": [],
+   "unreadable": [],
+   "corrected": {}
+  },
+  {
+   "name": "Black",
+   "about": "Pure black for OLED screens, where black pixels are off.",
+   "own": false,
+   "copied_from": "",
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "plain",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#000000",
+    "dark.surface": "#0e0e0e",
+    "dark.shelf": "#000000",
+    "dark.text": "#ececec",
+    "dark.quiet_text": "#a8a8a8",
+    "dark.accent": "cover",
+    "dark.error": "#ff9a91",
+    "dark.muted": "#1e1e1e",
+    "dark.button": "#262626",
+    "dark.border": "#262626",
+    "dark.strong_border": "#4d4d4d",
+    "dark.success": "#22c55e",
+    "dark.warning": "#f59e0b",
+    "dark.hint": "#ececec",
+    "dark.hint_text": "#000000"
+   },
+   "unknown": [],
+   "unreadable": [],
+   "corrected": {}
+  },
+  {
+   "name": "High contrast",
+   "about": "All text at 7 to 1 or more, and an edge around everything.",
+   "own": false,
+   "copied_from": "",
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "plain",
+    "corners": 6,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#ffffff",
+    "light.surface": "#ffffff",
+    "light.shelf": "#ffffff",
+    "light.text": "#000000",
+    "light.quiet_text": "#333333",
+    "light.accent": "#00358c",
+    "light.error": "#850000",
+    "light.muted": "#e8e8e8",
+    "light.button": "#dcdcdc",
+    "light.border": "#767676",
+    "light.strong_border": "#000000",
+    "light.success": "#005c1e",
+    "light.warning": "#7a4100",
+    "light.hint": "#000000",
+    "light.hint_text": "#ffffff",
+    "dark.background": "#000000",
+    "dark.surface": "#000000",
+    "dark.shelf": "#000000",
+    "dark.text": "#ffffff",
+    "dark.quiet_text": "#dcdcdc",
+    "dark.accent": "#ffd400",
+    "dark.error": "#ffb8b0",
+    "dark.muted": "#262626",
+    "dark.button": "#333333",
+    "dark.border": "#8c8c8c",
+    "dark.strong_border": "#ffffff",
+    "dark.success": "#5ef08a",
+    "dark.warning": "#ffc043",
+    "dark.hint": "#ffffff",
+    "dark.hint_text": "#000000"
+   },
+   "unknown": [],
+   "unreadable": [],
+   "corrected": {}
+  },
+  {
+   "name": "Living room",
+   "about": "Large and dim, to read and use from the sofa.",
+   "own": false,
+   "copied_from": "",
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "dark",
+    "now_playing": "cover",
+    "corners": 12,
+    "row_height": 44,
+    "control_height": 40,
+    "text_size": 18,
+    "motion": "normal",
+    "light.background": "#fafafa",
+    "light.surface": "#ffffff",
+    "light.shelf": "#f0f0f0",
+    "light.text": "#1a1a1a",
+    "light.quiet_text": "#5c5c5c",
+    "light.accent": "cover",
+    "light.error": "#b4000f",
+    "light.muted": "#ebebeb",
+    "light.button": "#e4e4e4",
+    "light.border": "#dedede",
+    "light.strong_border": "#bdbdbd",
+    "light.success": "#16a34a",
+    "light.warning": "#d97706",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#12172b",
+    "dark.surface": "#1a2140",
+    "dark.shelf": "#0c1020",
+    "dark.text": "#f2f4ff",
+    "dark.quiet_text": "#bcc3e6",
+    "dark.accent": "cover",
+    "dark.error": "#ffa39b",
+    "dark.muted": "#262e55",
+    "dark.button": "#2e3766",
+    "dark.border": "#2c355f",
+    "dark.strong_border": "#54609a",
+    "dark.success": "#22c55e",
+    "dark.warning": "#f59e0b",
+    "dark.hint": "#f2f4ff",
+    "dark.hint_text": "#12172b"
+   },
+   "unknown": [],
+   "unreadable": [],
+   "corrected": {}
+  },
+  {
+   "name": "Paper",
+   "about": "Larger text on warm paper, and little blue light in the evening: for reading lyrics.",
+   "own": false,
+   "copied_from": "",
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 3,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 16,
+    "motion": "less",
+    "light.background": "#f6efe0",
+    "light.surface": "#fcf7ec",
+    "light.shelf": "#efe5d0",
+    "light.text": "#33271a",
+    "light.quiet_text": "#66543e",
+    "light.accent": "#92361a",
+    "light.error": "#a3120b",
+    "light.muted": "#eadfc8",
+    "light.button": "#e3d6bb",
+    "light.border": "#dccfb4",
+    "light.strong_border": "#b5a27f",
+    "light.success": "#4b7a1e",
+    "light.warning": "#a86200",
+    "light.hint": "#33271a",
+    "light.hint_text": "#f6efe0",
+    "dark.background": "#201a14",
+    "dark.surface": "#2a231b",
+    "dark.shelf": "#18130e",
+    "dark.text": "#efe2cc",
+    "dark.quiet_text": "#c2b197",
+    "dark.accent": "#e8a05c",
+    "dark.error": "#ff9f8a",
+    "dark.muted": "#372e24",
+    "dark.button": "#3f3529",
+    "dark.border": "#3f352a",
+    "dark.strong_border": "#665741",
+    "dark.success": "#9cc060",
+    "dark.warning": "#f0b040",
+    "dark.hint": "#efe2cc",
+    "dark.hint_text": "#201a14"
+   },
+   "unknown": [],
+   "unreadable": [],
+   "corrected": {}
+  },
+  {
+   "name": "Studio",
+   "about": "More songs at once, and no colour but that of the covers.",
+   "own": false,
+   "copied_from": "",
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "plain",
+    "corners": 2,
+    "row_height": 26,
+    "control_height": 28,
+    "text_size": 13,
+    "motion": "less",
+    "light.background": "#f2f2f2",
+    "light.surface": "#fafafa",
+    "light.shelf": "#e8e8e8",
+    "light.text": "#141414",
+    "light.quiet_text": "#535353",
+    "light.accent": "#303030",
+    "light.error": "#a3000e",
+    "light.muted": "#e2e2e2",
+    "light.button": "#d8d8d8",
+    "light.border": "#d0d0d0",
+    "light.strong_border": "#a8a8a8",
+    "light.success": "#15803d",
+    "light.warning": "#b45309",
+    "light.hint": "#2a2a2a",
+    "light.hint_text": "#fafafa",
+    "dark.background": "#1b1b1b",
+    "dark.surface": "#232323",
+    "dark.shelf": "#141414",
+    "dark.text": "#ededed",
+    "dark.quiet_text": "#acacac",
+    "dark.accent": "#e0e0e0",
+    "dark.error": "#ff9a91",
+    "dark.muted": "#303030",
+    "dark.button": "#383838",
+    "dark.border": "#333333",
+    "dark.strong_border": "#555555",
+    "dark.success": "#22c55e",
+    "dark.warning": "#f59e0b",
+    "dark.hint": "#ececec",
+    "dark.hint_text": "#1a1a1a"
+   },
+   "unknown": [],
+   "unreadable": [],
+   "corrected": {}
+  }
+ ]
+}

@@ -14,11 +14,14 @@ from typing import Any
 from ..core.models import PlaylistEntry
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
+from ..themes.file import ENDING, MAX_BYTES
+from ..themes.file import parse as parse_theme
 from .layout import (
     CONFIG,
     FORMAT,
     MANIFEST,
     MAX_TEXT_BYTES,
+    THEMES,
     TRACK_SUFFIXES,
     is_state,
     name_problem,
@@ -38,6 +41,7 @@ class Contents:
     config_text: str | None = None
     playlists: dict[str, list[PlaylistEntry]] = field(default_factory=dict)
     state: dict[str, dict[str, Any]] = field(default_factory=dict)
+    themes: dict[str, str] = field(default_factory=dict)
     tracks: dict[str, float] = field(default_factory=dict)
 
 
@@ -48,6 +52,7 @@ def _check_member(info: zipfile.ZipInfo) -> None:
     allowed = {
         "": name in (MANIFEST, CONFIG),
         "playlists": name.endswith(".m3u8") and not name_problem(name[: -len(".m3u8")]),
+        THEMES: name.endswith(ENDING) and not name_problem(name[: -len(ENDING)]),
         "state": is_state(name),
         "tracks": Path(name).suffix.lower() in TRACK_SUFFIXES,
     }
@@ -58,7 +63,7 @@ def _check_member(info: zipfile.ZipInfo) -> None:
         or not allowed.get(folder, False)
     ):
         raise ValueError(f"unexpected entry {info.orig_filename!r}")
-    if folder != "tracks" and info.file_size > MAX_TEXT_BYTES:
+    if folder != "tracks" and info.file_size > (MAX_BYTES if folder == THEMES else MAX_TEXT_BYTES):
         raise ValueError(f"{info.filename} is too large")
 
 
@@ -98,6 +103,9 @@ def _read(zf: zipfile.ZipFile) -> Contents:
         text = zf.read(name).decode("utf-8")
         if folder == "state":
             contents.state[base] = parse_state(base, text)
+        elif folder == THEMES:
+            parse_theme(text.encode())
+            contents.themes[base] = text
         elif folder == "playlists":
             entries = M3U.loads(text)
             if bad := next((e.path_str for e in entries if name_problem(e.filename)), None):
