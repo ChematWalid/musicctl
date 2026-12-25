@@ -140,7 +140,7 @@ def test_a_program_that_was_killed_is_repaired_by_the_next_one(
     monkeypatch.setattr(with_uv, "put_gui", killed)
     monkeypatch.setattr(os, "execv", lambda program, words: began.append(words))
     with monkeypatch.context() as dead:
-        dead.setattr(swap, "_undo", lambda: None)
+        dead.setattr(swap, "_undo", lambda step: None)
         dead.setattr(swap, "identity", lambda pid: ENDED)
         with pytest.raises(SystemExit):
             update("install")
@@ -274,6 +274,42 @@ def test_now_asks_only_in_a_terminal(
     assert main(["-c", str(cfg.path), "update", "--yes"]) == 0 and computer.versions == BOTH_NEW
 
 
+def test_links_to_nowhere_in_the_folder_of_the_commands_are_replaced(update: Ask, computer: Computer) -> None:
+    more = computer.links / "musicctl-more"
+    more.symlink_to("/nowhere")
+    assert update("install")["data"]["done"] and computer.versions == BOTH_NEW
+    assert more.exists() and computer.left_over == []
+
+
+def test_an_error_takes_the_links_of_new_commands_away(
+    update: Ask, computer: Computer, github: GitHub
+) -> None:
+    gui_whose_script(github, "exit 1")
+    assert not update("install")["ok"]
+    assert not (computer.links / "musicctl-more").is_symlink() and computer.versions == OLD
+
+
+def test_a_name_of_the_stage_in_another_form_is_refused(
+    update: Ask, computer: Computer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(swap, "_names", lambda places: {b"nothing": b"else"})
+    assert "something unknown" in update("install")["error"]["message"]
+    assert computer.versions == OLD and computer.left_over == []
+
+
+@pytest.mark.parametrize("where", ["refuse_if_busy", "_nothing_changes"])
+def test_an_error_between_trying_and_putting_in_place_leaves_nothing(
+    update: Ask, computer: Computer, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    def full(*_: object) -> None:
+        if (computer.tools / swap.STAGE).exists():
+            raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(installing, where, full)
+    assert not update("install")["ok"]
+    assert computer.left_over == [] and computer.versions == OLD
+
+
 @pytest.fixture
 def setup(computer: Computer, monkeypatch: pytest.MonkeyPatch, cfg: MusicConfig) -> Path:
     """musicctl was installed by an installer; the next one is a script that says how it ends."""
@@ -295,13 +331,18 @@ def setup(computer: Computer, monkeypatch: pytest.MonkeyPatch, cfg: MusicConfig)
 def test_an_installer_goes_on_alone_and_how_it_went_is_known_afterwards(
     update: Ask, cfg: MusicConfig, setup: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(installing, "start_apart", lambda command, folder: 0)
+    opened: list[str] = []
+    monkeypatch.setattr(installing, "start_apart", lambda command, folder: opened.append("GUI"))
     monkeypatch.setattr("musicctl.updates.looking.present", lambda: kinds.WINDOWS)
     monkeypatch.setattr("musicctl.commands.update.present", lambda: kinds.WINDOWS)
     assert update("install", "--open-gui")["data"] == {"version": NEW, "done": False}
     assert update("check")["data"]["failed"] == "" and update("seen")["data"]["failed"] == ""
     attempt = memory.load(cfg.state_dir).attempt
     assert attempt and attempt.goes_on
+    second = update("install", "--open-gui")["error"]
+    assert "installer" in second["message"] and second["exit_code"] == 3
+    assert memory.load(cfg.state_dir).attempt == attempt and opened == []
+    assert update("check")["data"]["failed"] == ""
     setup.write_text("go on\n")
     os.waitpid(int(attempt.process.split()[1]), 0)
     assert "ended with 5" in update("check")["data"]["failed"]

@@ -101,6 +101,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+KillMode=mixed
 ExecStart={_command(task)}
 Environment="PATH={OUR_PATH}"
 Nice=10

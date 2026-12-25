@@ -159,6 +159,7 @@ def _why_not_by_itself(ctx: Context, known: Known) -> str:
     return (
         looking.why_not(present(), known)
         or memory.why_not_again(known, new.version)
+        or (installing.ANOTHER if installing.another_goes_on(ctx.cfg) else "")
         or idle.why_not_idle(ctx.cfg)
     )
 
@@ -188,7 +189,7 @@ def _install_now(ctx: Context) -> None:
                 installing.wait_for_end(ctx.args.after)
             goes_on = _install_if_idle(ctx) if ctx.args.if_idle else _install(ctx, _known_or_looked(ctx))
     finally:
-        if ctx.args.open_gui and not goes_on:
+        if ctx.args.open_gui and not (goes_on or installing.another_goes_on(ctx.cfg)):
             installing.open_the_gui(installing.gui_command(ctx.args.config))
 
 

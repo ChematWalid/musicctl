@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from musicctl.cli import main
+from musicctl.core import config
 from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
 from musicctl.core.lock import library_lock
@@ -39,6 +40,12 @@ def asked(computer: Computer) -> Path:
     program.write_text(SYSTEMCTL.format(python=sys.executable, folder=computer.programs))
     executable(program)
     return computer.programs / "asked"
+
+
+@pytest.fixture(autouse=True)
+def found(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The config of the tests is the one that musicctl finds by itself; all name it with `-c`, as timers do."""
+    monkeypatch.setattr(config, "DEFAULT_CONFIG_PATH", cfg.path)
 
 
 def set_mode(cfg: MusicConfig, mode: str) -> int:
@@ -75,6 +82,42 @@ def test_a_change_by_hand_is_followed_at_the_next_look(cfg: MusicConfig, asked: 
     by_hand(cfg, "off")
     update("check", "--if-due")
     assert units() == {}
+
+
+def test_another_config_leaves_the_timer_alone(
+    cfg: MusicConfig, asked: Path, update: Ask, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    set_mode(cfg, "auto")
+    assert cfg.path
+    before, other = units(), tmp_path / "other.toml"
+    other.write_text(cfg.path.read_text().partition("\n[update]")[0])
+    assert main(["-c", str(other), "update", "check"]) == 0 and units() == before
+    assert main(["-c", str(other), "config", "set", "update.mode", "off"]) == 0 and units() == before
+    text = other.read_text()
+    assert main(["-c", str(other), "config", "set", "update.mode", "auto"]) == 1
+    assert str(cfg.path) in capsys.readouterr().err and other.read_text() == text and units() == before
+
+
+@pytest.mark.parametrize("which", ["plain", "behind a link", "the older place"])
+def test_the_default_config_keeps_its_timer_when_it_is_named(
+    cfg: MusicConfig,
+    asked: Path,
+    update: Ask,
+    computer: Computer,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    which: str,
+) -> None:
+    if which == "behind a link":
+        (tmp_path / "link.toml").symlink_to(str(cfg.path))
+        monkeypatch.setattr(config, "DEFAULT_CONFIG_PATH", tmp_path / "link.toml")
+    elif which == "the older place":
+        monkeypatch.setattr(config, "DEFAULT_CONFIG_PATH", tmp_path / "none.toml")
+        monkeypatch.setattr(config, "LEGACY_CONFIG_PATH", cfg.path)
+    set_mode(cfg, "auto")
+    assert update("check")["ok"] and units()
+    assert update("install", "--if-idle")["data"]["done"] and computer.versions == BOTH_NEW
+    assert units() and "KillMode=mixed" in units()["musicctl-update.service"]
 
 
 def test_a_timer_that_the_setting_does_not_want_ends_itself(

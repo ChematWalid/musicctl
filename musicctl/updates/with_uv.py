@@ -74,11 +74,16 @@ def put_gui(version: str) -> None:
             raise MusicctlError(f"The GUI is not {version} after it was installed.")
 
 
+def starts_as(version: str) -> None:
+    """Raises `MusicctlError` when the installed command does not start, or is not `version`."""
+    said = run([receipt().scripts["musicctl"], "--version"], "The new musicctl does not start").strip()
+    if said != f"musicctl {version}":
+        raise MusicctlError(f"The command is not musicctl {version} after it was installed.")
+
+
 def put(folder: Path, version: str, open_gui: Sequence[str]) -> str:
     """The command and the GUI take their places. Raises `MusicctlError`; then both are as before."""
-    command = receipt().scripts["musicctl"]
     with swap.swapped(version):
         put_gui(version)
-        if run([command, "--version"], "The new musicctl does not start").strip() != f"musicctl {version}":
-            raise MusicctlError(f"The command is not musicctl {version} after it was installed.")
+        starts_as(version)
     return ""

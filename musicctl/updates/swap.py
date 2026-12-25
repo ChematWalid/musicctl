@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from .. import __version__
@@ -22,8 +24,9 @@ from ..platform.files import read_bytes, remove, remove_tree, settle_folder, tra
 from ..platform.processes import identity
 from ..platform.reading import read_if_there
 from ..platform.writing import atomic_write_bytes, atomic_write_text
-from . import gui
-from .mark import MARK, environment
+from . import forward, gui
+from .forward import Step
+from .mark import MARK, environment, is_marked
 from .memory import Attempt
 from .receipt import RECEIPT, Receipt, read
 
@@ -36,6 +39,11 @@ SCRIPTS = "scripts"
 def stage() -> Path:
     """Where the next version is made."""
     return environment().parent / STAGE
+
+
+def source() -> Path:
+    """The code of the release for a clone: to try it before the clone has it, and to know its files."""
+    return stage() / "source"
 
 
 def new_environment() -> Path:
@@ -56,27 +64,47 @@ def new_stage() -> Iterator[None]:
         raise
 
 
+@contextmanager
+def no_stage_after_an_error() -> Iterator[None]:
+    """It stays only when the present environment may still have to be taken back from there."""
+    try:
+        yield
+    except BaseException:
+        if not is_marked():
+            remove_tree(stage(), ignore_errors=True)
+        raise
+
+
+def _names(places: dict[Path, Path]) -> dict[bytes, bytes]:
+    """All forms in which a text can name each place, with what it becomes: uv also writes where links lead to."""
+    names = {}
+    for old, new in places.items():
+        for one, other in ((old.resolve(), new.resolve()), (old, new)):
+            names[os.fsencode(one)] = os.fsencode(other)
+            names[one.as_uri().encode()] = other.as_uri().encode()
+    return names
+
+
 def written_for(folder: Path, places: dict[Path, Path]) -> None:
     """
     Let the texts in `folder` name the new places instead of the old ones: it was made elsewhere than it will be.
 
     Each is written as a new file, since uv may share the old one with its cache. Raises `MusicctlError` when a text
-    still names the stage afterwards.
+    or a link still names the stage afterwards, in whatever form.
     """
-    names = [(os.fsencode(old), os.fsencode(new)) for old, new in places.items()]
-    names += [(old.as_uri().encode(), new.as_uri().encode()) for old, new in places.items()]
+    names, in_stage = _names(places), f"/{STAGE}/".encode()
+    old_name = re.compile(b"|".join(re.escape(it) for it in sorted(names, key=len, reverse=True)))
     for file in folder.rglob("*"):
-        if file.is_symlink() or not file.is_file():
+        if file.is_symlink():
+            after = os.fsencode(file.readlink())
+        elif not file.is_file() or b"\0" in (before := read_bytes(file)):
             continue
-        before = after = read_bytes(file)
-        if b"\0" in before:
-            continue
-        for old, new in names:
-            after = after.replace(old, new)
-        if os.fsencode(stage()) in after:
+        else:
+            after = old_name.sub(lambda found: names[found[0]], before)
+            if after != before:
+                atomic_write_bytes(file, after, file.stat().st_mode & 0o7777)
+        if in_stage in after:
             raise MusicctlError(f"uv wrote something unknown into {file.name}. Nothing was changed.")
-        if after != before:
-            atomic_write_bytes(file, after, file.stat().st_mode & 0o7777)
 
 
 def _settle(*paths: Path) -> None:
@@ -109,51 +137,78 @@ def trade_places(one: Path, other: Path) -> None:
     aside.rename(other)
 
 
+@dataclass(frozen=True)
+class Left(Attempt):
+    """An update whose environment is in place. `step` is that of the clone, if it is one."""
+
+    step: Step | None = None
+
+
 @contextmanager
-def swapped(version: str) -> Iterator[None]:
+def swapped(version: str, step: Step | None = None) -> Iterator[None]:
     """
-    Inside, the new environment is in place. At the end it stays; after an error, that and the GUI are as before.
+    Inside, the new environment is in place. At the end it stays; after an error all is as before, also the clone.
 
     A signal does not end this program meanwhile: what remains to do takes a moment.
     """
     with on_stop(lambda: None):
         gui.save(stage())
-        mark = {"version": version, "process": identity(os.getpid())}
-        atomic_write_text(new_environment() / MARK, json.dumps(mark))
+        left = Left(version, identity(os.getpid()), step)
+        atomic_write_text(new_environment() / MARK, json.dumps(asdict(left)))
         trade_places(new_environment(), environment())
         try:
+            _add_scripts()
             yield
         except BaseException:
-            _undo()
+            _undo(step)
             raise
         _finish()
 
 
-def _undo() -> None:
+def _undo(step: Step | None) -> None:
+    if step:
+        forward.go_back(step, source())
     gui.put_back(stage())
+    new = read(environment())
     trade_places(new_environment(), environment())
+    for link, program in _scripts(new):
+        if link.is_symlink() and not link.exists() and link.readlink() == program:
+            remove(link)
     remove_tree(stage(), ignore_errors=True)
 
 
-def _add_scripts(new: Receipt) -> None:
-    """The links to the old commands lead to the new ones; one that is new has none yet."""
-    for name, link in new.scripts.items():
+def _scripts(receipt: Receipt | None) -> list[tuple[Path, Path]]:
+    """The links to the commands of a receipt, and where each leads."""
+    names = receipt.scripts.items() if receipt else ()
+    return [(link, environment() / "bin" / name) for name, link in names]
+
+
+def _add_scripts() -> None:
+    """The links to the old commands lead to the new ones; one that is new has none yet, or one that leads nowhere."""
+    for link, program in _scripts(read(environment())):
         if not link.exists():
-            link.symlink_to(environment() / "bin" / name)
+            remove(link, missing_ok=True)
+            link.symlink_to(program)
 
 
 def _finish() -> None:
-    if new := read(environment()):
-        _add_scripts(new)
     _settle(environment().parent, *(it for file in gui.files() for it in (file, file.parent)))
     remove(environment() / MARK)
     remove_tree(stage(), ignore_errors=True)
 
 
-def _left() -> Attempt | None:
+def _left() -> Left | None:
     """The update that put this environment in place and did not finish (None: there is none)."""
     text = read_if_there(environment() / MARK)
-    return Attempt(**json.loads(text)) if text else None
+    if not text:
+        return None
+    row = json.loads(text)
+    return Left(row["version"], row["process"], Step(**row["step"]) if row.get("step") else None)
+
+
+def _is_done(left: Left) -> bool:
+    is_new = forward.is_done(left.step) if left.step else __version__ == left.version
+    return is_new and gui.is_version(left.version)
 
 
 def repair() -> bool:
@@ -166,10 +221,11 @@ def repair() -> bool:
     left = _left()
     if left is None or left.goes_on:
         return False
-    with brief_lock(environment() / RECEIPT):
+    with on_stop(lambda: None), brief_lock(environment() / RECEIPT):
         if _left() is not None:
-            if __version__ == left.version and gui.is_version(left.version):
+            if _is_done(left):
+                _add_scripts()
                 _finish()
             else:
-                _undo()
+                _undo(left.step)
     return True

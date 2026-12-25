@@ -2,23 +2,17 @@
 
 from __future__ import annotations
 
-import os
 import tarfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from .. import __version__
 from ..errors import MusicctlError
-from . import swap, with_uv
-from .programs import needed, run
+from . import forward, swap, with_uv
+from .forward import Step, git
 
 BRANCH, REMOTE = "main", "origin"
-NOTHING_ELSE_RUNS = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false")
-"""The hooks of the clone are for the work of its user, and could stop an update or change files."""
-ONLY_FORWARD = ("--ff-only", "--no-squash", "--no-autostash", "--no-overwrite-ignore")
-"""Settings of the user may say otherwise, and git replaces files that it ignores unless it is told not to."""
 THERE = f"refs/remotes/{REMOTE}/{BRANCH}"
-SOURCE = "source"
-"""In the stage: the code of the release, to try it before the clone has it."""
 
 
 def _folder() -> Path:
@@ -28,10 +22,7 @@ def _folder() -> Path:
 
 
 def _git(*words: str) -> str:
-    return run(
-        [needed("git"), "--no-optional-locks", *NOTHING_ELSE_RUNS, "-C", _folder(), *words],
-        f"git {words[0]} did not work in {_folder()}",
-    ).strip()
+    return git(_folder(), *words)
 
 
 def _is_part(older: str, newer: str) -> bool:
@@ -84,13 +75,14 @@ def prepare(folder: Path, version: str) -> None:
     """
     if why := problem():
         raise MusicctlError(why)
-    commit = _fetch(version)
-    source, packed = swap.stage() / SOURCE, swap.stage() / "source.tar"
+    before, commit = _git("rev-parse", "HEAD"), _fetch(version)
+    source, packed = swap.source(), swap.stage() / "source.tar"
     with swap.new_stage():
         with_uv.unpack_gui(folder, version)
         _git("archive", "--format=tar", f"--output={packed}", commit)
         with tarfile.open(packed) as code:
             code.extractall(source, filter="data")
+        forward.refuse_what_is_in_the_way(Step(str(_folder()), before, commit), source)
         with_uv.make_environment(source, version, {source: _folder()})
 
 
@@ -98,11 +90,16 @@ def put(folder: Path, version: str, open_gui: Sequence[str]) -> str:
     """
     The environment and the GUI take their places, and then the clone goes forward. Raises `MusicctlError`.
 
-    That comes last, as it is the only step that is never taken back; git refuses it when it would lose something.
+    The command has to start before that, still as the old version, and after it.
     """
-    with swap.swapped(version):
+    if why := problem():
+        raise MusicctlError(why)
+    after = _git("rev-parse", "--verify", f"refs/tags/v{version}^{{commit}}")
+    step = Step(str(_folder()), _git("rev-parse", "HEAD"), after)
+    forward.refuse_what_is_in_the_way(step, swap.source())
+    with swap.swapped(version, step):
         with_uv.put_gui(version)
-        if why := problem():
-            raise MusicctlError(why)
-        _git("merge", *ONLY_FORWARD, "--quiet", f"refs/tags/v{version}^{{commit}}")
+        with_uv.starts_as(__version__)
+        forward.go(step)
+        with_uv.starts_as(version)
     return ""
