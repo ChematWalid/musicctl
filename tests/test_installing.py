@@ -18,6 +18,7 @@ from musicctl.core.models import TrackResult
 from musicctl.core.store import PlaylistStore
 from musicctl.download import YouTubeRefusesError
 from musicctl.download.spotdl_env import find_spotdl
+from musicctl.platform.windows import programs as windows
 from musicctl.services import installing, setup
 from tests.conftest import REAL_PATH, executable, on_linux
 
@@ -33,7 +34,9 @@ def computer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     managers = {"winget": "winget install --id {}", "uv": "uv tool install {}"}
     monkeypatch.setattr(setup, "INSTALLERS", managers)
-    monkeypatch.setattr(installing, "UNATTENDED", {"winget": ("--silent",), "uv": ()})
+    unattended = {"winget": ("--silent",), "uv": ()}
+    monkeypatch.setattr(installing, "UNATTENDED", unattended)
+    monkeypatch.setattr(setup, "UNATTENDED", unattended)
     packages = {
         "shinchiro.mpv": "mpv",
         "yt-dlp.yt-dlp": "yt-dlp",
@@ -137,6 +140,48 @@ def test_without_a_package_manager_the_page_is_named(
     (computer / "winget").unlink()
     code, lines = ask(cfg, capsys, "--install", "mpv")
     assert (code, lines) == (1, ["mpv: It cannot be installed from here. See https://mpv.io/installation/"])
+
+
+@pytest.fixture
+def without_winget(computer: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Only PowerShell is there, as on a Windows without App Installer. It can get winget."""
+    managers = {name: windows.INSTALLERS[name] for name in ("winget", "uv", "powershell")}
+    monkeypatch.setattr(setup, "INSTALLERS", managers)
+    for module in (installing, setup):
+        monkeypatch.setattr(module, "UNATTENDED", windows.UNATTENDED)
+    (computer / "winget").rename(computer / "winget-to-come")
+    gets = f'printf "%s\\n" "$@" > {computer}/told\nmv {computer}/winget-to-come {computer}/winget'
+    program(computer, "powershell", gets)
+    return computer
+
+
+def test_without_winget_everything_can_be_ticked_and_is_installed(
+    without_winget: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    brings = {it.name: it.brings for it in installing.offers()}
+    assert brings == {"mpv": "winget", "yt-dlp": "winget", "spotdl": "winget and uv", "ffmpeg": "winget"}
+    before = states(cfg, capsys)
+    assert set(before.values()) == {"needed"}
+    assert all(it["installs"] for it in setup.programs())
+    code, lines = ask(cfg, capsys, "--install", *before)
+    assert (code, lines) == (0, [f"{name}: installed." for name in before])
+    *_, command, script, trap = (without_winget / "told").read_text().splitlines()
+    assert command == "-Command" and trap.startswith("; trap {")
+    assert "Install-Module Microsoft.WinGet.Client " in script and '"' not in script
+
+
+def test_without_winget_the_reason_and_its_page_are_named(
+    without_winget: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    program(without_winget, "powershell", "echo There is no internet.; exit 1")
+    code, lines = ask(cfg, capsys, "--install", "mpv")
+    page = setup.TOOL_PAGES["winget"]
+    reason = f"It needs winget, which could not be installed. powershell: There is no internet. See {page}"
+    assert (code, lines) == (1, [f"mpv: {reason}"])
+
+
+def test_every_tool_that_may_be_missing_has_a_page() -> None:
+    assert setup.TOOL_PAGES.keys() == setup.TOOLS.keys()
 
 
 def test_a_dry_run_installs_nothing(

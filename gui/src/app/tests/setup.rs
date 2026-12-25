@@ -56,6 +56,39 @@ pub fn next(harness: &mut Harness<Gui>, times: usize) {
     }
 }
 
+#[test]
+fn the_guide_installs_a_program_itself() {
+    let mut found = state(0);
+    found["programs"] = json!([program("mpv", false, &["winget install --id shinchiro.mpv"])]);
+    found["programs"][0]["installs"] = true.into();
+    let (client, mut harness) = start_empty(found);
+    let steps = ["powershell -Command x", "winget install --id shinchiro.mpv"];
+    answer(
+        &client,
+        "setup --programs",
+        json!([{"name": "mpv", "title": "mpv", "state": "needed", "steps": steps, "brings": "winget"}]),
+    );
+    harness.app.model.setup.step = 3;
+    harness.settle();
+    picture(&harness, "setup-3-installs");
+    assert!(shows(
+        &harness,
+        "Some things need other programs, which you can install here. All the rest works without them."
+    ));
+    assert!(harness.find(Role::Button, "Copy winget install --id shinchiro.mpv").is_none());
+    harness.click(Role::Button, "Install mpv");
+    until(&mut harness, "It brings winget, which it needs.");
+    let mut there = state(0);
+    there["programs"] = json!([program("mpv", true, &[])]);
+    answer(&client, "setup", there);
+    answer(&client, "setup --install mpv", json!([{"name": "mpv", "problem": ""}]));
+    harness.click_at(
+        harness.all(Role::Button).into_iter().rfind(|it| it.name() == Some("Install mpv")).unwrap().center(),
+    );
+    until_called(&client, &mut harness, "setup --install mpv");
+    until(&mut harness, "All programs that musicctl uses are here.");
+}
+
 /// The button is off until then.
 #[test]
 fn a_new_user_is_led_to_a_library() {

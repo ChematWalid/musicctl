@@ -7,15 +7,18 @@ use crate::theme::{size, space};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProgramEvent {
+    /// The one with this name.
+    Install(String),
     Copy(String),
     OpenPage(String),
     CheckAgain,
 }
 
-pub fn programs(ui: &mut Ui<'_>, programs: &[Program], busy: bool) -> Option<ProgramEvent> {
+/// `busy` while it looks which are there, `installing` while one is offered or installed.
+pub fn programs(ui: &mut Ui<'_>, programs: &[Program], busy: bool, installing: bool) -> Option<ProgramEvent> {
     let mut event = None;
     for program in programs {
-        event = ui.key(&program.name, |ui| line(ui, program)).or(event);
+        event = ui.key(&program.name, |ui| line(ui, program, installing)).or(event);
     }
     let again = ui
         .button(if busy { "Checking…" } else { "Check again" })
@@ -25,7 +28,7 @@ pub fn programs(ui: &mut Ui<'_>, programs: &[Program], busy: bool) -> Option<Pro
     if again.clicked() { Some(ProgramEvent::CheckAgain) } else { event }
 }
 
-fn line(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
+fn line(ui: &mut Ui<'_>, program: &Program, installing: bool) -> Option<ProgramEvent> {
     let mut event = None;
     ui.row().w_fill().min_h(size::HIT).gap(space::MEDIUM).items_center().children(|ui| {
         let (icon, state) =
@@ -34,10 +37,17 @@ fn line(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
         ui.column().w_fill().children(|ui| {
             ui.text(format_args!("{}: {state}", program.title)).font_medium();
             ui.text(format_args!("For {}.", program.purpose)).muted().text_sm().w_fill();
-            event = steps(ui, &program.steps).map(ProgramEvent::Copy);
+            if !program.installs {
+                event = steps(ui, &program.steps).map(ProgramEvent::Copy);
+            }
         });
         if program.found {
             event = update(ui, program);
+        } else if program.installs {
+            let install = ui.button("Install").icon(IconName::Download).outline().disabled(installing);
+            if install.aria_label(format_args!("Install {}", program.title)).clicked() {
+                event = Some(ProgramEvent::Install(program.name.clone()));
+            }
         } else if program.steps.is_empty() {
             let page = ui.button("How to install it").icon(IconName::ExternalLink).outline();
             if page.aria_label(format_args!("How to install {}", program.title)).clicked() {

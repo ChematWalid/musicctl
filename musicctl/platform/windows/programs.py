@@ -20,8 +20,20 @@ INSTALLERS = {
     "winget": "winget install --id {}",
     "uv": "uv tool install {}",
     "pipx": "pipx install {}",
+    "powershell": (
+        "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "
+        '"Set-Variable ProgressPreference SilentlyContinue; Set-Variable ErrorActionPreference Stop; '
+        "[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; "
+        "Install-PackageProvider NuGet -Scope CurrentUser -Force; "
+        'Install-Module {} -Scope CurrentUser -Force; Repair-WinGetPackageManager"'
+    ),
 }
-"""How each package manager installs something; those of the system come first."""
+"""
+How each package manager installs something; those of the system come first.
+
+PowerShell gets winget itself, in the way that Microsoft documents. Its line has no `$`, which the PowerShell that a
+user copies it to would replace.
+"""
 UNATTENDED: dict[str, tuple[str, ...]] = {
     "winget": (
         *("--exact", "--source", "winget", "--silent", "--disable-interactivity"),
@@ -29,6 +41,7 @@ UNATTENDED: dict[str, tuple[str, ...]] = {
     ),
     "uv": (),
     "pipx": (),
+    "powershell": ("; trap { Write-Output $_.Exception.Message; exit 1 }",),
 }
 """Those of `INSTALLERS` that ask nothing with these options: musicctl can start them itself."""
 UPDATERS = {
@@ -52,13 +65,14 @@ Browsers whose logins yt-dlp cannot read here: they lock the file while they run
 (yt-dlp #7271 and #10927).
 """
 FOLDERS = (
+    "%LOCALAPPDATA%/Microsoft/WindowsApps",
     "%LOCALAPPDATA%/Microsoft/WinGet/Links",
     "%ProgramFiles%/WinGet/Links",
     "%USERPROFILE%/.local/bin",
     "%ProgramFiles%/MPV Player",
     "%ProgramFiles%/VideoLAN/VLC",
 )
-"""Where winget, uv and pipx, and the installers of mpv and VLC put programs."""
+"""Where winget is, and where it, uv and pipx, and the installers of mpv and VLC put programs."""
 PATHS = (
     r"HKEY_CURRENT_USER\Environment",
     r"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Environment",

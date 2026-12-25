@@ -119,6 +119,11 @@ def test_programs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     steps = {it["name"]: it["steps"] for it in setup.programs()}
     assert steps["mpv"] == ["winget install --id shinchiro.mpv"]
     assert steps["spotdl"] == ["winget install --id astral-sh.uv", "uv tool install spotdl"]
+    there.remove("winget")
+    there.add("powershell")
+    gets, *mpv = next(it["steps"] for it in setup.programs() if it["name"] == "mpv")
+    assert mpv == steps["mpv"]
+    steps["winget"] = [gets]
     guide = Path(__file__).parent.parent.joinpath("docs", "WINDOWS.md").read_text(encoding="utf-8")
     assert [step for each in steps.values() for step in each if step not in guide] == []
 

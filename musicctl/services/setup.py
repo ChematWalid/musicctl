@@ -19,7 +19,7 @@ from ..ops.library import folders
 from ..ops.library.adding import songs_in
 from ..platform import folders as places
 from ..platform.drives import free_space
-from ..platform.programs import INSTALLERS, find_program
+from ..platform.programs import INSTALLERS, UNATTENDED, find_program
 from ..smart.context import EvalContext
 from . import daily, suggestions, timers
 from .accounts import account_status
@@ -54,10 +54,17 @@ class Program:
 
 _SYSTEMS = ("pacman", "apt", "dnf", "zypper", "brew")
 TOOLS = {
+    "winget": {"powershell": "Microsoft.WinGet.Client"},
     "uv": {"winget": "astral-sh.uv"} | dict.fromkeys(("pacman", "dnf", "brew"), "uv"),
     "pipx": {"apt": "pipx"},
 }
 """Those of `INSTALLERS` that may have to be installed first, with their own packages."""
+TOOL_PAGES = {
+    "winget": "https://learn.microsoft.com/windows/package-manager/winget/",
+    "uv": "https://docs.astral.sh/uv/getting-started/installation/",
+    "pipx": "https://pipx.pypa.io/stable/installation/",
+}
+"""Where each of `TOOLS` tells how to install it."""
 
 PROGRAMS = {
     "mpv": Program(
@@ -146,14 +153,20 @@ def install_steps(packages: dict[str, str]) -> list[str]:
     """
     The commands that install a program here, one after the other (none: no way is known).
 
-    `packages` has its name for each of `INSTALLERS`. When only `TOOLS` have it, the first step gets the tool.
+    `packages` has its name for each of `INSTALLERS`. When only `TOOLS` have it, the steps before
+    the last get the tool, which may need another one itself.
     """
     if command := _install_command(packages):
         return [command]
     for tool, its_packages in TOOLS.items():
-        if tool in packages and (first := _install_command(its_packages)):
-            return [first, INSTALLERS[tool].format(packages[tool])]
+        if tool in packages and (first := install_steps(its_packages)):
+            return [*first, INSTALLERS[tool].format(packages[tool])]
     return []
+
+
+def asks(steps: list[str]) -> str:
+    """The first of `install_steps` that asks for a password, so that only the user can start it ("": none does)."""
+    return next((step for step in steps if step.split()[0] not in UNATTENDED), "")
 
 
 def _install_command(packages: dict[str, str]) -> str:
@@ -171,13 +184,15 @@ def programs() -> list[dict[str, Any]]:
             path = program.find()
         except MusicctlError:
             path = ""
+        steps = [] if path else install_steps(program.packages)
         found.append(
             {
                 "name": name,
                 "title": program.title or name,
                 "found": bool(path),
                 "purpose": program.purpose,
-                "steps": [] if path else install_steps(program.packages),
+                "steps": steps,
+                "installs": bool(steps) and not asks(steps),
                 "update": update_command(path, program.packages) if path and program.ages else None,
                 "page": program.page,
             }
