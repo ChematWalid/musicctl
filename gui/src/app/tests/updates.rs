@@ -311,7 +311,12 @@ fn what_is_typed_is_named_before_it_is_lost() {
     harness.click(Role::Button, "Restart now");
     until(&mut harness, "this is lost: the changes of “Rap”, what is typed in Settings.");
     harness.settle();
-    picture(&harness, "update-unsaved");
+    pictures(&mut harness, "update-unsaved", |harness| {
+        let button = harness.get(Role::Button, "Update now").rect();
+        assert!(button.bottom() <= harness.app.window.state.size.1, "{button:?}");
+    });
+    harness.resize(1200, 760);
+    harness.settle();
     assert!(installs(&client).is_empty());
     harness.click(Role::Button, "Update now");
     until_called(&client, &mut harness, "apart: ");

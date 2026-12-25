@@ -70,47 +70,59 @@ fn words(ui: &mut Ui<'_>, text: &str) {
     paragraph.w_fill().selectable();
 }
 
-/// A line without a mark of its own goes on with the one before.
 fn blocks(text: &str) -> Vec<Block> {
-    let mut blocks = Vec::new();
-    let (mut goes_on, mut is_code) = (false, false);
-    for line in text.lines() {
+    let mut reader = Reader::default();
+    text.lines().for_each(|line| reader.read(line));
+    reader.blocks.retain(|block| !matches!(block, Block::Code(code) if code.is_empty()));
+    reader.blocks
+}
+
+#[derive(Default)]
+struct Reader {
+    blocks: Vec<Block>,
+    /// A line without a mark of its own goes on with the one before.
+    goes_on: bool,
+    /// Between two fences.
+    is_code: bool,
+}
+
+impl Reader {
+    fn read(&mut self, line: &str) {
         let words = line.trim();
         if words.starts_with(FENCE) {
-            is_code = !is_code;
-            goes_on = false;
-            if is_code {
-                blocks.push(Block::Code(String::new()));
-            }
-            continue;
-        }
-        if is_code {
-            if let Some(Block::Code(code)) = blocks.last_mut() {
-                let between = if code.is_empty() { "" } else { "\n" };
-                *code = format!("{code}{between}{line}");
-            }
-            continue;
-        }
-        if words.is_empty() || is_rule(words) {
-            goes_on = false;
+            (self.is_code, self.goes_on) = (!self.is_code, false);
+            self.blocks.extend(self.is_code.then(|| Block::Code(String::new())));
+        } else if self.is_code {
+            self.read_code(line);
+        } else if words.is_empty() || is_rule(words) {
+            self.goes_on = false;
         } else if let Some(title) = heading(words) {
-            blocks.push(Block::Heading(title));
-            goes_on = false;
-        } else if let Some((sign, rest)) = point(words) {
-            let depth = (line.len() - line.trim_start().len()) / DEEPER;
-            blocks.push(Block::Point(depth.min(DEEPEST), sign, rest.to_owned()));
-            goes_on = true;
-        } else if let Some(Block::Point(_, _, text) | Block::Text(text)) =
-            blocks.last_mut().filter(|_| goes_on)
-        {
-            *text = format!("{text} {words}");
+            self.blocks.push(Block::Heading(title));
+            self.goes_on = false;
         } else {
-            blocks.push(Block::Text(words.to_owned()));
-            goes_on = true;
+            self.read_words(line, words);
         }
     }
-    blocks.retain(|block| !matches!(block, Block::Code(code) if code.is_empty()));
-    blocks
+
+    fn read_code(&mut self, line: &str) {
+        if let Some(Block::Code(code)) = self.blocks.last_mut() {
+            let between = if code.is_empty() { "" } else { "\n" };
+            *code = format!("{code}{between}{line}");
+        }
+    }
+
+    fn read_words(&mut self, line: &str, words: &str) {
+        let before = self.blocks.last_mut().filter(|_| self.goes_on);
+        if let Some((sign, rest)) = point(words) {
+            let depth = (line.len() - line.trim_start().len()) / DEEPER;
+            self.blocks.push(Block::Point(depth.min(DEEPEST), sign, rest.to_owned()));
+        } else if let Some(Block::Point(_, _, text) | Block::Text(text)) = before {
+            *text = format!("{text} {words}");
+        } else {
+            self.blocks.push(Block::Text(words.to_owned()));
+        }
+        self.goes_on = true;
+    }
 }
 
 /// A line between parts, which the headings show too.
