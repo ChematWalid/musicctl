@@ -108,10 +108,13 @@ fn a_playlist_is_compared_with_its_copy_on_a_service() {
 fn a_backup_is_restored_after_a_question() {
     let (client, mut harness) = maintenance("Backup");
     calls(&client);
+    assert!(shows(&harness, "settings and themes in one file"));
+    assert!(shows(&harness, "settings and themes with those of the backup"));
     harness.click(Role::Button, "Choose a backup…");
     harness.settle();
     harness.app.shared.choose_there(vec!["/tmp/old.tar.gz".into()]);
     until(&mut harness, "Restore this backup?");
+    assert!(shows(&harness, "Replaces your playlists, settings and themes"));
     harness.settle();
     assert!(calls(&client).is_empty(), "not before the answer");
     answer(&client, "restore", json!({"themes_not_used": ["Night: colours must be like #1a7f5a"]}));

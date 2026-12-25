@@ -65,6 +65,17 @@ OPTIONS = {
 }
 """What each one has besides `enabled`, by its name in `[sinks]`."""
 
+WHOM = {
+    "audacious": "Audacious",
+    "device": "a phone or another device",
+    "folder": "any program, as files",
+    "jellyfin": "Jellyfin",
+    "mpd": "MPD",
+    "subsonic": "Subsonic or Navidrome",
+    "ytmusic": "YouTube Music",
+}
+"""Whom the playlists are for, where the name does not say it well."""
+
 
 def sink_settings() -> list[Setting]:
     """All of them, those of plugins with what every one has."""
@@ -73,7 +84,7 @@ def sink_settings() -> list[Setting]:
         if name in NOT_HERE:
             continue
         switch = f"sinks.{name}.enabled"
-        label = f"Playlists for {name}"
+        label = f"Playlists for {WHOM.get(name, name)}"
         found.append(
             Setting(switch, "switch", label, sink.default_enabled, help=sink.description, advanced=True)
         )

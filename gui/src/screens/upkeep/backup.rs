@@ -28,7 +28,7 @@ pub struct Backup {
 
 impl Backup {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
-        let about = "Playlists, pins, lyrics and settings in one file. Never passwords.";
+        let about = "Playlists, pins, lyrics, settings and themes in one file. Never passwords.";
         section(ui, "Save a backup", about, |ui| {
             ui.checkbox(&mut self.audio, "Also the audio files (large)");
             let save = ui.button("Save to…").icon(IconName::Archive).primary();
@@ -42,7 +42,7 @@ impl Backup {
                 });
             }
         });
-        let about = "Replaces playlists, pins and settings with those of the backup. What is here now is \
+        let about = "Replaces playlists, pins, settings and themes with those of the backup. What is here now is \
                      saved first.";
         section(ui, "Restore a backup", about, |ui| {
             ui.checkbox(&mut self.with_paths, "Also use the folders of the backup");
@@ -55,7 +55,7 @@ impl Backup {
                     let mut args = args!["restore"];
                     args.extend(with_paths.then(|| "--with-paths".into()));
                     args.extend(args!["--", file.as_str()]);
-                    let text = format!("Replaces your playlists and settings with those in {file}.");
+                    let text = format!("Replaces your playlists, settings and themes with those in {file}.");
                     model.shared.ask(ui, "Restore this backup?", text, "Restore", |model, ui| {
                         model.shared.start(ui, "Restore", args, |model, ui, result| {
                             let data = result.as_ref().map_or(Value::Null, |it| it.data.clone());

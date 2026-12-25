@@ -58,9 +58,10 @@ pub fn group_list(ui: &mut Ui<'_>, names: &[String], open: &mut String) {
     }
 }
 
-/// The same where there is no room for a list.
+/// The same where there is no room for a list. None is open during a search, which is in all of them.
 pub fn group_choice(ui: &mut Ui<'_>, names: &[String], open: &mut String) {
-    let choices: Vec<_> = names.iter().map(|name| (name.clone(), name)).collect();
+    let all = open.is_empty().then(|| (String::new(), "All groups"));
+    let choices: Vec<_> = all.into_iter().chain(names.iter().map(|name| (name.clone(), &**name))).collect();
     let width = grown(&ui.theme(), size::SETTING_GROUPS);
     ui.select(open, &choices).aria_label("Group of settings").w(width);
 }

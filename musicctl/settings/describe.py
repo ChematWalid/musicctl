@@ -8,7 +8,7 @@ from typing import Any
 
 from ..actions import ACTIONS
 from ..core.config import MusicConfig, config_from_dict
-from ..core.secrets import redact
+from ..core.secrets import SECRETS, redact
 from ..formats import FORMATS
 from . import choices, secrets
 from .base import Choice, Setting
@@ -85,6 +85,11 @@ def _setting(setting: Setting, group: str, title: str, cfg: MusicConfig) -> dict
     return it | {"words": words(setting.key, [it["label"], group, title, it["help"], *names])}
 
 
+def _inside(part: str) -> list[str]:
+    """The names of what `part` has in it."""
+    return [f"{key} {it.label}" for key, it in SECRETS.items()] if part == "secrets" else []
+
+
 def options(cfg: MusicConfig) -> dict[str, Any]:
     """
     All settings, the secrets without their values, and the choices of commands that are no settings.
@@ -102,7 +107,7 @@ def options(cfg: MusicConfig) -> dict[str, Any]:
                 if name in known:
                     settings.append(_setting(known[name], group.name, section.title, cfg))
                 else:
-                    said = words(name, [parts[name].label, group.name, section.title])
+                    said = words(name, [parts[name].label, group.name, section.title, *_inside(name)])
                     others.append(asdict(parts[name]) | {"words": said})
         groups.append({"name": group.name, "sections": sections})
     return {

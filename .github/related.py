@@ -27,7 +27,7 @@ class Area(NamedTuple):
 AREAS = {
     "documents": Area(r".*\.md", r"\.md\b"),
     "gui": Area(
-        r"gui/.*(?<!\.md)|musicctl/actions\.py|tests/golden/(playlists|sorting)\.json",
+        r"gui/.*(?<!\.md)|musicctl/actions\.py|tests/golden/(playlists|setting_search|sorting)\.json",
         r"(?<![\w-])gui[\"/]",
     ),
     "python": Area(r"(musicctl|tests)/.*(?<!\.md)", r"\bmusicctl\b"),

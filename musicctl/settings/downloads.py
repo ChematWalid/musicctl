@@ -28,7 +28,7 @@ DOWNLOADS = [
     Setting(
         "download.cookies",
         "choice",
-        "Login for YouTube",
+        "Cookies for YouTube",
         "",
         YOUTUBE_LOGIN,
         example="~/cookies.txt",
