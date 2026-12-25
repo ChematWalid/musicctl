@@ -262,6 +262,27 @@ fn a_correction_is_told_once_and_the_user_can_keep_their_colours() {
 }
 
 #[test]
+fn a_low_window_names_one_pair_of_colours_so_that_the_page_stays_in_sight() {
+    let (client, mut harness) = start();
+    let words = ["Text", "Quiet text", "Text on the sidebar"];
+    let pairs = words.map(|words| {
+        json!({"side": "light", "key": "light.quiet_text", "words": words, "colours": ["#aaaaaa", "#eeeeee"]})
+    });
+    reload(&client, &mut harness, mine(&[("light.quiet_text", json!("#aaaaaa"))], json!(pairs), json!({})));
+    let named = |harness: &Harness<Gui>| {
+        words.iter().filter(|words| shows(harness, &format!("{words} is hard to read"))).count()
+    };
+    until(&mut harness, "Text is hard to read");
+    assert_eq!(named(&harness), 3);
+    harness.resize(900, 480);
+    harness.ctx.set_system_text_scale(1.6);
+    harness.settle();
+    assert_eq!(named(&harness), 1);
+    assert!(shows(&harness, "2 more of this theme"));
+    picture(&harness, "themes-unreadable-low");
+}
+
+#[test]
 fn the_page_says_which_colours_are_corrected() {
     let (client, mut harness) = start();
     open_look(&client, &mut harness, corrected());

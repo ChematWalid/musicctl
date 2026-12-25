@@ -128,8 +128,8 @@ fn every_setting_and_part_has_its_place_in_its_group() {
 #[test]
 fn a_search_leads_to_the_setting_with_the_keyboard_alone() {
     let (_, mut harness) = settings((1200, 760), 1.0);
-    search(&mut harness, "write lyrics");
-    assert!(shows(&harness, "No setting is found by"), "it begins with none of these words");
+    search(&mut harness, "xqzt");
+    assert!(shows(&harness, "No setting is found by"));
     harness.key(Key::Escape);
     harness.settle();
     assert_eq!((harness.app.model.settings.shown.words.as_str(), focused(&harness).as_str()), ("", FIND));
@@ -152,6 +152,37 @@ fn a_search_leads_to_the_setting_with_the_keyboard_alone() {
     assert!((0.0..660.0).contains(&place.y), "{place:?}");
     harness.key(Key::Tab);
     assert_eq!(harness.focused().map(|it| it.node.role()), Some(Role::Switch), "Tab goes on from there");
+}
+
+#[test]
+fn whatever_something_leads_to_has_the_keyboard_and_is_in_sight() {
+    let (_, mut harness) = settings((1200, 760), 1.0);
+    let known = known();
+    let mut left = Vec::new();
+    for item in known.groups.iter().flat_map(|group| &group.sections).flat_map(|section| &section.items) {
+        let part = known.parts.iter().find(|part| part.name == *item).map(|part| &part.label);
+        let Some(label) = known.wanted(item).map(|setting| &setting.label).or(part) else { continue };
+        harness.app.model.show_setting(item);
+        harness.settle();
+        let place = harness.focused().map(|it| (it.node.role(), it.rect().y));
+        let is_there = matches!(place, Some((Role::Group, y)) if (0.0..660.0).contains(&y));
+        if focused(&harness) != *label || !is_there {
+            left.push((item, focused(&harness), place));
+        }
+    }
+    assert!(left.is_empty(), "{left:?}");
+}
+
+#[test]
+fn what_is_searched_while_a_theme_is_changed_has_the_keyboard_too() {
+    let (_, mut harness) = settings((1200, 760), 1.0);
+    open_group(&mut harness, "Appearance");
+    harness.click(Role::Button, "New theme");
+    harness.settle();
+    harness.app.model.show_setting("gui.accent");
+    harness.settle();
+    assert!(harness.app.model.themes.editing);
+    assert_eq!(focused(&harness), "Accent");
 }
 
 #[test]
@@ -203,6 +234,9 @@ fn a_small_window_with_large_text_has_a_choice_instead_of_the_list() {
     harness.click(Role::ListBoxOption, "Playback");
     harness.settle();
     assert!(is_open(&harness, "Playback"));
+    search(&mut harness, "folder");
+    let choice = harness.get(Role::ComboBox, "Group of settings");
+    assert_eq!(choice.node.value(), Some("All groups"), "a search is in all of them");
 }
 
 #[test]

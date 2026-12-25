@@ -1,9 +1,9 @@
 //! A group of settings, as `musicctl config options` describes them.
 
-use cpui::accesskit::Role;
-use cpui::{FileDialog, Sizing, Time, Ui};
+use cpui::{FileDialog, Time, Ui};
 
 use super::parts::{is_hidden, part};
+use super::sought;
 use crate::args;
 use crate::components::problem::problem;
 use crate::components::section::section;
@@ -17,7 +17,7 @@ use crate::state::remedy::remedy;
 use crate::state::setting_groups::Group;
 use crate::state::shared::Shared;
 use crate::state::upkeep::orphans_command;
-use crate::theme::{size, space};
+use crate::theme::size;
 
 /// `time` is one for the playlist of each day that is not saved yet.
 pub fn show(ui: &mut Ui<'_>, model: &mut Model, time: &mut Option<Time>, group: &Group) {
@@ -44,39 +44,13 @@ fn item(ui: &mut Ui<'_>, model: &mut Model, time: &mut Option<Time>, name: &str)
     if is_setting && options.is_some_and(|options| options.wanted(name).is_none()) {
         return;
     }
-    let place = ui.column().w_fill().gap(space::SMALL);
-    let ((), place) = place.children_with_response(|ui| {
+    sought::place(ui, model, &[name], |ui, model| {
         if is_setting {
-            mark_sought(ui, model, name);
             setting(ui, &mut model.shared, &mut model.settings.drafts, name);
         } else {
             part(ui, model, time, name);
         }
     });
-    let sought = model.settings.shown.sought.as_mut().filter(|sought| sought.item == name);
-    if let Some(sought) = sought
-        && !std::mem::replace(&mut sought.is_seen, true)
-    {
-        ui.scroll_into_view(&place);
-    }
-}
-
-/// A line above the setting that something led to. It has the keyboard first, so that Tab goes on from there.
-fn mark_sought(ui: &mut Ui<'_>, model: &Model, name: &str) {
-    let Some(sought) = model.settings.shown.sought.as_ref().filter(|sought| sought.item == name) else {
-        return;
-    };
-    let options = model.shared.options.value.as_ref();
-    let label = options.and_then(|options| options.get(name)).map_or("", |setting| &setting.label);
-    let accent = ui.theme().accent;
-    let line = ui.canvas(Sizing::FILL, space::HAIR).focusable().aria_role(Role::Group).aria_label(label);
-    let line = line.paint(move |painter| {
-        let (width, height) = painter.size();
-        painter.rect(cpui::Rect::new(0.0, 0.0, width, height), accent);
-    });
-    if !sought.is_seen {
-        ui.focus(&line);
-    }
 }
 
 fn setting(ui: &mut Ui<'_>, shared: &mut Shared, drafts: &mut Drafts, key: &str) {

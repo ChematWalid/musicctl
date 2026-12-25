@@ -1072,8 +1072,9 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
   of a setting or the `name` of one of `parts`. Those are things among the settings that are no keys of the config file:
   `{"name", "label", "command", "words"}`, where `command` does the same in a terminal, or is `""`. Leave out a part whose
   name you do not know.
-- `words` are all that a setting or part is found by: a search has found it when each typed word begins one of them.
-  `config options WORD [WORD]` gives only what these find.
+- `words` are all that a setting or part is found by: a search has found it when each typed word begins one of them,
+  without `-` in both. When that finds nothing, one letter that is wrong, missing or too many is forgiven where the word
+  that is meant has five letters or more. `config options WORD…` gives only what these find.
 - `settings` are in the same order; those of one `group` follow each other. `advanced` ones are rarely needed, and the last
   of their section. `help` can be empty. `danger` is a text to confirm before a switch is turned on (empty: no need to ask).
 - `action` is what these texts lead to, to be offered beside them, or `""`: see

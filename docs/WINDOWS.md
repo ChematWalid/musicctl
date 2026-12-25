@@ -101,7 +101,7 @@ sound, no keyboard and no accounts. Before a release, somebody with a Windows co
 4. Press Play/Pause and Next on the keyboard, with another window in front. Do they work? Does Windows show the
    song and its cover next to the volume?
 5. Close the window. Does the music go on? Open it again: does it show the song that plays?
-6. Turn on “Count what you play” in the settings, log out of Windows and in again, and play a song to its end. Is it in
+6. Turn on “Count what I listen to” in the settings, log out of Windows and in again, and play a song to its end. Is it in
    Statistics? Did a black window flash up at any time?
 7. Add a song by its name, with yt-dlp and ffmpeg installed.
 8. Log in to Spotify or YouTube Music in the settings, and sync one playlist.

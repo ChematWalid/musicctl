@@ -3,7 +3,7 @@
 use cpui::{IconName, Ui};
 
 use crate::look::{Look, Side, Unreadable};
-use crate::theme::{self, Tint, colour, space};
+use crate::theme::{self, Tint, colour, size, space};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LookEvent {
@@ -19,19 +19,20 @@ pub enum LookEvent {
     Choose,
 }
 
-/// How many pairs of colours are named.
+/// How many pairs of colours are named; in a low window only one, as more leave too little of the page.
 const NAMED: usize = 3;
 
 /// About colours that are hard to read. `pairs` has at least one.
 pub fn unreadable_notice(ui: &mut Ui<'_>, pairs: &[Unreadable], busy: bool) -> Option<LookEvent> {
     let mut event = None;
+    let room = if ui.window_size().1 < size::ROOMY_FROM { 1 } else { NAMED };
     frame(ui, |ui| {
         ui.column().w_fill().gap(space::TIGHT).children(|ui| {
-            for (place, pair) in pairs.iter().take(NAMED).enumerate() {
+            for (place, pair) in pairs.iter().take(room).enumerate() {
                 ui.key(place, |ui| named(ui, pair));
             }
-            if pairs.len() > NAMED {
-                let more = pairs.len() - NAMED;
+            if pairs.len() > room {
+                let more = pairs.len() - room;
                 ui.text(format_args!("{more} more of this theme")).muted().text_sm();
             }
         });

@@ -6,6 +6,7 @@ mod look;
 mod options;
 mod parts;
 mod phone;
+mod sought;
 
 use cpui::{Time, Ui};
 
