@@ -17,6 +17,7 @@ from json import dumps, loads
 from pathlib import Path
 from typing import Any
 
+from musicctl import __version__
 from tests.conftest import REAL_PATH, executable
 
 NEW = "99.0.0"
@@ -53,6 +54,7 @@ class GitHub:
     Attributes:
         about: What it says of the newest release besides its files.
         files: Those of the release.
+        older: The notes of the releases before it, by version.
         sent: What it sends instead of one of `files`.
         sums: What `SHA256SUMS` has instead of the true checksums.
         asked: The paths and the headers of all requests.
@@ -68,6 +70,7 @@ class GitHub:
             "body": "## New\r\n\r\n- A **song**\x1b[31m\u202e",
         }
         self.files = {WHEEL: b"wheel", f"{GUI}.tar.gz": packed(), SETUP: b"setup"}
+        self.older = {__version__: "What this one\r\nbrought"}
         self.sent: dict[str, bytes] = {}
         self.sums: dict[str, str] = {}
         self.asked: list[tuple[str, dict[str, str]]] = []
@@ -83,6 +86,9 @@ class GitHub:
         if path == f"/repos{REPOSITORY}/latest":
             return dumps({"assets": self.assets(), **self.about}).encode()
         folder, _, name = path.rpartition("/")
+        if folder == f"/repos{REPOSITORY}/tags" and name[1:] in self.older:
+            about = {"tag_name": name, "body": self.older[name[1:]], "assets": []}
+            return dumps({**self.about, **about}).encode()
         if folder != f"{REPOSITORY}/download/{self.about['tag_name']}":
             return None
         if name == "SHA256SUMS":

@@ -54,6 +54,20 @@ class Tried:
 
 
 @dataclass(frozen=True)
+class Own:
+    """What was new in a version that ran here ("": GitHub did not say), and when that was asked, ISO 8601."""
+
+    version: str
+    notes: str
+    asked: str
+
+
+def _is_long_ago(moment: str) -> bool:
+    """Whether `moment` is longer ago than `LOOK_EVERY`, or in the future."""
+    return not timedelta(0) <= datetime.now(UTC) - datetime.fromisoformat(moment) < LOOK_EVERY
+
+
+@dataclass(frozen=True)
 class Known:
     """
     What the file has.
@@ -65,6 +79,7 @@ class Known:
         failed: Why the last update did not work, until the user has seen it.
         attempt: The last update, if nobody noted how it ended.
         tried: What `update.mode` auto has done for a version.
+        own: The notes of the version that runs, when `release` is another one.
     """
 
     release: Release | None = None
@@ -73,13 +88,22 @@ class Known:
     failed: str = ""
     attempt: Attempt | None = None
     tried: Tried | None = None
+    own: Own | None = None
 
     @property
     def is_due(self) -> bool:
         """Whether the last look is longer ago than `LOOK_EVERY`, or in the future."""
-        if self.release is None or not self.checked:
-            return True
-        return not timedelta(0) <= datetime.now(UTC) - datetime.fromisoformat(self.checked) < LOOK_EVERY
+        return self.release is None or not self.checked or _is_long_ago(self.checked)
+
+    def notes_of(self, version: str) -> str:
+        """What was new in `version` ("": not known)."""
+        return next((it.notes for it in (self.release, self.own) if it and it.version == version), "")
+
+    def may_ask_for_notes_of(self, version: str) -> bool:
+        """Whether nobody has asked GitHub for them since `LOOK_EVERY`."""
+        if self.release and self.release.version == version:
+            return False
+        return self.own is None or self.own.version != version or _is_long_ago(self.own.asked)
 
 
 def folder(state_dir: Path) -> Path:
@@ -89,15 +113,20 @@ def folder(state_dir: Path) -> Path:
 
 def _understood(row: dict[str, Any]) -> Known:
     release, attempt, tried = row["release"], row["attempt"], row.get("tried")
+    own = row.get("own")
     if release:
         files = {name: File(**about) for name, about in release["files"].items()}
         release = Release(**{**release, "files": files})
         if not is_version(release.version):
             raise ValueError("no version")
-    times = [time for time in (row["checked"], tried and tried["last"]) if time]
+    times = [time for time in (row["checked"], tried and tried["last"], own and own["asked"]) if time]
     if any(datetime.fromisoformat(time).tzinfo is None for time in times):
         raise ValueError("no time zone")
-    parts = {"attempt": Attempt(**attempt) if attempt else None, "tried": Tried(**tried) if tried else None}
+    parts = {
+        "attempt": Attempt(**attempt) if attempt else None,
+        "tried": Tried(**tried) if tried else None,
+        "own": Own(**own) if own else None,
+    }
     return Known(**{**row, "release": release or None, **parts})
 
 
