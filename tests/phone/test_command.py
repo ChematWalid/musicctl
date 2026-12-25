@@ -143,7 +143,7 @@ def test_it_is_off_until_somebody_turns_it_on(run: Run, here: MusicConfig, syste
         ],
     }
     assert [(app.name, app.tried) for app in phone.APPS] == [
-        ("Tempus", "emulator"),
+        ("Tempus", "phone"),
         ("Amperfy", "requests"),
         ("Subtracks", "requests"),
     ]
