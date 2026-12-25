@@ -23,7 +23,7 @@ jobs:
       - name: What the change belongs to; a run that somebody starts has no commit before it, and runs everything
         id: related
         run: |
-          python3 .github/related.py "$BEFORE" | tee -a "$GITHUB_OUTPUT"
+          python3 .github/related.py "$BEFORE" >> "$GITHUB_OUTPUT"
           { echo "What runs; a job that is left out is shown as skipped:"; echo; sed 's/^/- /' "$GITHUB_OUTPUT"; } >> "$GITHUB_STEP_SUMMARY"
         env:
           BEFORE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}

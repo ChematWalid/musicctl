@@ -55,8 +55,8 @@ shown as skipped.
 
 On Windows the Python tests are shared by three jobs, see `tests/parts.py`. A new test needs no entry anywhere.
 
-**Everything, before a release.** The commit that gets the tag needs a complete run of its own; that one was green after
-only a part of the jobs says too little. The run is of the newest commit of the branch or tag that is named:
+**Everything, before a release.** The commit that gets the tag needs a complete run: a green one may have had
+only a part of the jobs. The run is of the newest commit of the branch or tag that is named:
 
 ```sh
 gh workflow run ci.yml --ref main
