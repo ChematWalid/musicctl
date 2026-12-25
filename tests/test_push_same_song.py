@@ -347,7 +347,8 @@ def test_a_video_is_tried_again_after_a_month(cfg: MusicConfig, account: YTMusic
     account.set(refused=[])
     assert push(run)[2]["Alpha - One"]["video_id"] == "v1"
     gone = PushState(cfg.state_dir).gone
-    gone.items = {FILE_ID: (gone.now - timedelta(days=31)).isoformat()}
+    gone.now -= timedelta(days=31)
+    gone.miss(FILE_ID)
     gone.save()
     assert push(run)[2]["Alpha - One"]["video_id"] == FILE_ID
 

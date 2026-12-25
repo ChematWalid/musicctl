@@ -13,7 +13,7 @@ tagging/edit.py _change 1
 backup/restore.py _set_aside_if_unreadable 1
 core/tag_writing.py write_cover 1
 history/lastfm.py _stored 1
-lyrics/cache.py __init__ 1
+lyrics/cache.py _stored 1
 lyrics/offsets.py __init__ 1
 remotes.py load_base 1
 search.py __init__ 1
@@ -34,7 +34,7 @@ smart/tags.py _stored 1
 sync/failures.py __init__ 1
 sync/index.py load_index 1
 sync/state.py _load 1
-tagging/genres.py __init__ 1
+tagging/genres.py _stored 1
 
 # By itself: a service was away for a moment: it is asked again now, or at the next run
 download/spotdl_env.py run_json_helper 1
