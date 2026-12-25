@@ -163,6 +163,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   is private, unless you choose otherwise. “Preview” in the question before a push also lists which videos are
   corrected. “Details” after it, or **Show the last push** here, has for each playlist how many songs were pushed and
   corrected, which were left out and why, and whether YouTube shows them yet. In a terminal: `musicctl -n sync`, `musicctl push ytmusic Liked --privacy UNLISTED`.
+- **Settings, Look**: the themes as cards, each with a small picture of itself. Filter them (light, dark, pink, colourful,
+  yours) or type a word; a click turns one on, and the menu on a card has its sides, a copy, a file to export, and for
+  your own also change, rename and delete. The arrows go from card to card. Every change can be undone. What a theme makes
+  hard to see is drawn a little lighter or darker, which the GUI says once; **Keep my colours** leaves them. In the
+  editor the GUI itself shows each change at once, on every page. Close it and the theme from before is back, and what
+  you changed waits as a draft. Drop a theme file on the GUI to import it. Ctrl+Shift+T brings the usual look back.
 - **Settings**: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
   on which days, from what, and whether their songs go again), “Count what I listen to”
   (a service of systemd that notes what players play, also while the GUI is closed; in a terminal:
@@ -240,7 +246,8 @@ pictures are kept with each run (`linux-gui-pictures`, `windows-gui-pictures`).
 | `src/state/` | data, and everything that calls musicctl |
 | `src/nav.rs` | the pages and how they are grouped in the sidebar (`NAV`), and the commands with their keys: names that all of the above use |
 | `src/colour.rs` | perceptual colours: contrast, and the accent of a cover |
-| `src/theme.rs` | names for all colours, distances, widths and text sizes |
+| `src/look.rs` | what a theme says, as musicctl gives it |
+| `src/theme.rs` | makes the colours and sizes of CPUI from that, and has names for all distances and widths |
 | `src/text.rs` | times, counts and keys as people read them |
 
 A component never calls musicctl and does not know `Shared` or `Client`. It returns an event:

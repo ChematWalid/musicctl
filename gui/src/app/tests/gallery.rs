@@ -107,6 +107,7 @@ fn look_at_the_rest(harness: &mut Harness<Gui>, name: &str) {
     harness.app.page = Page::Tracks;
     harness.app.browse.select([1]);
     harness.settle();
+    picture(harness, &format!("{name}-rows"));
     harness.app.shared.send(Box::new(|model, ui| {
         let text = "Their songs stay in the library.";
         model.shared.ask(ui, "Delete the playlist Mix?", text, "Delete", |_, _| {});
@@ -117,9 +118,11 @@ fn look_at_the_rest(harness: &mut Harness<Gui>, name: &str) {
     harness.click(Role::Button, "Cancel");
     harness.app.page = Page::Settings;
     harness.app.settings.show_look();
+    harness.leave();
     harness.settle();
     harness.advance(Duration::from_secs(1));
     picture(harness, &format!("{name}-look"));
+    harness.app.settings = crate::screens::settings::Settings::default();
 }
 
 #[test]

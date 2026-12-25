@@ -57,7 +57,7 @@ fn draft_left(ui: &mut Ui<'_>, model: &mut Model) {
 fn themes(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
     let mut asked = None;
     let about = format!(
-        "{} is on. A click turns another one on, and a copy is yours to change.",
+        "It is {} now. A click turns on another one, and a copy is yours to change.",
         model.window.state.look.theme
     );
     section(ui, "Theme", &about, |ui| {
