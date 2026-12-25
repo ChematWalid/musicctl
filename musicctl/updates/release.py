@@ -1,4 +1,4 @@
-"""What GitHub says of the newest release, checked."""
+"""What GitHub says of a release, checked."""
 
 from __future__ import annotations
 
@@ -47,8 +47,18 @@ class Release:
 
 def newest() -> Release:
     """Ask GitHub. Raises `NotReachedError` when it does not answer, `MusicctlError` when that is no release."""
+    return _asked(source.newest_address())
+
+
+def notes_of(version: str) -> str:
+    """What was new in `version`. Raises like `newest`."""
+    found = _asked(source.release_address(version))
+    return found.notes if found.version == version else ""
+
+
+def _asked(address: str) -> Release:
     try:
-        return understood(json.loads(source.read(source.newest_address(), MOST_ABOUT)))
+        return understood(json.loads(source.read(address, MOST_ABOUT)))
     except (ValueError, TypeError, LookupError, AttributeError) as exc:
         raise MusicctlError(
             f"GitHub gave an answer that is no release of musicctl. See {source.SITE}/{source.REPOSITORY}/releases"

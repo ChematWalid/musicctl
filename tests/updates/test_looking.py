@@ -20,7 +20,7 @@ from tests.updates.releases import GUI, NEW, SETUP, WHEEL, Computer, GitHub
 
 FIELDS = {
     *("installed", "newest", "is_newer", "skipped", "notes", "url", "published", "size", "ready", "kind"),
-    *("possible", "why_not", "checked", "looked", "mode", "failed"),
+    *("possible", "why_not", "checked", "looked", "mode", "failed", "installed_notes"),
 }
 
 
@@ -61,15 +61,65 @@ def test_without_a_gui_only_the_command_is_needed(update: Ask, computer: Compute
 def test_it_looks_once_a_day_and_never_when_turned_off(update: Ask, cfg: MusicConfig, github: GitHub) -> None:
     assert update("check", "--if-due")["data"]["looked"]
     again = update("check", "--if-due")["data"]
-    assert (again["looked"], again["newest"], len(github.asked)) == (False, NEW, 1)
+    assert (again["looked"], again["newest"], github.names) == (False, NEW, ["latest", f"v{__version__}"])
     looked_yesterday(cfg)
     assert main(["-c", str(cfg.path), "-q", "config", "set", "update.mode", "off"]) == 0
     now = update("check", "--if-due")["data"]
-    assert (now["looked"], now["mode"], len(github.asked)) == (False, "off", 1)
+    assert (now["looked"], now["mode"], len(github.asked)) == (False, "off", 2)
     assert update("check")["data"]["looked"]
     assert main(["-c", str(cfg.path), "-q", "config", "unset", "update.mode"]) == 0
     looked_yesterday(cfg)
     assert update("check", "--if-due")["data"]["looked"]
+
+
+def test_the_notes_of_the_version_that_runs_are_kept_when_there_is_a_newer_one(
+    update: Ask, cfg: MusicConfig, github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As after an update: the newest release was {NEW}, and now that is what runs."""
+    update("check")
+    monkeypatch.setattr("musicctl.updates.looking.__version__", NEW)
+    brought = "## New\n\n- A **song**[31m"
+    assert update("check", "--if-due")["data"]["installed_notes"] == brought
+    github.about |= {"tag_name": "v99.0.1", "body": "Newer"}
+    github.asked.clear()
+    now = update("check")["data"]
+    assert (now["newest"], now["notes"], now["installed_notes"]) == ("99.0.1", "Newer", brought)
+    monkeypatch.setenv("MUSICCTL_RELEASES", "http://127.0.0.1:9")
+    assert update("check")["data"]["installed_notes"] == brought and github.names == ["latest"]
+
+
+def test_after_an_installation_by_hand_the_notes_are_asked_for_once(
+    update: Ask, cfg: MusicConfig, github: GitHub
+) -> None:
+    assert update("check", "--if-due")["data"]["installed_notes"] == "What this one\nbrought"
+    update("check")
+    assert github.names == ["latest", f"v{__version__}", "latest"]
+
+
+def test_notes_that_github_does_not_have_are_asked_for_once_a_day_or_by_hand(
+    update: Ask, cfg: MusicConfig, github: GitHub
+) -> None:
+    def asked() -> int:
+        return github.names.count(f"v{__version__}")
+
+    def a_day_later() -> None:
+        yesterday = (datetime.now(UTC) - timedelta(hours=25)).isoformat()
+        memory.change(cfg.state_dir, lambda known: replace(known, own=memory.Own(__version__, "", yesterday)))
+
+    older, github.older = github.older, {}
+    for _ in range(3):
+        now = update("check", "--if-due")
+        assert now["ok"] and now["data"]["installed_notes"] == ""
+    assert asked() == 1
+    a_day_later()
+    update("check", "--if-due")
+    assert asked() == 2
+    a_day_later()
+    assert main(["-c", str(cfg.path), "-q", "config", "set", "update.mode", "off"]) == 0
+    update("check", "--if-due")
+    assert asked() == 2
+    github.older = older
+    assert update("check")["data"]["installed_notes"] and asked() == 3
 
 
 def test_without_a_network_only_a_look_by_hand_is_an_error(

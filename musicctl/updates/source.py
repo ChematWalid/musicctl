@@ -50,6 +50,11 @@ def newest_address() -> str:
     return f"{_another_place() or API}/repos/{REPOSITORY}/releases/latest"
 
 
+def release_address(version: str) -> str:
+    """What tells about the release of exactly this version."""
+    return f"{_another_place() or API}/repos/{REPOSITORY}/releases/tags/v{version}"
+
+
 def file_address(version: str, name: str) -> str:
     """The file `name` of a release."""
     return f"{_another_place() or SITE}/{REPOSITORY}/releases/download/v{version}/{name}"

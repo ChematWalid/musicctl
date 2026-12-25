@@ -1190,12 +1190,15 @@ To change one, `musicctl serve` has a method of its own. `command` and `start` r
 
 ```json
 {"installed": "0.4.0", "newest": "0.5.0", "is_newer": true, "skipped": false, "notes": "...",
+ "installed_notes": "...",
  "url": "https://github.com/ChematWalid/musicctl/releases/tag/v0.5.0", "published": "2027-01-10T08:00:00Z",
  "size": 17785009, "ready": false, "kind": "uv", "possible": true, "why_not": "",
  "checked": "2027-01-10T09:00:00+00:00", "looked": true, "mode": "ask", "failed": ""}
 ```
 
 - `notes` is plain text of at most 20 KB. `size` is in bytes, of all files that this computer needs.
+- `installed_notes`: the same for the version that runs now, also without a network and when a newer one is known; `""`
+  when it is not known.
 - `ready`: `update get` was here, and `update install` needs no download any more.
 - `kind` is `windows`, `uv`, `checkout` or `other`. When it is not `possible`, `why_not` says what to do.
 - `checked` is the last look (`""`: never; then `newest` is the installed version). `looked`: GitHub was asked just now.
