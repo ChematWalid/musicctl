@@ -201,7 +201,8 @@ impl Themes {
 }
 
 impl Model {
-    /// Reads the themes when they may be others and nothing is being changed, and puts on what is to be worn. For the start of every frame.
+    /// Reads the themes when they may be others and nothing is being changed, and puts on what is to be worn. For the
+    /// start of every frame.
     pub fn follow_themes(&mut self, ui: &mut Ui<'_>) {
         if self.themes.usual_waits {
             self.use_present_look(ui);
