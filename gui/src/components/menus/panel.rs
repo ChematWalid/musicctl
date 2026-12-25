@@ -22,6 +22,11 @@ struct Opened {
     /// The item that the pointer is on while another one has its items open, and since when: on its way to
     /// them it crosses others.
     rest: Option<(usize, Duration)>,
+    /// Something is typed in the field of the last panel: there the arrows move in the text.
+    typed: bool,
+    /// Where the pointer was when a key opened or closed the items beside this: it is not used while it stays
+    /// there.
+    parked: Option<(f32, f32)>,
 }
 
 /// What is to happen, besides that something was chosen.
@@ -45,15 +50,15 @@ pub(super) fn panel<E>(ui: &mut Ui<'_>, spot: &Spot<'_>, menu: impl FnOnce() -> 
     let Some(opened) = now.or(before) else { return Shown { open: false, event: None } };
     take_keys();
     let mut step = if now.is_some() { None } else { pressed(ui, opened) };
-    let mut event = None;
+    let (mut event, mut typed) = (None, false);
     if step.is_none() {
-        (event, step) = draw(ui, menu(), opened, now.is_none());
+        (event, step, typed) = draw(ui, menu(), opened, now.is_none());
     }
     if event.is_some() || step == Some(Step::Leave) {
         ui.focus(spot.keys);
     }
     let open = event.is_none() && !matches!(step, Some(Step::Close | Step::Leave));
-    let next = follow(ui, opened, step);
+    let next = Opened { typed, ..follow(ui, opened, step) };
     if event.is_some() || opened.focus.is_some() || step.is_some_and(|step| !matches!(step, Step::Over(..))) {
         ui.request_repaint();
     }
@@ -63,7 +68,7 @@ pub(super) fn panel<E>(ui: &mut Ui<'_>, spot: &Spot<'_>, menu: impl FnOnce() -> 
 
 /// Where it is to open, if that is asked for now. The press may also be on a link or a button in it.
 fn asked(ui: &Ui<'_>, spot: &Spot<'_>) -> Option<Opened> {
-    let opened = Opened { at: spot.place, more: None, focus: None, rest: None };
+    let opened = Opened { at: spot.place, more: None, focus: None, rest: None, typed: false, parked: None };
     if spot.keys.focused() && ui.action(Command::Menu) {
         return Some(Opened { focus: Some(0), ..opened });
     }
@@ -77,7 +82,7 @@ fn pressed(ui: &mut Ui<'_>, opened: Opened) -> Option<Step> {
     if ui.take_key(Key::Tab) {
         return Some(Step::Leave);
     }
-    let left = opened.more.is_some() && ui.take_key(Key::Left);
+    let left = opened.more.is_some() && !opened.typed && ui.take_key(Key::Left);
     let escape = ui.take_key(Key::Escape);
     match opened.more {
         Some(_) if left || escape => Some(Step::Back),
@@ -89,8 +94,10 @@ fn pressed(ui: &mut Ui<'_>, opened: Opened) -> Option<Step> {
 fn follow(ui: &mut Ui<'_>, opened: Opened, step: Option<Step>) -> Opened {
     let still = Opened { focus: None, rest: None, ..opened };
     match step {
-        Some(Step::Enter(place)) => Opened { more: Some(place), focus: Some(0), ..still },
-        Some(Step::Back) => Opened { more: None, focus: opened.more, ..still },
+        Some(Step::Enter(place)) => {
+            Opened { more: Some(place), focus: Some(0), parked: ui.input().pointer, ..still }
+        }
+        Some(Step::Back) => Opened { more: None, focus: opened.more, parked: ui.input().pointer, ..still },
         Some(Step::Over(place, has_items)) => {
             let now = ui.elapsed();
             let since = opened.rest.filter(|(on, _)| *on == place).map_or(now, |(_, since)| since);
@@ -107,21 +114,23 @@ fn follow(ui: &mut Ui<'_>, opened: Opened, step: Option<Step>) -> Opened {
 }
 
 /// Draws the items, and beside them those of the one that is open. A press beside both closes it, unless it is
-/// the one that opened it: then it is not `settled`.
-fn draw<E>(ui: &mut Ui<'_>, menu: Menu<E>, opened: Opened, settled: bool) -> (Option<E>, Option<Step>) {
+/// the one that opened it: then it is not `settled`. Also returns whether something is typed in it.
+fn draw<E>(ui: &mut Ui<'_>, menu: Menu<E>, opened: Opened, settled: bool) -> (Option<E>, Option<Step>, bool) {
     let (first, area) = frame(ui, opened.at, Side::Bottom, |ui| items(ui, menu, opened));
     let (mut chosen, mut step, mut inside) = (first.chosen, first.step, pointer_in(ui, &area));
+    let mut typed = first.typed;
     if let Some((beside, menu)) = first.more {
         let alone = Opened { more: None, ..opened };
         let (more, area) = ui.key("more", |ui| frame(ui, beside, Side::Right, |ui| items(ui, menu, alone)));
         inside |= pointer_in(ui, &area);
         chosen = more.chosen.or(chosen);
+        typed = more.typed;
     }
     let input = ui.input();
     if settled && (input.pressed || input.secondary) && !inside {
         step = Some(Step::Close);
     }
-    (chosen, step)
+    (chosen, step, typed)
 }
 
 fn pointer_in(ui: &Ui<'_>, area: &Response) -> bool {
@@ -150,13 +159,16 @@ struct Drawn<E> {
     step: Option<Step>,
     /// The items to show beside it, and the place of the item that they belong to.
     more: Option<(Rect, Menu<E>)>,
+    typed: bool,
 }
 
 /// Only the last panel that is open takes the keyboard.
 fn items<E>(ui: &mut Ui<'_>, mut menu: Menu<E>, opened: Opened) -> Drawn<E> {
-    let mut drawn = Drawn { chosen: None, step: None, more: None };
-    let searchable = menu.search(ui);
-    let mut focus = opened.focus.filter(|_| opened.more.is_none() && !searchable);
+    let words = menu.search(ui);
+    let typed = words.as_ref().is_some_and(|words| !words.is_empty());
+    let mut drawn = Drawn { chosen: None, step: None, more: None, typed };
+    let mut focus = opened.focus.filter(|_| opened.more.is_none() && words.is_none());
+    let pointer = ui.input().pointer.filter(|at| opened.parked != Some(*at));
     let right = ui.input().keys.contains(&Key::Right);
     for (place, entry) in menu.entries.into_iter().enumerate() {
         let (item, ready) = match &entry {
@@ -171,7 +183,7 @@ fn items<E>(ui: &mut Ui<'_>, mut menu: Menu<E>, opened: Opened) -> Drawn<E> {
             ui.focus(&item);
             focus = None;
         }
-        let (on, open) = (item.hovered() && ui.input().pointer.is_some(), opened.more == Some(place));
+        let (on, open) = (item.hovered() && pointer.is_some(), opened.more == Some(place));
         match entry {
             Entry::Item(it) if item.clicked() => drawn.chosen = Some(it.chosen),
             Entry::More(it) if open => drawn.more = Some((item.rect(), it.chosen)),
