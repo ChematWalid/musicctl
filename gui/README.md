@@ -218,6 +218,7 @@ one, and leaves that running.
 
 ## Missing
 
+- The Menu key of the keyboard (beside the right Ctrl): CPUI, up to 0.4.3, does not pass it on. Use Shift+F10.
 - Players that need a terminal: use mpv, VLC or Audacious, not cliamp.
 - `musicctl browse` (fzf), shell completion, and the lyrics view of the terminal: use a terminal.
 - Cancelling work that another place started: cancel it there.
