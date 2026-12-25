@@ -226,9 +226,12 @@ download/spotdl.py download_via_spotdl 1
 cli.py _tell_wrong 1
 cli.py dispatch 3
 commands/activity.py check 1
-commands/auth.py run 2
+commands/add.py check 1
+commands/completion.py run 1
+commands/auth.py run 3
 commands/config_cmd.py _change 1
 commands/config_cmd.py _edit 1
+commands/config_cmd.py _editor 1
 commands/config_cmd.py _init 1
 commands/config_cmd.py _migrate 2
 commands/config_cmd.py _parse_key 2
@@ -245,6 +248,7 @@ commands/likes.py _current 1
 commands/list_cmd.py selection 3
 commands/lyrics.py _check_or_fix 1
 commands/lyrics.py _live 2
+commands/lyrics.py _plugin 1
 commands/lyrics.py run 1
 commands/phone.py _password 1
 commands/phone.py _serve 1
@@ -259,7 +263,7 @@ commands/playlist.py check 1
 commands/push.py run 1
 commands/query.py _run_all 1
 commands/query.py run 1
-commands/recommend.py check 6
+commands/recommend.py check 8
 commands/recommend_daily.py make_daily 1
 commands/remove.py run 1
 commands/reveal.py run_reveal 1
@@ -267,7 +271,8 @@ commands/scrobble.py selected_targets 1
 commands/search.py check 1
 commands/setup.py _ask_folder 1
 commands/setup.py attempt 1
-commands/setup.py check 1
+commands/setup.py check 2
+core/positions.py at_least_one 2
 commands/show.py run 1
 commands/slice_cmd.py run 1
 commands/smart.py _given_rule 2
@@ -302,6 +307,8 @@ themes/store.py usable_name 1
 commands/remove.py run 1
 commands/search.py run 1
 commands/unpin.py run 1
+commands/add.py _refuse_path 1
+ops/transform.py slice_into 1
 core/store.py load_required 1
 download/providers.py video_url 1
 history/everything.py to_scrobble 1
@@ -373,7 +380,7 @@ themes/changes.py undo 1
 
 # Message only: the user stopped it
 cli.py dispatch 1
-cli.py main 1
+cli.py _run 1
 commands/setup.py _ask 1
 ops/library/moving.py move 1
 ui/prompt.py ask_duplicate_policy 1

@@ -56,6 +56,13 @@ def test_every_key_of_the_example_is_in_the_table() -> None:
     assert len(keys) > 40 and keys <= {setting.key for setting in ALL}
 
 
+def test_every_setting_is_in_the_example() -> None:
+    """Whether a player is on is told above them."""
+    with_optional = re.sub(r"^# (?=\w+ = )", "", example_text(), flags=re.MULTILINE)
+    missing = set(definitions()) - {key for key, _value, _comment in example_keys(with_optional)}
+    assert missing == {f"sinks.{name}.enabled" for name in ("cliamp", "cmus", "mpd", "termusic")}
+
+
 def test_the_example_tells_the_true_defaults() -> None:
     settings, wrong = now(), []
     for key, value, comment in example_keys(example_text()):
