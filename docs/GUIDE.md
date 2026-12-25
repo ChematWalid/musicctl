@@ -999,7 +999,7 @@ the same. In a terminal its command is on the line after the text; a program has
 {"ok": false, "command": "push", "data": null,
  "error": {"type": "MusicctlError", "message": "You are not logged in to YouTube Music.", "exit_code": 1,
            "action": "login_ytmusic"},
- "meta": {"version": "0.2.1", "dry_run": false, "warnings": [], "actions": [], "needs": ""}}
+ "meta": {"version": "0.3.0", "dry_run": false, "warnings": [], "actions": [], "needs": ""}}
 ```
 
 - `error.action` is what the error leads to, or `""`.

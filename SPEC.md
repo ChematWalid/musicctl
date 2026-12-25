@@ -1,6 +1,6 @@
 # `musicctl` & `spotify-sync` — Technical Specification
 
-**Version:** `0.2.1`  
+**Version:** `0.3.0`  
 **Language:** Python 3.12.7 or newer, without 3.13.0 (stdlib + `spotdl`/`yt-dlp`/`ytmusicapi`/`ffmpeg` CLI/venv integrations)  
 **Entry points:**
 - `~/.local/bin/musicctl`
