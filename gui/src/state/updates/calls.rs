@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use cpui::Ui;
 
-use super::{MODE, UPDATE, Update};
+use super::{Look, MODE, UPDATE, Update};
 use crate::args;
 use crate::nav::{Command, Page};
 use crate::state::jobs::CANCELLED;
@@ -23,6 +23,7 @@ const DAY: f64 = 24.0 * 60.0 * 60.0;
 impl Model {
     /// Looks when it is time, gets what comes by itself, and says when it is ready. For every frame.
     pub fn follow_updates(&mut self, ui: &mut Ui<'_>) {
+        self.follow_welcome(ui);
         self.look_when_due(ui);
         self.get_by_itself(ui);
         let updates = &mut self.updates;
@@ -42,16 +43,16 @@ impl Model {
             ui.request_repaint_after(due - time);
         } else if !self.updates.now.loading && self.shared.offline.is_none() {
             self.updates.due = Some(time + NEXT_LOOK);
-            self.look_for_update(ui, false);
+            self.look_for_update(ui, Look::WhenDue);
         }
     }
 
-    /// Asks which version is the newest: `by_hand`, or as often as the user allows.
+    /// Asks which version is the newest.
     ///
-    /// What was known before stays when there is no answer.
-    pub fn look_for_update(&mut self, ui: &Ui<'_>, by_hand: bool) {
+    /// What was known before stays when there is no answer. Nobody is told why there are no notes after an update.
+    pub fn look_for_update(&mut self, ui: &Ui<'_>, look: Look) {
         let mut args = args!["update", "check"];
-        args.extend((!by_hand).then(|| "--if-due".into()));
+        args.extend((look == Look::WhenDue).then(|| "--if-due".into()));
         let request = self.updates.now.begin();
         self.shared.call(
             ui,
@@ -60,9 +61,10 @@ impl Model {
                 let slot = &mut model.updates.now;
                 let has_news = given.value.is_some() && slot.is_latest(request);
                 let value = given.value.or_else(|| slot.value.clone());
-                slot.finish(request, Answer { value, ..given });
+                let error = given.error.filter(|_| look != Look::ForNotes);
+                slot.finish(request, Answer { value, error, ..given });
                 if has_news {
-                    model.hear_of_update(ui, by_hand);
+                    model.hear_of_update(ui, look == Look::ByHand);
                 }
             },
         );
@@ -193,7 +195,7 @@ impl Model {
         let (version, done) = (update.newest.clone(), format!("Skipped musicctl {}", update.newest));
         close_message(ui, UPDATE);
         self.shared.act_then(ui, args!["update", "skip", version], done, |model, ui| {
-            model.look_for_update(ui, false);
+            model.look_for_update(ui, Look::WhenDue);
         });
     }
 }

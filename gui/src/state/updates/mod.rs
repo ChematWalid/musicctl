@@ -1,10 +1,13 @@
 //! Newer versions of musicctl: whether there is one, its files, and when it can be put in place.
 
 mod calls;
+mod welcome;
 
 use std::time::Duration;
 
 use serde::Deserialize;
+
+use self::welcome::Welcome;
 
 use super::activity::RunState;
 use super::loaded::Loaded;
@@ -13,6 +16,8 @@ use super::shared::Shared;
 
 /// Id of the dialog, and the key of the messages.
 pub const UPDATE: &str = "update";
+/// Id of the dialog about the version that runs.
+pub const RELEASE: &str = "release";
 /// The setting that says what musicctl does by itself.
 pub const MODE: &str = "update.mode";
 
@@ -41,6 +46,9 @@ pub struct Update {
     pub skipped: bool,
     pub notes: String,
     pub published: String,
+    /// The same of the version that runs, also when a newer one is known.
+    installed_notes: String,
+    installed_published: String,
     pub size: u64,
     /// Its files are here and checked.
     pub ready: bool,
@@ -53,6 +61,23 @@ pub struct Update {
     pub mode: Mode,
     /// Why the last update did not work, until that is told.
     failed: String,
+}
+
+/// What is written about a version.
+pub struct Release<'a> {
+    pub version: &'a str,
+    pub published: &'a str,
+    pub notes: &'a str,
+}
+
+/// Why musicctl is asked for the newest version.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    /// It asks GitHub once a day, if the user allows that.
+    WhenDue,
+    ByHand,
+    /// To say what is new in the version that runs.
+    ForNotes,
 }
 
 #[derive(Default)]
@@ -70,6 +95,10 @@ pub struct Updates {
     pub problem: Option<Problem>,
     /// The version that musicctl tried to get by itself.
     tried: String,
+    /// What is new was not shown yet.
+    welcome: Option<Welcome>,
+    /// The dialog about this version came by itself, after an update.
+    pub is_first_start: bool,
 }
 
 impl Update {

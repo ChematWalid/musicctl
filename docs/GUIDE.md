@@ -847,7 +847,8 @@ Build and use it as described in [gui/README.md](../gui/README.md).
 Settings → Updates shows your version, looks for a newer one, and has the choice what musicctl does by itself:
 
 - **Check and ask me**: looks once a day while the GUI is open, and a message says when there is a newer version. “See”
-  shows what is new. **Update now** gets it, closes the GUI and opens it again. **Later** asks again the next day.
+  asks what to do, and has what is new for who wants to read it first. **Update now** gets it, closes the GUI and opens
+  it again. **Later** asks again the next day.
   **Skip this version** says nothing more about this one; Settings still offers it.
 - **Update by itself**: gets it too, and puts it in place when you close the GUI, unless music plays or something else
   runs. “Restart now” in the message does it at once.
@@ -855,6 +856,9 @@ Settings → Updates shows your version, looks for a newer one, and has the choi
 
 Music that plays goes on during an update, and it waits for a sync, a download or a change. If an update does not work,
 the version that you had opens and says why, with “Try again”.
+
+The first time that a new version opens, it shows what is new in it. “What is new” in Settings → Updates shows that
+again. To have it, the GUI may ask GitHub once, but not with “Only when I look”.
 
 ---
 

@@ -637,6 +637,8 @@ pub mod size {
     /// the dialog.
     pub const AROUND_NOTES: f32 = 170.0;
     pub const NOTES_HINT: f32 = 70.0;
+    /// The title that unfolds them.
+    pub const NOTES_FOLD: f32 = 44.0;
     pub const AROUND_DIALOG: f32 = 56.0;
     /// What a dialog has above and below its fields, also an error, and what stays free around it.
     pub const AROUND_FIELDS: f32 = 250.0;

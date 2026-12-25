@@ -3,7 +3,6 @@
 use cpui::Ui;
 
 use super::message::message;
-use super::model::Model;
 use crate::nav::Command;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -15,22 +14,13 @@ pub const NEWS: (&str, &str) = (
 
 /// The page of the release of this version.
 pub fn page() -> String {
-    page_of(VERSION)
+    format!("https://github.com/ChematWalid/musicctl/releases/tag/v{VERSION}")
 }
 
-pub fn page_of(version: &str) -> String {
-    format!("https://github.com/ChematWalid/musicctl/releases/tag/v{version}")
-}
-
-impl Model {
-    /// For the first time that the window is drawn.
-    pub fn tell_news(&mut self, ui: &mut Ui<'_>) {
-        VERSION.clone_into(&mut self.window.state.version);
-        if std::mem::take(&mut self.window.updated) {
-            let toast = message(ui, format_args!("Updated to musicctl {VERSION}")).success();
-            toast.description(NEWS.1).action("What is new", Command::News);
-        }
-    }
+/// For an update of which musicctl has no notes.
+pub(super) fn tell_in_short(ui: &mut Ui<'_>) {
+    let toast = message(ui, format_args!("Updated to musicctl {VERSION}")).success();
+    toast.description(NEWS.1).action("What is new", Command::News);
 }
 
 #[cfg(test)]

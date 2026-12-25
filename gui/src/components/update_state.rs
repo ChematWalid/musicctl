@@ -26,8 +26,10 @@ pub struct UpdateState<'a> {
 
 pub enum StateEvent {
     Look,
-    /// Show what is new, and the update if there is one.
-    Show,
+    /// Offer the newer version.
+    Offer,
+    /// Show what is new in this one.
+    Notes,
     Cancel,
 }
 
@@ -47,14 +49,14 @@ impl UpdateState<'_> {
         let mut event = cancels.then_some(StateEvent::Cancel);
         ui.flow().w_fill().gap(space::SMALL).children(|ui| {
             if newer.is_some_and(|update| update.possible) && ui.button("Update…").primary().clicked() {
-                event = Some(StateEvent::Show);
+                event = Some(StateEvent::Offer);
             }
             let look = ui.button("Check for updates").icon(IconName::Sync).outline();
             if look.disabled(self.looking).clicked() {
                 event = Some(StateEvent::Look);
             }
             if ui.button("What is new").outline().clicked() {
-                event = Some(StateEvent::Show);
+                event = Some(StateEvent::Notes);
             }
         });
         event
