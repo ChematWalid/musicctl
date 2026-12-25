@@ -179,7 +179,7 @@ def _fails(side: Mapping[str, str], pair: Pair) -> list[tuple[str, float, str]]:
 
 def _sides(values: Values) -> dict[str, Side]:
     """The colours of the sides that the theme is for."""
-    kinds = {key for key, field in BY_KEY.items() if field.kind in ("colour", "accent")}
+    kinds = [key for key, field in BY_KEY.items() if field.kind in ("colour", "accent")]
     wanted = [side for side in SIDES if values["sides"] in ("both", side)]
     return {
         side: {key.rpartition(".")[2]: values[key] for key in kinds if key.startswith(f"{side}.")}
