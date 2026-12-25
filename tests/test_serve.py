@@ -174,6 +174,7 @@ def test_capabilities_describe_everything(server: RpcServer) -> None:
         "capabilities",
         "query",
         "command",
+        "cancel_request",
         "start",
         "cancel",
         "jobs",

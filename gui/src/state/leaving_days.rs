@@ -84,21 +84,16 @@ impl Shared {
         if self.editing {
             return;
         }
-        self.editing = true;
         let args = args!["undo", format!("--batch={batch}")];
-        self.call(
-            ui,
-            move |client| client.command(&args),
-            |model, ui, result| {
-                let shared = &mut model.shared;
-                (shared.editing, shared.stale) = (false, true);
-                shared.activity.reload();
-                match result.map_err(Problem::from).and_then(Envelope::worked) {
-                    Ok(done) => shared.tell_back(ui, &done.data),
-                    Err(error) => shared.error = Some(error),
-                }
-            },
-        );
+        self.change(ui, args, |model, ui, result| {
+            let shared = &mut model.shared;
+            shared.stale = true;
+            shared.activity.reload();
+            match result.map_err(Problem::from).and_then(Envelope::worked) {
+                Ok(done) => shared.tell_back(ui, &done.data),
+                Err(error) => shared.error = Some(error),
+            }
+        });
     }
 
     fn tell_back(&mut self, ui: &mut Ui<'_>, done: &Value) {

@@ -6,9 +6,11 @@ use cpui::Ui;
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::envelope::Envelope;
 use super::loaded::{Answer, Loaded, answer};
 use super::message::message;
 use super::problem::Action;
+use super::problem::Problem;
 use super::shared::Shared;
 use super::waiting::Came;
 use crate::args;
@@ -153,22 +155,17 @@ impl Shared {
 
     /// Runs `args`; what goes wrong is shown at the service's card.
     fn change_login(&mut self, ui: &Ui<'_>, service: &'static str, args: Vec<String>, done: String) {
-        self.editing = true;
-        self.call(
-            ui,
-            move |client| client.command(&args)?.worked(),
-            move |model, ui, result| {
-                model.shared.editing = false;
-                let accounts = &mut model.settings.accounts;
-                accounts.changed(|it| it == service, result.is_ok());
-                match result {
-                    Ok(_) => {
-                        message(ui, done).success();
-                    }
-                    Err(error) => accounts.logins.entry(service).or_default().error = Some(error.text),
+        self.change(ui, args, move |model, ui, result| {
+            let result = result.map_err(Problem::from).and_then(Envelope::worked);
+            let accounts = &mut model.settings.accounts;
+            accounts.changed(|it| it == service, result.is_ok());
+            match result {
+                Ok(_) => {
+                    message(ui, done).success();
                 }
-            },
-        );
+                Err(error) => accounts.logins.entry(service).or_default().error = Some(error.text),
+            }
+        });
     }
 
     /// Opens a web page in the browser.

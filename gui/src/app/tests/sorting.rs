@@ -153,7 +153,7 @@ fn removing_from_a_sorted_playlist_takes_the_right_song() {
     header(&mut harness, "Title");
     choose(&mut harness, 2, "Remove");
     until_called(&client, &mut harness, "playlist drop");
-    harness.click(Role::Button, "Close");
+    harness.click(Role::Button, "Close the message");
     wait(&mut harness, idle);
     choose(&mut harness, 0, "Remove");
     let calls = until_called(&client, &mut harness, "playlist drop -- Mix 2");
