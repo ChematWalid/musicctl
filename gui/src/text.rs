@@ -29,11 +29,11 @@ pub fn grouped(count: u64) -> String {
 }
 
 pub fn count_tracks(count: usize) -> String {
-    format!("{count} song{}", if count == 1 { "" } else { "s" })
+    format!("{} song{}", grouped(count as u64), if count == 1 { "" } else { "s" })
 }
 
 pub fn count_plays(count: usize) -> String {
-    format!("{count} play{}", if count == 1 { "" } else { "s" })
+    format!("{} play{}", grouped(count as u64), if count == 1 { "" } else { "s" })
 }
 
 /// A long time, in words: "1 hour 5 min".

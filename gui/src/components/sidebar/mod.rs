@@ -5,22 +5,20 @@ mod nav_group;
 mod nav_item;
 mod now;
 mod playlist_row;
+mod playlists;
 
 use std::collections::BTreeSet;
 
-use cpui::accesskit::Role;
-use cpui::{Color, IconName, Rect, Ui};
+use cpui::{Color, IconName, Ui};
 
 pub use self::edge::edge;
 pub use self::nav_group::NavEvent;
 use self::nav_group::nav_group;
 pub use self::nav_item::Badge;
-use self::nav_item::Line;
 pub use self::now::{Now, NowEvent};
-use self::playlist_row::PlaylistRow;
-use crate::components::drop_target::{drop_target, is_over};
-use crate::components::fade_edge::{Edge, fade_edge};
-use crate::components::menus::playlist::{PlaylistMenu, library_menu};
+use self::playlists::playlists;
+use crate::components::drop_target::drop_target;
+use crate::components::menus::playlist::library_menu;
 use crate::components::menus::{Spot, menu_button, menu_on};
 use crate::nav::{Command, NAV, NavGroup, Page, keymap};
 use crate::state::asked::{LibraryAction, PlaylistAction};
@@ -96,6 +94,8 @@ pub enum SidebarEvent {
     Playlists(LibraryAction),
     /// The dragged songs were dropped on this.
     Drop(Target),
+    /// Read the playlists again.
+    ReadAgain,
 }
 
 /// `art` tells the cover of a playlist; it is asked only for those that are drawn.
@@ -210,89 +210,4 @@ fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>, signs: bool) -> Option<Sid
         .or(by_button)
         .map(SidebarEvent::Playlists)
         .or(sign)
-}
-
-/// Where it is `roomy` they scroll by themselves.
-///
-/// The menu of the library is for a press beside the playlists: one on them goes to the playlist.
-fn playlists(
-    ui: &mut Ui<'_>,
-    props: &SidebarProps<'_>,
-    roomy: bool,
-    art: &mut impl FnMut(&Ui<'_>, &Playlist) -> Art,
-) -> Option<SidebarEvent> {
-    let (mut event, mut under) = (None, None);
-    if roomy {
-        let ((), around) = ui.stack().fill().children_with_response(|ui| {
-            let list = ui.scroll().fill().gap(space::HAIR).pb(space::LARGE);
-            list.children(|ui| (event, under) = rows(ui, props, art));
-            fade_edge(ui, Edge::Bottom, space::LARGE, props.back);
-        });
-        let asked = menu_on(ui, Spot::of(&around), || library_menu(props.order)).event;
-        event = asked.map(SidebarEvent::Playlists).or(event.take());
-        under = under.filter(|_| is_over(ui, props.dragged, around.rect()));
-    } else {
-        (event, under) = rows(ui, props, art);
-    }
-    if let Some((playlist, area)) = under
-        && drop_target(ui, props.dragged, area, |dragged| dragged.to(playlist))
-    {
-        event = Some(SidebarEvent::Drop(Target::Existing(playlist.name.clone())));
-    }
-    event
-}
-
-/// The playlists, and below them the way to all.
-///
-/// Also returns the one that songs are dragged over, and where it is.
-fn rows<'a>(
-    ui: &mut Ui<'_>,
-    props: &SidebarProps<'a>,
-    art: &mut impl FnMut(&Ui<'_>, &Playlist) -> Art,
-) -> (Option<SidebarEvent>, Option<(&'a Playlist, Rect)>) {
-    let (mut event, mut under) = (None, None);
-    for &playlist in props.playlists {
-        let (open, playing) = (props.is_open(playlist), props.playing_now(playlist));
-        let art = &art(ui, playlist);
-        let (pressed, asked) = ui.key(&playlist.name, |ui| {
-            let lit = ui.local("menu", || false);
-            let pressed = PlaylistRow { playlist, art, open, playing, lit }.show(ui, props.form);
-            let menu = menu_on(ui, Spot::with_keys(&pressed.whole, &pressed.keys), || {
-                PlaylistMenu::of(playlist, props.locked).menu()
-            });
-            if menu.open != lit {
-                ui.local_mut("menu", || false, |kept| *kept = menu.open);
-                ui.request_repaint();
-            }
-            (pressed, menu.event)
-        });
-        let area = pressed.whole.rect();
-        under = under.or(is_over(ui, props.dragged, area).then_some((playlist, area)));
-        if pressed.used {
-            event = Some(SidebarEvent::Open(playlist.name.clone()));
-        } else if let Some(asked) = asked {
-            event = Some(SidebarEvent::Playlist(playlist.name.clone(), asked));
-        }
-    }
-    if let Some(error) = props.error.filter(|_| props.form != SidebarForm::Rail) {
-        ui.text("Not available").muted().text_sm().w_fill().tooltip(error);
-    }
-    if props.total > props.playlists.len() {
-        event = all_playlists(ui, props).or(event);
-    }
-    (event, under)
-}
-
-/// The way to those that are not at hand.
-fn all_playlists(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
-    let line = Line {
-        role: Role::Link,
-        name: &format!("All playlists ({})", props.total),
-        about: "",
-        icon: IconName::More,
-        key: None,
-        chosen: false,
-        badge: Badge::default(),
-    };
-    line.show(ui, props.form).used.then_some(SidebarEvent::Nav(NavEvent::Page(Page::Playlists)))
 }

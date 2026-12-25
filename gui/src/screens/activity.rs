@@ -43,7 +43,7 @@ impl Activity {
         seen: &mut f64,
     ) {
         shared.refusals.in_sight = true;
-        header(ui, "Activity", "What musicctl did, from this app, the terminal and the timers.");
+        header(ui, "Activity", "What musicctl did, from the GUI, the terminal and the timers.");
         if self.filter == Filter::Failed {
             *seen = now();
         }
