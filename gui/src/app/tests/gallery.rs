@@ -9,7 +9,11 @@ use super::*;
 
 /// Music plays, and there is an answer for every page.
 pub fn full_window() -> Harness<Gui> {
-    let (client, mut harness) = start();
+    full_window_with(usual()).1
+}
+
+pub fn full_window_with(setup: Setup) -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start_with(setup);
     let day = json!({"name": "Mix", "weekday": "Monday", "made_on": "2026-06-29", "seeds": [],
                      "reason": "Because you like A", "tracks": 20, "today": false});
     let suggested = |i: usize| {
@@ -52,7 +56,7 @@ pub fn full_window() -> Harness<Gui> {
         json!({"title": "One", "file": "One.mp3", "artist": "A", "source": {"kind": "playlist", "name": "Mix"}}),
     );
     answer(&client, "player queue", queue(&["One", "Two", "Three"], 0));
-    harness
+    (client, harness)
 }
 
 /// One picture for each page, on which `check` has a look too.
@@ -111,7 +115,7 @@ fn side_name(dark: bool) -> &'static str {
 }
 
 /// A list with a song that plays and one that is selected, the menu of a row, a question, and the tab with the themes.
-fn look_at_the_rest(harness: &mut Harness<Gui>, name: &str) {
+pub fn look_at_the_rest(harness: &mut Harness<Gui>, name: &str) {
     harness.app.page = Page::Tracks;
     harness.app.browse.select([1]);
     harness.settle();

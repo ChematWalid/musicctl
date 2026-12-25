@@ -8,6 +8,9 @@ use crate::platform::title_bar::draws_own_bar;
 
 const NAMES: [&str; 3] = ["Minimize", "Maximize", "Close"];
 
+/// The lyrics of the gallery: a line that has passed is cut off at the choice above them.
+const SCROLLED_AWAY: &str = "Line ";
+
 const PRESSED: [Role; 16] = [
     Role::Button,
     Role::Link,
@@ -28,7 +31,7 @@ const PRESSED: [Role; 16] = [
 ];
 
 fn with_own_bar(harness: &mut Harness<Gui>) {
-    harness.app.shared.own_bar = true;
+    harness.app.shared.opened.own_bar = true;
     harness.settle();
 }
 
@@ -63,6 +66,9 @@ fn assert_clear(harness: &mut Harness<Gui>, what: &str) {
     for role in PRESSED {
         for it in harness.all(role).into_iter().filter(|it| on_it(&it.rect())) {
             let name = it.name().unwrap_or_default().to_owned();
+            if name.starts_with(SCROLLED_AWAY) {
+                continue;
+            }
             let own = role == Role::Button && it.rect().y == 0.0 && names.contains(&name.as_str());
             assert!(own, "{what}: {role:?} {name:?} at {:?} is under the buttons", it.rect());
         }
@@ -71,8 +77,8 @@ fn assert_clear(harness: &mut Harness<Gui>, what: &str) {
 
 #[test]
 fn the_system_draws_the_bar_or_the_gui_does() {
-    let (options, gui) = opened(Arc::new(Fake::default()), Window::default());
-    assert_eq!((options.decorations, gui.shared.own_bar), (!draws_own_bar(), draws_own_bar()));
+    let (options, gui) = opened(Arc::new(Fake::default()), Window::default(), false);
+    assert_eq!((options.decorations, gui.shared.opened.own_bar), (!draws_own_bar(), draws_own_bar()));
 }
 
 #[test]
@@ -165,10 +171,19 @@ fn tab_passes_over_the_buttons() {
     }
 }
 
-/// The large text comes last: it stays.
 #[test]
 fn nothing_on_any_page_is_under_the_buttons() {
-    let mut harness = full_window();
+    all_is_clear(full_window(), "own-bar");
+}
+
+#[test]
+fn nothing_is_under_the_buttons_with_a_wide_font() {
+    let setup = usual().fonts(super::any_font::wide());
+    all_is_clear(super::gallery::full_window_with(setup).1, "own-bar-wide");
+}
+
+/// The large text comes last: it stays.
+fn all_is_clear(mut harness: Harness<Gui>, name: &str) {
     with_own_bar(&mut harness);
     for (width, height, scale) in
         [(1200, 760, 1.0), (900, 480, 1.0), (1920, 1040, 1.0), (1200, 760, 1.6), (900, 480, 1.6)]
@@ -176,7 +191,7 @@ fn nothing_on_any_page_is_under_the_buttons() {
         harness.resize(width, height);
         harness.ctx.set_window_maximized(width == 1920);
         harness.ctx.set_system_text_scale(scale);
-        let size = format!("own-bar-{width}-{scale}");
+        let size = format!("{name}-{width}-{scale}");
         visit_all(&mut harness, |harness, page| {
             picture(harness, &format!("{size}-{page:?}"));
             assert_clear(harness, &format!("{size}: {page:?}"));

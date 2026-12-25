@@ -11,7 +11,7 @@ use crate::state::jobs::CANCELLED;
 use crate::state::loaded::{Answer, answer};
 use crate::state::message::{close_message, message};
 use crate::state::model::Model;
-use crate::text::now;
+use crate::text::{RESTART, RESTARTS, now};
 
 /// The start of the GUI has enough to do.
 const FIRST_LOOK: Duration = Duration::from_secs(5);
@@ -113,13 +113,9 @@ impl Model {
     fn tell_ready(&mut self, ui: &mut Ui<'_>) {
         let Some(update) = self.updates.now.value.clone() else { return };
         self.note_told(&update.newest);
-        let what = if update.comes_by_itself() {
-            AT_THE_END
-        } else {
-            "The GUI closes, and opens again as the new version."
-        };
+        let what = if update.comes_by_itself() { AT_THE_END } else { RESTARTS };
         let toast = message(ui, format_args!("musicctl {} is ready", update.newest)).success();
-        toast.description(what).action("Restart now", Command::RestartForUpdate).key(UPDATE).persistent();
+        toast.description(what).action(RESTART, Command::RestartForUpdate).key(UPDATE).persistent();
     }
 
     /// musicctl forgets the failure once it is told.

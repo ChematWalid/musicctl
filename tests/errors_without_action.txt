@@ -482,6 +482,8 @@ services/mpris_server/player.py set_loop_status 1
 settings/base.py _known 1
 sinks/http.py _send 1
 smart/rules.py _convert 2
+themes/font_file.py _read 1
+themes/font_file.py families 1
 transcode.py parse_profile 1
 updates/memory.py _understood 2
 updates/release.py understood 1

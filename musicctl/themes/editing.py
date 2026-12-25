@@ -12,6 +12,7 @@ from ..errors import NameTakenError, UnreadableError, UnusableFileError, UsageEr
 from .changes import BYTES, Place, apply, changing
 from .fields import Values
 from .file import ENDING, Said, document, parse, read, text_of, why_not
+from .fonts import FONTS
 from .readable import corrected
 from .store import Theme, chosen, find, folder, keeps, kept, named, ready, themes, usable_name
 
@@ -42,16 +43,21 @@ def _keeping(place: Place, name: str, keep: bool) -> dict[str, Any]:
 
 
 @changing
-def use(place: Place, name: str, brightness: str = "", keep: bool | None = None) -> Theme:
+def use(
+    place: Place, name: str, brightness: str = "", keep: bool | None = None, usual_fonts: bool = False
+) -> Theme:
     """
     Turn the theme `name` on.
 
     Args:
         brightness: Which side of it, for this and every other theme; "" leaves that as it is.
         keep: Whether its colours stay where they are hard to read; None leaves that as it is.
+        usual_fonts: Go back to the fonts of musicctl too.
     """
     theme = find(place.cfg, name)
     chosen: dict[str, Any] = {"theme": theme.name}
+    if usual_fonts:
+        chosen |= dict.fromkeys(FONTS)
     if brightness:
         chosen["brightness"] = brightness
     if keep is not None:

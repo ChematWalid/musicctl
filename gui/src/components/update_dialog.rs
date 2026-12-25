@@ -7,10 +7,11 @@ use super::activity::calling_off;
 use super::notes_box::{WHAT_IS_NEW, day, notes_box};
 use super::own_keys::take_keys;
 use super::problem::explained;
+use super::restart_line::loses;
 use crate::state::jobs::Job;
 use crate::state::problem::Problem;
 use crate::state::updates::{UPDATE, Update};
-use crate::text::bytes;
+use crate::text::{RESTARTS, bytes};
 use crate::theme::{size, space};
 
 pub enum UpdateEvent {
@@ -92,7 +93,7 @@ impl UpdateView<'_> {
             return;
         }
         if !self.unsaved.is_empty() {
-            ui.alert(format_args!("An update closes the GUI, and this is lost: {}.", self.unsaved)).warning();
+            ui.alert(loses(self.unsaved)).warning();
         }
         if let Some(running) = self.running.filter(|_| matches!(self.step, Step::Asks)) {
             let text = format!("“{running}” still runs. The update can wait until that has ended.");
@@ -103,8 +104,7 @@ impl UpdateView<'_> {
     fn choices(&self, ui: &mut Ui<'_>) -> Option<UpdateEvent> {
         let Update { skipped, possible, .. } = self.update;
         if *possible {
-            let about = "The GUI closes and opens again. Music that plays goes on.";
-            ui.text(about).muted().text_sm().w_fill();
+            ui.text(RESTARTS).muted().text_sm().w_fill();
         }
         let mut event = None;
         ui.flow().w_fill().gap(space::SMALL).justify_end().children(|ui| {

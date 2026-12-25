@@ -18,6 +18,7 @@ pub mod dragging;
 pub mod envelope;
 pub mod events;
 pub mod filter;
+pub mod fonts;
 pub mod found;
 pub mod home;
 pub mod job_report;

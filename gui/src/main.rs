@@ -7,6 +7,7 @@
 mod app;
 mod colour;
 mod components;
+mod fonts;
 mod look;
 mod nav;
 mod platform;
@@ -15,12 +16,13 @@ mod state;
 mod text;
 mod theme;
 
+use std::ffi::OsString;
 use std::path::Path;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 use std::sync::Arc;
 
 use platform::alert::alert;
-use platform::programs::musicctl;
+use platform::programs::{musicctl, this_again};
 use state::window::{Window, default_path};
 
 const USAGE: &str = "Usage: musicctl-gui [-c CONFIG]
@@ -35,6 +37,7 @@ Environment:
 
 /// Without a config that is there, musicctl would fall back to its default one, and so to another library.
 fn main() -> ExitCode {
+    let again = this_again();
     let mut args = std::env::args_os().skip(1);
     let mut config = None;
     while let Some(arg) = args.next() {
@@ -58,17 +61,30 @@ fn main() -> ExitCode {
         alert(&format!("no such config file: {}", path.to_string_lossy()));
         return ExitCode::from(2);
     }
-    let program = std::env::var_os("MUSICCTL").unwrap_or_else(musicctl);
-    let client = Arc::new(state::server::Server::new(program, config));
-    let window = Window::load(default_path());
-    let (options, gui) = app::opened(client.clone(), window);
-    let result = cpui::run(options, gui);
-    let stopped = client.close();
-    match result.map_err(|e| e.to_string()).and(stopped) {
+    match run(config, again) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             alert(&error);
             ExitCode::FAILURE
         }
     }
+}
+
+/// Opens the GUI until it is closed, and `again` if the user wants that.
+fn run(config: Option<OsString>, again: std::io::Result<Command>) -> Result<(), String> {
+    let program = std::env::var_os("MUSICCTL").unwrap_or_else(musicctl);
+    let other_settings = config.is_some();
+    let client = Arc::new(state::server::Server::new(program, config));
+    let window = Window::load(default_path());
+    let (options, gui) = app::opened(client.clone(), window, other_settings);
+    let wants_again = gui.again.clone();
+    let result = cpui::run(options, gui).map_err(|e| e.to_string());
+    let stopped = client.close();
+    let opened = if wants_again.get() { open_again(again) } else { Ok(()) };
+    result.and(stopped).and(opened)
+}
+
+fn open_again(program: std::io::Result<Command>) -> Result<(), String> {
+    let started = program.and_then(|mut program| program.spawn());
+    started.map(drop).map_err(|error| format!("The GUI did not start again: {error}. Open it yourself."))
 }

@@ -58,7 +58,11 @@ PARTS = (
 GROUPS = (
     Group(
         "Appearance",
-        (Section("Theme", ("gui.brightness", "gui.accent", "gui.theme", "gui.keep_colours")),),
+        (
+            Section("Light, dark and accent", ("gui.brightness", "gui.accent")),
+            Section("Fonts", ("gui.font", "gui.title_font")),
+            Section("Theme", ("gui.theme", "gui.keep_colours")),
+        ),
     ),
     Group(
         "Playback",

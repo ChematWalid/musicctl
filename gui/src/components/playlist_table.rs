@@ -21,7 +21,7 @@ use crate::state::playlist_order::{PlaylistKey, when};
 use crate::state::sorting::Order;
 use crate::state::trail::Scrolled;
 use crate::text::{count_tracks, long_day};
-use crate::theme::{growth, size, space, track_row};
+use crate::theme::{size, space, spread, track_row};
 
 pub struct PlaylistTable<'a> {
     pub playlists: &'a [&'a Playlist],
@@ -112,7 +112,7 @@ impl PlaylistTable<'_> {
         mut art: impl FnMut(&Ui<'_>, &Playlist) -> Art,
         playing: impl Fn(&Playlist) -> Option<bool>,
     ) -> Option<TableEvent> {
-        let width = size::window(self.width) / growth(&ui.theme());
+        let width = size::window(self.width) / spread(&ui.theme());
         let shown: Vec<_> = COLUMNS.iter().filter(|column| width >= column.from).collect();
         let declared: Vec<_> = shown.iter().map(|column| column.name.declare(&ui.theme())).collect();
         let height = track_row(&ui.theme());

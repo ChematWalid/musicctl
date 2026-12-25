@@ -371,7 +371,7 @@ fn the_way_back_is_found_when_everything_has_one_colour() {
     assert!(seen.len() > 5, "its words are seen: {seen:x?}");
     tab_to(&mut harness, "Use the usual look");
     harness.key(Key::Enter);
-    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use -- musicctl"]);
+    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use --usual-fonts -- musicctl"]);
 }
 
 #[test]
@@ -382,7 +382,7 @@ fn a_key_brings_the_usual_look_back_on_every_page() {
     assert_ne!(background(&harness), usual);
     answer(&client, "theme list", listing(|_| {}));
     harness.shortcut(cpui::Shortcut::parse("mod-shift-t").unwrap());
-    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use -- musicctl"]);
+    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use --usual-fonts -- musicctl"]);
     assert_eq!(background(&harness), usual);
 }
 
@@ -449,10 +449,10 @@ fn the_key_for_the_usual_look_comes_last_when_another_theme_is_on_its_way() {
     draw_until(&mut harness, "Paper", |_| was_called(&client, "theme use -- Paper"));
     press_usual_look(&mut harness);
     assert_eq!(background(&harness), usual, "at once");
-    assert!(!was_called(&client, "theme use -- musicctl"));
+    assert!(!was_called(&client, "theme use --usual-fonts -- musicctl"));
     *client.held.lock().unwrap() = None;
-    let lines = until_called(&client, &mut harness, "theme use -- musicctl");
-    assert_eq!(lines, ["theme use -- Paper", "theme use -- musicctl"]);
+    let lines = until_called(&client, &mut harness, "theme use --usual-fonts -- musicctl");
+    assert_eq!(lines, ["theme use -- Paper", "theme use --usual-fonts -- musicctl"]);
     assert_eq!(background(&harness), usual);
 }
 
@@ -464,7 +464,7 @@ fn the_key_for_the_usual_look_works_in_front_of_a_dialog() {
     }));
     harness.settle();
     press_usual_look(&mut harness);
-    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use -- musicctl"]);
+    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use --usual-fonts -- musicctl"]);
 }
 
 #[test]

@@ -18,7 +18,7 @@ use crate::components::stats::{StatsEvent, thing_menu};
 use crate::state::covers::Covers;
 use crate::state::shared::Shared;
 use crate::state::year::{Chapter, Review, Year, save_title};
-use crate::theme::{self, DISPLAY, Tint, grown, growth, motion, size, space, text};
+use crate::theme::{self, DISPLAY, Tint, grown, motion, size, space, spread, text};
 
 /// What the last chapter is called, which tells where earlier years come from.
 const EARLIER: &str = "Earlier years";
@@ -117,7 +117,7 @@ fn head(
     colours: [Color; 2],
 ) -> Option<i32> {
     let mut year = review.year;
-    let narrow = ui.window_size().0 / growth(&ui.theme()) < size::YEAR_WIDE_FROM;
+    let narrow = ui.window_size().0 / spread(&ui.theme()) < size::YEAR_WIDE_FROM;
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
         ui.title("Your year").font(DISPLAY).font_bold();
         let mut years: Vec<_> = review.years.iter().rev().map(|&year| (year, year.to_string())).collect();
@@ -137,9 +137,9 @@ fn head(
             shared.save_top_songs(ui, review.year);
         }
         if button(ui, "Save as picture", IconName::Image, true, chapter.is_none()) {
-            chapter
-                .into_iter()
-                .for_each(|it| save_picture(ui, shared, Card::of(ui, review.year, it, colours)));
+            chapter.into_iter().for_each(|it| {
+                save_picture(ui, shared, Card::of(ui, review.year, it, colours, &shared.opened.fonts.fonts))
+            });
         }
     });
     (year != review.year).then_some(year)

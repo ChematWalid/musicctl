@@ -10,7 +10,7 @@ impl Gui {
     /// The empty top of the sidebar and the page moves the window. What is drawn later lies above it and is
     /// pressed as ever.
     pub(super) fn drag_area(&self, ui: &mut Ui<'_>) {
-        if self.shared.own_bar {
+        if self.shared.opened.own_bar {
             let area = ui.row().absolute().top(0).left(0).right(0).h(size::WINDOW_BUTTON.1);
             area.drag_window().children(|_| {});
         }
@@ -19,7 +19,7 @@ impl Gui {
     /// The buttons, below menus and above dialogs, so that the window can be closed while one is open. This is called
     /// before and after everything else, and draws them once.
     pub(super) fn window_buttons(&self, ui: &mut Ui<'_>, above: bool) {
-        if !self.shared.own_bar || above != dialogs::is_any_open(ui) {
+        if !self.shared.opened.own_bar || above != dialogs::is_any_open(ui) {
             return;
         }
         let (width, height) = (3.0 * size::WINDOW_BUTTON.0, size::WINDOW_BUTTON.1);

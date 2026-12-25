@@ -15,10 +15,12 @@ pub use self::calls::is_theme;
 pub use self::draft::{Checked, Draft};
 pub use self::filter::{Filter, Kind};
 use super::activity::Entry;
+use super::fonts::Samples;
 use super::loaded::{Loaded, answer};
 use super::message::message;
 use super::model::Model;
 use crate::args;
+use crate::fonts::Fonts;
 use crate::look::{Correction, Look, Side, Unreadable, Values};
 use crate::nav::Command;
 use crate::theme::{self, Tint};
@@ -28,6 +30,7 @@ use crate::theme::{self, Tint};
 #[serde(default)]
 pub struct Listing {
     pub look: Look,
+    pub fonts: Fonts,
     /// The name of the present look.
     pub present: String,
     /// Where the files of the user are.
@@ -181,6 +184,7 @@ pub struct Themes {
     /// The usual look is worn, and musicctl hears of it when the change of now has ended.
     usual_waits: bool,
     arriving: Arriving,
+    pub samples: Samples,
 }
 
 impl Themes {
@@ -231,6 +235,7 @@ impl Model {
             self.themes.list.reload();
         } else if let Some(list) = &self.themes.list.value {
             self.window.state.look = list.look.clone();
+            self.window.state.fonts = list.fonts.clone();
         }
     }
 

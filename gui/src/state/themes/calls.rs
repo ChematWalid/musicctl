@@ -107,6 +107,8 @@ impl Model {
 
     /// Goes back to the present look, whatever is on. A draft stays, but is not worn.
     ///
+    /// The usual fonts come back too, with the next start.
+    ///
     /// It is worn at once. While another change of the themes runs, musicctl hears of it after that one: which of two
     /// comes last is not sure.
     pub fn use_present_look(&mut self, ui: &Ui<'_>) {
@@ -117,7 +119,20 @@ impl Model {
             self.wear(name, values);
             return;
         }
-        self.use_theme(ui, &Theme { name, values, ..Theme::default() });
+        self.themes.editing = false;
+        self.wear(name.clone(), values);
+        let args = args!["theme", "use", "--usual-fonts", "--", name];
+        self.shared.change_themes(
+            ui,
+            args,
+            |name| format!("The theme is {name}"),
+            "Undo",
+            |model, ui, done| {
+                if done.is_some() {
+                    model.tell_usual_fonts(ui);
+                }
+            },
+        );
     }
 
     fn wear(&mut self, theme: String, values: crate::look::Values) {

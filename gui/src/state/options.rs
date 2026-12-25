@@ -105,6 +105,8 @@ pub struct Choice {
     pub why: String,
     /// What is asked before it is chosen; empty when that destroys nothing.
     danger: String,
+    /// What to know about it once it is chosen.
+    pub about: String,
     /// The ends of the names of such files.
     pub extensions: Vec<String>,
 }
@@ -130,6 +132,11 @@ impl Setting {
     /// The choices to show: those of this system, and what is set.
     pub fn offered(&self) -> Vec<&Choice> {
         self.choices.iter().filter(|it| it.here || self.has(&it.value)).collect()
+    }
+
+    /// The choice that is on, for a setting with one.
+    pub fn chosen(&self) -> Option<&Choice> {
+        self.choices.iter().find(|it| self.has(&it.value))
     }
 
     fn has(&self, value: &str) -> bool {

@@ -4,6 +4,7 @@ use cpui::{Rect, Ui};
 
 use super::Gui;
 use crate::components::close_dialog::{CLOSE, close_dialog};
+use crate::components::restart_line::loses;
 use crate::screens::setup::LAST;
 use crate::state::model::Model;
 use crate::state::playlists::rename;
@@ -52,7 +53,7 @@ impl Gui {
         let (room, (w, h)) = (monitor.work_area, ui.window_size());
         let (x, y) = ui.window_position().unwrap_or((room.x, room.y));
         let window = Rect::new(x, y, w, h);
-        let edges = if self.shared.own_bar { size::WINDOW_BORDERS } else { size::WINDOW_FRAME };
+        let edges = if self.shared.opened.own_bar { size::WINDOW_BORDERS } else { size::WINDOW_FRAME };
         let on_screen = placed(window, room, edges);
         if (on_screen.w, on_screen.h) != (w, h) {
             ui.set_window_size(on_screen.w, on_screen.h);
@@ -63,7 +64,7 @@ impl Gui {
     }
 
     /// What the user has not agreed to lose when the window closes, as the title and the text of a question.
-    fn loss(&self) -> Option<(&'static str, String)> {
+    pub(super) fn loss(&self) -> Option<(&'static str, String)> {
         if self.agreed {
             return None;
         }
@@ -73,7 +74,7 @@ impl Gui {
         let ends = format!(
             "Still running: {running}. Closing the GUI ends it, and what is not done yet is left out."
         );
-        let is_lost = format!("When the GUI closes, this is lost: {unsaved}.");
+        let is_lost = loses(&unsaved);
         match (running.is_empty(), unsaved.is_empty()) {
             (true, true) => None,
             (true, false) => Some(("Close without saving?", is_lost)),

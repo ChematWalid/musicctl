@@ -5,6 +5,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use cpui::{Date, Locale};
 use serde_json::Value;
 
+/// What is said and pressed wherever the GUI has to start again.
+pub const RESTARTS: &str = "The GUI closes and opens again. Music that plays goes on.";
+pub const RESTART: &str = "Restart now";
+
 const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /// `name`, cut after `most` letters: for controls that do not cut what they show.

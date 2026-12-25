@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use cpui::{Field, IconName, Key, Sizing, Ui};
+use cpui::{Field, IconName, Key, Ui};
 use serde_json::Value;
 
 use crate::state::config::{Drafts, Numbers};
@@ -55,8 +55,20 @@ fn switch(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
 
 /// As many letters of a choice are seen in a field that is not as wide as the form.
 const LETTERS: usize = 28;
+/// Among more choices than this somebody wants to search.
+const MANY: usize = 15;
 
 fn choice(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
+    labelled(ui, setting).children(|ui| {
+        let long = setting.offered().iter().any(|it| it.words().chars().count() > LETTERS);
+        let width = grown(&ui.theme(), size::INPUT_CHOICE);
+        let place = ui.column().w_fill().when(!long, |place| place.max_w(width));
+        place.children(|ui| choose(ui, setting)).map(SettingEvent::Set)
+    })
+}
+
+/// The list of a setting alone, as wide as its place: with a field for words where there are many choices.
+pub fn choose(ui: &mut Ui<'_>, setting: &Setting) -> Option<Value> {
     let mut chosen = setting.value.as_str().unwrap_or_default().to_owned();
     let mut items = pairs(setting.offered());
     if !items.iter().any(|(value, _)| *value == chosen) {
@@ -64,19 +76,15 @@ fn choice(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
     }
     let off = unusable(setting);
     let mut created = None;
-    labelled(ui, setting).children(|ui| {
-        let long = items.iter().any(|(_, name)| name.chars().count() > LETTERS);
-        let width = if long { Sizing::FILL } else { Sizing::Fixed(grown(&ui.theme(), size::INPUT_CHOICE)) };
-        let changed = if setting.others {
-            let field = ui.combobox(&mut chosen, &items).creatable(&mut created).disabled_options(&off);
-            field.aria_label(&setting.label).w(width).changed()
-        } else {
-            let field = ui.select(&mut chosen, &items).disabled_options(&off);
-            field.aria_label(&setting.label).w(width).changed()
-        };
-        let new = created.take().or_else(|| changed.then_some(chosen));
-        new.map(|value| SettingEvent::Set(value.into()))
-    })
+    let changed = if setting.others || items.len() > MANY {
+        let field = ui.combobox(&mut chosen, &items).disabled_options(&off);
+        let field = field.when(setting.others, |field| field.creatable(&mut created));
+        field.aria_label(&setting.label).w_fill().changed()
+    } else {
+        let field = ui.select(&mut chosen, &items).disabled_options(&off);
+        field.aria_label(&setting.label).w_fill().changed()
+    };
+    created.take().or_else(|| changed.then_some(chosen)).map(Value::from)
 }
 
 /// Several known names, in the order in which they are chosen. One that cannot be used now says so, and still goes in
@@ -118,8 +126,9 @@ fn number(ui: &mut Ui<'_>, setting: &Setting, numbers: &mut Numbers) -> Option<S
         }
         if let Some(saved) = setting.value.as_i64() {
             let mut number = numbers.get(&setting.key).unwrap_or(saved);
+            let width = grown(&ui.theme(), size::INPUT_NUMBER);
             let input = ui.number_input(&mut number, range).aria_label(&setting.label);
-            let input = input.w(size::INPUT_NUMBER).response();
+            let input = input.w(width).response();
             if input.changed() {
                 let by_button = ui.input().text.is_empty() && ui.input().keys.is_empty();
                 numbers.change(&setting.key, number, by_button);
