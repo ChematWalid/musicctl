@@ -227,7 +227,7 @@ fn library_with(folders: Value) -> (Arc<Fake>, Harness<Gui>) {
     answer(&client, "library show", folders);
     harness.app.page = Page::Settings;
     harness.settle();
-    harness.click(Role::Tab, "Library");
+    settings::open_group(&mut harness, "Library");
     until(&mut harness, "/music/Tracks");
     harness.settle();
     calls(&client);

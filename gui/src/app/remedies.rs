@@ -64,9 +64,7 @@ impl Gui {
                 }
                 continue;
             }
-            self.page = Page::Settings;
-            let options = self.model.shared.options.value.as_ref();
-            self.settings.show_setting(options.and_then(|options| options.get(&why.setting)));
+            self.model.show_setting(&why.setting);
             self.model.settings.drafts.wrong = Some(Wrong { why, is_seen: false });
         }
     }
@@ -74,9 +72,8 @@ impl Gui {
     /// What helps when a folder of the library is not there, or a file of musicctl is damaged.
     fn follow_library(&mut self, ui: &mut Ui<'_>) {
         if ui.action(Command::Folders) {
-            self.page = Page::Settings;
             self.model.setup.folders.reload();
-            self.settings.show_library();
+            self.model.show_setting("folders");
         }
         if ui.action(Command::SetAside) {
             self.shared.ask_to_set_aside(ui);

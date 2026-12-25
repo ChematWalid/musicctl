@@ -116,7 +116,7 @@ fn folder(ui: &mut Ui<'_>, shared: &mut Shared, _: &mut Around<'_>, found: &Foun
     }
     if !found.needed {
         ui.text(format_args!("Your songs are in {}", songs.path)).w_fill().selectable();
-        ui.text(format_args!("{} free. Settings, Library can move them.", bytes(songs.free)))
+        ui.text(format_args!("{} free. They can be moved in Settings, Library.", bytes(songs.free)))
             .muted()
             .w_fill();
         return;

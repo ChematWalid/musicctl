@@ -14,6 +14,7 @@ use super::envelope::Envelope;
 use super::loaded::Loaded;
 use super::model::Model;
 use super::problem::Problem;
+use super::setting_groups::Shown;
 use super::shared::Shared;
 use crate::args;
 
@@ -22,6 +23,7 @@ const CLOSE_LIMIT: Duration = Duration::from_secs(2);
 
 #[derive(Default)]
 pub struct Settings {
+    pub shown: Shown,
     pub config: Loaded<Value>,
     pub drafts: Drafts,
     pub accounts: Accounts,

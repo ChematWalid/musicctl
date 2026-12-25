@@ -1,14 +1,14 @@
-//! The songs of this computer on the phone: the tab in Settings.
+//! The songs of this computer on the phone: the group in Settings.
 
 use super::features::{answer, until, until_called};
-use super::settings::options;
+use super::settings::{open_group, options};
 use super::*;
 
 /// The password that the fake server makes.
 pub const MADE: &str = "made4-upxxx-pass7-wordx-only2";
 const SWITCH: &str = "Play on the phone what is on this computer";
 
-fn status(changes: Value) -> Value {
+pub fn status(changes: Value) -> Value {
     let mut all = json!({"on": true, "running": true, "possible": true, "why": "", "ok": true, "reach": "tailscale",
         "addresses": ["http://127.0.0.1:8766"], "user": "musicctl", "has_password": true, "last_seen": null,
         "apps": [{"name": "Tempus", "system": "Android", "page": "https://example.org/tempus", "hint": "",
@@ -29,7 +29,7 @@ fn tab(changes: Value) -> (Arc<Fake>, Harness<Gui>) {
     harness.app.shared.options.reload();
     harness.resize(1200, 1400);
     harness.click(Role::Link, "Settings");
-    harness.click(Role::Tab, "Phone");
+    open_group(&mut harness, "Phone");
     wait(&mut harness, |gui| gui.model.phone.status.value.is_some() && gui.shared.options.value.is_some());
     calls(&client);
     (client, harness)
@@ -125,8 +125,7 @@ fn the_network_at_home_is_chosen_only_after_its_danger_was_read() {
     harness.click(Role::Button, "Save");
     let lines = until_called(&client, &mut harness, "config set");
     assert!(lines.contains(&r#"config set -- phone.reach "home""#.to_owned()), "{lines:?}");
-    harness.click(Role::Tab, "Options");
-    harness.settle();
+    open_group(&mut harness, "Playback");
     assert!(!has(&harness, Role::ComboBox, "How the phone gets here"), "it is in one place");
 }
 

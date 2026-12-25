@@ -4,7 +4,7 @@ use cpui::{App, Key, Shortcut, Window as WindowId};
 
 use super::features::{answer, start_smart, until, until_called};
 use super::player::{queue, report};
-use super::settings::options;
+use super::settings::{open_group, options};
 use super::suggestions::{hold, job};
 use super::*;
 use crate::state::smart::Rule;
@@ -31,7 +31,7 @@ fn settings() -> (Arc<Fake>, Harness<Gui>) {
     harness.app.shared.options.reload();
     harness.resize(1200, 4000);
     harness.click(Role::Link, "Settings");
-    until(&mut harness, "for players that sort by name");
+    open_group(&mut harness, "Recommendations");
     harness.settle();
     calls(&client);
     (client, harness)

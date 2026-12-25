@@ -66,7 +66,7 @@ fn every_page_is_reached_in_two_clicks() {
             (Page::Setup, None) => {
                 harness.click(Role::Link, "Settings");
                 harness.settle();
-                harness.click(Role::Tab, "Library");
+                settings::open_group(&mut harness, "Library");
                 harness.settle();
                 harness.click(Role::Button, "Run the setup again");
             }

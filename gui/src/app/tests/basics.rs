@@ -274,7 +274,7 @@ fn closing_asks_only_about_music_of_this_window_that_plays() {
 fn the_choice_for_closing_is_a_setting() {
     let (_, mut harness) = start();
     harness.click(Role::Link, "Settings");
-    harness.settle();
+    super::settings::open_group(&mut harness, "Playback");
     harness.click(Role::ComboBox, "When the GUI closes");
     harness.click(Role::ListBoxOption, "Keep playing");
     harness.settle();

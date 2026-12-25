@@ -235,6 +235,8 @@ cpui::actions! {
         Sidebar = "sidebar",
         /// Shows the logins.
         Accounts = "accounts",
+        /// Shows on which days there is a new playlist.
+        Days = "days",
         /// Shows what can be synced.
         Services = "services",
         /// Shows the folders of the library, and where songs are added from another one.

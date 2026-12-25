@@ -179,8 +179,10 @@ impl Gui {
     fn follow_messages(&mut self, ui: &mut Ui<'_>) {
         self.follow_remedies(ui);
         if ui.action(Command::Accounts) {
-            self.page = Page::Settings;
-            self.settings.show_accounts();
+            self.model.show_setting("logins");
+        }
+        if ui.action(Command::Days) {
+            self.model.show_setting("recommend.daily_days");
         }
         if ui.action(Command::Services) {
             self.page = Page::Services;

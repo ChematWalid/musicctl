@@ -108,8 +108,7 @@ fn look_at_the_rest(harness: &mut Harness<Gui>, name: &str) {
     harness.advance(Duration::from_secs(1));
     picture(harness, &format!("{name}-dialog"));
     harness.click(Role::Button, "Cancel");
-    harness.app.page = Page::Settings;
-    harness.app.settings.show_look();
+    harness.app.model.show_setting("gui.theme");
     harness.settle();
     harness.advance(Duration::from_secs(1));
     picture(harness, &format!("{name}-look"));

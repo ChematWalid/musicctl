@@ -59,8 +59,7 @@ fn reload(client: &Fake, harness: &mut Harness<Gui>, all: Value) {
 /// Shows the tab "Look".
 fn open_look(client: &Fake, harness: &mut Harness<Gui>, all: Value) {
     harness.resize(1200, 1600);
-    harness.app.page = Page::Settings;
-    harness.app.settings.show_look();
+    harness.app.model.show_setting("gui.theme");
     reload(client, harness, all);
 }
 

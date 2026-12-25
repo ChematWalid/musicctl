@@ -4,20 +4,20 @@ use cpui::{FileDialog, IconName, Ui};
 
 use crate::args;
 use crate::components::loaded::loaded;
-use crate::components::section::section;
 use crate::components::setup::folders::{FolderEvent, folders};
 use crate::nav::Page;
 use crate::screens::setup::show_adding;
-use crate::state::setup::{Found, Setup};
+use crate::state::model::Model;
+use crate::state::setup::Found;
 use crate::state::shared::Shared;
 
-pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup) {
+/// Where the library is.
+pub fn place(ui: &mut Ui<'_>, model: &mut Model) {
+    let Model { shared, setup, .. } = model;
     setup.read_folders(ui, shared);
     let busy = shared.jobs.running() > 0;
     let mut event = None;
-    section(ui, "Your library", "", |ui| {
-        loaded(ui, &setup.folders, |ui, found| event = folders(ui, found, busy));
-    });
+    loaded(ui, &setup.folders, |ui, found| event = folders(ui, found, busy));
     match event {
         Some(FolderEvent::Open(folder)) => shared.open_folder(ui, folder),
         Some(FolderEvent::Move) => {
@@ -32,9 +32,19 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup) {
         Some(FolderEvent::Forget) => shared.move_library(ui, &args!["--give-up"]),
         None => {}
     }
-    section(ui, "Add songs from a folder", "", |ui| show_adding(ui, shared, setup, &Found::default()));
+}
+
+pub fn adding(ui: &mut Ui<'_>, model: &mut Model) {
+    show_adding(ui, &mut model.shared, &mut model.setup, &Found::default());
+}
+
+/// The way back to the guide for a new library.
+pub fn guide(ui: &mut Ui<'_>, model: &mut Model) {
+    let about =
+        "The questions of the first start: folder, songs, programs, what you like, and what may be sent.";
+    ui.text(about).muted().w_fill();
     if ui.button("Run the setup again").icon(IconName::Sparkle).outline().clicked() {
-        shared.later(ui, |model, _| {
+        model.shared.later(ui, |model, _| {
             model.setup.step = 0;
             model.setup.now.reload();
             model.page = Page::Setup;

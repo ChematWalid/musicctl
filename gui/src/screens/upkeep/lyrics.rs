@@ -33,7 +33,7 @@ impl Lyrics {
             });
             loaded(ui, slot, facts);
         });
-        let about = "For a song without lyrics anywhere. Needs whisper.cpp and a model, see Settings. Slow.";
+        let about = "For a song without lyrics anywhere. Needs whisper.cpp and a model, see Settings, Lyrics and tags. Slow.";
         section(ui, "Write lyrics down by listening", about, |ui| self.transcribe(ui, shared));
     }
 

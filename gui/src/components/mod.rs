@@ -80,6 +80,8 @@ pub mod secret_rows;
 pub mod section;
 pub mod selection_bar;
 pub mod setting_field;
+pub mod setting_groups;
+pub mod setting_results;
 pub mod setup;
 pub mod shelf;
 pub mod shortcut_list;

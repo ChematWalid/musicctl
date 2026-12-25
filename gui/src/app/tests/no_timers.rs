@@ -3,7 +3,7 @@
 use super::daily::{days, discover};
 use super::features::{answer, until, until_called};
 use super::home::home;
-use super::settings::options;
+use super::settings::{open_group, options};
 use super::setup::state;
 use super::year::year_with;
 use super::*;
@@ -102,11 +102,9 @@ fn settings_leave_the_playlist_of_each_day_to_the_gui() {
     harness.app.shared.options.reload();
     harness.resize(1200, 4000);
     harness.click(Role::Link, "Settings");
+    open_group(&mut harness, "Recommendations");
     until(&mut harness, "based on what you play and like, while the GUI is open.");
-    until(&mut harness, WHY);
     harness.settle();
-    only_says_why(&harness);
-    picture(&harness, "settings-no-timers");
     assert!(!shows(&harness, "Time of day"));
     calls(&client);
     harness.click(Role::Switch, "Make a new playlist each day");
@@ -114,4 +112,7 @@ fn settings_leave_the_playlist_of_each_day_to_the_gui() {
     draw_until(&mut harness, "the end of the change", |harness| !harness.app.daily.switching);
     assert_eq!(lines, ["config set -- recommend.daily \"auto\""]);
     assert!(harness.app.shared.error.is_none());
+    open_group(&mut harness, "Playback");
+    until(&mut harness, WHY);
+    only_says_why(&harness);
 }
