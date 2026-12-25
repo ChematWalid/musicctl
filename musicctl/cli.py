@@ -126,7 +126,8 @@ def dispatch(
     except BrokenPipeError:
         raise
     except OSError as exc:
-        log.error("%s", exc)
+        if not reader_left(exc):
+            log.error("%s", exc)
         return EXIT_PARTIAL, exc
     except JobCancelled as exc:
         return EXIT_CANCELLED, exc
@@ -219,9 +220,9 @@ def main(argv: list[str] | None = None) -> int:
         try:
             return _run(argv)
         finally:
-            sys.stdout.flush()
-    except BrokenPipeError:
-        if reader_left():
+            print(end="", flush=True)
+    except OSError as exc:
+        if reader_left(exc):
             return EXIT_PARTIAL
         raise
 
