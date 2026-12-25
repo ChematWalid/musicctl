@@ -37,6 +37,8 @@ Type: files; Name: "{app}\is-*.tmp"
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
 Type: files; Name: "{app}\is-*.tmp"
+Type: filesandordirs; Name: "{app}\old-version"
+Type: filesandordirs; Name: "{app}\former-version"
 
 [Files]
 Source: "build\windows\musicctl\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
@@ -47,7 +49,6 @@ Name: "{autoprograms}\musicctl"; Filename: "{app}\musicctl-gui.exe"
 [Run]
 Filename: "{app}\musicctl-gui.exe"; Description: "Open musicctl"; Flags: nowait postinstall skipifsilent
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask musicctl-* | Where-Object {{ $_.State -ne 'Disabled' -and $_.Triggers.Repetition.Interval } | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion; BeforeInstall: ReleaseTasks
-Filename: "{app}\musicctl-gui.exe"; Flags: nowait skipifnotsilent; Check: GuiWasOpen
 
 [UninstallRun]
 Filename: "{app}\musicctl.exe"; Parameters: "-q timer disable all"; Flags: runhidden; RunOnceId: "timers"
@@ -62,14 +63,15 @@ const
   EndAndCountGuis =
     '$own = { Get-Process musicctl, musicctl-gui -ErrorAction SilentlyContinue | Where-Object Path -like ''%1\*'' }; ' +
     '$guis = @(& $own | Where-Object Name -eq musicctl-gui); $guis | Stop-Process -Force; ' +
-    'if ($guis) { Get-CimInstance Win32_Process -Filter ''Name = ''''musicctl.exe'''''' | ' +
+    'Get-CimInstance Win32_Process -Filter ''Name = ''''musicctl.exe'''''' | ' +
     'Where-Object CommandLine -like ''*--with-stdin*'' | ' +
-    'ForEach-Object { Wait-Process $_.ProcessId -Timeout %2 -ErrorAction SilentlyContinue } }; ' +
+    'ForEach-Object { Wait-Process $_.ProcessId -Timeout %2 -ErrorAction SilentlyContinue }; ' +
     '& $own | Stop-Process -Force; Start-Sleep 1; exit $guis.Count';
 
 var
   VersionBefore: String;
   GuisBefore: Integer;
+  WhatRanIsEnded: Boolean;
   Unticked: String;
 
 function ReplacesAVersion: Boolean;
@@ -77,9 +79,10 @@ begin
   Result := VersionBefore <> '';
 end;
 
-function GuiWasOpen: Boolean;
+function GuiIsWanted: Boolean;
 begin
-  Result := GuisBefore > 0;
+  Result := WizardSilent and WhatRanIsEnded and
+    ((GuisBefore > 0) or (ExpandConstant('{param:OPENGUI|0}') = '1'));
 end;
 
 function IsOlderThanBefore: Boolean;
@@ -106,6 +109,7 @@ var
 begin
   Folder := ExpandConstant('{app}');
   StringChangeEx(Folder, '''', '''''', True);
+  WhatRanIsEnded := True;
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     '-NoProfile -Command "' + FmtMessage(EndAndCountGuis, [Folder, SecondsForUnfinishedWork]) + '"',
     '', SW_HIDE, ewWaitUntilTerminated, GuisBefore) then
@@ -127,7 +131,23 @@ begin
       'music and your settings stay.';
 end;
 
+#include "old-version.pas"
 #include "tasks.pas"
+
+procedure OpenGui;
+var
+  Code: Integer;
+begin
+  if not Exec(InApp('musicctl-gui.exe'), '', '', SW_SHOWNORMAL, ewNoWait, Code) then
+    Log('The GUI does not open: ' + SysErrorMessage(Code));
+end;
+
+procedure DeinitializeSetup;
+begin
+  ReleaseTasks;
+  if GuiIsWanted then
+    OpenGui;
+end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
@@ -139,6 +159,9 @@ begin
   if Result = '' then begin
     HoldTasks;
     EndWhatRuns;
+    if not OldVersionIsKept then
+      Result := 'Files of musicctl are in use, so nothing was changed. Close what uses them, such as a terminal in ' +
+        ExpandConstant('{app}') + ', or restart the computer. Then try again.';
   end;
 end;
 
@@ -196,6 +219,7 @@ var
 begin
   Folder := ExpandConstant('{app}');
   if Step = ssPostInstall then begin
+    ForgetOldVersion;
     RegWriteExpandStringValue(HKCU, Environment, 'Path', PathWithout(Folder) + Folder);
     SaveUnticked;
     if WizardSilent and (ExpandConstant('{param:PROGRAMS}') <> '') then
