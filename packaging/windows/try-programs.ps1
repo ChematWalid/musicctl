@@ -146,6 +146,7 @@ function Install-All {
     [void](New-Item -ItemType Directory -Force "$env:APPDATA\mpv")
     Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
     $env:PATH = "$([Environment]::GetEnvironmentVariable('Path', 'User'));$([Environment]::GetEnvironmentVariable('Path', 'Machine'))"
+    foreach ($name in "mpv", "ffmpeg") { $env:PATH += ";$env:LOCALAPPDATA\musicctl\programs\$name" }
     $songs = "$env:RUNNER_TEMP\songs"
     [void](New-Item -ItemType Directory -Force $songs)
     ffmpeg -v error -f lavfi -i "sine=duration=60" -metadata "title=Lanterns" -metadata "artist=Mira Vale" "$songs\Lanterns.mp3"
