@@ -235,11 +235,12 @@ def state(task: Task) -> TaskState:
 def _steady_state(task: Task) -> TaskState:
     found = _show(f"{task.name}.service", ("UnitFileState", "ActiveState", "MainPID", "Result"))
     enabled = found.get("UnitFileState") == "enabled" or found.get("ActiveState") == "active"
+    pid = int(found.get("MainPID") or 0)
     return TaskState(
         enabled,
         _is_own(task),
         ok=(found.get("Result"), found.get("ActiveState")) == ("success", "active") if enabled else None,
-        pid=int(found.get("MainPID") or 0) or None,
+        pids=(pid,) if pid else (),
     )
 
 

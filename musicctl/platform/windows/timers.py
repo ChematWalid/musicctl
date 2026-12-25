@@ -208,7 +208,7 @@ def state(task: Task) -> TaskState:
     if task.steady:
         ok = now.state == RUNS if now.enabled else None
         inside = _inside(now.pids[0]) if now.pids else []
-        return TaskState(now.enabled, now.own, ok=ok, pid=inside[-1] if inside else None)
+        return TaskState(now.enabled, now.own, ok=ok, pids=tuple(inside))
     last = _moment(now.last)
     ok = now.result == 0 if last and now.state != RUNS else None
     return TaskState(now.enabled, now.own, now.at, _moment(now.next), last, ok)

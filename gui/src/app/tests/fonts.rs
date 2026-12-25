@@ -11,6 +11,7 @@ use crate::state::fonts::{asked, at_start};
 use cpui::Key;
 
 const LONG: Duration = Duration::from_secs(20);
+const USUAL_LETTERS: &str = "Arabic and Japanese letters come from the usual fonts.";
 
 /// `musicctl theme list` with these fonts.
 fn listing(font: &str, title_font: &str, problems: Value) -> Value {
@@ -62,8 +63,7 @@ fn a_font_is_found_by_typing_and_then_the_page_offers_the_start_that_it_needs() 
     harness.click(Role::ComboBox, "Font");
     harness.settle();
     harness.type_text("c05");
-    harness.settle();
-    assert_eq!(harness.all(Role::ListBoxOption).len(), 1);
+    draw_until(&mut harness, "the only one", |harness| harness.all(Role::ListBoxOption).len() == 1);
     let mut all = options(&[("gui.font", "C059".into())]);
     many_fonts(&mut all);
     answer(&client, "config options", all);
@@ -72,16 +72,20 @@ fn a_font_is_found_by_typing_and_then_the_page_offers_the_start_that_it_needs() 
     let lines = until_called(&client, &mut harness, "config set");
     assert_eq!(lines, [r#"config set -- gui.font "C059""#]);
     draw_until(&mut harness, "the start", wants_restart);
-    until(&mut harness, "Arabic and Japanese letters come from the usual fonts.");
+    until(
+        &mut harness,
+        if is_installed("C059") { USUAL_LETTERS } else { "The font “C059” is not installed." },
+    );
     picture(&harness, "fonts-chosen");
+}
+
+fn is_installed(font: &str) -> bool {
+    cpui::FontSpec::Name(font.to_owned()).check().is_ok()
 }
 
 /// Any font of this computer, if it has one.
 fn installed() -> Option<String> {
-    ["DejaVu Sans", "Liberation Sans", "Arial"]
-        .into_iter()
-        .find(|name| cpui::FontSpec::Name((*name).into()).check().is_ok())
-        .map(str::to_owned)
+    ["DejaVu Sans", "Liberation Sans", "Arial"].into_iter().find(|name| is_installed(name)).map(str::to_owned)
 }
 
 #[test]

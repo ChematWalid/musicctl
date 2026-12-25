@@ -35,7 +35,7 @@ class TaskState:
         next: When it runs next, ISO 8601.
         last: When it ran last.
         ok: Whether that worked; of a steady one, whether the system has it running.
-        pid: The process of a steady one that the system has started.
+        pids: The processes of a steady one that the system has started, also those that they started.
     """
 
     enabled: bool
@@ -44,4 +44,4 @@ class TaskState:
     next: str | None = None
     last: str | None = None
     ok: bool | None = None
-    pid: int | None = None
+    pids: tuple[int, ...] = ()

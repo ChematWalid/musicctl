@@ -44,14 +44,14 @@ var
 
 function Quoted(Text: String): String;
 var
-  EndsAWordOfPowerShell, Quote: String;
   I: Integer;
 begin
-  Result := Text;
-  EndsAWordOfPowerShell := #39 + #8216 + #8217 + #8218 + #8219;
-  for I := 1 to Length(EndsAWordOfPowerShell) do begin
-    Quote := Copy(EndsAWordOfPowerShell, I, 1);
-    StringChangeEx(Result, Quote, Quote + Quote, True);
+  Result := '';
+  for I := 1 to Length(Text) do begin
+    Result := Result + Copy(Text, I, 1);
+    case Ord(Text[I]) of
+      39, 8216, 8217, 8218, 8219: Result := Result + Copy(Text, I, 1);
+    end;
   end;
 end;
 

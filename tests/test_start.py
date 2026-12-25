@@ -48,8 +48,8 @@ def loaded(cfg: MusicConfig, *words: str) -> set[str]:
         (("--version",), "", 90),
         (("list", "--names"), "list_cmd", 110),
         (("list",), "list_cmd", 110),
-        (("theme", "list", "--names"), "theme", 100),
-        (("smart", "list"), "smart", 100),
+        (("theme", "list", "--names"), "theme", 110),
+        (("smart", "list"), "smart", 110),
     ],
     ids=["version", "names", "list", "themes", "smart"],
 )

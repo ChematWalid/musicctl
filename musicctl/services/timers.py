@@ -176,7 +176,7 @@ def status(cfg: MusicConfig, name: str) -> TimerStatus:
         now.last,
         None if nothing_yet else now.ok and not failed,
         running=holder is not None,
-        elsewhere=holder is not None and holder != now.pid,
+        elsewhere=holder is not None and holder not in now.pids,
         nothing_yet=nothing_yet,
     )
 

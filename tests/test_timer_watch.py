@@ -200,3 +200,14 @@ def test_all_can_be_turned_off_with_broken_settings(
     cfg.path.write_text(cfg.path.read_text() + "\nx = = 3\n")
     assert main(["-c", str(cfg.path), *words]) == 0
     assert off
+
+
+def test_a_helper_of_the_service_is_not_somebody_else(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The service has the lock, and starts another program for a moment."""
+    helper = os.getpid() + 1
+    now = TaskState(enabled=True, ok=True, pids=(os.getpid(), helper))
+    monkeypatch.setattr(system, "state", lambda task: now)
+    with library_lock(cfg.state_dir, filename=watching.LOCK_FILENAME):
+        assert not timers.status(cfg, "watch").elsewhere
