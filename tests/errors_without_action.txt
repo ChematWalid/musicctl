@@ -470,7 +470,7 @@ platform/windows/processes.py start_apart 1
 query/actions.py convert 1
 search.py _prepare 1
 services/accounts.py _ask_lastfm 1
-services/accounts.py ask 1
+services/accounts.py ask 2
 services/control/actions.py act_on 1
 services/control/mpv.py _ask 1
 services/control/preview.py preview 1
