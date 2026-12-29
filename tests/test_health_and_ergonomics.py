@@ -6,6 +6,7 @@ import errno
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -190,7 +191,9 @@ def test_completion_completes_live_values(sandbox: Path, capsys: pytest.CaptureF
     assert main(["completion", "zsh"]) == 0
     script = capsys.readouterr().out
     assert ":First playlist:_musicctl_playlists" in script
-    assert "_musicctl_sinks() {" in script and "termusic" in script
+    assert ":_musicctl_sinks" in script
+    assert main(["completion", "values", "sinks"]) == 0
+    assert "termusic" in capsys.readouterr().out.split()
     assert "(cliamp all imported lastfm listenbrainz mpris phone)" in script
     assert run(sandbox, "list", "--names") == 0
     assert capsys.readouterr().out.splitlines() == ["Road Trip"]
@@ -201,7 +204,8 @@ BASH = GIT_BASH or shutil.which("bash") or "bash"
 
 
 def test_completion_completes_the_modes_of_the_player(capsys: pytest.CaptureFixture[str]) -> None:
-    """The script is too long for `-c`."""
+    """The script is too long for `-c`. It asks the musicctl of these tests, as there is none in the PATH."""
+    asks = f'musicctl() {{ "{Path(sys.executable).as_posix()}" -m musicctl "$@"; }}'
     assert main(["completion", "bash"]) == 0
     script = capsys.readouterr().out
     for line, begun, wanted in [
@@ -211,10 +215,9 @@ def test_completion_completes_the_modes_of_the_player(capsys: pytest.CaptureFixt
         ("musicctl player queue m", "m", "move"),
         ("musicctl player seek 1", "1", ""),
     ]:
-        call = f"{script}\nCOMP_WORDS=({line}); _musicctl_player_values {begun}"
+        call = f"{script}\n{asks}\nCOMP_WORDS=({line}); COMP_CWORD=3; _musicctl_player_values {begun}"
         done = subprocess.run([BASH], input=call.encode(), capture_output=True, check=False)
         assert " ".join(done.stdout.decode().split()) == wanted, done.stderr
-    assert "_musicctl_shuffles" in script.partition("_musicctl_player_values()")[2]
     assert main(["completion", "zsh"]) == 0
     assert ":_musicctl_player_values" in capsys.readouterr().out
 

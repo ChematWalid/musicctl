@@ -16,7 +16,7 @@ and how to install them here. Everything can be answered again later.
 The window asks the same when it starts without a library, and again with **Settings, Library, Run the setup again**.
 
 ```sh
-# shell completion (commands, flags AND your playlist names)
+# shell completion: commands, flags, and what they take: songs, artists, genres, playlists, settings, filters...
 musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
 
 # where is my config? create / edit it

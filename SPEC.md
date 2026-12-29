@@ -678,7 +678,7 @@ The songs and playlists for a music app on the phone, over the Subsonic API (`mu
 `path --json` also returns `state_dir`, where a running server leaves its `serve.json`. `init` writes `musicctl/config.example.toml` (never overwrites); `migrate` copies the legacy spotify-sync config to `~/.config/musicctl/config.toml` (the old file stays).
 
 #### `musicctl completion zsh|bash|tcsh`
-Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`); `--install` writes it to the usual place of the shell.
+Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`); `--install` writes a loader to the usual place of the shell, which asks musicctl for the script once in each shell, so an update needs no new install. For what an argument takes, the script runs `musicctl completion values KIND -- WORDS`, where `WORDS` is the command line so far: one value in each line.
 
 #### `musicctl tag genres`
 Fill missing genre tags (`--overwrite` replaces existing ones) from artist genres: MusicBrainz first (no account, ≤ 1 request/s), then Last.fm when `lastfm.api_key` is set, then configured plugin providers (`--source` picks the order). Results are cached per artist in `genre_cache.json` (unknown artists are retried after 30 days); `--max N` genres per file (default `[tagging] max_genres` = 2). Tags are written in place, so playlist hardlinks keep pointing at the tagged file. `--dry-run` shows examples without writing. With `[tagging] auto_genres = true`, a sync that downloaded tracks tags new files automatically.

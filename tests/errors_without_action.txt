@@ -237,7 +237,8 @@ cli.py _tell_wrong 1
 cli.py dispatch 3
 commands/activity.py check 1
 commands/add.py check 1
-commands/completion.py run 1
+commands/completion.py _values 1
+commands/completion.py run 2
 commands/auth.py run 3
 commands/config_cmd.py _change 1
 commands/config_cmd.py _edit 1
