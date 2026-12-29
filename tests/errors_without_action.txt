@@ -271,7 +271,7 @@ commands/player.py check 3
 commands/players.py sync_sinks 1
 commands/playlist.py _positions 1
 commands/playlist.py check 1
-commands/push.py run 1
+commands/push.py run 2
 commands/query.py _run_all 1
 commands/query.py run 1
 commands/recommend.py check 8

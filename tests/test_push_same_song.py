@@ -16,6 +16,7 @@ from mutagen.id3 import COMM, ID3, TIT2, TPE1, TXXX
 
 from musicctl.app import open_app
 from musicctl.cli import main
+from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
 from musicctl.core.models import TrackResult
 from musicctl.ops.edit import add_track
@@ -431,3 +432,30 @@ def test_nobody_can_tell_which_one_is_gone(cfg: MusicConfig, account: YTMusic, r
     account.set(shown_as={"v1": "video"}, unlisted=["v2"])
     assert push(run)[1]["confirmed"] is False
     assert PushState(cfg.state_dir).gone.items == {}
+
+
+def test_a_count_that_is_late_is_no_problem(
+    sandbox: Path, account: YTMusic, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """For a moment YouTube counts more songs than it lists."""
+    account.set(lose_page=2)
+    capsys.readouterr()
+    assert main(["-c", str(sandbox / "config.toml"), "--json", "push", "ytmusic", "Mix"]) == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["data"]["results"][0]["confirmed"] and answer["meta"]["warnings"] == []
+
+
+def test_songs_that_are_left_out_are_the_reason_and_named_once(
+    sandbox: Path, cfg: MusicConfig, account: YTMusic, capsys: pytest.CaptureFixture[str]
+) -> None:
+    track = TrackResult(cfg.tracks_dir / "Alpha - One.mp3", "Alpha - One", 1)
+    add_track(open_app(cfg).store, "Other", track, pin=False)
+    account.songs = {**account.songs, "wrong": "Cover Band - One"}
+    account.set(results={"Alpha One": ["wrong"]})
+    capsys.readouterr()
+    assert main(["-c", str(sandbox / "config.toml"), "--json", "push", "ytmusic", "Mix", "Other"]) == 1
+    why = json.loads(capsys.readouterr().out)["error"]["message"]
+    assert why == ("YouTube Music has no match for 1 song, so it was left out:\nAlpha - One (in Mix, Other)")
+    entry = ActivityLog(cfg.state_dir).entries()[0]
+    assert entry.state == "done" and entry.summary
+    assert entry.summary == "Pushed to YouTube Music: 2 playlists, 1 of 3 songs."

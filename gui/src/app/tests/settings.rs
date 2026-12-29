@@ -187,6 +187,9 @@ fn a_player_that_is_not_installed_is_taken_out_of_a_list_and_put_back() {
     harness.click_at(cross.center());
     let without = "config set -- watch.players [\"mpv\",\"cliamp\",\"audacious\"]";
     assert_eq!(until_called(&client, &mut harness, "config")[0], without);
+    draw_until(&mut harness, "the list without it", |harness| {
+        !harness.all(Role::Button).iter().any(|it| it.node.description() == Some(vlc))
+    });
     wait(&mut harness, |gui| !gui.shared.options.loading && !gui.shared.options.is_new());
     harness.click(Role::ComboBox, "Players whose plays are counted");
     harness.settle();

@@ -49,12 +49,20 @@ fn object(ui: &mut Ui<'_>, map: &Map<String, Value>) {
     }
 }
 
+/// What an item with several facts is called, so that it can be found and opened.
+fn name(item: &Value) -> Option<&str> {
+    ["playlist", "name", "title"].iter().find_map(|key| item[*key].as_str()).filter(|name| !name.is_empty())
+}
+
 /// Songs are named by their label.
 fn list(ui: &mut Ui<'_>, items: &[Value]) {
     for (i, item) in items.iter().take(LIST_LIMIT).enumerate() {
         ui.key(i, |ui| match scalar(item).or_else(|| scalar(&item["label"])) {
             Some(text) => drop(ui.text(text).w_fill().selectable()),
             None if item.is_null() => {}
+            None if let Some(name) = name(item) => {
+                ui.collapsible(name).children(|ui| facts(ui, item));
+            }
             None => {
                 ui.column().w_fill().p(space::MEDIUM).gap(space::SMALL).bordered().rounded_md().children(
                     |ui| {

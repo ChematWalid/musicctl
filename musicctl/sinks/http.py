@@ -41,6 +41,14 @@ def _shown(url: str) -> str:
     return safe
 
 
+def _refused(method: str, safe_url: str, exc: urllib.error.HTTPError) -> str:
+    """What to tell. For a server that is busy or has a fault, neither the address nor the method matters."""
+    if exc.code in RETRY_STATUSES or exc.code >= 500:
+        name = urllib.parse.urlsplit(safe_url).hostname or safe_url
+        return f"{name} does not answer properly now (HTTP {exc.code}: {exc.reason}). Try again later"
+    return f"{method} {safe_url} failed: HTTP {exc.code} {exc.reason}"
+
+
 class UnknownOutcomeError(MusicctlError):
     """The answer never came, so what was asked for may have been done."""
 
@@ -77,11 +85,9 @@ def _send(req: urllib.request.Request, method: str, safe_url: str, once: bool = 
                 return bytes(resp.read())
         except urllib.error.HTTPError as exc:
             if once and exc.code >= 500 and exc.code not in NOT_DONE:
-                raise UnknownOutcomeError(
-                    f"{method} {safe_url} failed: HTTP {exc.code} {exc.reason}"
-                ) from exc
+                raise UnknownOutcomeError(_refused(method, safe_url, exc)) from exc
             if exc.code not in RETRY_STATUSES or attempt == MAX_ATTEMPTS:
-                raise MusicctlError(f"{method} {safe_url} failed: HTTP {exc.code} {exc.reason}") from exc
+                raise MusicctlError(_refused(method, safe_url, exc)) from exc
             delay = _retry_delay(exc, attempt)
         except (OSError, http.client.HTTPException) as exc:
             if once and not _reached_nobody(exc):

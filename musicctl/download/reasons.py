@@ -12,6 +12,8 @@ log = logging.getLogger("musicctl")
 TRACEBACK = "Traceback (most recent call last)"
 _MODULES = re.compile(r"^(?:\w+\.)+(?=\w+(?::|$))")
 """Before the name of an exception."""
+_NO_NEWS = re.compile(r"^(?:RuntimeError|Exception): (?=\S)")
+"""Names of exceptions that say nothing that the text after them does not."""
 _FULL = re.compile(
     r"\[Errno 28\]|: No space left on device|\[WinError 112\]|There is not enough space on the disk"
 )
@@ -38,4 +40,4 @@ def reason(printed: str, otherwise: str = "it does not say why") -> str:
     if not starts:
         return lines[-1].strip()
     raised = (line for line in lines[starts[-1] + 1 :] if re.match(r"\w", line))
-    return _MODULES.sub("", next(raised, otherwise)).strip()
+    return _NO_NEWS.sub("", _MODULES.sub("", next(raised, otherwise))).strip()
