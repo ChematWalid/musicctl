@@ -76,7 +76,10 @@ def test_the_login_of_every_browser(copied: str) -> None:
     found = login_headers(copied)
     assert found.keys() <= {*KEPT, "accept", "authorization", "origin"}
     assert (found["x-goog-authuser"], found["user-agent"]) == ("1", HEADERS["user-agent"])
-    assert found["cookie"].endswith("; SAPISID=made/up; __Secure-3PAPISID=made/up; SID=b.c")
+    assert found["cookie"].endswith("; SAPISID=made/up; SID=b.c")
+    assert found["cookie"].count("__Secure-3PAPISID=") == 1, (
+        "YouTube takes it for a guest when it is there twice"
+    )
     assert SimpleCookie(found["cookie"])["__Secure-3PAPISID"].value == "made/up"
 
 
@@ -152,7 +155,7 @@ HELPERS = sorted(path.name for path in HELPERS_DIR.glob("*.py") if path.name != 
 def test_a_helper_that_breaks_says_it_in_one_line(
     helper: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for package in ("ytmusicapi", "spotapi", "spotdl"):
+    for package in ("requests", "ytmusicapi", "spotapi", "spotdl"):
         (tmp_path / f"{package}.py").write_text("raise RuntimeError('it is broken')\n", encoding="utf-8")
     monkeypatch.setenv("PYTHONPATH", f"{tmp_path}{os.pathsep}{os.environ.get('PYTHONPATH', '')}")
     monkeypatch.setattr(spotdl_env, "spotdl_python", lambda: sys.executable)

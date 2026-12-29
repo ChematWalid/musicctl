@@ -1220,7 +1220,7 @@ dependencies = [
 
 [[package]]
 name = "musicctl-gui"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "cpui",
  "cpui-test",

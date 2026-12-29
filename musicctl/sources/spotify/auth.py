@@ -54,7 +54,7 @@ def token_file() -> Path:
 
 
 def check_auth(cfg: MusicConfig) -> dict[str, Any]:
-    """Ask Spotify whose token is saved: `{"account"}`, or `{"refused": reason}`."""
+    """Ask Spotify whose token is saved: `{"account"}`, `{"refused": reason}` or `{"unknown": reason}`."""
     answer: dict[str, Any] = _helper(cfg, reply="", check=True)
     return answer
 

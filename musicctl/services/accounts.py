@@ -139,12 +139,14 @@ def _read_lastfm(saved: dict[str, Any]) -> tuple[State, str | None, str | None]:
 
 
 def _ask(helper: Callable[[MusicConfig], dict[str, Any]]) -> Callable[[MusicConfig], str | None]:
-    """`Account.ask` for a helper that answers `{"account"}` or `{"refused": reason}`."""
+    """`Account.ask` for a helper that answers `{"account"}`, `{"refused": reason}` or `{"unknown": reason}`."""
 
     def ask(cfg: MusicConfig) -> str | None:
         answer = helper(cfg)
         if refused := answer.get("refused"):
             raise LoginRefused(str(refused))
+        if unknown := answer.get("unknown"):
+            raise MusicctlError(str(unknown))
         return str(answer["account"]) if answer.get("account") else None
 
     return ask

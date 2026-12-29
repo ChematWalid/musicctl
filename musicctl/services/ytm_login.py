@@ -27,6 +27,9 @@ def login_headers(copied: str) -> dict[str, str]:
     """
     What ytmusicapi needs of `copied`: the request headers of Chrome, Edge or Firefox, or "copy as cURL" or "fetch".
 
+    The cookie that signs comes first, for Python stops to read at an odd one, and only once: with it twice, YouTube
+    answers as if nobody was logged in.
+
     Some requests do not name the slot of the account. Then it is 0, the first one: right unless there are several.
 
     Raises:
@@ -36,8 +39,9 @@ def login_headers(copied: str) -> dict[str, str]:
     cookie = found.get("cookie", "")
     if not cookie:
         raise MusicctlError(f"There is no cookie in what you copied. {AGAIN}", action="login_ytmusic")
-    account = re.search(rf"(?:^|;\s*)({ACCOUNT_COOKIE}=[^;]+)", cookie)
-    if account is None:
+    cookies = [part for part in re.split(r";\s*", cookie) if part]
+    account = [part for part in cookies if re.match(f"{ACCOUNT_COOKIE}=.", part)]
+    if not account:
         raise MusicctlError(
             f"What you copied is from a browser without a login. {AGAIN}", action="login_ytmusic"
         )
@@ -47,7 +51,7 @@ def login_headers(copied: str) -> dict[str, str]:
         | {
             "accept": "*/*",
             "authorization": "SAPISIDHASH",
-            "cookie": f"{account[1]}; {cookie}",
+            "cookie": "; ".join([account[0], *(part for part in cookies if part not in account)]),
             "origin": ORIGIN,
         }
     )
