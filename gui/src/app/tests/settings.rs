@@ -37,14 +37,14 @@ fn show(client: &Fake, harness: &mut Harness<Gui>, all: Value) {
     calls(client);
 }
 
-/// Opens the group `name` of the settings.
+/// Opens the group `name` of the settings. How it is with the counting comes later, and moves what is below it.
 pub fn open_group(harness: &mut Harness<Gui>, name: &str) {
     let link = format!("{name} settings");
     draw_until(harness, name, |harness| harness.find(Role::Link, &link).is_some());
     harness.settle();
     harness.click(Role::Link, &link);
     draw_until(harness, name, |harness| is_open(harness, name));
-    harness.settle();
+    wait(harness, |gui| !gui.counting.service.loading);
 }
 
 pub fn is_open(harness: &Harness<Gui>, name: &str) -> bool {

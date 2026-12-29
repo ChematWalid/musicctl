@@ -19,7 +19,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import gi
 
@@ -81,17 +81,47 @@ def servers() -> str:
     return subprocess.run(["pgrep", "-af", "--", SERVER], capture_output=True, text=True, check=False).stdout
 
 
-def everything() -> Iterator[tuple[str, str, Any]]:
-    """What can be used now in all programs: its name, its role and its place."""
-    waiting = [Atspi.get_desktop(0)]
+class Place(NamedTuple):
+    """Where something is on the screen."""
+
+    x: int
+    y: int
+    width: int
+    height: int
+
+    def within(self, edge: Place | None) -> Place:
+        """The part that `edge` does not cut off, such as a list that is scrolled; all of it, if nothing is left."""
+        if edge is None or edge.width <= 0 or edge.height <= 0:
+            return self
+        left, top = max(self.x, edge.x), max(self.y, edge.y)
+        right = min(self.x + self.width, edge.x + edge.width)
+        bottom = min(self.y + self.height, edge.y + edge.height)
+        return Place(left, top, right - left, bottom - top) if right > left and bottom > top else self
+
+
+def everything() -> Iterator[tuple[str, str, Place]]:
+    """What can be used now in all programs: its name, its role and the part of it that is seen."""
+    waiting: list[tuple[Any, Place | None]] = [(Atspi.get_desktop(0), None)]
     while waiting:
-        node = waiting.pop()
+        node, edge = waiting.pop()
         try:
             node.clear_cache()
             states = node.get_state_set()
+            found = (
+                node.get_extents(Atspi.CoordType.SCREEN) if edge or node.get_role_name() == "frame" else None
+            )
+            place = (
+                Place(found.x, found.y, found.width, found.height).within(edge)
+                if found
+                else Place(0, 0, 0, 0)
+            )
             if states.contains(Atspi.StateType.SHOWING) and states.contains(Atspi.StateType.SENSITIVE):
-                yield node.get_name() or "", node.get_role_name(), node.get_extents(Atspi.CoordType.SCREEN)
-            waiting += [child for i in range(node.get_child_count()) if (child := node.get_child_at_index(i))]
+                yield node.get_name() or "", node.get_role_name(), place
+            waiting += [
+                (child, place if place.width > 0 else edge)
+                for i in range(node.get_child_count())
+                if (child := node.get_child_at_index(i))
+            ]
         except GLib.Error:
             continue
 

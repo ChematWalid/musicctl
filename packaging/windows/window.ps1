@@ -60,6 +60,20 @@ function Wait-For([string]$What, [scriptblock]$Look) {
     throw "Not there after $PatienceSeconds s: $What"
 }
 
+function Get-SeenPart($Element) {
+    <# .SYNOPSIS
+    Where it is, without what is cut off by the things that it is in, such as a list that is scrolled. All of it, if
+    nothing would be left: what floats is drawn outside of what it is in. #>
+    $of = [Windows.Automation.AutomationElement]
+    $whole = $seen = $Element.GetCurrentPropertyValue($of::BoundingRectangleProperty)
+    $around = $Element
+    while (($around = [Windows.Automation.TreeWalker]::RawViewWalker.GetParent($around)) -and $around -ne $of::RootElement) {
+        $edge = $around.GetCurrentPropertyValue($of::BoundingRectangleProperty)
+        if ($edge.Width -gt 0 -and $edge.Height -gt 0) { $seen = [Windows.Rect]::Intersect($seen, $edge) }
+    }
+    if ($seen.IsEmpty -or $seen.Width -lt 1 -or $seen.Height -lt 1) { $whole } else { $seen }
+}
+
 function Get-Place($Element, [string]$Begins, [string]$Role) {
     <# .SYNOPSIS
     Where it is, if its name begins like this, it is of this role (none: any) and it can be clicked. What vanishes meanwhile has no place.
@@ -71,7 +85,7 @@ function Get-Place($Element, [string]$Begins, [string]$Role) {
         if ($Role -and $Element.GetCurrentPropertyValue($of::ControlTypeProperty).ProgrammaticName -ne $Roles[$Role]) { return }
         if ($Element.GetCurrentPropertyValue($of::IsOffscreenProperty)) { return }
         if (-not $Element.GetCurrentPropertyValue($of::IsEnabledProperty)) { return }
-        $Element.GetCurrentPropertyValue($of::BoundingRectangleProperty)
+        Get-SeenPart $Element
     } catch [Windows.Automation.ElementNotAvailableException] { return }
 }
 
