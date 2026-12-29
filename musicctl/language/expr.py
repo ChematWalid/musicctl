@@ -157,7 +157,7 @@ def parse(text: str) -> Predicate:
     return check(parse_filter(source), source)
 
 
-_OPTION = "filter field "
+OPTION = "filter field "
 """No argument declared with `add_argument("--name")` can have such a dest."""
 
 
@@ -173,7 +173,7 @@ def add_field_options(p: argparse.ArgumentParser) -> None:
         if not any(o.startswith(option) for o in own):
             p.add_argument(
                 option,
-                dest=_OPTION + name,
+                dest=OPTION + name,
                 action="append",
                 default=[],
                 metavar="VALUE",
@@ -182,16 +182,16 @@ def add_field_options(p: argparse.ArgumentParser) -> None:
     p.epilog = "Filter fields are options too, e.g. --genre pop --plays 0 (all fields: musicctl query)."
     find = p._get_option_tuples
     p._get_option_tuples = lambda option_string: [  # type: ignore[method-assign]
-        found for found in find(option_string) if not found[0].dest.startswith(_OPTION)
+        found for found in find(option_string) if not found[0].dest.startswith(OPTION)
     ]
 
 
 def field_options(args: argparse.Namespace) -> Filter | None:
     """The filter given with `add_field_options`: every option must match."""
     terms = [
-        Term(Word(dest.removeprefix(_OPTION)), ":", Word(value))
+        Term(Word(dest.removeprefix(OPTION)), ":", Word(value))
         for dest, values in vars(args).items()
-        if dest.startswith(_OPTION)
+        if dest.startswith(OPTION)
         for value in values
     ]
     return And(tuple(terms)) if len(terms) > 1 else terms[0] if terms else None

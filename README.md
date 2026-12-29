@@ -164,7 +164,7 @@ musicctl player toggle          # pause or resume; also next, previous, seek +30
 musicctl player shuffle smart   # or off, on; `player repeat off|all|one`: both stay on for the next list
 musicctl play Liked --next      # play it after this song; --queue: after all that was added before
 musicctl player queue           # what plays next; also queue jump N, remove N, move N TO, clear, undo
-musicctl completion zsh --install   # completes commands, flags and your playlist names
+musicctl completion zsh --install   # completes commands, flags, songs, artists, playlists, settings, filters...
 ```
 
 ### Media keys
