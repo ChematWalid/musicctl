@@ -271,7 +271,7 @@ commands/player.py check 3
 commands/players.py sync_sinks 1
 commands/playlist.py _positions 1
 commands/playlist.py check 1
-commands/push.py run 2
+commands/push.py run 1
 commands/query.py _run_all 1
 commands/query.py run 1
 commands/recommend.py check 8
@@ -359,6 +359,7 @@ updates/mode.py follow 1
 updates/mode.py keep_together 1
 
 # Message only: a song was not surely found: nothing is guessed, and the page of the missing songs has the ways
+commands/push.py run 1
 download/plain_words.py plain_words 1
 download/resolver.py check 1
 download/same_song.py download_same_song 1
