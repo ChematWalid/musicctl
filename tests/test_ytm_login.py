@@ -161,7 +161,7 @@ def test_a_helper_that_breaks_says_it_in_one_line(
     monkeypatch.setattr(spotdl_env, "spotdl_python", lambda: sys.executable)
     with pytest.raises(MusicctlError) as told:
         run_json_helper(HELPERS_DIR / helper, "x", what="Asking", attempts=1)
-    assert str(told.value) == "Asking failed: RuntimeError: it is broken"
+    assert str(told.value) == "Asking failed: it is broken"
 
 
 FRAMED = """╭──── Traceback (most recent call last) ────╮

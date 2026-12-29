@@ -37,14 +37,14 @@ fn show(client: &Fake, harness: &mut Harness<Gui>, all: Value) {
     calls(client);
 }
 
-/// Opens the group `name` of the settings.
+/// Opens the group `name` of the settings. How it is with the counting comes later, and moves what is below it.
 pub fn open_group(harness: &mut Harness<Gui>, name: &str) {
     let link = format!("{name} settings");
     draw_until(harness, name, |harness| harness.find(Role::Link, &link).is_some());
     harness.settle();
     harness.click(Role::Link, &link);
     draw_until(harness, name, |harness| is_open(harness, name));
-    harness.settle();
+    wait(harness, |gui| !gui.counting.service.loading);
 }
 
 pub fn is_open(harness: &Harness<Gui>, name: &str) -> bool {
@@ -187,6 +187,9 @@ fn a_player_that_is_not_installed_is_taken_out_of_a_list_and_put_back() {
     harness.click_at(cross.center());
     let without = "config set -- watch.players [\"mpv\",\"cliamp\",\"audacious\"]";
     assert_eq!(until_called(&client, &mut harness, "config")[0], without);
+    draw_until(&mut harness, "the list without it", |harness| {
+        !harness.all(Role::Button).iter().any(|it| it.node.description() == Some(vlc))
+    });
     wait(&mut harness, |gui| !gui.shared.options.loading && !gui.shared.options.is_new());
     harness.click(Role::ComboBox, "Players whose plays are counted");
     harness.settle();

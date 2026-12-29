@@ -80,6 +80,7 @@ pub mod restart_line;
 pub mod resume_row;
 pub mod row_hover;
 pub mod run_details;
+mod run_log;
 pub mod search_bar;
 pub mod search_results;
 pub mod secret_rows;

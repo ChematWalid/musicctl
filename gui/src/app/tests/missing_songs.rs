@@ -147,3 +147,39 @@ fn what_a_timer_missed_is_a_quiet_line_too() {
     harness.click(Role::Button, "Show the songs: Sync everything");
     draw_until(&mut harness, "the problems", |harness| harness.app.page == Page::Upkeep);
 }
+
+/// Runs a push with this `error`, which the log of the job had too.
+fn pushed(error: &str, data: Value) -> Harness<Gui> {
+    let (client, mut harness) = start();
+    let envelope = json!({"ok": false, "data": data, "meta": {"warnings": [error]},
+                          "error": {"type": "ExitCode", "message": error, "exit_code": 1}});
+    client.answers.lock().unwrap().insert(0, ("push".into(), envelope));
+    harness.app.page = Page::Activity;
+    let args = vec!["push".into(), "ytmusic".into(), "--all".into()];
+    harness.app.shared.send(Box::new(|model, ui| model.shared.run(ui, "Push to YouTube Music", args)));
+    wait(&mut harness, |gui| gui.shared.jobs.all().first().is_some_and(|job| job.result.is_some()));
+    for (level, message) in [("warning", error), ("info", "2 songs compared")] {
+        client.say(json!({"type": "log", "job": 1, "level": level, "message": message}));
+    }
+    wait(&mut harness, |gui| gui.shared.jobs.all()[0].log.len() == 2);
+    harness.settle();
+    harness
+}
+
+#[test]
+fn a_problem_is_told_once_and_its_results_have_names() {
+    let why = "YouTube Music has no match for 1 song, so it was left out:\nMira - Bahr (in Mix)";
+    let results = json!({"results": [{"playlist": "Evening walk", "pushed": 2}]});
+    let mut harness = pushed(why, results);
+    picture(&harness, "push-problem");
+    assert_eq!(times(&harness, "no match for 1 song"), 1);
+    harness.click(Role::Button, "Log (1)");
+    harness.settle();
+    assert_eq!(times(&harness, "no match for 1 song"), 1, "the log does not repeat it");
+    assert!(shows(&harness, "2 songs compared") && !shows(&harness, "info: "));
+    assert!(harness.all(Role::Term).is_empty());
+    harness.click(Role::Button, "Evening walk");
+    harness.settle();
+    assert_eq!(harness.all(Role::Term).len(), 2);
+    picture(&harness, "push-problem-open");
+}

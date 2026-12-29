@@ -92,8 +92,9 @@ def read_back(playlist_id, songs, old):
     """
     The playlist, with as many songs as it shows after some time; None while it still has the old ones.
 
-    It may not be there yet, or change while it is read. YouTube may only count some at first: they may still
-    come.
+    It may not be there yet, or change while it is read: for a moment YouTube counts the old songs with the new
+    ones. It may also only count some at first: they may still come.
+    `push_playlist` says so when it stays that way.
     """
     entries, shown = {t["setVideoId"] for t in old}, None
     for attempt in range(READS):
@@ -101,8 +102,7 @@ def read_back(playlist_id, songs, old):
             time.sleep(READ_SECONDS)
         try:
             remote = read_playlist(ytm, playlist_id)
-        except (KeyError, RuntimeError) as exc:
-            print(f"reading it back: {type(exc).__name__}: {exc}", file=sys.stderr)
+        except (KeyError, RuntimeError):
             continue
         tracks = remote["tracks"]
         shown = None if any(t["entry"] in entries for t in tracks) else remote

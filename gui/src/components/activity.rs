@@ -9,6 +9,7 @@ use super::more_button::{more_button, row_menu};
 use super::play_cover::{CoverUse, cover_button};
 use super::problem::problem_with_help;
 use super::remedy::remedies;
+use super::run_log::run_log;
 use crate::nav::Command;
 use crate::state::activity::{Group, Removed, Run, RunState, Whereabouts, duration};
 use crate::state::covers::Art;
@@ -251,9 +252,7 @@ fn own(ui: &mut Ui<'_>, job: &Job, open: bool) {
             }
         }
     }
-    if !job.log.is_empty() {
-        log(ui, &job.log);
-    }
+    run_log(ui, job);
 }
 
 /// Warnings: no errors, so they do not stand out.
@@ -284,14 +283,4 @@ fn outcome(ui: &mut Ui<'_>, run: &Run<'_>) {
         RunState::Done if run.has_problems() => drop(ui.badge("Finished with problems").warning()),
         RunState::Done => drop(ui.text("Finished").muted().text_sm()),
     }
-}
-
-fn log(ui: &mut Ui<'_>, lines: &[String]) {
-    ui.collapsible(format!("Log ({})", lines.len())).children(|ui| {
-        ui.column().w_fill().gap(space::HAIR).children(|ui| {
-            for line in lines {
-                ui.text(line).mono().text_sm().muted().w_fill().selectable();
-            }
-        });
-    });
 }

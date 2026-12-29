@@ -492,3 +492,9 @@ def test_the_log_is_not_in_backups(sandbox: Path, cfg: MusicConfig) -> None:
 
     assert not is_state("activity.jsonl")
     assert Service(sandbox / "config.toml").command(["activity"])["data"] == []
+
+
+def test_a_pasted_text_hides_its_secrets_and_no_plain_words() -> None:
+    pasted = f"POST /browse request headers cookie: SAPISID={SECRET}; other=1\n" + "accept: text\n" * 20
+    said = f"Copy the request headers of a request named \u201cbrowse\u201d, not {SECRET}."
+    assert recording._without(said, [pasted]) == said.replace(f"{SECRET}.", "***")

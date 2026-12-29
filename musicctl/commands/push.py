@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 import argparse
+import logging
+from collections.abc import Mapping
 
 from ..errors import EXIT_PARTIAL, UsageError
 from ..ops.push import describe_videos, push_changes
 from ..services.song_videos import find_videos
 from ..services.ytm_push import Pushed, push_playlist
 from ..services.ytmusic import PRIVACY_CHOICES, PushState
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
+
+log = logging.getLogger("musicctl")
+
+SHOWN = 10
+"""Songs that are named in the message; the results have all."""
 
 
 def configure(p: argparse.ArgumentParser) -> None:
@@ -39,14 +47,39 @@ def _preview(ctx: Context, names: list[str]) -> int:
     return 0
 
 
+def _songs(songs: int, missing: int) -> str:
+    return f"{songs - missing} of {count(songs, 'song')}" if missing else count(songs, "song")
+
+
 def _describe(name: str, done: Pushed) -> str:
-    lines = [f"{name}: pushed {len(done.songs) - len(done.missing)}/{len(done.songs)}"]
-    if done.corrected:
-        lines[0] += f", {len(done.corrected)} corrected"
-    if done.missing:
-        lines.append("Left out:")
-        lines += [f"  {song.label}: {song.problem}" for song in done.missing]
+    corrected = f", {len(done.corrected)} corrected" if done.corrected else ""
+    lines = [f"  {name}: {_songs(len(done.songs), len(done.missing))}{corrected}"]
+    lines += [f"    left out: {song.label} ({song.problem})" for song in done.missing]
     return "\n".join(lines)
+
+
+def _summary(pushed: Mapping[str, Pushed]) -> str:
+    """The total in one line, then a line for each playlist."""
+    songs = sum(len(done.songs) for done in pushed.values())
+    missing = sum(len(done.missing) for done in pushed.values())
+    total = f"Pushed to YouTube Music: {count(len(pushed), 'playlist')}, {_songs(songs, missing)}."
+    return "\n".join([total, *(_describe(name, done) for name, done in pushed.items())])
+
+
+def _left_out(pushed: Mapping[str, Pushed]) -> str:
+    """Each song that has no video, with the playlists that it is missing from ("": there is none)."""
+    places: dict[str, dict[str, None]] = {}
+    for name, done in pushed.items():
+        for song in done.missing:
+            places.setdefault(song.label, {})[name] = None
+    if not places:
+        return ""
+    lines = [f"{label} (in {', '.join(names)})" for label, names in places.items()]
+    if len(lines) > SHOWN:
+        lines[SHOWN:] = [f"and {len(lines) - SHOWN} more"]
+    return "\n".join(
+        [f"YouTube Music has no match for {count(len(places), 'song')}, so it was left out:", *lines]
+    )
 
 
 def run(ctx: Context) -> int:
@@ -69,9 +102,13 @@ def run(ctx: Context) -> int:
             "service": ctx.args.service,
             "results": [{"playlist": name, **done.payload()} for name, done in pushed.items()],
         },
-        "\n".join(_describe(name, done) for name, done in pushed.items()),
+        _summary(pushed),
     )
-    return EXIT_PARTIAL if any(done.missing for done in pushed.values()) else 0
+    ctx.out.only_missing = True
+    if not (left_out := _left_out(pushed)):
+        return 0
+    log.warning("%s", left_out)
+    return EXIT_PARTIAL
 
 
 COMMAND = register(

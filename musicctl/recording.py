@@ -62,6 +62,9 @@ _LACKED_A_PROGRAM: dict[tuple[Path, str], Entry] = {}
 """Runs of this process that did. The same command, run again, takes their place in the log."""
 SHARED = 6
 """An error message may quote only a part of a secret."""
+_PLAIN = re.compile(r"[\u201c\u2018\"'(]?[a-z]+[\u201d\u2019\"'),.:;]*")
+PASTED = 200
+"""Characters: a secret that is longer is a whole text that was pasted, such as headers."""
 
 
 def origin() -> Origin:
@@ -88,11 +91,17 @@ def _words(argv: list[str], hidden: list[str]) -> list[str]:
 
 
 def _without(text: str, hidden: list[str]) -> str:
-    """`text` without the words that have `SHARED` characters in a row with a `hidden` value."""
+    """
+    `text` without the words that have `SHARED` characters in a row with a `hidden` value.
+
+    A text that was pasted has plain words too, such as "request": they are no secret, and what is said needs them.
+    """
     secret = "\n".join(hidden)
 
     def checked(found: re.Match[str]) -> str:
         word = found[0]
+        if len(secret) > PASTED and _PLAIN.fullmatch(word):
+            return word
         return HIDDEN if any(word[i : i + SHARED] in secret for i in range(len(word) - SHARED + 1)) else word
 
     return re.sub(r"\S+", checked, text)
