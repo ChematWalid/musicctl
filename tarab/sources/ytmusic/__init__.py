@@ -1,5 +1,5 @@
 """
-YouTube Music source: mirror your library playlists (needs `musicctl auth ytmusic`) or any
+YouTube Music source: mirror your library playlists (needs `tarab auth ytmusic`) or any
 public playlist into the local library.
 
 Config: `[ytmusic] playlists = ["library", "PL...", "https://music.youtube.com/playlist?list=..."]`.

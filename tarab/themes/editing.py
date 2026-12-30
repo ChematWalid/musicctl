@@ -52,7 +52,7 @@ def use(
     Args:
         brightness: Which side of it, for this and every other theme; "" leaves that as it is.
         keep: Whether its colours stay where they are hard to read; None leaves that as it is.
-        usual_fonts: Go back to the fonts of musicctl too.
+        usual_fonts: Go back to the fonts of Tarab too.
     """
     theme = find(place.cfg, name)
     chosen: dict[str, Any] = {"theme": theme.name}
@@ -96,7 +96,7 @@ def _own(place: Place, name: str) -> Theme:
     """A theme of the user, also a damaged one."""
     theme = named(themes(place.cfg), name) or find(place.cfg, name)
     if not theme.own:
-        raise UsageError(f"'{theme.name}' belongs to musicctl and stays as it is: change a copy of it.")
+        raise UsageError(f"'{theme.name}' belongs to Tarab and stays as it is: change a copy of it.")
     return theme
 
 

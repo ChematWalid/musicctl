@@ -11,7 +11,7 @@ from functools import cached_property
 from ..core.liked import liked_files
 from ..core.merged import merged_files
 from ..core.store import PlaylistStore
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..history.base import DEFAULT
 from ..history.cliamp import CLIAMP
 from ..services.daily_cleanup import Song
@@ -39,13 +39,13 @@ def _known[T](what: str, find: Callable[[], T]) -> T | None:
     """What `find` gives (None: it cannot tell)."""
     try:
         return find()
-    except (MusicctlError, OSError, ValueError) as exc:
+    except (TarabError, OSError, ValueError) as exc:
         log.warning("The songs of the day stay, since it is not known %s: %s", what, exc)
         return None
 
 
 def plays_of(store: PlaylistStore) -> Plays:
-    """Every play that counts. Raises `MusicctlError` when some cannot be read."""
+    """Every play that counts. Raises `TarabError` when some cannot be read."""
     CLIAMP.listed()
     context = EvalContext(store.cfg, store)
     days = frozenset(play.played_at.astimezone().date() for play in context.history(DEFAULT))

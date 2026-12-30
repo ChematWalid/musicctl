@@ -17,7 +17,7 @@ from tarab.cli import main
 from tarab.core.activity import ActivityLog
 from tarab.core.config import MusicConfig
 from tarab.core.lock import lock_holder
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.services import timers
 from tarab.services.watch import LOCK_FILENAME
 from tests.conftest import wait_for
@@ -124,5 +124,5 @@ def test_the_settings_win_over_a_task_of_the_user_until_they_are_off(
 
 def test_what_the_task_scheduler_refuses_is_said(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(timers.TIMERS, "daily", replace(timers.TIMERS["daily"], delay="long"))
-    with pytest.raises(MusicctlError, match=r"The Task Scheduler refused: .+"):
+    with pytest.raises(TarabError, match=r"The Task Scheduler refused: .+"):
         timers.enable(cfg, "daily")

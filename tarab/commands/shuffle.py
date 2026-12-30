@@ -1,4 +1,4 @@
-"""`musicctl shuffle`: shuffle a playlist in place or into another playlist."""
+"""`tarab shuffle`: shuffle a playlist in place or into another playlist."""
 
 from __future__ import annotations
 

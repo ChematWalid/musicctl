@@ -42,7 +42,7 @@ pub struct Covers {
     pictures: HashMap<Key, Kept>,
     /// Files that cannot be shown, until the library changes.
     broken: HashSet<Arc<Path>>,
-    /// Files that musicctl had thrown away, and was asked for again.
+    /// Files that Tarab had thrown away, and was asked for again.
     gone: HashSet<Arc<Path>>,
     /// What was missing in this frame.
     wanted_files: Vec<String>,
@@ -233,7 +233,7 @@ impl Covers {
                     self.files.retain(|_, known| known.value.as_ref() != Some(&key.0));
                 }
                 Err(why) => {
-                    eprintln!("musicctl-gui: {}: {why}", key.0.display());
+                    eprintln!("tarab-gui: {}: {why}", key.0.display());
                     self.broken.insert(key.0);
                 }
             }

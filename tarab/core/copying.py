@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.files import remove, settle, settle_rename
 
 log = logging.getLogger("tarab")
@@ -29,7 +29,7 @@ type Tick = Callable[[int], None]
 """Is told how many bytes were read or written; may raise to stop."""
 
 
-class FileChangesError(MusicctlError):
+class FileChangesError(TarabError):
     """A file is written by another program while it is copied."""
 
 
@@ -105,7 +105,7 @@ def copy(source: Path, target: Path, tick: Tick = no_tick, again: bool = False) 
 
     Raises:
         FileChangesError: If `source` does not stay the same for as long as it takes.
-        MusicctlError: If the copy is different although `source` did not change: the drive is not to be trusted.
+        TarabError: If the copy is different although `source` did not change: the drive is not to be trusted.
     """
     changed = True
     for _ in range(TRIES):
@@ -121,9 +121,7 @@ def copy(source: Path, target: Path, tick: Tick = no_tick, again: bool = False) 
             remove(part, missing_ok=True)
     if changed:
         raise FileChangesError(f"{source} is being changed by another program.")
-    raise MusicctlError(
-        f"The copy of {source} was not the same as the file: is the drive of {target} damaged?"
-    )
+    raise TarabError(f"The copy of {source} was not the same as the file: is the drive of {target} damaged?")
 
 
 def link(source: Path, target: Path, again: bool = False) -> Stamp:

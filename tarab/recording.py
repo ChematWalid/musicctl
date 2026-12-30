@@ -19,9 +19,9 @@ from .core.secrets import HIDDEN, redact
 from .errors import (
     EXIT_CANCELLED,
     EXIT_PARTIAL,
-    MusicctlError,
     NothingYetError,
     ProgramMissingError,
+    TarabError,
     UnreadableError,
 )
 from .platform import programs
@@ -139,7 +139,7 @@ def _logged(out: Output, code: int) -> tuple[str, Action]:
 
 def _raised(exc: BaseException) -> tuple[str, Action]:
     """The same for an error."""
-    return str(exc) or type(exc).__name__, exc.action if isinstance(exc, MusicctlError) else ""
+    return str(exc) or type(exc).__name__, exc.action if isinstance(exc, TarabError) else ""
 
 
 def _begin(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], title: str) -> Entry:

@@ -1,4 +1,4 @@
-"""`musicctl smart`: list, preview, save, delete or rebuild rule-based playlists."""
+"""`tarab smart`: list, preview, save, delete or rebuild rule-based playlists."""
 
 from __future__ import annotations
 
@@ -160,7 +160,7 @@ def _save(ctx: Context) -> None:
         return put_rule(text, rule)
 
     rewrite_config(ctx, edit)
-    ctx.out.emit(_row(ctx, rule), f"Saved '{rule.name}'. Build it with: musicctl smart refresh")
+    ctx.out.emit(_row(ctx, rule), f"Saved '{rule.name}'. Build it with: tarab smart refresh")
 
 
 def _delete(ctx: Context) -> None:
@@ -188,9 +188,7 @@ def _delete(ctx: Context) -> None:
         if gone:
             delete(app, [playlist], ctx.dry_run)
     text = f"Deleted the rule '{deleted}'"
-    text += (
-        f" and its playlist (musicctl undo '{playlist}' restores it)." if gone else "; its playlist stays."
-    )
+    text += f" and its playlist (tarab undo '{playlist}' restores it)." if gone else "; its playlist stays."
     ctx.out.emit({"deleted": deleted, "playlist": playlist if gone else None}, text)
 
 
@@ -201,7 +199,7 @@ def _starters(ctx: Context) -> None:
         del rule["name"]
         rows.append({"name": name, "about": starter.about, "rule": rule})
     text = "\n".join(
-        f"{name}: {s.about}\n  musicctl smart save '{name}' --rule '{json.dumps(s.rule)}'"
+        f"{name}: {s.about}\n  tarab smart save '{name}' --rule '{json.dumps(s.rule)}'"
         for name, s in STARTERS.items()
     )
     ctx.out.emit(rows, text)
@@ -221,9 +219,9 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
     """Raises `UsageError` when the action cannot have these arguments, or for a bad rule."""
     action, names = args.action, args.names
     if action == "save" and (len(names) != 1 or args.rule is None):
-        raise UsageError("Usage: musicctl smart save NAME --rule JSON")
+        raise UsageError("Usage: tarab smart save NAME --rule JSON")
     if action == "delete" and len(names) != 1:
-        raise UsageError("Usage: musicctl smart delete NAME [--playlist]")
+        raise UsageError("Usage: tarab smart delete NAME [--playlist]")
     if action == "starters" and names:
         raise UsageError("`smart starters` takes no names.")
     if args.playlist and action != "delete":

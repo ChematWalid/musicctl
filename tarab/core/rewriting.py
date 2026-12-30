@@ -14,7 +14,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
-from ..errors import MusicctlError, UnusableFileError
+from ..errors import TarabError, UnusableFileError
 from ..platform.files import remove, replace, settle
 from .copying import PART, link
 
@@ -68,19 +68,19 @@ def rewriting(song: Path, playlists: Path) -> Iterator[Path]:
     """
     A copy of `song` to change, which takes its place at the end, also in the folders of `playlists`.
 
-    Hard links elsewhere keep the file as it was. Raises `MusicctlError`; then `song` is as it was.
+    Hard links elsewhere keep the file as it was. Raises `TarabError`; then `song` is as it was.
     """
     try:
         links = links_to(song, playlists)
         with copy_of(song) as copy:
             try:
                 yield copy
-            except MusicctlError as exc:
-                raise MusicctlError(str(exc).replace(copy.name, song.name)) from exc
+            except TarabError as exc:
+                raise TarabError(str(exc).replace(copy.name, song.name)) from exc
             to_drive(copy)
             replace(copy, song.resolve())
     except OSError as exc:
-        if isinstance(exc, MusicctlError):
+        if isinstance(exc, TarabError):
             raise
         raise UnusableFileError(f"Cannot write tags to {song.name}: {exc}", song.parent) from exc
     link_again(song, links)

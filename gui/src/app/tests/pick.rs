@@ -111,7 +111,7 @@ fn without_a_network_the_words_stay_and_can_be_tried_again() {
     let (client, mut harness) = start();
     let why = "YouTube does not answer. Is there a network?";
     let envelope = json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "MusicctlError", "message": why, "exit_code": 1}});
+        "error": {"type": "TarabError", "message": why, "exit_code": 1}});
     client.answers.lock().unwrap().insert(0, ("add".into(), envelope));
     harness.click(Role::Link, "Discover");
     harness.click(Role::Tab, "Add a song");

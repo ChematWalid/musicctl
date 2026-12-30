@@ -8,10 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..platform.former import NAME
 from ..platform.reading import read_if_there
 
 RECEIPT = "uv-receipt.toml"
-ITSELF = "musicctl"
+NAMES = ("tarab", NAME)
+"""What the package and its command can be called: later versions need no command of the former name."""
 KNOWN = {"requirements", "python", "entrypoints"}
 SOURCES = {"url", "path", "directory", "editable"}
 KNOWN_OF_ONE = SOURCES | {"name", "extras", "marker", "specifier"}
@@ -20,20 +22,22 @@ KNOWN_OF_ONE = SOURCES | {"name", "extras", "marker", "specifier"}
 @dataclass(frozen=True)
 class Receipt:
     """
-    How musicctl was installed.
+    How Tarab was installed.
 
     Attributes:
-        itself: What was asked for musicctl.
+        itself: What was asked for Tarab.
         others: The packages that came with it, by `--with`.
         python: The Python that was asked for ("": none).
         scripts: Where the commands are, by name.
-        unknown: What is noted that musicctl cannot ask for again.
+        command: The one of them that is Tarab.
+        unknown: What is noted that Tarab cannot ask for again.
     """
 
     itself: dict[str, Any]
     others: tuple[dict[str, Any], ...]
     python: str
     scripts: dict[str, Path]
+    command: Path
     unknown: tuple[str, ...]
 
     @property
@@ -48,16 +52,19 @@ class Receipt:
 
 
 def read(environment: Path) -> Receipt | None:
-    """That of `environment` (None: uv did not install musicctl there, or it says something else)."""
+    """That of `environment` (None: uv did not install Tarab there, or it says something else)."""
     try:
         tool = tomllib.loads(read_if_there(environment / RECEIPT) or "")["tool"]
         wanted = [{"name": it} if isinstance(it, str) else it for it in tool["requirements"]]
-        itself = next(it for it in wanted if it["name"] == ITSELF)
+        itself = next(it for it in wanted if it["name"] in NAMES)
         others = tuple(it for it in wanted if it != itself)
         scripts = {it["name"]: Path(it["install-path"]) for it in tool["entrypoints"]}
+        command = next(scripts[name] for name in NAMES if name in scripts)
         unknown = {name for name, value in tool.items() if value and name not in KNOWN}
         unknown |= {name for it in wanted for name in it if name not in KNOWN_OF_ONE}
-        return Receipt(itself, others, str(tool.get("python") or ""), scripts, tuple(sorted(unknown)))
+        return Receipt(
+            itself, others, str(tool.get("python") or ""), scripts, command, tuple(sorted(unknown))
+        )
     except (ValueError, TypeError, LookupError, AttributeError, StopIteration):
         return None
 
@@ -85,4 +92,10 @@ def options(receipt: Receipt, itself: Path) -> Iterator[str]:
         extras = f"[{','.join(receipt.itself['extras'])}]" if receipt.itself.get("extras") else ""
         yield from ("--editable", f"{itself}{extras}")
     else:
-        yield _requirement({"name": ITSELF, "extras": receipt.itself.get("extras"), "path": str(itself)})
+        yield _requirement(
+            {
+                "name": itself.name.partition("-")[0],
+                "extras": receipt.itself.get("extras"),
+                "path": str(itself),
+            }
+        )

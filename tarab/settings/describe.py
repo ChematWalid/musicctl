@@ -1,4 +1,4 @@
-"""The settings with what they are now, as `musicctl config options` gives them."""
+"""The settings with what they are now, as `tarab config options` gives them."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def _choices(setting: Setting, value: Any, cfg: MusicConfig) -> list[Choice]:
     known = {choice.value for choice in found}
     present = value if isinstance(value, list) else [value]
     odd = [str(item) for item in present if item is not None and str(item) not in known]
-    problem = "" if setting.others else "musicctl does not know it"
+    problem = "" if setting.others else "Tarab does not know it"
     return found + [Choice(item, item, not problem, why=problem) for item in dict.fromkeys(odd)]
 
 

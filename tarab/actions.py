@@ -40,42 +40,42 @@ type Action = Literal[
 """The name of one of `ACTIONS`, or "" for none."""
 
 ACTIONS: dict[Action, str] = {
-    "undo": "musicctl undo",
-    "versions": "musicctl undo PLAYLIST --list",
-    "preview_sync": "musicctl -n sync",
-    "prune_orphans": "musicctl -n sync --prune-orphans",
-    "move_library": "musicctl library move FOLDER",
-    "show_library": "musicctl library",
-    "connect_disk": "musicctl library",
-    "keep_library": "musicctl library keep",
-    "full_disk": "musicctl library",
-    "add_songs": "musicctl library add FOLDER",
-    "add_song": "musicctl add URL -p PLAYLIST",
-    "login_spotify": "musicctl auth spotify",
-    "login_ytmusic": "musicctl auth ytmusic",
-    "login_lastfm": "musicctl auth lastfm",
-    "accounts": "musicctl auth status",
-    "install_programs": "musicctl setup",
-    "update_programs": "musicctl setup",
-    "edit_settings": "musicctl config edit",
-    "create_config": "musicctl config init",
-    "restore_config": "musicctl config restore",
-    "set_aside": "musicctl doctor --set-aside",
-    "set_secret": "musicctl config secret",
-    "edit_rules": "musicctl smart list",
-    "smart_starters": "musicctl smart starters",
-    "count_plays": "musicctl timer enable watch",
-    "import_history": "musicctl history import FILE",
-    "next_song": "musicctl player next",
-    "refresh_players": "musicctl refresh",
-    "earlier_days": "musicctl recommend days --include-earlier",
-    "choose_taste": "musicctl setup --genres GENRE --artists ARTIST",
+    "undo": "tarab undo",
+    "versions": "tarab undo PLAYLIST --list",
+    "preview_sync": "tarab -n sync",
+    "prune_orphans": "tarab -n sync --prune-orphans",
+    "move_library": "tarab library move FOLDER",
+    "show_library": "tarab library",
+    "connect_disk": "tarab library",
+    "keep_library": "tarab library keep",
+    "full_disk": "tarab library",
+    "add_songs": "tarab library add FOLDER",
+    "add_song": "tarab add URL -p PLAYLIST",
+    "login_spotify": "tarab auth spotify",
+    "login_ytmusic": "tarab auth ytmusic",
+    "login_lastfm": "tarab auth lastfm",
+    "accounts": "tarab auth status",
+    "install_programs": "tarab setup",
+    "update_programs": "tarab setup",
+    "edit_settings": "tarab config edit",
+    "create_config": "tarab config init",
+    "restore_config": "tarab config restore",
+    "set_aside": "tarab doctor --set-aside",
+    "set_secret": "tarab config secret",
+    "edit_rules": "tarab smart list",
+    "smart_starters": "tarab smart starters",
+    "count_plays": "tarab timer enable watch",
+    "import_history": "tarab history import FILE",
+    "next_song": "tarab player next",
+    "refresh_players": "tarab refresh",
+    "earlier_days": "tarab recommend days --include-earlier",
+    "choose_taste": "tarab setup --genres GENRE --artists ARTIST",
 }
 """Each with its command, where words in capitals stand for what the user has to fill in."""
 
 
 def with_command(text: str, action: Action) -> str:
-    """`text` for a terminal: the command is on a line of its own. One that only a newer musicctl knows has none."""
+    """`text` for a terminal: the command is on a line of its own. One that only a newer Tarab knows has none."""
     command = ACTIONS.get(action)
     return f"{text}\n  {command}" if command else text
 

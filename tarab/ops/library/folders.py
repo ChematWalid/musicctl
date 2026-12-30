@@ -11,7 +11,7 @@ from ...core.config import MusicConfig, expand_path, resolve_config_path
 from ...core.naming import AUDIO_EXTENSIONS
 from ...core.snapshots import Snapshots
 from ...core.toml import set_key
-from ...errors import MusicctlError, UnusableFileError, UsageError
+from ...errors import TarabError, UnusableFileError, UsageError
 from ...platform.drives import free_space
 from ...platform.files import can_change
 from ..config_file import rewrite
@@ -96,7 +96,7 @@ def _problem(cfg: MusicConfig, path: Path, what: str) -> str:
 
 def refuse_missing(cfg: MusicConfig, needs_playlists: bool = False) -> None:
     """
-    Raises `MusicctlError` when a folder of the library is not there and is not to be made anew, or when only the
+    Raises `TarabError` when a folder of the library is not there and is not to be made anew, or when only the
     empty place of its disk is there.
 
     That of the playlists may be missing until the first one is made, unless `needs_playlists`.
@@ -104,19 +104,19 @@ def refuse_missing(cfg: MusicConfig, needs_playlists: bool = False) -> None:
     for path, what in ((cfg.tracks_dir, "songs"), (cfg.playlists_dir, "playlists")):
         if path.is_dir():
             if is_empty_place(cfg, path):
-                raise MusicctlError(_problem(cfg, path, what), action="keep_library")
+                raise TarabError(_problem(cfg, path, what), action="keep_library")
             continue
         if not (problem := _problem(cfg, path, what)):
             continue
         if what == "songs" or needs_playlists or Snapshots(cfg.state_dir).latest_changed() is not None:
-            raise MusicctlError(problem, action="connect_disk")
+            raise TarabError(problem, action="connect_disk")
 
 
 def keep(cfg: MusicConfig, dry_run: bool = False) -> None:
-    """Go on with the folders as they are, also empty ones. Raises `MusicctlError` when one is not there."""
+    """Go on with the folders as they are, also empty ones. Raises `TarabError` when one is not there."""
     for path, what in ((cfg.tracks_dir, "songs"), (cfg.playlists_dir, "playlists")):
         if not path.is_dir() and (problem := _problem(cfg, path, what)):
-            raise MusicctlError(problem, action="connect_disk")
+            raise TarabError(problem, action="connect_disk")
     if not dry_run:
         remember(cfg, also_empty=True)
 
@@ -152,7 +152,7 @@ def look(cfg: MusicConfig) -> tuple[FolderState, FolderState]:
 
 
 def refuse_inside(cfg: MusicConfig, folder: Path) -> None:
-    """Raises `UsageError` for a folder in one that musicctl fills itself."""
+    """Raises `UsageError` for a folder in one that Tarab fills itself."""
     for own, what in ((cfg.tracks_dir, "songs"), (cfg.playlists_dir, "playlists"), (cfg.state_dir, "state")):
         if folder == own or own in folder.parents:
             raise UsageError(f"{folder} is in the folder of the {what} ({own}): choose one outside of it.")
@@ -179,14 +179,14 @@ def use(cfg: MusicConfig, raw: str | Path, create: bool = False, dry_run: bool =
         create: It may be missing: then it is made.
 
     Raises:
-        UsageError: If it is neither, or in a folder of musicctl, or a move has not ended.
-        MusicctlError: If it cannot be written, or is the library in use and its disk is missing.
+        UsageError: If it is neither, or in a folder of Tarab, or a move has not ended.
+        TarabError: If it cannot be written, or is the library in use and its disk is missing.
     """
     folder = expand_path(raw)
     if load(cfg.state_dir):
         raise UsageError("A move of the library has not ended.", action="show_library")
     if folder / TRACKS == cfg.tracks_dir and is_set_up(cfg) and not cfg.tracks_dir.is_dir():
-        raise MusicctlError(_problem(cfg, cfg.tracks_dir, "songs"), action="connect_disk")
+        raise TarabError(_problem(cfg, cfg.tracks_dir, "songs"), action="connect_disk")
     refuse_inside(cfg, folder)
     if folder.exists() and not folder.is_dir():
         raise UsageError(f"{folder} is not a folder.")

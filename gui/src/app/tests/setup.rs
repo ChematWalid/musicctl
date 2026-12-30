@@ -16,7 +16,7 @@ fn choice(name: &str, on: Option<bool>, problem: &str) -> Value {
     json!({"name": name, "question": format!("Do {name}?"), "sends": "It stays here.", "on": on, "problem": problem})
 }
 
-/// What `musicctl setup` says for somebody without a library, or with one of so many `songs`.
+/// What `tarab setup` says for somebody without a library, or with one of so many `songs`.
 pub fn state(songs: usize) -> Value {
     json!({
         "needed": songs == 0,
@@ -86,7 +86,7 @@ fn the_guide_installs_a_program_itself() {
         harness.all(Role::Button).into_iter().rfind(|it| it.name() == Some("Install mpv")).unwrap().center(),
     );
     until_called(&client, &mut harness, "setup --install mpv");
-    until(&mut harness, "All programs that musicctl uses are here.");
+    until(&mut harness, "All programs that Tarab uses are here.");
 }
 
 /// The button is off until then.
@@ -137,7 +137,7 @@ fn a_new_user_is_led_to_a_library() {
     answer(&client, "setup", installed);
     wait(&mut harness, |gui| !gui.model.setup.now.loading);
     harness.click(Role::Button, "Check again");
-    until(&mut harness, "All programs that musicctl uses are here.");
+    until(&mut harness, "All programs that Tarab uses are here.");
     until(&mut harness, "All programs are here");
     picture(&harness, "setup-3-found");
     assert!(harness.find(Role::Button, "How to update it: spotDL").is_some());

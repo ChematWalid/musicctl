@@ -52,7 +52,7 @@ pub fn refusal(name: &str, playlists: &[Playlist]) -> Option<&'static str> {
     }
 }
 
-/// musicctl takes no two names that differ only in their case.
+/// Tarab takes no two names that differ only in their case.
 fn called<'a>(playlists: &'a [Playlist], name: &str) -> Option<&'a Playlist> {
     let same = |playlist: &&Playlist| playlist.name.to_lowercase() == name.trim().to_lowercase();
     playlists.iter().find(same)

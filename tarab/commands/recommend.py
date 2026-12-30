@@ -1,4 +1,4 @@
-"""`musicctl recommend`: YouTube Music radio recommendations."""
+"""`tarab recommend`: YouTube Music radio recommendations."""
 
 from __future__ import annotations
 
@@ -99,7 +99,7 @@ def _add_targets(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--refresh-cache",
         action="store_true",
-        help="Find others than the last ones, from what you play and like; for `musicctl home`",
+        help="Find others than the last ones, from what you play and like; for `tarab home`",
     )
     p.add_argument("--if-due", action="store_true", help="With --daily: only if today's is not there yet")
     p.add_argument(
@@ -141,7 +141,7 @@ def run(ctx: Context) -> int:
     """
     Execute `recommend`: print, save to a new playlist, and/or add to playlists.
 
-    What it is based on goes to stderr: stdout may feed `musicctl add`.
+    What it is based on goes to stderr: stdout may feed `tarab add`.
     """
     args = ctx.args
     check(args)

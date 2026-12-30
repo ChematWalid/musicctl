@@ -1,4 +1,4 @@
-"""`musicctl slice`: build a sub-playlist with ranges, filters, sorting and sampling."""
+"""`tarab slice`: build a sub-playlist with ranges, filters, sorting and sampling."""
 
 from __future__ import annotations
 

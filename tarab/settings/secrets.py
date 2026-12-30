@@ -14,7 +14,7 @@ from ..core.config import MARK, MusicConfig
 from ..core.lock import library_lock
 from ..core.secrets import SECRETS, env_name, saved_secret
 from ..core.toml import set_key
-from ..errors import DamagedSecretsError, MusicctlError, UnusableFileError, UsageError
+from ..errors import DamagedSecretsError, TarabError, UnusableFileError, UsageError
 from ..platform.files import read_bytes
 from ..platform.writing import atomic_write_bytes
 
@@ -34,7 +34,7 @@ def _in_file(key: str) -> tuple[bool, str]:
     """Whether secrets.toml has one, and why that cannot be known ("" when it can)."""
     try:
         return saved_secret(key) is not None, ""
-    except MusicctlError as exc:
+    except TarabError as exc:
         return False, str(exc)
 
 
@@ -43,7 +43,7 @@ def _note(variable: str, origin: str, in_file: bool) -> str:
     if origin == "environment" and in_file:
         return f"{variable} is set in the environment, and counts before the one that is saved here."
     if origin == "environment":
-        return f"It comes from {variable} in the environment, which musicctl cannot change."
+        return f"It comes from {variable} in the environment, which Tarab cannot change."
     return "It stands in config.toml. This is the safer place for it." if origin == "config" else ""
 
 
@@ -83,7 +83,7 @@ def states(cfg: MusicConfig) -> list[dict[str, Any]]:
 def known(key: str) -> str:
     """`key` if it is one of `SECRETS`. The error does not repeat it: it may be the value, in the wrong place."""
     if key not in SECRETS:
-        raise UsageError(f"musicctl has no such key or password. It knows: {', '.join(SECRETS)}.")
+        raise UsageError(f"Tarab has no such key or password. It knows: {', '.join(SECRETS)}.")
     return key
 
 
@@ -107,7 +107,7 @@ def change(
 
     Raises:
         UsageError: For an unknown key, or a value that cannot be one.
-        MusicctlError: If the file cannot be read, changed or written.
+        TarabError: If the file cannot be read, changed or written.
     """
     known(key)
     save(cfg, key, None if value is None else cleaned(value), dry_run, timeout)
@@ -117,7 +117,7 @@ def change(
 def save(
     cfg: MusicConfig, key: str, value: str | None, dry_run: bool = False, timeout: float = LOCK_SECONDS
 ) -> None:
-    """The same for a key that musicctl itself has made a value for. Raises `MusicctlError`."""
+    """The same for a key that Tarab itself has made a value for. Raises `TarabError`."""
     path = Path(secrets.SECRETS_PATH).expanduser().resolve()
     with library_lock(cfg.state_dir, timeout=timeout, filename=LOCK_FILENAME):
         if value is None and saved_secret(key) is None:
@@ -144,7 +144,7 @@ def _changed(path: Path, key: str, value: str | None) -> bytes:
         with suppress(ValueError):
             return set_key(old, tuple(key.split(".")), value).encode()
     raise DamagedSecretsError(
-        f"{path} is damaged, or written in a way that musicctl cannot change. It is as it was.", path.parent
+        f"{path} is damaged, or written in a way that Tarab cannot change. It is as it was.", path.parent
     )
 
 

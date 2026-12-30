@@ -8,7 +8,7 @@ use super::*;
 use crate::colour::contrast;
 use crate::theme::Tint;
 
-/// What `musicctl setup` says for a new library when the user likes these.
+/// What `tarab setup` says for a new library when the user likes these.
 fn likes(genres: &[&str], artists: &[&str]) -> Value {
     let mut found = state(0);
     found["needed"] = false.into();

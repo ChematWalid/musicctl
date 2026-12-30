@@ -27,7 +27,7 @@ pub fn is_theme(file: &Path) -> bool {
 }
 
 impl Shared {
-    /// Runs a command that changes the themes. `done` gets the name as musicctl saved it, `then` what it said if it worked.
+    /// Runs a command that changes the themes. `done` gets the name as Tarab saved it, `then` what it said if it worked.
     fn change_themes(
         &mut self,
         ui: &Ui<'_>,
@@ -97,7 +97,7 @@ impl Shared {
 }
 
 impl Model {
-    /// Turns `theme` on. It is worn at once, and musicctl hears of it then.
+    /// Turns `theme` on. It is worn at once, and Tarab hears of it then.
     pub fn use_theme(&mut self, ui: &Ui<'_>, theme: &Theme) {
         self.themes.editing = false;
         self.wear(theme.name.clone(), theme.worn());
@@ -109,7 +109,7 @@ impl Model {
     ///
     /// The usual fonts come back too, with the next start.
     ///
-    /// It is worn at once. While another change of the themes runs, musicctl hears of it after that one: which of two
+    /// It is worn at once. While another change of the themes runs, Tarab hears of it after that one: which of two
     /// comes last is not sure.
     pub fn use_present_look(&mut self, ui: &Ui<'_>) {
         let Look { theme: name, values, .. } = Look::default();
@@ -234,7 +234,7 @@ impl Model {
         });
     }
 
-    /// Closes the editor, unless something was changed since `sent` went to musicctl.
+    /// Closes the editor, unless something was changed since `sent` went to Tarab.
     fn after_saving(&mut self, sent: Draft, name: &str, stamp: &str) {
         let Some(draft) = &mut self.window.state.theme_draft else { return };
         if !draft.is_like(&sent) {

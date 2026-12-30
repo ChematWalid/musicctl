@@ -7,7 +7,7 @@ use crate::state::patience::PATIENCE;
 
 const WORKING: &str = "Working on it…";
 
-/// The config file was edited by hand, or files were copied into the folder: no run of musicctl tells of it.
+/// The config file was edited by hand, or files were copied into the folder: no run of Tarab tells of it.
 #[test]
 fn what_changed_without_a_run_is_read_again_where_it_is_shown() {
     for (page, read) in [(Page::Smart, "smart list"), (Page::Services, "players"), (Page::Stats, "stats")] {

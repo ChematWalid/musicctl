@@ -82,9 +82,9 @@ def test_every_name_of_a_user_arrives_as_it_is(monkeypatch: pytest.MonkeyPatch) 
 
 def test_the_gui_is_opened_if_the_installer_did_not(monkeypatch: pytest.MonkeyPatch) -> None:
     text = script(monkeypatch, open_gui=("gui.exe",))
-    assert text.index("catch") < text.index("ExitCode") < text.index("Get-Process musicctl-gui")
+    assert text.index("catch") < text.index("ExitCode") < text.index("Get-Process tarab-gui")
     assert "-ArgumentList" not in text.partition("Get-Process")[2]
-    assert "musicctl-gui" not in script(monkeypatch, open_gui=())
+    assert "tarab-gui" not in script(monkeypatch, open_gui=())
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="PowerShell of Windows")
@@ -154,12 +154,12 @@ def test_a_new_windows_gets_the_certificate_and_is_asked_again(
     [
         (
             b"\xef\xbb\xbf5\r\n",
-            "The installer of musicctl 99.0.0 did not finish. Try again, or get it yourself: "
+            "The installer of Tarab 99.0.0 did not finish. Try again, or get it yourself: "
             "https://github.com/ChematWalid/musicctl/releases/tag/v99.0.0\nIt ended with 5. What it did is in ",
         ),
         (
             "\ufeffVirus gefunden: Zoë.\r\n".encode(),
-            "Windows did not start the installer of musicctl 99.0.0: Virus",
+            "Windows did not start the installer of Tarab 99.0.0: Virus",
         ),
         (b"", "was stopped before it was done"),
     ],

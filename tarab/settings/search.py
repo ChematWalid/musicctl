@@ -1,4 +1,4 @@
-"""Finding a setting by words, also by those that people use for it and musicctl does not."""
+"""Finding a setting by words, also by those that people use for it and Tarab does not."""
 
 from __future__ import annotations
 

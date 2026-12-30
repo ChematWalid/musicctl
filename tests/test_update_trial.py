@@ -89,7 +89,7 @@ def test_there_is_nothing_else(folder: Path, path: str) -> None:
 
 
 def test_a_folder_without_the_version_is_an_error(folder: Path) -> None:
-    with pytest.raises(FileNotFoundError, match=r"no file of musicctl 7\.0\.0"):
+    with pytest.raises(FileNotFoundError, match=r"no file of Tarab 7\.0\.0"):
         _ = releases.Release(folder, "7.0.0").files
 
 

@@ -1,4 +1,4 @@
-//! The other programs that musicctl uses: which are there, and how to get the rest.
+//! The other programs that Tarab uses: which are there, and how to get the rest.
 
 use cpui::{IconName, Ui};
 

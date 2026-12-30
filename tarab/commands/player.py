@@ -1,4 +1,4 @@
-"""`musicctl player`: control the player, its modes and its queue, and show what it plays."""
+"""`tarab player`: control the player, its modes and its queue, and show what it plays."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         "--player",
         default="",
         metavar="NAME",
-        help="mpv, vlc... (default: the one musicctl started, else the one that plays)",
+        help="mpv, vlc... (default: the one Tarab started, else the one that plays)",
     )
 
 

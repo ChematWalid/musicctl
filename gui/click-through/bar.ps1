@@ -54,7 +54,7 @@ function Invoke-WindowButton([string]$Name) {
 
 function Test-Bar {
     $title = (Get-OwnWindow $window).Current.Name
-    if ($title -notlike "musicctl*") { throw "The taskbar and Alt+Tab call it '$title'" }
+    if ($title -notlike "Tarab*") { throw "The taskbar and Alt+Tab call it '$title'" }
     Move-ByTop
     $place = (Wait-For "Maximize" { Find-Element "Maximize" }).Current.BoundingRectangle
     if ((Get-Hit ($place.X + $place.Width / 2) ($place.Y + $place.Height / 2)) -ne $OnMaximize) { throw "Windows does not know the maximize button" }

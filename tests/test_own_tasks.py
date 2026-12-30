@@ -1,4 +1,4 @@
-"""What musicctl changes of a task that the user made on Windows, and how that is taken back."""
+"""What Tarab changes of a task that the user made on Windows, and how that is taken back."""
 
 from __future__ import annotations
 

@@ -23,7 +23,7 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..core.toml import dump_toml
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..formats.m3u import M3U
 from ..history.journal import FILENAMES as PLAYS
 from ..platform.files import read_bytes, remove, replace
@@ -97,7 +97,7 @@ def _config_after(
         if text is not None and tomllib.loads(text) != merged:
             raise ValueError("its values cannot be written back")
     except (ValueError, TypeError, AttributeError) as exc:
-        raise MusicctlError(f"The config in the backup is not valid: {exc}. Nothing was changed.") from exc
+        raise TarabError(f"The config in the backup is not valid: {exc}. Nothing was changed.") from exc
     return new_cfg, text, unused, queries
 
 
@@ -106,7 +106,7 @@ def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False
     Check the archive and work out what a restore would do, changing nothing.
 
     Raises:
-        MusicctlError: If the archive or the resulting config is not usable, or the disk is too small.
+        TarabError: If the archive or the resulting config is not usable, or the disk is too small.
     """
     contents = read_archive(zf)
     clean_themes(contents, [theme.name for theme in themes(cfg)])
@@ -118,7 +118,7 @@ def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False
     needed = sum(zf.getinfo(f"tracks/{n}").file_size for n in contents.tracks if n not in kept)
     existing_parent = next(p for p in (tracks, *tracks.parents) if p.is_dir())
     if needed > shutil.disk_usage(existing_parent).free:
-        raise MusicctlError(
+        raise TarabError(
             f"Not enough free space in {existing_parent} ({needed / 1024**2:.0f} MiB needed).",
             action="full_disk",
         )

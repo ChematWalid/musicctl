@@ -25,7 +25,7 @@ import pytest
 from tarab.cli import main
 from tarab.core import config as config_module
 from tarab.core.config import MusicConfig, load_config
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.platform import folders as places
 from tarab.platform.windows import programs as windows_programs
 from tarab.services.player import started_players
@@ -47,7 +47,7 @@ MODES = "Windows has no such permissions"
 NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three")
 SONG_SECONDS = 100
 HUNG_SECONDS = 120.0
-TEST_DRIVE = "MUSICCTL_TEST_DRIVE"
+TEST_DRIVE = "TARAB_TEST_DRIVE"
 XDG = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR")
 OF_THE_USER = sitecustomize.OF_THE_USER
 EVERYONE = "*S-1-1-0"
@@ -75,13 +75,13 @@ def wait_for[T](found: Callable[[], T], alive: Callable[[], bool] = lambda: True
 
 
 def on_linux(reason: str) -> pytest.MarkDecorator:
-    """A test that is about Linux, or about what musicctl cannot do on Windows yet."""
+    """A test that is about Linux, or about what Tarab cannot do on Windows yet."""
     return pytest.mark.skipif(sys.platform == "win32", reason=reason)
 
 
 def no_task_scheduler(*_: object) -> str:
     """No test may see or change the tasks of who runs it."""
-    raise MusicctlError("There is no Task Scheduler in the tests.")
+    raise TarabError("There is no Task Scheduler in the tests.")
 
 
 def read_time_zone() -> None:
@@ -104,7 +104,7 @@ def second_drive(first: Path) -> Iterator[Path]:
     assert another or TEST_DRIVE not in os.environ, f"{drive} is no second drive"
     if not another:
         pytest.skip("needs a second drive")
-    folder = Path(tempfile.mkdtemp(dir=drive, prefix="musicctl-test-"))
+    folder = Path(tempfile.mkdtemp(dir=drive, prefix="tarab-test-"))
     try:
         yield folder
     finally:
@@ -205,7 +205,7 @@ def isolate_from_real_library(tmp_path_factory: pytest.TempPathFactory) -> Itera
     player binaries are hidden from PATH lookups. It is no `monkeypatch`, whose `undo` in a test would end it.
 
     Windows has the home in `USERPROFILE`. `XDG_CONFIG_HOME` says where the real music is. Nobody has to find
-    the Task Scheduler. The registry and the folders for all users know the real programs, also for musicctl in a
+    the Task Scheduler. The registry and the folders for all users know the real programs, also for Tarab in a
     process of its own: `sitecustomize.py` is for that. `XDG_RUNTIME_DIR` leads to running players and the session
     bus.
     """
@@ -223,9 +223,9 @@ def isolate_from_real_library(tmp_path_factory: pytest.TempPathFactory) -> Itera
         if sys.platform == "win32":
             isolation.setenv("PYTHONPATH", str(Path(sitecustomize.__file__).parent))
             isolation.setattr(places, "music", lambda: fake_home / "Music")
-            isolation.setattr(places, "TRACKS", "~/Music/musicctl/Tracks")
-            isolation.setattr(places, "PLAYLISTS", "~/Music/musicctl/Playlists")
-            isolation.setattr(places, "STATE", "~/AppData/Local/musicctl")
+            isolation.setattr(places, "TRACKS", "~/Music/Tarab/Tracks")
+            isolation.setattr(places, "PLAYLISTS", "~/Music/Tarab/Playlists")
+            isolation.setattr(places, "STATE", "~/AppData/Local/tarab")
             isolation.setattr(windows_timers, "_ask", no_task_scheduler)
         for name in (*XDG, "DBUS_SESSION_BUS_ADDRESS", "CLIAMP_CONFIG_DIR"):
             isolation.delenv(name, raising=False)

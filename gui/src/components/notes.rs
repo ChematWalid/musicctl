@@ -193,14 +193,14 @@ mod tests {
     #[test]
     fn headings_points_and_wrapped_lines_are_told_apart() {
         let text = "## What is **new**\r\n\r\nTwo lines\nof one text.\n\n- First\n  goes on\n  * Below\n1. One\n---\n\
-                    ```sh\nmusicctl  update\n# no heading\n```\n#460 is no heading\n```";
+                    ```sh\ntarab  update\n# no heading\n```\n#460 is no heading\n```";
         let expected = [
             Block::Heading("What is new".into()),
             Block::Text("Two lines of one text.".into()),
             point(0, "•", "First goes on"),
             point(1, "•", "Below"),
             point(0, "1.", "One"),
-            Block::Code("musicctl  update\n# no heading".into()),
+            Block::Code("tarab  update\n# no heading".into()),
             Block::Text("#460 is no heading".into()),
         ];
         assert_eq!(blocks(text), expected);

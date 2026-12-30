@@ -7,7 +7,7 @@ use super::*;
 use crate::args;
 use crate::platform::stand_in;
 
-/// A `musicctl` whose server is played by this test; it only says where that is, and waits.
+/// A `tarab` whose server is played by this test; it only says where that is, and waits.
 struct Fake {
     dir: PathBuf,
     program: PathBuf,
@@ -16,7 +16,7 @@ struct Fake {
 
 impl Fake {
     fn new(name: &str) -> Fake {
-        let dir = std::env::temp_dir().join(format!("musicctl-gui-test-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarab-gui-test-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let program = stand_in::put(&dir);
@@ -89,7 +89,7 @@ fn the_server_is_started_used_and_stopped() {
         r if r.contains(r#""method":"capabilities""#) => reply(CAPABLE),
         r => {
             assert!(r.contains("Authorization: Bearer ") && r.contains(r#"{"args":["list","فيروز"]}"#));
-            assert!(r.contains("X-Musicctl-Client: gui\r\n"), "`activity` knows the window by it");
+            assert!(r.contains("X-Tarab-Client: gui\r\n"), "`activity` knows the window by it");
             reply(r#"{"ok": true, "data": [], "meta": {"warnings": ["w"]}}"#)
         }
     });
@@ -175,15 +175,15 @@ fn a_server_that_does_not_start_says_why() {
     let fake = Fake::new("broken");
     fake.write("error", "Reading\nERROR: No space left\n");
     let error = fake.server().command(&args!["list"]).unwrap_err();
-    assert_eq!(error, "The musicctl server does not start: No space left");
+    assert_eq!(error, "The Tarab server does not start: No space left");
 }
 
 #[test]
-fn a_musicctl_that_does_not_know_the_option_is_too_old() {
+fn a_tarab_that_does_not_know_the_option_is_too_old() {
     let fake = Fake::new("old");
-    fake.write("error", "usage: musicctl\nmusicctl: error: unrecognized arguments: --with-stdin\n");
+    fake.write("error", "usage: tarab\ntarab: error: unrecognized arguments: --with-stdin\n");
     let error = fake.server().command(&args!["list"]).unwrap_err();
-    assert_eq!(error, "This musicctl is too old for this GUI: update it.");
+    assert_eq!(error, "This Tarab is too old for this GUI: update it.");
 }
 
 #[test]

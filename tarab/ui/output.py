@@ -21,7 +21,7 @@ from .. import __version__
 from ..actions import Action
 from ..core.jobs import current_job
 from ..core.messages import action_of
-from ..errors import BrokenConfigError, MusicctlError, SettingError, UnreadableError, UnusableFileError
+from ..errors import BrokenConfigError, SettingError, TarabError, UnreadableError, UnusableFileError
 from .planned import Planned, describe
 
 
@@ -38,7 +38,7 @@ class _Collector(logging.Handler):
         self.job = current_job()
 
     def emit(self, record: logging.LogRecord) -> None:
-        """Those of another request of `musicctl serve` are left out."""
+        """Those of another request of `tarab serve` are left out."""
         if current_job() is not self.job:
             return
         action = action_of(record)
@@ -132,7 +132,7 @@ class Output:
                 "type": type(error).__name__ if error else "ExitCode",
                 "message": str(error) if error else self.problem()[0],
                 "exit_code": exit_code,
-                "action": error.action if isinstance(error, MusicctlError) else self._collector.error_action,
+                "action": error.action if isinstance(error, TarabError) else self._collector.error_action,
             }
             if isinstance(error, BrokenConfigError):
                 failure |= {"message": error.sentence, "detail": error.detail}

@@ -1,4 +1,4 @@
-"""`musicctl restore`: bring back a `musicctl backup`, on this or another machine."""
+"""`tarab restore`: bring back a `tarab backup`, on this or another machine."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from .base import CommandSpec, Context, register
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `restore`."""
-    p.add_argument("file", type=Path, help="File written by `musicctl backup`")
+    p.add_argument("file", type=Path, help="File written by `tarab backup`")
     p.add_argument(
         "--with-paths",
         action="store_true",
@@ -35,8 +35,8 @@ def _summary(report: RestoreReport, dry_run: bool) -> str:
     ]
     if report.themes_not_used:
         lines.append(
-            "Themes that this version of musicctl cannot read, so they were left out: "
-            f"{'; '.join(report.themes_not_used)}. They are still in the backup: a newer musicctl may be able to read them."
+            "Themes that this version of Tarab cannot read, so they were left out: "
+            f"{'; '.join(report.themes_not_used)}. They are still in the backup: a newer Tarab may be able to read them."
         )
     if report.audio_kept:
         lines.append(f"Already here, so kept as they are: {count(report.audio_kept, 'audio file')}.")
@@ -49,7 +49,7 @@ def _summary(report: RestoreReport, dry_run: bool) -> str:
         lines.append(
             "The phone does not get here through the network at home, as in the backup: that is decided on this "
             "computer. Choose it in the settings of the GUI (Phone, “How the phone gets here”) or with "
-            "`musicctl config set phone.reach home`."
+            "`tarab config set phone.reach home`."
         )
     if report.queries_not_used:
         lines.append(
@@ -63,7 +63,7 @@ def _summary(report: RestoreReport, dry_run: bool) -> str:
         )
     if not dry_run:
         lines.append(f"The previous state is in {report.safety_backup}")
-        lines.append("Run `musicctl players sync` to update your players.")
+        lines.append("Run `tarab players sync` to update your players.")
     return "\n".join(lines)
 
 
@@ -75,7 +75,7 @@ def run(ctx: Context) -> int:
     try:
         archive = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, ValueError, NotImplementedError) as exc:
-        raise UsageError(f"{path} is not a musicctl backup: {exc}") from exc
+        raise UsageError(f"{path} is not a Tarab backup: {exc}") from exc
     with archive as zf:
         plan = plan_restore(ctx.cfg, zf, with_paths=ctx.args.with_paths)
         report = plan.report

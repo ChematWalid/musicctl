@@ -1,6 +1,6 @@
 //! Every page with something on it, for somebody to look at in every theme.
 //!
-//! `MUSICCTL_PICTURES=FOLDER cargo test gallery` makes the pictures.
+//! `TARAB_PICTURES=FOLDER cargo test gallery` makes the pictures.
 
 use super::features::{answer, recent};
 use super::home::{page, section, songs};
@@ -83,7 +83,7 @@ pub fn visit_all(harness: &mut Harness<Gui>, mut at: impl FnMut(&mut Harness<Gui
     }
 }
 
-/// Puts `look` on as if musicctl said so.
+/// Puts `look` on as if Tarab said so.
 pub fn wear(harness: &mut Harness<Gui>, theme: &Value) {
     let mut values: crate::look::Values = serde_json::from_value(theme["values"].clone()).unwrap();
     values.extend(serde_json::from_value::<crate::look::Values>(theme["corrected"].clone()).unwrap());
@@ -107,7 +107,7 @@ fn sides(theme: &Value) -> Vec<bool> {
 fn has_own_shape(theme: &Value) -> bool {
     let usual = crate::look::Look::default().values;
     let sizes = ["corners", "row_height", "control_height", "text_size"];
-    theme["name"] == "musicctl" || sizes.iter().any(|size| theme["values"][size] != usual[*size])
+    theme["name"] == "Tarab" || sizes.iter().any(|size| theme["values"][size] != usual[*size])
 }
 
 fn side_name(dark: bool) -> &'static str {
@@ -145,13 +145,13 @@ fn every_page_can_be_looked_at_in_light_and_dark() {
     }
 }
 
-/// `MUSICCTL_THEMES=name,name` makes the pictures of only these; without `MUSICCTL_PICTURES` there is nothing to see.
+/// `TARAB_THEMES=name,name` makes the pictures of only these; without `TARAB_PICTURES` there is nothing to see.
 #[test]
 fn every_page_can_be_looked_at_in_every_theme() {
-    if std::env::var_os("MUSICCTL_PICTURES").is_none() {
+    if std::env::var_os("TARAB_PICTURES").is_none() {
         return;
     }
-    let wanted = std::env::var("MUSICCTL_THEMES").unwrap_or_default();
+    let wanted = std::env::var("TARAB_THEMES").unwrap_or_default();
     let all: Value = serde_json::from_str(THEMES).unwrap();
     let mut harness = full_window();
     let sizes = [((1200, 760), 1.0, "usual"), ((900, 480), 1.0, "small"), ((1200, 760), 1.6, "large")];

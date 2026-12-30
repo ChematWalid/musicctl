@@ -13,7 +13,8 @@ from mutagen.id3 import ID3, SYLT, USLT, ID3NoHeaderError
 
 from ..core.fsutil import atomic_write_text, keep_added_time
 from ..core.rewriting import rewriting
-from ..errors import MusicctlError
+from ..errors import TarabError
+from ..platform import former
 from ..platform.reading import read_if_there
 from .lrc import LyricLine, is_synced, parse, render
 from .words import WordLine, estimate, parse_enhanced, render_enhanced
@@ -21,7 +22,8 @@ from .words import WordLine, estimate, parse_enhanced, render_enhanced
 log = logging.getLogger("tarab")
 
 Kind = Literal["synced", "plain", "none"]
-MACHINE_TAG = "[by:musicctl speech-to-text, machine-generated]"
+MACHINE_TAG = "[by:Tarab speech-to-text, machine-generated]"
+MACHINE_TAGS = (MACHINE_TAG, f"[by:{former.NAME} speech-to-text, machine-generated]")
 """The first line of a transcribed `.lrc`."""
 
 
@@ -80,7 +82,7 @@ def read(path: Path, read_lrc: Callable[[Path], str | None] = _read_sidecar) -> 
     lrc = sidecar(path)
     if (text := read_lrc(lrc)) is not None:
         if is_synced(text):
-            return FileLyrics(parse(text), machine=MACHINE_TAG in text)
+            return FileLyrics(parse(text), machine=any(tag in text for tag in MACHINE_TAGS))
     sylt = next((f for k, f in tags.items() if k.startswith("SYLT")), None) if tags else None
     if sylt is not None and sylt.format == 2 and sylt.text:
         return FileLyrics(decode_sylt([(str(text), int(ms)) for text, ms in sylt.text]))
@@ -115,13 +117,13 @@ def embed(path: Path, playlists: Path) -> None:
     Put the timed lines that `read` finds where players like cliamp read them. A `.lrc` that is there stays as it is.
 
     Raises:
-        MusicctlError: If the `.lrc` is in another encoding than UTF-8: its letters would be lost in the tag.
+        TarabError: If the `.lrc` is in another encoding than UTF-8: its letters would be lost in the tag.
     """
     lines, lrc = read(path).lines, sidecar(path)
     try:
         there = read_if_there(lrc) is not None
     except UnicodeDecodeError as exc:
-        raise MusicctlError(f"{lrc.name} is not in UTF-8. Save it as UTF-8 in a text editor.") from exc
+        raise TarabError(f"{lrc.name} is not in UTF-8. Save it as UTF-8 in a text editor.") from exc
     if not there:
         atomic_write_text(lrc, render(lines))
     _write_tags(path, lines, playlists)
@@ -135,7 +137,7 @@ def _write_tags(path: Path, lines: list[LyricLine], playlists: Path) -> None:
         try:
             _embed(copy, text, lines)
         except MutagenError as exc:
-            raise MusicctlError(f"Cannot write lyrics into {copy.name}: {exc}") from exc
+            raise TarabError(f"Cannot write lyrics into {copy.name}: {exc}") from exc
 
 
 def _embed(path: Path, text: str, lines: list[LyricLine]) -> None:

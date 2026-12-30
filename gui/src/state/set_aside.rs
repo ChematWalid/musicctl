@@ -1,4 +1,4 @@
-//! Files of musicctl with choices of the user that are damaged: the user can go on without them.
+//! Files of Tarab with choices of the user that are damaged: the user can go on without them.
 
 use std::path::PathBuf;
 
@@ -43,7 +43,7 @@ impl Found {
 impl Damaged {
     fn told(&self) -> String {
         let name = self.path.file_name().unwrap_or_default().to_string_lossy();
-        format!("musicctl cannot read {} ({name}). {}", self.holds, self.lost)
+        format!("Tarab cannot read {} ({name}). {}", self.holds, self.lost)
     }
 }
 
@@ -59,7 +59,7 @@ impl Shared {
             Ok(found) => {
                 model.shared.ask(ui, found.title(), found.question(), "Go on without it", |model, ui| {
                     let args = args!["doctor", "--set-aside"];
-                    model.shared.act_then(ui, args, "musicctl goes on without it", |model, _| {
+                    model.shared.act_then(ui, args, "Tarab goes on without it", |model, _| {
                         model.library_changed();
                     });
                 });

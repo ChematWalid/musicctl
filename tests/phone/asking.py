@@ -16,7 +16,7 @@ from tarab.app import open_app
 from tarab.core.config import MusicConfig
 from tarab.phone import Api, Library, Login, PhoneServer
 
-USER, PASSWORD = "musicctl", "made-up-for-tests"
+USER, PASSWORD = "tarab", "made-up-for-tests"
 LOGIN = Login(USER, PASSWORD)
 XML = "{http://subsonic.org/restapi}"
 

@@ -7,7 +7,7 @@ from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from ..core.lock import LibraryBusyError
-from ..errors import MusicctlError
+from ..errors import TarabError
 from .answers import DEFAULT_FORMAT, Answer, Data, answer, refused
 from .asked import Asked, Endpoint
 from .attachment import Attachment
@@ -58,9 +58,9 @@ class Api:
             return refused(form, exc)
         except LibraryBusyError:
             return refused(form, Refusal(FAILED, "The library is being changed. Try again in a moment."))
-        except (MusicctlError, OSError) as exc:
+        except (TarabError, OSError) as exc:
             log.warning("phone: a request failed: %s", type(exc).__name__)
-            return refused(form, Refusal(FAILED, "musicctl could not answer this."))
+            return refused(form, Refusal(FAILED, "Tarab could not answer this."))
 
     def _found(self, path: str, params: Params, address: str) -> Data | Attachment:
         """An endpoint that there is not is only named after the login."""
@@ -69,7 +69,7 @@ class Api:
             self._tries.check(address, lambda: self._login.check(params))
             self._seen(params.get("c"))
         if endpoint is None:
-            raise Refusal(NOT_FOUND, "musicctl does not have this.")
+            raise Refusal(NOT_FOUND, "Tarab does not have this.")
         return endpoint.answer(Asked(params, self._login.user, self._library))
 
 
@@ -77,7 +77,7 @@ def _split(target: str) -> tuple[str, str]:
     try:
         parts = urlsplit(target)
     except ValueError:
-        unreadable = Refusal(NOT_FOUND, "musicctl does not have this.")
+        unreadable = Refusal(NOT_FOUND, "Tarab does not have this.")
         raise unreadable from None
     return parts.path, parts.query
 

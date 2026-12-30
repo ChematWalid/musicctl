@@ -44,7 +44,7 @@ pub struct Order<K = SortKey> {
 /// How songs are sorted by one key.
 struct Sorter {
     key: SortKey,
-    /// What musicctl calls it.
+    /// What Tarab calls it.
     id: &'static str,
     /// What people call it.
     name: &'static str,
@@ -166,7 +166,7 @@ impl SortKey {
         SORTERS.iter().find(|sorter| sorter.key == self)
     }
 
-    /// What musicctl calls it.
+    /// What Tarab calls it.
     pub fn id(self) -> Option<&'static str> {
         self.sorter().map(|sorter| sorter.id)
     }
@@ -261,11 +261,11 @@ mod tests {
 
     use super::*;
 
-    /// Written by `tests/test_sorting.py`, which sorts the same songs with musicctl.
+    /// Written by `tests/test_sorting.py`, which sorts the same songs with Tarab.
     ///
     /// They begin in another order, as it must not matter what they were sorted by before.
     #[test]
-    fn the_order_is_that_of_musicctl() {
+    fn the_order_is_that_of_tarab() {
         let shared = include_str!("../../../tests/golden/sorting.json");
         let mut shared: Value = serde_json::from_str(shared).unwrap();
         let tracks: Vec<Track> = serde_json::from_value(shared["tracks"].take()).unwrap();

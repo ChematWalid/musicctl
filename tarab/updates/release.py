@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from ..errors import MusicctlError
+from ..errors import TarabError
 from . import source
 from .versions import is_version
 
@@ -46,7 +46,7 @@ class Release:
 
 
 def newest() -> Release:
-    """Ask GitHub. Raises `NotReachedError` when it does not answer, `MusicctlError` when that is no release."""
+    """Ask GitHub. Raises `NotReachedError` when it does not answer, `TarabError` when that is no release."""
     return _asked(source.newest_address())
 
 
@@ -60,8 +60,8 @@ def _asked(address: str) -> Release:
     try:
         return understood(json.loads(source.read(address, MOST_ABOUT)))
     except (ValueError, TypeError, LookupError, AttributeError, RecursionError) as exc:
-        raise MusicctlError(
-            f"GitHub gave an answer that is no release of musicctl. See {source.SITE}/{source.REPOSITORY}/releases"
+        raise TarabError(
+            f"GitHub gave an answer that is no release of Tarab. See {source.SITE}/{source.REPOSITORY}/releases"
         ) from exc
 
 

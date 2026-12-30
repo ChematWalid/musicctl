@@ -1,4 +1,4 @@
-"""`musicctl sync`: mirror remote playlists (Spotify, ...) into the library."""
+"""`tarab sync`: mirror remote playlists (Spotify, ...) into the library."""
 
 from __future__ import annotations
 
@@ -160,7 +160,7 @@ def run(ctx: Context) -> int:
     if args.auth:
         return run_auth(find_spotdl(), cfg)
     if args.no_m3u:
-        log.warning("--no-m3u is ignored: the .m3u8 files are musicctl's playlist store.")
+        log.warning("--no-m3u is ignored: the .m3u8 files are Tarab's playlist store.")
 
     with nullcontext() if ctx.dry_run else sync_log(cfg.state_dir):
         return _sync(ctx, cfg)

@@ -81,7 +81,7 @@ impl Default for Browse {
 }
 
 impl Browse {
-    /// Begins with `source`, which is read once musicctl answers.
+    /// Begins with `source`, which is read once Tarab answers.
     pub fn new(source: Source, orders: BTreeMap<String, Order>) -> Browse {
         Browse { source, orders, ..Browse::default() }
     }

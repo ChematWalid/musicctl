@@ -24,7 +24,7 @@ TRACK_SUFFIXES = AUDIO_EXTENSIONS | {".lrc"}
 THEMES = "themes"
 MAX_TEXT_BYTES = 64 * 1024**2
 _SECRET_FILE = re.compile(r"session|auth|token|secret|passw|cookie|credential|^serve\.json$", re.IGNORECASE)
-"""`serve.json` holds the access token of a running `musicctl serve`."""
+"""`serve.json` holds the access token of a running `tarab serve`."""
 
 _UNSEEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
 """

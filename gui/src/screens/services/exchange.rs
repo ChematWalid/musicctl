@@ -20,7 +20,7 @@ pub struct Exchange {
     push: Vec<String>,
     /// Who can see new playlists there.
     privacy: String,
-    /// The service to compare with and to pull from; empty until musicctl has said which there are.
+    /// The service to compare with and to pull from; empty until Tarab has said which there are.
     remote: String,
     pull: Vec<String>,
     remove: bool,

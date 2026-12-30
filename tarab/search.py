@@ -122,8 +122,8 @@ class SearchIndex:
         """
         Bring the index in line with `tags` (filename -> tags of every library file).
 
-        Rows that an older musicctl added have no `synced`, so those files are read again. It commits in
-        batches, so that an interrupted first run is not lost. Another musicctl may be updating the index too,
+        Rows that an older Tarab added have no `synced`, so those files are read again. It commits in
+        batches, so that an interrupted first run is not lost. Another Tarab may be updating the index too,
         so it waits for its turn.
         """
         with closing(self._connect()) as db:

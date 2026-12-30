@@ -16,7 +16,7 @@ from typing import IO
 from ...core.config import MusicConfig
 from ...core.jobs import check_cancelled
 from ...core.lock import library_lock
-from ...errors import MusicctlError, UsageError
+from ...errors import TarabError, UsageError
 from ...platform.files import remove_tree
 from ...platform.media import bus_players, session_bus
 from ...platform.players import ONLY_MPV, STOPPED, read_output
@@ -102,14 +102,14 @@ def offer_media_keys(cfg: MusicConfig, started: Started) -> None:
 
 def play_in_background(cfg: MusicConfig, player: str, place: Place) -> None:
     """
-    Play like `play`, but without waiting for the end, instead of what musicctl played before.
+    Play like `play`, but without waiting for the end, instead of what Tarab played before.
 
     Without the bus nobody could control it, so that is found out first. What was set in the newest player
     counts.
 
     Raises:
         UsageError: If the player is not installed, or cannot be reached in the background.
-        MusicctlError: If it plays nothing within `START_SECONDS`.
+        TarabError: If it plays nothing within `START_SECONDS`.
     """
     require_installed(player)
     if player != "mpv":
@@ -150,7 +150,7 @@ def _keep_settings(cfg: MusicConfig, old: Started) -> None:
     try:
         control = control_of(cfg, old)
         now = control.status() if control else Status()
-    except MusicctlError as exc:
+    except TarabError as exc:
         log.info("%s", exc)
         return
     if now.state == "stopped":
@@ -180,7 +180,7 @@ def _tune(cfg: MusicConfig, started: Started, place: Place, settings: PlayerSett
     for step in steps:
         try:
             step()
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.info("%s", exc)
 
 
@@ -206,7 +206,7 @@ def wait_until_playing(
     seconds: float = START_SECONDS,
 ) -> None:
     """
-    Raises `MusicctlError` with the player's own words if it is not `ready` within `seconds`.
+    Raises `TarabError` with the player's own words if it is not `ready` within `seconds`.
 
     mpv may be at the end already; the others always return 0. Without audio output, VLC goes on in silence.
     """
@@ -225,12 +225,12 @@ def wait_until_playing(
         time.sleep(POLL_SECONDS)
     text = re.sub(r"(?m)^\[ipc_.*$|^\[[0-9a-f]+\] ", "", read_output(output).decode(errors="replace"))
     reason = " / ".join(list(dict.fromkeys(x.strip() for x in text.splitlines() if x.strip()))[-2:])
-    raise MusicctlError(f"{started.player} did not start playing{f': {reason}' if reason else '.'}")
+    raise TarabError(f"{started.player} did not start playing{f': {reason}' if reason else '.'}")
 
 
 def _now(cfg: MusicConfig, started: Started) -> Status:
     try:
         control = control_of(cfg, started)
         return control.status() if control else Status()
-    except MusicctlError:
+    except TarabError:
         return Status()

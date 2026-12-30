@@ -1,4 +1,4 @@
-"""`musicctl query "SOURCE | FILTER | ACTION ; COMMAND"`, also reachable as `musicctl "SOURCE | ..."`."""
+"""`tarab query "SOURCE | FILTER | ACTION ; COMMAND"`, also reachable as `tarab "SOURCE | ..."`."""
 
 from __future__ import annotations
 
@@ -37,14 +37,14 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--words",
         action="store_true",
-        help="Take every argument as one word, as `musicctl from 'My Mix'` does (default: join them)",
+        help="Take every argument as one word, as `tarab from 'My Mix'` does (default: join them)",
     )
     add_no_refresh(p)
 
 
 def reference() -> str:
     """Every stage, clause and filter field, with one line of help each."""
-    lines = ["Stages (details: musicctl query 'STAGE --help'):"]
+    lines = ["Stages (details: tarab query 'STAGE --help'):"]
     lines += [f"  {name:<10} {s.kind:<7} {s.help}" for name, s in STAGES.items()]
     heads = ", ".join(name for name, s in STAGES.items() if s.takes_clauses)
     lines += ["", f"Clauses, without '|' after {heads}:"]

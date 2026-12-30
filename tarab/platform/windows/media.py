@@ -19,7 +19,7 @@ from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessio
 from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
 from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionMediaProperties as Properties
 
-from ...errors import MusicctlError
+from ...errors import TarabError
 from . import players
 
 assert sys.platform == "win32"
@@ -28,7 +28,7 @@ log = logging.getLogger("tarab")
 
 BUS_PREFIX = "org.mpris.MediaPlayer2."
 OBJECT = "/org/mpris/MediaPlayer2"
-OWN_NAME = f"{BUS_PREFIX}musicctl"
+OWN_NAME = f"{BUS_PREFIX}tarab"
 INTERFACE = "org.mpris.MediaPlayer2.Player"
 BUS_ERRORS = (OSError, ValueError, TypeError, AttributeError, LookupError)
 
@@ -162,9 +162,9 @@ def session_bus() -> str:
 
 def bus_players(names: list[str]) -> list[BusPlayer]:
     """
-    The running players in `names`. Raises `MusicctlError` when Windows does not tell.
+    The running players in `names`. Raises `TarabError` when Windows does not tell.
 
-    An mpv that musicctl started is reached, and listed, without the media controls.
+    An mpv that Tarab started is reached, and listed, without the media controls.
 
     The number is negative, which no process has.
 
@@ -174,7 +174,7 @@ def bus_players(names: list[str]) -> list[BusPlayer]:
         programs = [session.source_app_user_model_id for session in _sessions()]
         ours = "mpv" in names and players.any_alive()
     except OSError as exc:
-        raise MusicctlError(f"The media controls of Windows do not answer: {exc}") from exc
+        raise TarabError(f"The media controls of Windows do not answer: {exc}") from exc
     found = []
     for i, program in enumerate(programs):
         which = programs[:i].count(program)

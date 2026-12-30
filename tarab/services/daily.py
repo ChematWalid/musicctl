@@ -2,7 +2,7 @@
 The recommendation playlists for each day, "Monday Recommendation" and so on.
 
 `<state_dir>/daily.json` says when each was made, from which songs, and what was recommended. A playlist
-without an entry there comes from an older musicctl: then it is of the last such weekday before its file
+without an entry there comes from an older Tarab: then it is of the last such weekday before its file
 changed.
 """
 

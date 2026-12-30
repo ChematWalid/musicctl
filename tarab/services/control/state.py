@@ -14,7 +14,7 @@ from typing import Literal, Protocol
 from ...core.config import MusicConfig
 from ...core.liked import liked_files
 from ...core.store import PlaylistStore
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...smart.tags import Tags, read_tags
 from ..mpris import names_of
 from ..place import Shuffle, Source
@@ -40,7 +40,7 @@ class Status:
         muted: None when the player cannot do it, like `shuffle` and `repeat`.
         shuffle_modes: What `shuffle` can be set to now; empty when the player cannot do it.
         queue_version: Another one after every change of what `player queue` returns; None without a queue.
-        source: What was chosen to play, when musicctl started it.
+        source: What was chosen to play, when Tarab started it.
         url: Where the song streams from, in a preview.
         preview: The song is not in the library: it counts as no play, and the list before it waits.
         artists: Each artist that the file names; `artist` is all of them in one text.
@@ -78,7 +78,7 @@ class Status:
         return (self.file, self.artist, self.title, self.album)
 
 
-class LastTrackError(MusicctlError):
+class LastTrackError(TarabError):
     """`next` on the last track. Nothing went wrong, and the player goes on as `status` says."""
 
     def __init__(self, status: Status) -> None:
@@ -96,7 +96,7 @@ class Control(Protocol):
 
     @property
     def started(self) -> Started | None:
-        """Set when musicctl started it."""
+        """Set when Tarab started it."""
         ...
 
     @property
@@ -105,7 +105,7 @@ class Control(Protocol):
         ...
 
     def status(self) -> Status:
-        """Its current state. Raises `MusicctlError` when it does not answer."""
+        """Its current state. Raises `TarabError` when it does not answer."""
         ...
 
     def send(self, action: str, value: float) -> None:
@@ -113,7 +113,7 @@ class Control(Protocol):
         Ask for one of `ACTIONS`; `value` is the position in seconds or the volume (0 to 100).
 
         Raises:
-            MusicctlError: If the player refuses or does not answer.
+            TarabError: If the player refuses or does not answer.
         """
         ...
 
@@ -122,7 +122,7 @@ class Control(Protocol):
         Set `shuffle`, `repeat` or `muted` ("on", "off"), named and valued as in `Status`.
 
         Raises:
-            MusicctlError: If the player cannot do it.
+            TarabError: If the player cannot do it.
         """
         ...
 

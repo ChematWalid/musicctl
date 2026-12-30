@@ -1,4 +1,4 @@
-//! What went wrong, and what musicctl says that it leads to.
+//! What went wrong, and what Tarab says that it leads to.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -6,7 +6,7 @@ use std::ops::Deref;
 
 use serde::Deserialize;
 
-/// What helps, by the name that musicctl has for it (`tarab/actions.py`).
+/// What helps, by the name that Tarab has for it (`tarab/actions.py`).
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {

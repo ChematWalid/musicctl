@@ -15,7 +15,7 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.lock import brief_lock
 from ..download.spotdl_env import run_json_helper
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..helpers import HELPERS_DIR
 from ..lyrics.cache import MissCache
 from ..platform import folders
@@ -35,7 +35,7 @@ PRIVACY_CHOICES = ("PRIVATE", "UNLISTED", "PUBLIC")
 
 
 def auth_file(cfg: MusicConfig) -> Path:
-    """`[ytmusic] auth_file` (default `~/.config/musicctl/ytmusic_auth.json`)."""
+    """`[ytmusic] auth_file` (default `~/.config/tarab/ytmusic_auth.json`)."""
     return Path(str(cfg.section("ytmusic").get("auth_file", DEFAULT_AUTH_FILE))).expanduser()
 
 
@@ -43,7 +43,7 @@ def require_auth(cfg: MusicConfig) -> Path:
     """Auth file path; raises with instructions when missing."""
     path = auth_file(cfg)
     if not path.is_file():
-        raise MusicctlError(
+        raise TarabError(
             f"You are not logged in to YouTube Music: there is no {path}.", action="login_ytmusic"
         )
     return path
@@ -57,8 +57,8 @@ def clipboard_text() -> str:
         if proc.returncode == 0 and proc.stdout.strip():
             return proc.stdout
     if readers:
-        raise MusicctlError("The clipboard is empty.")
-    raise MusicctlError(f"Reading the clipboard needs {' or '.join(cmd[0] for cmd in CLIPBOARD)}.")
+        raise TarabError("The clipboard is empty.")
+    raise TarabError(f"Reading the clipboard needs {' or '.join(cmd[0] for cmd in CLIPBOARD)}.")
 
 
 def run_auth(cfg: MusicConfig, headers_file: Path | None = None, from_clipboard: bool = False) -> None:
@@ -85,10 +85,10 @@ def finish_auth(cfg: MusicConfig, headers: str) -> dict[str, Any]:
     try:
         try:
             answer = _whose(pending)
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("The login is saved, but not confirmed: %s", exc)
         if refused := answer.get("refused"):
-            raise MusicctlError(f"{refused} {AGAIN}", action="login_ytmusic")
+            raise TarabError(f"{refused} {AGAIN}", action="login_ytmusic")
         replace(pending, path)
     finally:
         remove(pending, missing_ok=True)
@@ -100,7 +100,7 @@ def check_auth(cfg: MusicConfig) -> dict[str, Any]:
     path = auth_file(cfg)
     try:
         _repair(path)
-    except MusicctlError:
+    except TarabError:
         return {"refused": "The saved login is damaged."}
     return _whose(path)
 
@@ -123,7 +123,7 @@ def _refusal(cfg: MusicConfig) -> str:
     """Why YouTube Music does not accept the saved login ("": it does, or does not say)."""
     try:
         return str(check_auth(cfg).get("refused", ""))
-    except MusicctlError as exc:
+    except TarabError as exc:
         log.debug("The login could not be checked: %s", exc)
         return ""
 
@@ -134,13 +134,13 @@ def login_in_use(cfg: MusicConfig) -> Iterator[None]:
     When what is done with the saved login fails, YouTube Music is asked whether the login has ended.
 
     Raises:
-        MusicctlError: That it has, with the login as the way out. Without a sure answer, the error as it was.
+        TarabError: That it has, with the login as the way out. Without a sure answer, the error as it was.
     """
     try:
         yield
-    except MusicctlError as exc:
+    except TarabError as exc:
         if not exc.action and auth_file(cfg).is_file() and (refused := _refusal(cfg)):
-            raise MusicctlError(refused, action="login_ytmusic") from exc
+            raise TarabError(refused, action="login_ytmusic") from exc
         raise
 
 
@@ -243,7 +243,7 @@ def read_playlist(cfg: MusicConfig, name: str, playlist_id: str = "") -> RemoteP
     Every track of a playlist: `playlist_id` (a public one needs no login), else your own playlist `name`.
 
     Raises:
-        MusicctlError: If it does not exist, or YouTube did not send all of it.
+        TarabError: If it does not exist, or YouTube did not send all of it.
     """
     auth = auth_file(cfg) if playlist_id and not auth_file(cfg).is_file() else require_auth(cfg)
     with login_in_use(cfg):

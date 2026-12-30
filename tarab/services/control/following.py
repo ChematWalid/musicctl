@@ -12,7 +12,7 @@ from functools import partial
 from pathlib import Path
 
 from ...core.config import MusicConfig
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...platform.ipc import waits
 from ...platform.media import bus_players, monitor
 from .. import player_settings
@@ -72,8 +72,8 @@ def follow(config: Callable[[], MusicConfig], stopped: threading.Event) -> Itera
         bus_players([])
         threading.Thread(target=monitor, args=(partial(wake, SETTLE_SECONDS), ended), daemon=True).start()
         bus = True
-    except MusicctlError as exc:
-        log.warning("Only mpv started by musicctl is followed. %s", exc)
+    except TarabError as exc:
+        log.warning("Only mpv started by Tarab is followed. %s", exc)
         bus = False
     followed: set[Path] = set()
     told: Status | None = None

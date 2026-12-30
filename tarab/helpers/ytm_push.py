@@ -69,7 +69,7 @@ def add(playlist_id):
 
 def create():
     """A new playlist that stays empty is deleted, else every new try leaves one more."""
-    created = ytm.create_playlist(payload["name"], "Synced by musicctl", payload["privacy"])
+    created = ytm.create_playlist(payload["name"], "Synced by Tarab", payload["privacy"])
     if not isinstance(created, str):
         sys.exit(f"create_playlist failed: {created}")
     try:

@@ -25,7 +25,7 @@ def atomic_write_bytes(path: Path, data: bytes, mode: int | None = None, lasting
     `lasting` is for what nobody can make again: it is on the drive before it gets its name, as some file systems
     would have the name and nothing in the file after a power cut. It takes time, so caches go without.
 
-    Each writer has a name of its own: `musicctl serve` may write the same cache from two threads.
+    Each writer has a name of its own: `tarab serve` may write the same cache from two threads.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")

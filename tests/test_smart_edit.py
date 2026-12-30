@@ -1,4 +1,4 @@
-"""`musicctl smart save|delete|starters`, and previews of unsaved rules."""
+"""`tarab smart save|delete|starters`, and previews of unsaved rules."""
 
 from __future__ import annotations
 

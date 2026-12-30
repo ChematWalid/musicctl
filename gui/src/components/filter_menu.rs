@@ -65,7 +65,7 @@ fn select<V: Clone + PartialEq>(
     ui.select(chosen, &all).aria_label(label).w_fill().changed()
 }
 
-/// The field for a filter in words of musicctl, which is used on Enter.
+/// The field for a filter in words of Tarab, which is used on Enter.
 fn text(ui: &mut Ui<'_>, filter: &mut Filter) -> bool {
     let about = "A word, or for example genre:rap plays>3. Press Enter to use it.";
     let mut typed = filter.typed.clone().unwrap_or_else(|| filter.text.clone());

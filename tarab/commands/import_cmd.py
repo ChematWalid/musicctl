@@ -1,4 +1,4 @@
-"""`musicctl import`: create or extend playlists from their files, and copy audio files into the library."""
+"""`tarab import`: create or extend playlists from their files, and copy audio files into the library."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ def import_file(ctx: Context, path: Path, options: ImportOptions) -> tuple[str, 
     with told_if_odd(path):
         refs = format_for_path(path).parse(read_text(path).removeprefix("\ufeff"))
     if not refs:
-        log.warning("musicctl found no songs in %s.", path.name)
+        log.warning("Tarab found no songs in %s.", path.name)
     return _write(ctx, ctx.args.playlist or path.stem, refs, path.parent, options)
 
 

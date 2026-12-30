@@ -1,4 +1,4 @@
-"""An mpv that musicctl started, over its JSON IPC socket: it has no MPRIS without a plugin."""
+"""An mpv that Tarab started, over its JSON IPC socket: it has no MPRIS without a plugin."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ...core.config import MusicConfig
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...formats.m3u import M3U
 from ...platform.ipc import connect
 from ..last_played import source_of
@@ -25,7 +25,7 @@ log = logging.getLogger("tarab")
 
 IPC_TIMEOUT = 2.0
 NEW_PLAYER_SECONDS = 1.0
-"""Nothing announces an mpv that musicctl has just started."""
+"""Nothing announces an mpv that Tarab has just started."""
 MPV_COMMANDS: dict[str, tuple[Any, ...]] = {
     "pause": ("set_property", "pause", True),
     "resume": ("set_property", "pause", False),
@@ -48,7 +48,7 @@ def _loops(value: Any) -> bool:
 
 @dataclass(frozen=True)
 class MpvControl:
-    """An mpv that musicctl started, over its JSON IPC socket."""
+    """An mpv that Tarab started, over its JSON IPC socket."""
 
     cfg: MusicConfig
     started: Started
@@ -56,7 +56,7 @@ class MpvControl:
 
     @property
     def pid(self) -> int:
-        """The process musicctl started it with."""
+        """The process Tarab started it with."""
         return self.started.pid
 
     def _ask(self, *commands: tuple[Any, ...]) -> list[dict[str, Any]]:
@@ -78,7 +78,7 @@ class MpvControl:
                         if "event" not in message:
                             replies[message["request_id"]] = message
         except (OSError, ValueError) as exc:
-            raise MusicctlError(f"mpv did not answer: {exc}") from exc
+            raise TarabError(f"mpv did not answer: {exc}") from exc
         return [replies[i] for i in sorted(replies)]
 
     def status(self) -> Status:
@@ -142,17 +142,17 @@ class MpvControl:
         error = self._ask(command)[0].get("error")
         if error != "success":
             if action in ("next", "previous"):
-                raise MusicctlError(f"mpv has no {action} song.")
-            raise MusicctlError(f"mpv did not accept {action}: {error}")
+                raise TarabError(f"mpv has no {action} song.")
+            raise TarabError(f"mpv did not accept {action}: {error}")
 
     def ask(self, *commands: tuple[Any, ...]) -> list[Any]:
-        """What mpv returns for each command. Raises `MusicctlError` for the first one it refuses."""
+        """What mpv returns for each command. Raises `TarabError` for the first one it refuses."""
         replies: list[dict[str, Any]] = []
         for i in range(0, len(commands), BATCH):
             replies += self._ask(*commands[i : i + BATCH])
         for command, reply in zip(commands, replies, strict=True):
             if reply.get("error") != "success":
-                raise MusicctlError(f"mpv did not accept {command[0]}: {reply.get('error')}")
+                raise TarabError(f"mpv did not accept {command[0]}: {reply.get('error')}")
         return [reply.get("data") for reply in replies]
 
     def set_mode(self, mode: str, value: str) -> None:

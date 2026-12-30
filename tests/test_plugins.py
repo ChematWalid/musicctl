@@ -70,7 +70,7 @@ def test_documented_example_works(sandbox: Path) -> None:
     guide = (REPO / "docs" / "GUIDE.md").read_text(encoding="utf-8")
     [example] = re.findall(r"plugins/mine\.py`:\n\n```python\n(.*?)```", guide, re.DOTALL)
     home = sandbox / "home"
-    plugin_dir = home / (".config" if sys.platform != "win32" else "AppData/Roaming") / "musicctl/plugins"
+    plugin_dir = home / (".config" if sys.platform != "win32" else "AppData/Roaming") / "tarab/plugins"
     plugin_dir.mkdir(parents=True, mode=0o755)
     write(plugin_dir / "mine.py", example)
     for name in ("Alpha - Two (Live)", "Alpha - Three"):

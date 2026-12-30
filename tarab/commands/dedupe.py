@@ -1,4 +1,4 @@
-"""`musicctl dedupe`: remove repeated tracks from playlists."""
+"""`tarab dedupe`: remove repeated tracks from playlists."""
 
 from __future__ import annotations
 

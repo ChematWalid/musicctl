@@ -32,7 +32,7 @@ AREAS = {
     ),
     "python": Area(r"(tarab|musicctl|tests)/.*(?<!\.md)", r"\b(tarab|musicctl)\b"),
 }
-"""A file can belong to more than one: the tests of the GUI have some files of musicctl in them."""
+"""A file can belong to more than one: the tests of the GUI have some files of Tarab in them."""
 
 
 def areas_of(path: str) -> set[str]:

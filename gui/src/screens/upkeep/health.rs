@@ -14,7 +14,7 @@ use crate::state::upkeep::{Finding, Health, fix_command, orphans_command};
 use crate::theme::space;
 
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Health>, listening: &mut Listening<'_>) {
-    ui.text("Checks the programs, files, links and playlists that musicctl needs.").muted().w_fill();
+    ui.text("Checks the programs, files, links and playlists that Tarab needs.").muted().w_fill();
     let fixable = slot.value.iter().flat_map(|h| &h.findings).filter(|f| f.fixable).count();
     ui.row().gap(space::SMALL).children(|ui| {
         if ui.button("Check").icon(IconName::Search).primary().disabled(slot.loading).clicked() {

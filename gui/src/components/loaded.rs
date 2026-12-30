@@ -1,4 +1,4 @@
-//! What was read from musicctl, or why it is not there.
+//! What was read from Tarab, or why it is not there.
 
 use cpui::Ui;
 
@@ -13,7 +13,7 @@ pub fn loaded<T>(ui: &mut Ui<'_>, slot: &Loaded<T>, show: impl FnOnce(&mut Ui<'_
     loaded_from_library(ui, slot, None, show);
 }
 
-/// The same for what musicctl knows only after `reading` the files of the library.
+/// The same for what Tarab knows only after `reading` the files of the library.
 ///
 /// What was read before stays while it is read again: nothing moves.
 pub fn loaded_from_library<T>(

@@ -7,7 +7,7 @@ import sys
 from ctypes import wintypes
 from pathlib import Path
 
-from ...errors import MusicctlError
+from ...errors import TarabError
 
 assert sys.platform == "win32"
 
@@ -32,7 +32,7 @@ def reveal(file: Path) -> bool:
         Whether it is selected.
 
     Raises:
-        MusicctlError: The Explorer could not be asked.
+        TarabError: The Explorer could not be asked.
     """
     item = None
     try:
@@ -46,5 +46,5 @@ def reveal(file: Path) -> bool:
             _items.ILFree(item)
             _ole.CoUninitialize()
     except OSError as exc:
-        raise MusicctlError(f"Cannot open the folder {file.parent}: {exc}") from exc
+        raise TarabError(f"Cannot open the folder {file.parent}: {exc}") from exc
     return True

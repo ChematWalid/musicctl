@@ -15,7 +15,7 @@ RESULTS = 10
 
 
 def result(song):
-    """The fields that musicctl compares."""
+    """The fields that Tarab compares."""
     return {
         "id": song["videoId"],
         "title": song.get("title") or "",

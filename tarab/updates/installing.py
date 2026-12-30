@@ -14,7 +14,7 @@ from .. import __version__
 from ..core.config import MusicConfig, resolve_config_path
 from ..core.lock import DOWNLOADS_FILENAME, LibraryBusyError, library_lock
 from ..core.progress import StepProgress
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.processes import identity, start_apart
 from ..platform.release import gui
 from ..services import timers
@@ -43,26 +43,26 @@ def another_goes_on(cfg: MusicConfig) -> bool:
 
 
 def _new(kind: Kind, known: Known) -> Release:
-    """The version to install. Raises `MusicctlError` when there is none, or it cannot be installed."""
+    """The version to install. Raises `TarabError` when there is none, or it cannot be installed."""
     if known.release is None or not is_new(known):
-        raise MusicctlError(f"There is no newer version than musicctl {__version__}.")
+        raise TarabError(f"There is no newer version than Tarab {__version__}.")
     if why := why_not(kind, known):
-        raise MusicctlError(why)
+        raise TarabError(why)
     return known.release
 
 
 def get(cfg: MusicConfig, known: Known, progress: StepProgress) -> None:
-    """Have the files of the newest version here, checked. Raises `MusicctlError`."""
+    """Have the files of the newest version here, checked. Raises `TarabError`."""
     kind = present()
     new = _new(kind, known)
     with library_lock(cfg.state_dir, timeout=0, filename=LOCK_FILENAME):
-        files.get(cfg.state_dir, new, kind.files(new.version), progress)
+        files.get(cfg.state_dir, new, kind.files(new), progress)
 
 
 def refuse_if_busy(cfg: MusicConfig, kind: Kind) -> None:
     """Raises `LibraryBusyError`, which says what has to end first."""
     if runs := what_runs(cfg):
-        raise LibraryBusyError(f"musicctl is busy: {runs}. Update it when that is done.")
+        raise LibraryBusyError(f"Tarab is busy: {runs}. Update it when that is done.")
     if gui_is_open() and not kind.gui_may_be_open:
         raise LibraryBusyError("The GUI is open: update there, or close it first.")
 
@@ -75,7 +75,7 @@ def install(cfg: MusicConfig, known: Known, progress: StepProgress, open_gui: Se
         open_gui: The command with which the installer opens the GUI at its end, if it does.
 
     Raises:
-        MusicctlError: If it does not work. Then the command and the GUI are as before.
+        TarabError: If it does not work. Then the command and the GUI are as before.
     """
     kind = present()
     alone = library_lock(cfg.state_dir, timeout=0, filename=LOCK_FILENAME)
@@ -84,8 +84,8 @@ def install(cfg: MusicConfig, known: Known, progress: StepProgress, open_gui: Se
             raise LibraryBusyError(ANOTHER)
         new = _new(kind, known)
         refuse_if_busy(cfg, kind)
-        folder = files.get(cfg.state_dir, new, kind.files(new.version), progress)
-        log.info("Preparing musicctl %s...", new.version)
+        folder = files.get(cfg.state_dir, new, kind.files(new), progress)
+        log.info("Preparing Tarab %s...", new.version)
         _note(cfg, Attempt(new.version, identity(os.getpid())))
         kind.prepare(folder, new.version)
         refuse_if_busy(cfg, kind)
@@ -101,7 +101,7 @@ def install(cfg: MusicConfig, known: Known, progress: StepProgress, open_gui: Se
 
 @contextmanager
 def _nothing_changes(cfg: MusicConfig) -> Iterator[None]:
-    """No other musicctl downloads or changes the library meanwhile. Raises `LibraryBusyError` when one does."""
+    """No other Tarab downloads or changes the library meanwhile. Raises `LibraryBusyError` when one does."""
     downloads = library_lock(cfg.state_dir, timeout=0, filename=DOWNLOADS_FILENAME)
     with downloads, library_lock(cfg.state_dir, timeout=0):
         yield
@@ -129,18 +129,18 @@ def _restart_services(cfg: MusicConfig) -> None:
     try:
         for name in timers.restart_steady(cfg):
             log.info("Started again: %s", name)
-    except MusicctlError as exc:
+    except TarabError as exc:
         log.warning(
-            "What musicctl runs all the time is still the version before, until you log in again: %s", exc
+            "What Tarab runs all the time is still the version before, until you log in again: %s", exc
         )
 
 
 def wait_for_end(pid: int) -> None:
-    """Wait until the process `pid` has ended. Raises `MusicctlError` when it does not."""
+    """Wait until the process `pid` has ended. Raises `TarabError` when it does not."""
     process, deadline = identity(pid), time.monotonic() + LONGEST_END
     while process and identity(pid) == process:
         if time.monotonic() > deadline:
-            raise MusicctlError("The GUI did not close, so nothing was changed. Close it and try again.")
+            raise TarabError("The GUI did not close, so nothing was changed. Close it and try again.")
         time.sleep(LOOK_SECONDS)
 
 

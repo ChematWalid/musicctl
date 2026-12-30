@@ -1,5 +1,6 @@
-# Why some checks leave files out: tarab/helpers/ runs in spotDL's interpreter, not in musicctl's environment;
+# Why some checks leave files out: tarab/helpers/ runs in spotDL's interpreter, not in Tarab's environment;
 # the ID3 frame classes of mutagen are untyped; Arabic lyrics in tests look like confusable characters.
+# Why the project is still named musicctl for uv and pip: an update from 0.4.2 or older looks for that name.
 # Why not every Python 3.12 and 3.13: before 3.12.7 and in 3.13.0, argparse does not take an optional word after an
 # option, as in `library add --copy FOLDER` (gh-59317 of CPython).
 
@@ -27,6 +28,7 @@ dependencies = [
 ]
 
 [project.scripts]
+tarab = "tarab.cli:main"
 musicctl = "musicctl.cli:main"
 spotify-sync = "tarab.entrypoints:spotify_sync"
 

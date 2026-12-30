@@ -90,7 +90,7 @@ def test_a_song_of_another_process_is_not_pruned(
     """That one has ended, so nothing but the look at the beginning tells that the song is new."""
     mine = tmp_path / "Mine - Song.mp3"
     mine.write_bytes(b"mine")
-    words = [sys.executable, "-m", "musicctl", "-c", str(cfg.path), "import", str(mine)]
+    words = [sys.executable, "-m", "tarab", "-c", str(cfg.path), "import", str(mine)]
 
     def happens() -> None:
         subprocess.run(words, cwd=Path(__file__).parent.parent, check=True, capture_output=True)
@@ -121,7 +121,7 @@ sys.exit(main(sys.argv[2:]))
 
 @contextmanager
 def importing(sandbox: Path, *args: str) -> Iterator[subprocess.Popen[bytes]]:
-    """`musicctl import` in a process of its own, which has copied a song and does not go on before the end."""
+    """`tarab import` in a process of its own, which has copied a song and does not go on before the end."""
     copied = sandbox / "copied"
     cmd = [sys.executable, "-c", IMPORT, str(copied), "-c", str(sandbox / "config.toml"), "--json", "import"]
     with subprocess.Popen([*cmd, *args], stdout=subprocess.DEVNULL) as proc:

@@ -1,4 +1,4 @@
-//! What the window needs from musicctl: every fact and every change comes through [`Client`].
+//! What the window needs from Tarab: every fact and every change comes through [`Client`].
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -7,7 +7,7 @@ use super::activity::Entry;
 use super::envelope::Envelope;
 use super::source::Source;
 
-/// A command line without `musicctl`: `args!["list", "--", name]`.
+/// A command line without `tarab`: `args!["list", "--", name]`.
 #[macro_export]
 macro_rules! args {
     ($($arg:expr),* $(,)?) => { Vec::from([$(String::from($arg)),*]) };
@@ -24,7 +24,7 @@ pub struct Started {
     pub entry: String,
 }
 
-/// The connection to musicctl. Calls block, so make them off the UI thread.
+/// The connection to Tarab. Calls block, so make them off the UI thread.
 /// Errors are messages for the user.
 pub trait Client: Send + Sync {
     /// Runs a command line and waits for its result. `Err` means that no result came back; a
@@ -136,7 +136,7 @@ pub struct Playback {
     pub repeat: Option<Repeat>,
     /// Another one after every change of the queue; `None` if the player has none.
     pub queue_version: Option<i64>,
-    /// What was chosen to play; `None` for a player that musicctl did not start.
+    /// What was chosen to play; `None` for a player that Tarab did not start.
     pub source: Option<PlayingSource>,
     /// Of a song that is streamed.
     pub url: Option<String>,
@@ -232,7 +232,7 @@ pub enum Shuffle {
 }
 
 impl Shuffle {
-    /// The word for `musicctl player shuffle`.
+    /// The word for `tarab player shuffle`.
     pub fn word(self) -> &'static str {
         match self {
             Shuffle::Off => "off",
@@ -256,7 +256,7 @@ pub enum Repeat {
 }
 
 impl Repeat {
-    /// The word for `musicctl player repeat`.
+    /// The word for `tarab player repeat`.
     pub fn word(self) -> &'static str {
         match self {
             Repeat::Off => "off",

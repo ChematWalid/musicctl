@@ -8,7 +8,7 @@ use super::refused::{Refused, read};
 use crate::nav::Command;
 use crate::text::count_tracks;
 
-/// How musicctl says it, too.
+/// How Tarab says it, too.
 pub const NOT_DOWNLOADED: &str = "could not be downloaded";
 const ROWS: &str = "not_downloaded";
 

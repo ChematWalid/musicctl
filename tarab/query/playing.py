@@ -31,7 +31,7 @@ def add_options(p: argparse.ArgumentParser) -> None:
         const="on",
         metavar="|".join(SHUFFLES),
         help="In random order, or a smart one that prefers what was not heard lately; stays on for the next "
-        "lists (default: as it is set, see `musicctl player shuffle`)",
+        "lists (default: as it is set, see `tarab player shuffle`)",
     )
     where = p.add_mutually_exclusive_group()
     where.add_argument("--next", action="store_true", help="Play after the present song, without a break")
@@ -48,8 +48,8 @@ def add_options(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--background",
         action="store_true",
-        help="Return at once, without a window; replaces what musicctl played before and pauses other "
-        "players (see `musicctl player`)",
+        help="Return at once, without a window; replaces what Tarab played before and pauses other "
+        "players (see `tarab player`)",
     )
 
 

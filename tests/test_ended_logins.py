@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from tarab.core.config import MusicConfig
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.services import ytm_push, ytmusic
 from tarab.services.ytmusic import PushState
 from tarab.sources.base import FetchRequest
@@ -32,18 +32,18 @@ def logged_in(cfg: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(fetch, "fetch_with_spotdl_save", lambda *_: None)
     monkeypatch.setattr(fetch, "fetch_public", lambda *_: None)
     for module_name in ("services.ytmusic", "services.ytm_push", "sources.ytmusic"):
-        monkeypatch.setattr(f"musicctl.{module_name}.run_json_helper", _fails)
+        monkeypatch.setattr(f"tarab.{module_name}.run_json_helper", _fails)
     return cfg
 
 
 def _fails(*_: object, what: str, **__: object) -> Any:
-    raise MusicctlError(f"{what} failed: Server returned an error.")
+    raise TarabError(f"{what} failed: Server returned an error.")
 
 
 def answers(monkeypatch: pytest.MonkeyPatch, answer: dict[str, str] | None) -> None:
     def check(_: MusicConfig) -> dict[str, str]:
         if answer is None:
-            raise MusicctlError("no network")
+            raise TarabError("no network")
         return answer
 
     monkeypatch.setattr(ytmusic, "check_auth", check)
@@ -75,7 +75,7 @@ def test_youtube_music(
     action: str,
 ) -> None:
     answers(monkeypatch, answer)
-    with pytest.raises(MusicctlError) as failed:
+    with pytest.raises(TarabError) as failed:
         work(logged_in)
     assert failed.value.action == action
     assert str(failed.value) == ENDED if action else "Server returned an error" in str(failed.value)

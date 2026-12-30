@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ..core import jobs
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.programs import find_program
 
 QUIETLY = {"PYTHONDONTWRITEBYTECODE": "1", "GIT_TERMINAL_PROMPT": "0", "NO_COLOR": "1"}
@@ -18,10 +18,10 @@ OF_ANOTHER_CLONE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
 
 
 def needed(name: str) -> str:
-    """The path of a program. Raises `MusicctlError` when it is not there."""
+    """The path of a program. Raises `TarabError` when it is not there."""
     if found := find_program(name):
         return found
-    raise MusicctlError(f"{name} is needed for the update and was not found. Nothing was changed.")
+    raise TarabError(f"{name} is needed for the update and was not found. Nothing was changed.")
 
 
 def run(
@@ -40,7 +40,7 @@ def run(
         apart: Ctrl+C in the terminal does not reach it.
 
     Raises:
-        MusicctlError: With the end of what it said.
+        TarabError: With the end of what it said.
     """
     environment = {name: value for name, value in os.environ.items() if name not in OF_ANOTHER_CLONE}
     try:
@@ -54,8 +54,8 @@ def run(
             start_new_session=apart,
         )
     except OSError as exc:
-        raise MusicctlError(f"{what}: {exc}") from exc
+        raise TarabError(f"{what}: {exc}") from exc
     if done.returncode == 0:
         return done.stdout
     said = " ".join((done.stderr or done.stdout).split())
-    raise MusicctlError(f"{what}: {said[-LONGEST_REASON:] or f'it ended with {done.returncode}'}")
+    raise TarabError(f"{what}: {said[-LONGEST_REASON:] or f'it ended with {done.returncode}'}")

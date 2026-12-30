@@ -1,4 +1,4 @@
-"""`musicctl doctor`: check the library and optionally repair what is safe to repair."""
+"""`tarab doctor`: check the library and optionally repair what is safe to repair."""
 
 from __future__ import annotations
 

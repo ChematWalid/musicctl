@@ -1,4 +1,4 @@
-//! What `musicctl --json` answers.
+//! What `tarab --json` answers.
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -12,7 +12,7 @@ const NOTHING_YET: &str = "NothingYetError";
 /// What was stopped, see `tarab/core/jobs.py`.
 const CANCELLED: &str = "JobCancelled";
 
-/// What `musicctl --json` answers, see `tarab/ui/output.py`.
+/// What `tarab --json` answers, see `tarab/ui/output.py`.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Envelope {
     pub ok: bool,
@@ -116,14 +116,14 @@ impl Envelope {
         match &self.error {
             Some(e) if !e.message.is_empty() && !self.is_bare() => e.message.clone(),
             _ if !self.meta.warnings.is_empty() => self.meta.warnings.join("\n"),
-            Some(e) => format!("musicctl failed with exit code {}", e.exit_code),
-            None => "musicctl failed".into(),
+            Some(e) => format!("Tarab failed with exit code {}", e.exit_code),
+            None => "Tarab failed".into(),
         }
     }
 }
 
 pub fn read<T: DeserializeOwned>(value: Value) -> Result<T, String> {
-    serde_json::from_value(value).map_err(|e| format!("Unexpected answer from musicctl: {e}"))
+    serde_json::from_value(value).map_err(|e| format!("Unexpected answer from Tarab: {e}"))
 }
 
 #[cfg(test)]
@@ -151,7 +151,7 @@ mod tests {
     #[test]
     fn only_an_empty_search_is_empty() {
         assert!(envelope(NOTHING).is_empty_result());
-        assert!(!envelope(&NOTHING.replace("ExitCode", "MusicctlError")).is_empty_result());
+        assert!(!envelope(&NOTHING.replace("ExitCode", "TarabError")).is_empty_result());
         let logged = NOTHING.replace(r#""message": "Nothing found.""#, r#""message": "Offline""#);
         assert!(!envelope(&logged).is_empty_result());
     }

@@ -1,4 +1,4 @@
-"""`musicctl setup`: the first questions, all at once in the terminal or one by one for the window."""
+"""`tarab setup`: the first questions, all at once in the terminal or one by one for the window."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from ..app import open_app
 from ..core.config import MusicConfig, load_config
 from ..core.downloading import take_turn
 from ..core.lock import library_lock
-from ..errors import EXIT_PARTIAL, CancelledError, MusicctlError, UsageError
+from ..errors import EXIT_PARTIAL, CancelledError, TarabError, UsageError
 from ..ops.library import adding, folders
 from ..services import setup
 from ..services.taste import change as change_taste
@@ -86,7 +86,7 @@ def _describe(state: dict[str, Any]) -> str:
     songs = state["library"]["songs"]
     lines = [f"Library: {songs['problem'] or songs['path']} ({count(songs['items'], 'song')})"]
     if state["needed"]:
-        lines.append(f"Suggested: `musicctl setup --folder '{state['suggested']['folder']}'`")
+        lines.append(f"Suggested: `tarab setup --folder '{state['suggested']['folder']}'`")
     lines += [
         f"Songs in {it['folder']}: {it['songs']}, not in the library yet"
         for it in state["found"]
@@ -187,7 +187,7 @@ def _until[T](attempt: Callable[[], T]) -> T:
             return attempt()
         except CancelledError:
             raise
-        except MusicctlError as exc:
+        except TarabError as exc:
             print(f"  {exc}")
 
 
@@ -195,7 +195,7 @@ def _ask_folder(ctx: Context) -> Context:
     """There is never an empty library in place of one whose disk is missing."""
     songs, _ = folders.look(ctx.cfg)
     if songs.problem:
-        raise MusicctlError(songs.problem)
+        raise TarabError(songs.problem)
     present = folders.is_set_up(ctx.cfg) or songs.items
     default = (
         str(ctx.cfg.tracks_dir.parent) if present else setup.state(ctx.app.context())["suggested"]["folder"]
@@ -254,10 +254,8 @@ def _ask_all(ctx: Context) -> int:
         on = _ask(f"{it['question']} y/n", "y" if it["on"] else "n").lower().startswith("y")
         if on != it["on"]:
             ctx = _choose(ctx, it["name"], on)
-    print(
-        "Your playlists: `musicctl auth spotify` or `musicctl auth ytmusic`, then `musicctl sync`. Or later."
-    )
-    print("Done. `musicctl setup` asks again at any time.")
+    print("Your playlists: `tarab auth spotify` or `tarab auth ytmusic`, then `tarab sync`. Or later.")
+    print("Done. `tarab setup` asks again at any time.")
     return 0
 
 
@@ -288,7 +286,7 @@ def title(args: argparse.Namespace) -> str:
 COMMAND = register(
     CommandSpec(
         "setup",
-        "Set musicctl up: where the music goes, your songs, missing programs, your choices",
+        "Set Tarab up: where the music goes, your songs, missing programs, your choices",
         configure,
         run,
         mutates=False,

@@ -22,7 +22,7 @@ from ..core.config import MusicConfig
 from ..core.lock import Changing, LibraryBusyError
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..smart.tags import read_tags
 from .cache import MissCache
 from .files import embed, read, words_path, write, write_words
@@ -120,7 +120,7 @@ def _ask(sources: list[LyricSource], query: TrackQuery, want_words: bool) -> Fet
     for source in sources:
         try:
             found = source.fetch(query)
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("%s lookup failed for %s - %s: %s", source.name, query.artist, query.title, exc)
             unreachable.append(source.name)
             continue
@@ -131,7 +131,7 @@ def _ask(sources: list[LyricSource], query: TrackQuery, want_words: bool) -> Fet
         if (want_words and found.words) or (not want_words and found.lines):
             return found
     if unreachable:
-        raise MusicctlError(f"{', '.join(unreachable)} unavailable; will retry next run")
+        raise TarabError(f"{', '.join(unreachable)} unavailable; will retry next run")
     return FetchedLyrics()
 
 
@@ -220,7 +220,7 @@ class Pipeline:
                     self.words(path)
                 except LibraryBusyError:
                     raise
-                except (MusicctlError, OSError) as exc:
+                except (TarabError, OSError) as exc:
                     log.warning("Lyrics for %s failed: %s", path.name, exc)
                     self.report.failed += 1
         finally:

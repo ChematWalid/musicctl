@@ -38,7 +38,7 @@ def _about(status: str) -> dict[str, Any]:
     return {
         "status": status,
         "version": API_VERSION,
-        "type": "musicctl",
+        "type": "tarab",
         "serverVersion": __version__,
         "openSubsonic": True,
     }
@@ -87,7 +87,7 @@ DEFAULT_FORMAT = "xml"
 
 
 def answer(form: str, data: Data) -> Answer:
-    """What was asked for, in the format `form`; one that musicctl does not know is XML."""
+    """What was asked for, in the format `form`; one that Tarab does not know is XML."""
     return FORMATS.get(form, _xml)(_about("ok") | dict(data))
 
 

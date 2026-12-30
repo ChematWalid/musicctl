@@ -1,5 +1,5 @@
 """
-What musicctl did, from every place: `<state_dir>/activity.jsonl`, readable only by its owner.
+What Tarab did, from every place: `<state_dir>/activity.jsonl`, readable only by its owner.
 
 A run is written when it starts and again when it ends; the last line with an id counts. Every
 process appends under a lock, and the one that makes the file too long also shortens it.
@@ -61,7 +61,7 @@ class Entry:
         kind: `task`: long work that can be done again as it is (a sync, a download). `playback`: only
             recorded when it failed; what was played is in the history.
         removed: Songs that went with a playlist, as `{"playlist", "songs", "batch"}`; `undo --batch` brings them
-            back. Rows of an older musicctl have no batch.
+            back. Rows of an older Tarab have no batch.
         action: What helps when it failed, or had nothing to do yet.
         missing: Songs that a sync or pull could not get, also those it knew from before. When nothing else went
             wrong the run is `done`, though its exit code is 1.

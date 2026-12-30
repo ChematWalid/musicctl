@@ -23,7 +23,7 @@ TASTE = ["--genres", "Jazz", "Folk", "--artists", "Mira Vale"]
 
 @pytest.fixture(autouse=True)
 def without_songs(sandbox: Path, cfg: MusicConfig) -> None:
-    """A new library, whose plays are those that `musicctl watch` notes."""
+    """A new library, whose plays are those that `tarab watch` notes."""
     for song in cfg.tracks_dir.iterdir():
         song.unlink()
     with (sandbox / "config.toml").open("a") as file:

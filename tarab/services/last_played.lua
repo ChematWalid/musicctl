@@ -1,5 +1,5 @@
--- Runs inside mpv: begins at the second where the list is to go on, and keeps in MUSICCTL_LAST_PLAYED
--- the playlist, which song plays and how far it is. MUSICCTL_PLACE is the list to begin with, in the
+-- Runs inside mpv: begins at the second where the list is to go on, and keeps in TARAB_LAST_PLAYED
+-- the playlist, which song plays and how far it is. TARAB_PLACE is the list to begin with, in the
 -- same form (see last_played.py).
 --
 -- What mpv's playlist does not say is in the property user-data/musicctl, which queue.py changes: the ids
@@ -13,7 +13,7 @@
 -- seconds. After the last song the list begins again; when `end-file` comes, the properties of mpv are those of
 -- the next moment already, and if it repeats the list, the next file is saved anyway.
 --
--- On Windows a file cannot be replaced, nor deleted or renamed in the moment in which musicctl or a virus
+-- On Windows a file cannot be replaced, nor deleted or renamed in the moment in which Tarab or a virus
 -- scanner reads it, so `replace` tries for a second.
 local mp = require "mp"
 local utils = require "mp.utils"
@@ -23,8 +23,8 @@ local NAME = WINDOWS and "([^/\\]*)%.[^./\\]*$" or "([^/]*)%.[^./]*$"
 
 local SAVE_SECONDS = 30
 
-local target = os.getenv("MUSICCTL_LAST_PLAYED")
-local source = io.open(os.getenv("MUSICCTL_PLACE") or "", "r")
+local target = os.getenv("TARAB_LAST_PLAYED")
+local source = io.open(os.getenv("TARAB_PLACE") or "", "r")
 local place = source and utils.parse_json(source:read("*a"))
 if source then source:close() end
 if not (target and place) then return end

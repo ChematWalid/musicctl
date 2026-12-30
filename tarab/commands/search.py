@@ -1,4 +1,4 @@
-"""`musicctl search WORDS`: songs, artists, albums and playlists by their words, also mistyped ones."""
+"""`tarab search WORDS`: songs, artists, albums and playlists by their words, also mistyped ones."""
 
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ def _keeps(ctx: Context, found: EvalContext) -> Keeps | None:
 
 
 def _song_rows(hits: Sequence[SongHit], liked: Collection[str]) -> tuple[list[dict[str, Any]], str]:
-    """Output into a pipe has only songs, so that `musicctl add` can read it."""
+    """Output into a pipe has only songs, so that `tarab add` can read it."""
     rows, _text = track_table([hit.song for hit in hits], liked)
     rows = [row | {"line": hit.line, "marks": hit.marks} for row, hit in zip(rows, hits, strict=True)]
     show_lines = sys.stdout.isatty()

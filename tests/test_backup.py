@@ -322,7 +322,7 @@ def test_a_backup_brings_only_links_to_follow_and_names_the_others(
     assert (own / "config.toml").read_text() == config
 
 
-HOW = "musicctl config set phone.reach home"
+HOW = "tarab config set phone.reach home"
 
 
 @pytest.mark.parametrize(

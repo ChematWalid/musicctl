@@ -1,4 +1,4 @@
-"""`musicctl add`: download or reuse a track and insert it into playlists."""
+"""`tarab add`: download or reuse a track and insert it into playlists."""
 
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
 
 
 def add_piped(ctx: Context) -> int:
-    """`PRODUCER | musicctl add -p NAME`: add every track read from stdin, in order."""
+    """`PRODUCER | tarab add -p NAME`: add every track read from stdin, in order."""
     args = ctx.args
     tracks, wanted = read_tracks(ctx.store), Wanted(ctx.store, args.playlist)
     entries, refused = localize(

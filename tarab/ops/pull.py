@@ -118,7 +118,7 @@ def compare(store: PlaylistStore, remote: str, playlist: str) -> Comparison:
     When the playlist was deleted here or made anew there, the old state proves nothing.
 
     Raises:
-        MusicctlError: If the remote playlist does not exist or cannot be read completely.
+        TarabError: If the remote playlist does not exist or cannot be read completely.
     """
     service = REMOTES.get(remote)
     name = store.resolve(playlist)

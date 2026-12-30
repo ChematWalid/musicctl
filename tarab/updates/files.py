@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .. import __version__
 from ..core.progress import StepProgress
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.files import read_bytes, remove, remove_tree, replace
 from . import memory, source
 from .release import File, Release
@@ -50,7 +50,7 @@ def get(state_dir: Path, release: Release, names: Collection[str], progress: Ste
 
     Raises:
         NotReachedError: If they do not arrive.
-        MusicctlError: If one is not what was released.
+        TarabError: If one is not what was released.
     """
     folder = place(state_dir, release.version)
     forget_others(state_dir, release.version, __version__)
@@ -68,7 +68,7 @@ def get(state_dir: Path, release: Release, names: Collection[str], progress: Ste
         try:
             source.save(source.file_address(release.version, name), part, file.size, among_all)
             if sums.get(name) != file.sha256 or not _is_checked(part, file):
-                raise MusicctlError(
+                raise TarabError(
                     f"{name} is damaged, or not the file that was released. Nothing was installed."
                 )
             replace(part, folder / name)

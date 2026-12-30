@@ -9,7 +9,7 @@ from inspect import get_annotations
 from pathlib import Path
 
 import tarab.commands  # noqa: F401
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 
 CODE = Path(__file__).parent.parent / "tarab"
 LOGGED = {"log.error", "log.warning"}
@@ -18,7 +18,7 @@ type Place = tuple[str, str]
 """The file, and the function in it."""
 
 
-def _with_action(kind: type[MusicctlError] = MusicctlError) -> set[str]:
+def _with_action(kind: type[TarabError] = TarabError) -> set[str]:
     has_folder = any("folder" in get_annotations(it) for it in kind.__mro__)
     own = {kind.__name__} if kind.action or has_folder else set()
     return own.union(*(_with_action(it) for it in kind.__subclasses__()))

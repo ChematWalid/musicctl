@@ -174,7 +174,7 @@ fn summary(ui: &mut Ui<'_>, found: &Found, typed: &mut String) {
     }
 }
 
-/// While nothing is known yet; `reading` is how far musicctl is with the files of the library.
+/// While nothing is known yet; `reading` is how far Tarab is with the files of the library.
 fn searching(ui: &mut Ui<'_>, loading: bool, reading: Option<Progress>) {
     match reading {
         Some(_) if loading => waiting(ui, reading),

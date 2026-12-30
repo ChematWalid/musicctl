@@ -221,7 +221,7 @@ def opened(pictures: Path, home: Path, *command: str) -> Iterator[Gui]:
 
 def new_user(gui: Gui, home: Path) -> None:
     """From the first start to a song that plays; then the GUI is closed, as people do."""
-    gui.shows("Welcome to musicctl")
+    gui.shows("Welcome to Tarab")
     gui.keep("new-1-welcome")
     gui.click("Set up")
     gui.click("Use this folder")
@@ -246,7 +246,7 @@ def new_user(gui: Gui, home: Path) -> None:
     gui.shows("Pause")
     gui.keep("new-5-playing")
     player = subprocess.run(
-        ["musicctl", "--json", "player"], env=user_with(home), capture_output=True, check=True
+        ["tarab", "--json", "player"], env=user_with(home), capture_output=True, check=True
     )
     if (state := json.loads(player.stdout)["data"]["state"]) != "playing":
         raise RuntimeError(f"The player is {state}")

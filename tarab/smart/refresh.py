@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from ..core.config import MusicConfig
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
-from ..errors import MusicctlError, PlaylistNotFoundError
+from ..errors import PlaylistNotFoundError, TarabError
 from ..ui.plural import count
 from .context import EvalContext
 from .engine import evaluate, to_entries
@@ -63,10 +63,10 @@ def refresh_rules(
     A rule that names a playlist that is gone is left out, with a warning: its own playlist stays as it is.
 
     Raises:
-        MusicctlError: If Tracks/ is missing (an unmounted drive would empty every playlist).
+        TarabError: If Tracks/ is missing (an unmounted drive would empty every playlist).
     """
     if rules and not dry_run and not cfg.tracks_dir.is_dir():
-        raise MusicctlError(
+        raise TarabError(
             f"Songs folder is missing: {cfg.tracks_dir}; smart playlists were not rebuilt.",
             action="connect_disk",
         )

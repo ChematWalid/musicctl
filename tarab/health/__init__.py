@@ -1,4 +1,4 @@
-"""Library health checks for `musicctl doctor`. Importing registers every built-in check."""
+"""Library health checks for `tarab doctor`. Importing registers every built-in check."""
 
 from . import binaries as binaries
 from . import duplicates as duplicates

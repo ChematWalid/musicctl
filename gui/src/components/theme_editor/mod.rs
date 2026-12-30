@@ -1,4 +1,4 @@
-//! All that a theme can change, drawn from the table of musicctl. The GUI itself shows how it looks.
+//! All that a theme can change, drawn from the table of Tarab. The GUI itself shows how it looks.
 
 mod field;
 mod head;

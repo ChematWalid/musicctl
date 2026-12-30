@@ -75,7 +75,7 @@ def test_two_names_that_look_the_same_are_two_playlists(archive: Path, new: Path
         assert lists(new) == {"red", "Red (2)", "Red (3)", "Unnamed"}
 
 
-def test_a_theme_does_not_get_the_name_of_one_of_musicctl(archive: Path, new: Path) -> None:
+def test_a_theme_does_not_get_the_name_of_one_of_tarab(archive: Path, new: Path) -> None:
     rebuild(archive, lambda m: m.update({"themes/Paper\u202e.toml": b"corners = 1"}))
     assert run(new, "restore", str(archive)) == 0
     assert [path.name for path in (new / "themes").iterdir()] == ["Paper (2).toml"]

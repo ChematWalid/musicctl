@@ -1,4 +1,4 @@
-"""`musicctl diff`: compare two playlists, or a playlist with its copy on a service."""
+"""`tarab diff`: compare two playlists, or a playlist with its copy on a service."""
 
 from __future__ import annotations
 

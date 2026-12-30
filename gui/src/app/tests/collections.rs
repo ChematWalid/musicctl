@@ -375,7 +375,7 @@ fn an_artist_or_album_that_plays_is_paused_and_found_again() {
 }
 
 #[test]
-fn the_statistics_have_each_album_once_as_musicctl_counts_it() {
+fn the_statistics_have_each_album_once_as_tarab_counts_it() {
     let (client, mut harness) = start();
     let top = json!({"track": "Ann - One", "plays": 5, "file": "One.mp3"});
     answer(&client, "stats", json!({"total_plays": 9, "top_tracks": [top]}));

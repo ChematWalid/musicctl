@@ -1,4 +1,4 @@
-"""`musicctl plugins`: what was loaded from the user's plugin directory."""
+"""`tarab plugins`: what was loaded from the user's plugin directory."""
 
 from __future__ import annotations
 

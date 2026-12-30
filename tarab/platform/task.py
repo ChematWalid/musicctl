@@ -11,7 +11,7 @@ class Task:
 
     Attributes:
         name: Its name for the system.
-        program: How musicctl is started.
+        program: How Tarab is started.
         arguments: What follows; words without spaces.
         delay: How much later than planned it may start, so that not all tasks start at once.
         steady: It runs all the time, not once a day.

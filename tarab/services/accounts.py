@@ -1,4 +1,4 @@
-"""The logins musicctl uses: whether each one works, and removing it. No secret ever leaves this module."""
+"""The logins Tarab uses: whether each one works, and removing it. No secret ever leaves this module."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import Any, Literal
 from ..actions import Action, login
 from ..core.config import MusicConfig
 from ..core.secrets import SECRETS, get_secret
-from ..errors import MusicctlError, UnreadableError, UnusableFileError
+from ..errors import TarabError, UnreadableError, UnusableFileError
 from ..history import lastfm
 from ..platform.files import remove
 from ..platform.reading import read_text
@@ -21,7 +21,7 @@ from . import ytmusic
 State = Literal["connected", "expired", "disconnected", "unconfigured"]
 
 
-class LoginRefused(MusicctlError):
+class LoginRefused(TarabError):
     """The service answered that the saved login is no longer valid."""
 
 
@@ -46,14 +46,14 @@ class AccountStatus:
 
 @dataclass(frozen=True)
 class Account:
-    """One service musicctl can log in to.
+    """One service Tarab can log in to.
 
     Attributes:
         file: Where the login is saved; `auth SERVICE --logout` deletes it.
         missing: What must be set up before a login is possible ("" when nothing is missing).
         read: State of the saved login for the JSON object in `file`, without network.
         ask: Account name according to the service. Raises `LoginRefused`, or another
-            `MusicctlError` when the service cannot be asked.
+            `TarabError` when the service cannot be asked.
         before: What helps when something is missing.
     """
 
@@ -91,7 +91,7 @@ def _status(cfg: MusicConfig, service: str, check: bool) -> AccountStatus:
         return replace(found, account=account.ask(cfg) or found.account, confirmed=True)
     except LoginRefused as exc:
         return replace(found, state="expired", detail=str(exc))
-    except MusicctlError as exc:
+    except TarabError as exc:
         return replace(found, detail=str(exc))
 
 
@@ -146,7 +146,7 @@ def _ask(helper: Callable[[MusicConfig], dict[str, Any]]) -> Callable[[MusicConf
         if refused := answer.get("refused"):
             raise LoginRefused(str(refused))
         if unknown := answer.get("unknown"):
-            raise MusicctlError(str(unknown))
+            raise TarabError(str(unknown))
         return str(answer["account"]) if answer.get("account") else None
 
     return ask

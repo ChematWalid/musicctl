@@ -82,7 +82,7 @@ pub fn rename<'a>(names: impl IntoIterator<Item = &'a mut String>, old: &str, ne
     names.into_iter().filter(|name| name.trim() == old).for_each(|name| new.clone_into(name));
 }
 
-/// The name that a playlist called `name` gets: musicctl changes one that no file can have.
+/// The name that a playlist called `name` gets: Tarab changes one that no file can have.
 pub fn stored_name(client: &dyn Client, name: &str) -> Result<String, Problem> {
     let found = client.command(&args!["undo", "--list", "--", name])?.data_or_problem::<Value>()?;
     Ok(found["playlist"].as_str().unwrap_or(name).to_owned())

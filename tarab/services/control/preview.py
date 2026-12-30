@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from ...core.config import MusicConfig
 from ...core.lock import library_lock
 from ...download.providers import NO_NETWORK, OFFLINE
-from ...errors import MusicctlError, UsageError
+from ...errors import TarabError, UsageError
 from ...platform.players import read_output
 from .. import player_settings
 from ..place import Place, Song
@@ -25,15 +25,15 @@ GONE = re.compile(
 )
 
 
-def why(printed: str) -> MusicctlError:
+def why(printed: str) -> TarabError:
     """What to tell the user when mpv printed this and played nothing."""
     if OFFLINE.search(printed):
-        return MusicctlError(NO_NETWORK)
+        return TarabError(NO_NETWORK)
     if GONE.search(printed):
-        return MusicctlError("This song is blocked or gone on YouTube.")
+        return TarabError("This song is blocked or gone on YouTube.")
     said = re.findall(r"ERROR: (.+?)(?:; please report .*)?$", printed, re.M)
     reason = f" ({said[-1].strip()})" if said else ""
-    return MusicctlError(
+    return TarabError(
         f"yt-dlp cannot play this song{reason}. It may be too old for YouTube.", action="update_programs"
     )
 
@@ -56,7 +56,7 @@ def preview(cfg: MusicConfig, songs: Sequence[tuple[str, str]], start: int | Non
 
     Raises:
         UsageError: If there is no such song.
-        MusicctlError: If the song cannot be played.
+        TarabError: If the song cannot be played.
     """
     if start is not None and not 1 <= start <= len(songs):
         raise UsageError(f"There is no song {start} to start with.")
@@ -79,7 +79,7 @@ def preview(cfg: MusicConfig, songs: Sequence[tuple[str, str]], start: int | Non
             )
             pause_others(cfg, {started.pid})
             MpvControl(cfg, started).send("resume", 0)
-        except MusicctlError as exc:
+        except TarabError as exc:
             started.terminate()
             printed = read_output(output).decode(errors="replace")
             if "ytdl_hook" not in printed:

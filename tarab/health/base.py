@@ -41,7 +41,7 @@ class Check(Protocol):
 
     Attributes:
         name: Registry name.
-        description: One line shown by `musicctl doctor --list`.
+        description: One line shown by `tarab doctor --list`.
     """
 
     name: str

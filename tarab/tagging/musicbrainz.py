@@ -9,14 +9,14 @@ from functools import cache
 from .. import __version__
 from ..core.config import MusicConfig
 from ..core.naming import normalize_key
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..sinks.http import build_url, request_json
 from .base import GENRE_PROVIDERS
 
 log = logging.getLogger("tarab")
 
 API = "https://musicbrainz.org/ws/2"
-USER_AGENT = f"musicctl/{__version__}"
+USER_AGENT = f"tarab/{__version__}"
 MIN_SCORE = 90
 
 
@@ -28,7 +28,7 @@ def official_genres(api: str = API) -> frozenset[str]:
         with urllib.request.urlopen(req, timeout=30) as resp:
             text = resp.read().decode("utf-8")
     except OSError as exc:
-        raise MusicctlError(f"Cannot download the MusicBrainz genre list: {exc}") from exc
+        raise TarabError(f"Cannot download the MusicBrainz genre list: {exc}") from exc
     return frozenset(line.strip().lower() for line in text.splitlines() if line.strip())
 
 

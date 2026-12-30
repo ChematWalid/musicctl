@@ -8,7 +8,7 @@ from pathlib import Path
 from ..core.config import MusicConfig
 from ..download.cookies import for_mpv
 from ..download.tools import find_ytdlp
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.ipc import address, problem
 from . import last_played
 from .place import Place
@@ -33,8 +33,8 @@ def mpv_setup(
     (folder / "place.json").write_text(last_played.dumps(place), encoding="utf-8")
     cfg.state_dir.mkdir(parents=True, exist_ok=True)
     environment = {
-        "MUSICCTL_PLACE": str(folder / "place.json"),
-        "MUSICCTL_LAST_PLAYED": str(cfg.state_dir.absolute() / last_played.FILENAME),
+        "TARAB_PLACE": str(folder / "place.json"),
+        "TARAB_LAST_PLAYED": str(cfg.state_dir.absolute() / last_played.FILENAME),
     }
     options = [f"--script={last_played.SCRIPT}", "--shuffle=no", *mpv_options(settings)]
     return [*options, *_socket_option(folder, background)], environment
@@ -44,7 +44,7 @@ def _socket_option(folder: Path, background: bool) -> list[str]:
     socket = address(folder)
     if why := problem(socket):
         if background:
-            raise MusicctlError(why)
+            raise TarabError(why)
         return []
     return [f"--input-ipc-server={socket}"]
 

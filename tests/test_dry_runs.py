@@ -18,7 +18,7 @@ from tests.test_remote_pull import NAMES, YTMusic, ids, mix, push
 from tests.test_sync_engine import FakeSource, remote
 
 CACHES = ("tags_cache.", "search.db", "video_addresses", "ytm_searches")
-"""What musicctl reads faster next time. All else in the folders of the user must stay as it is."""
+"""What Tarab reads faster next time. All else in the folders of the user must stay as it is."""
 
 
 def tree(root: Path) -> dict[str, tuple[int, bytes]]:

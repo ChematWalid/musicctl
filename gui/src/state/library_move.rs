@@ -36,8 +36,8 @@ impl Moved {
         };
         let left = match self.left.len() {
             0 => String::new(),
-            1 => "1 file in the old folders is not from musicctl and stays there.".to_owned(),
-            n => format!("{n} files in the old folders are not from musicctl and stay there."),
+            1 => "1 file in the old folders is not from Tarab and stays there.".to_owned(),
+            n => format!("{n} files in the old folders are not from Tarab and stay there."),
         };
         let lines = [vec![format!("{songs} and all playlists go there. {how}"), left], self.notes.clone()];
         lines.concat().into_iter().filter(|line| !line.is_empty()).collect::<Vec<_>>().join(" ")
@@ -92,7 +92,7 @@ mod tests {
         let far = Moved { linked: false, left: vec!["a".into()], notes: vec!["Look.".into()], ..near };
         assert!(far.question().contains("copied and compared"), "{}", far.question());
         assert!(
-            far.question().ends_with("1 file in the old folders is not from musicctl and stays there. Look.")
+            far.question().ends_with("1 file in the old folders is not from Tarab and stays there. Look.")
         );
     }
 }

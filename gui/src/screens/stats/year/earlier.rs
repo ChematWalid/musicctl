@@ -1,4 +1,4 @@
-//! After the last chapter, or instead of all: where plays come from that musicctl did not count.
+//! After the last chapter, or instead of all: where plays come from that Tarab did not count.
 
 use cpui::{IconName, Ui};
 
@@ -28,7 +28,7 @@ pub fn earlier(ui: &mut Ui<'_>, shared: &mut Shared, review: &Review) {
         }
         let how = "Your plays from there can be added, for this year and those before. Ask Spotify for your \
                    “Extended streaming history” on its privacy page. It comes by mail, often after some \
-                   days. Then choose the file here, as it came. musicctl takes only the songs and their \
+                   days. Then choose the file here, as it came. Tarab takes only the songs and their \
                    times from it, and everything stays on this computer.";
         ui.text(how).w_fill();
         ui.flow().w_fill().gap(space::SMALL).children(|ui| {

@@ -1,4 +1,4 @@
-"""`musicctl activity`: what musicctl did, from the GUI, the terminal and timers."""
+"""`tarab activity`: what Tarab did, from the GUI, the terminal and timers."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def describe(entry: Entry) -> str:
     for gone in entry.removed:
         lines.append(f"    Went with {gone['playlist']}: {', '.join(gone['songs'])}")
         if gone["state"] == "trash":
-            way = command_line(["musicctl", "undo", "--batch", gone["batch"]])
+            way = command_line(["tarab", "undo", "--batch", gone["batch"]])
             lines.append(f"    To bring them back: {way}")
         elif gone["state"]:
             lines.append(f"    {STATES[gone['state']]}")
@@ -57,7 +57,7 @@ def run(ctx: Context) -> int:
 COMMAND = register(
     CommandSpec(
         "activity",
-        "Show what musicctl did: changes, downloads, syncs and logins from every place",
+        "Show what Tarab did: changes, downloads, syncs and logins from every place",
         configure,
         run,
         mutates=False,

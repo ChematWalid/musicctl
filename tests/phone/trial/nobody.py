@@ -1,4 +1,4 @@
-"""A home of nobody: musicctl also reads the players and histories of whoever runs it, whatever its config says."""
+"""A home of nobody: Tarab also reads the players and histories of whoever runs it, whatever its config says."""
 
 from __future__ import annotations
 

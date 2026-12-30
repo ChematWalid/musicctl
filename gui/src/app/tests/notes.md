@@ -6,7 +6,7 @@ page. See [the guide](https://example.org/guide#themes).
 - Settings are in groups, and a search finds them by the words that *people use*
 - **Cancel** for a change that waits
   - also for a login
-- `musicctl update` in a terminal does the same as the GUI
+- `tarab update` in a terminal does the same as the GUI
 
 ## Fixed
 

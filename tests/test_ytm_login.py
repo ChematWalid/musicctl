@@ -16,7 +16,7 @@ from tarab.core.config import MusicConfig
 from tarab.download import spotdl_env
 from tarab.download.reasons import reason
 from tarab.download.spotdl_env import run_json_helper
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.helpers import HELPERS_DIR
 from tarab.services import ytmusic
 from tarab.services.ytm_login import KEPT, login_headers
@@ -93,7 +93,7 @@ def test_the_login_of_every_browser(copied: str) -> None:
     ],
 )
 def test_what_has_no_login_is_refused(cfg: MusicConfig, copied: str, why: str) -> None:
-    with pytest.raises(MusicctlError, match=why) as told:
+    with pytest.raises(TarabError, match=why) as told:
         ytmusic.finish_auth(cfg, copied)
     assert told.value.action == "login_ytmusic" and COOKIE not in str(told.value)
     assert not ytmusic.auth_file(cfg).exists()
@@ -107,7 +107,7 @@ def answer(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     def ask(script: Path, login: str, **_: object) -> dict[str, Any]:
         says["asked"] = json.loads(Path(login).read_text(encoding="utf-8"))
         if not says.keys() - {"asked"}:
-            raise MusicctlError("no network")
+            raise TarabError("no network")
         return says
 
     monkeypatch.setattr(ytmusic, "run_json_helper", ask)
@@ -121,7 +121,7 @@ def test_a_login_is_saved_unless_it_is_refused(cfg: MusicConfig, answer: dict[st
     assert private(file)
     first = file.read_text(encoding="utf-8")
     answer["refused"] = "YouTube Music does not accept this login."
-    with pytest.raises(MusicctlError, match="does not accept"):
+    with pytest.raises(TarabError, match="does not accept"):
         ytmusic.finish_auth(cfg, pairs(HEADERS | {"x-goog-authuser": "2"}))
     assert file.read_text(encoding="utf-8") == first
     assert [path.name for path in file.parent.iterdir()] == [file.name], "no cookie is left anywhere else"
@@ -159,7 +159,7 @@ def test_a_helper_that_breaks_says_it_in_one_line(
         (tmp_path / f"{package}.py").write_text("raise RuntimeError('it is broken')\n", encoding="utf-8")
     monkeypatch.setenv("PYTHONPATH", f"{tmp_path}{os.pathsep}{os.environ.get('PYTHONPATH', '')}")
     monkeypatch.setattr(spotdl_env, "spotdl_python", lambda: sys.executable)
-    with pytest.raises(MusicctlError) as told:
+    with pytest.raises(TarabError) as told:
         run_json_helper(HELPERS_DIR / helper, "x", what="Asking", attempts=1)
     assert str(told.value) == "Asking failed: it is broken"
 

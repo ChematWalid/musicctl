@@ -1,4 +1,4 @@
-//! Where the events of musicctl go.
+//! Where the events of Tarab go.
 
 use cpui::Ui;
 
@@ -10,7 +10,7 @@ use super::reading::Progress;
 use crate::args;
 
 impl Model {
-    /// Something that musicctl reported.
+    /// Something that Tarab reported.
     pub fn event(&mut self, ui: &mut Ui<'_>, event: Event) {
         match event {
             Event::Connected => self.connected(ui),
@@ -77,7 +77,7 @@ impl Model {
         self.themes.list.reload();
     }
 
-    /// musicctl tells by itself what plays. While a command is on its way, that may be how it was before.
+    /// Tarab tells by itself what plays. While a command is on its way, that may be how it was before.
     fn hear(&mut self, ui: &Ui<'_>, now: Playback) {
         self.shared.heard += 1;
         let same =

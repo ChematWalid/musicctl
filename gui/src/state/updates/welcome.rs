@@ -7,7 +7,7 @@ use crate::nav::{Command, Page};
 use crate::state::model::Model;
 use crate::state::news::{VERSION, tell_in_short};
 
-/// How far musicctl is with finding the notes of this version.
+/// How far Tarab is with finding the notes of this version.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Welcome {
     /// What it remembers was not asked for.
@@ -54,7 +54,7 @@ impl Model {
         }
     }
 
-    /// Shows what is new in this version; its page, when musicctl does not know it.
+    /// Shows what is new in this version; its page, when Tarab does not know it.
     pub fn show_release(&mut self, ui: &mut Ui<'_>) {
         if self.updates.release().is_some() {
             self.updates.is_first_start = false;
@@ -66,7 +66,7 @@ impl Model {
 }
 
 impl super::Updates {
-    /// What musicctl knows of the version that runs.
+    /// What Tarab knows of the version that runs.
     pub fn release(&self) -> Option<Release<'_>> {
         let update = self.now.value.as_ref()?;
         let known = [

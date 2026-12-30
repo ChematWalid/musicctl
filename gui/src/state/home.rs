@@ -1,4 +1,4 @@
-//! What Home shows: the sections that `musicctl home` finds, and when they are read again.
+//! What Home shows: the sections that `tarab home` finds, and when they are read again.
 
 use cpui::{Date, Ui};
 use serde::Deserialize;
@@ -99,7 +99,7 @@ impl From<Answered> for Page {
 }
 
 impl Raw {
-    /// `None` for a kind of a newer musicctl, or items that are not of their kind.
+    /// `None` for a kind of a newer Tarab, or items that are not of their kind.
     fn read(self) -> Option<Section> {
         let items = match self.kind.as_str() {
             "continue" => list(self.items).map(|mut all| Items::Resume(all.pop().unwrap_or_default())),
@@ -110,7 +110,7 @@ impl Raw {
             "playlists" => list(self.items).map(Items::Playlists),
             _ => return None,
         };
-        let items = items.inspect_err(|error| eprintln!("musicctl-gui: Home without {}: {error}", self.id));
+        let items = items.inspect_err(|error| eprintln!("tarab-gui: Home without {}: {error}", self.id));
         let Raw { id, title, reason, made, asks, .. } = self;
         Some(Section { id, title, reason, made, asks, items: items.ok()? })
     }
@@ -237,7 +237,7 @@ impl Home {
         suggestions.find(ui, shared, args!["--refresh-cache"])
     }
 
-    /// Saves whether musicctl may ask YouTube Music for songs.
+    /// Saves whether Tarab may ask YouTube Music for songs.
     pub fn allow(&mut self, ui: &Ui<'_>, shared: &Shared, allowed: bool) {
         (self.answering, self.just_allowed) = (true, allowed);
         let args = args!["config", "set", "--", "recommend.suggestions", allowed.to_string()];

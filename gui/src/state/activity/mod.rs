@@ -1,4 +1,4 @@
-//! What musicctl did, from every place, and which of this window's jobs that was.
+//! What Tarab did, from every place, and which of this window's jobs that was.
 
 mod log;
 mod subject;

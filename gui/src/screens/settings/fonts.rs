@@ -11,7 +11,7 @@ use crate::state::model::Model;
 use crate::state::options::Setting;
 use crate::theme::space;
 
-/// The keys of the settings, and what each is called in what musicctl says about the fonts.
+/// The keys of the settings, and what each is called in what Tarab says about the fonts.
 pub const EACH: [(&str, &str); 2] = [("gui.font", TEXTS), ("gui.title_font", TITLES)];
 
 pub fn show(ui: &mut Ui<'_>, model: &mut Model) {

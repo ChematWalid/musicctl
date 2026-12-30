@@ -15,7 +15,7 @@ import pytest
 
 from tarab.core.config import MusicConfig, load_config
 from tarab.core.lock import library_lock
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.history import HISTORY, Play
 from tarab.history.mpris import MPRIS, journal_path
 from tarab.history.scrobble import load_cursors, scrobble
@@ -118,7 +118,7 @@ class Target:
 
     def submit(self, cfg: MusicConfig, plays: list[Play]) -> int:
         if len(self.calls) >= self.fail_at:
-            raise MusicctlError("down")
+            raise TarabError("down")
         self.calls.append([p.title for p in plays])
         return len(plays)
 
@@ -167,7 +167,7 @@ def test_scrobble_waits_for_another_one(cfg: MusicConfig, target: Target) -> Non
     with library_lock(cfg.state_dir, filename="scrobble.lock"):
         scrobble(cfg, [], source="mpris", dry_run=True)
         with (
-            pytest.raises(MusicctlError, match=r"scrobble\.lock"),
+            pytest.raises(TarabError, match=r"scrobble\.lock"),
             library_lock(cfg.state_dir, timeout=0, filename="scrobble.lock"),
         ):
             pass
@@ -180,7 +180,7 @@ def test_a_play_goes_on_when_the_players_cannot_be_read_once(
 
     def heard(*_: object) -> dict[int, Playback]:
         if (answer := answers.pop(0)) is None:
-            raise MusicctlError("no answer in time")
+            raise TarabError("no answer in time")
         return answer
 
     monkeypatch.setattr(watch, "read_players", heard)
@@ -240,7 +240,7 @@ def test_watch_records_mpv_and_submits_cliamp_from_its_own_history(
         "import sys; from tarab.services import listening; from tarab.cli import main; "
         "listening.MAX_NEEDED = 1.0; listening.ANNOUNCE_SECONDS = 0.2; sys.exit(main(sys.argv[1:]))"
     )
-    env = {**os.environ, "PATH": f"{bindir}:/usr/bin:/bin", "MUSICCTL_LISTENBRAINZ_TOKEN": "t"}
+    env = {**os.environ, "PATH": f"{bindir}:/usr/bin:/bin", "TARAB_LISTENBRAINZ_TOKEN": "t"}
     proc = subprocess.Popen(
         [sys.executable, "-c", code, "-c", str(config), "--json", "watch"],
         env=env,

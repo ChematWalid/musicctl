@@ -6,24 +6,24 @@
 
 [Setup]
 AppId={{{#Id}}
-AppName=musicctl
+AppName=Tarab
 AppVersion={#Version}
-AppPublisher=musicctl
+AppPublisher=Tarab
 AppPublisherURL=https://github.com/ChematWalid/musicctl
 PrivilegesRequired=lowest
 MinVersion=10.0.17763
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-DefaultDirName={autopf}\musicctl
+DefaultDirName={autopf}\Tarab
 DisableProgramGroupPage=yes
-UninstallDisplayIcon={app}\musicctl-gui.exe
+UninstallDisplayIcon={app}\tarab-gui.exe
 ChangesEnvironment=yes
 SetupMutex={#Mutex}
 CloseApplications=force
 RestartApplications=no
 SourceDir=..\..
 OutputDir=dist
-OutputBaseFilename=musicctl-{#Version}-windows-setup
+OutputBaseFilename=tarab-{#Version}-windows-setup
 SolidCompression=yes
 WizardStyle=modern
 
@@ -42,21 +42,23 @@ Type: files; Name: "{app}\is-*.tmp"
 Type: filesandordirs; Name: "{app}\old-version"
 Type: files; Name: "{app}\old-version-is-replaced"
 Type: files; Name: "{app}\after-setup.ps1"
+Type: files; Name: "{app}\after-setup.log"
 
 [Files]
-Source: "build\windows\musicctl\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+Source: "build\windows\tarab\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{autoprograms}\musicctl"; Filename: "{app}\musicctl-gui.exe"
+Name: "{autoprograms}\Tarab"; Filename: "{app}\tarab-gui.exe"
 
 [Run]
-Filename: "{app}\musicctl-gui.exe"; Description: "Open musicctl"; Flags: nowait postinstall skipifsilent
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask musicctl-* | Where-Object {{ $_.State -ne 'Disabled' -and $_.Triggers.Repetition.Interval } | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion; BeforeInstall: KeepNewVersion
-Filename: "{app}\musicctl-gui.exe"; Flags: nowait skipifnotsilent; Check: GuiWasOpen
+Filename: "{app}\tarab-gui.exe"; Description: "Open Tarab"; Flags: nowait postinstall skipifsilent
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask tarab-*, musicctl-* | Where-Object {{ $_.State -ne 'Disabled' -and $_.Triggers.Repetition.Interval } | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion; BeforeInstall: KeepNewVersion
+Filename: "{app}\tarab-gui.exe"; Flags: nowait skipifnotsilent; Check: GuiWasOpen
+Filename: "{app}\musicctl-gui.exe"; Flags: nowait skipifnotsilent; Check: FormerGuiWasOpen
 
 [UninstallRun]
-Filename: "{app}\musicctl.exe"; Parameters: "-q timer disable all"; Flags: runhidden; RunOnceId: "timers"
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-Process musicctl, musicctl-gui -ErrorAction SilentlyContinue | Where-Object Path -like '{app}\*' | Stop-Process -Force; Start-Sleep 1"""; Flags: runhidden; RunOnceId: "running"
+Filename: "{app}\tarab.exe"; Parameters: "-q timer disable all"; Flags: runhidden; RunOnceId: "timers"
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-Process tarab, tarab-gui, musicctl, musicctl-gui -ErrorAction SilentlyContinue | Where-Object Path -like '{app}\*' | Stop-Process -Force; Start-Sleep 1"""; Flags: runhidden; RunOnceId: "running"
 
 [Code]
 const
@@ -64,17 +66,20 @@ const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#Id}}_is1';
   UntickedValue = 'musicctl: programs that were unticked';
   SecondsForUnfinishedWork = '40';
-  EndAndCountGuis =
-    '$own = { Get-Process musicctl, musicctl-gui -ErrorAction SilentlyContinue | Where-Object Path -like ''%1\*'' }; ' +
-    '$guis = @(& $own | Where-Object Name -eq musicctl-gui); $guis | Stop-Process -Force; ' +
-    'Get-CimInstance Win32_Process -Filter ''Name = ''''musicctl.exe'''''' | ' +
+  EndAndSayWhichGui =
+    '$own = { Get-Process tarab, tarab-gui, musicctl, musicctl-gui -ErrorAction SilentlyContinue | Where-Object Path -like ''%1\*'' }; ' +
+    '$guis = @(& $own | Where-Object Name -like ''*-gui''); $guis | Stop-Process -Force; ' +
+    'Get-CimInstance Win32_Process -Filter ''Name = ''''tarab.exe'''' or Name = ''''musicctl.exe'''''' | ' +
     'Where-Object CommandLine -like ''*--with-stdin*'' | ' +
     'ForEach-Object { Wait-Process $_.ProcessId -Timeout %2 -ErrorAction SilentlyContinue }; ' +
-    '& $own | Stop-Process -Force; Start-Sleep 1; exit $guis.Count';
+    '& $own | Stop-Process -Force; Start-Sleep 1; ' +
+    'exit $(if ($guis.Name -contains ''musicctl-gui'') { %4 } elseif ($guis) { %3 } else { 0 })';
+  GuiRan = 1;
+  FormerGuiRan = 2;
 
 var
   VersionBefore: String;
-  GuisBefore: Integer;
+  GuiBefore: Integer;
   Unticked: String;
 
 function ReplacesAVersion: Boolean;
@@ -84,7 +89,13 @@ end;
 
 function GuiWasOpen: Boolean;
 begin
-  Result := GuisBefore > 0;
+  Result := GuiBefore = GuiRan;
+end;
+
+{ An update by 0.4.2 looks for the GUI of this name afterwards, and opens it if there is none. }
+function FormerGuiWasOpen: Boolean;
+begin
+  Result := GuiBefore = FormerGuiRan;
 end;
 
 function IsOlderThanBefore: Boolean;
@@ -99,7 +110,7 @@ function InitializeSetup: Boolean;
 begin
   RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', VersionBefore);
   RegQueryStringValue(HKCU, UninstallKey, UntickedValue, Unticked);
-  Result := not IsOlderThanBefore or (SuppressibleMsgBox('musicctl ' + VersionBefore +
+  Result := not IsOlderThanBefore or (SuppressibleMsgBox('Tarab ' + VersionBefore +
     ' is installed, and this one is older: {#Version}. Go back to it?' + #13#10#13#10 +
     'It may not understand everything that the newer one saved, so a backup of your playlists and settings is put ' +
     'into your documents first.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES);
@@ -111,9 +122,10 @@ end;
 procedure EndWhatRuns;
 begin
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-    '-NoProfile -Command "' + FmtMessage(EndAndCountGuis, [Quoted(ExpandConstant('{app}')), SecondsForUnfinishedWork]) + '"',
-    '', SW_HIDE, ewWaitUntilTerminated, GuisBefore) then
-    GuisBefore := 0;
+    '-NoProfile -Command "' + FmtMessage(EndAndSayWhichGui, [Quoted(ExpandConstant('{app}')), SecondsForUnfinishedWork,
+    IntToStr(GuiRan), IntToStr(FormerGuiRan)]) + '"',
+    '', SW_HIDE, ewWaitUntilTerminated, GuiBefore) then
+    GuiBefore := 0;
 end;
 
 function BackupProblem: String;
@@ -122,12 +134,12 @@ var
   Code: Integer;
 begin
   Result := '';
-  Backup := ExpandConstant('{userdocs}\musicctl-backup-') + VersionBefore +
+  Backup := ExpandConstant('{userdocs}\tarab-backup-') + VersionBefore +
     GetDateTimeString('-yyyymmdd-hhnnss', '-', ':') + '.zip';
-  Exec(ExpandConstant('{app}\musicctl.exe'), '-q backup -o "' + Backup + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{app}\tarab.exe'), '-q backup -o "' + Backup + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   if not FileExists(Backup) then
     Result := 'The backup could not be written, so nothing was changed: ' + Backup + #13#10#13#10 +
-      '"musicctl backup" in a terminal says why. To go back without a backup, uninstall musicctl first: your ' +
+      '"tarab backup" in a terminal says why. To go back without a backup, uninstall Tarab first: your ' +
       'music and your settings stay.';
 end;
 
@@ -142,7 +154,7 @@ begin
     HoldTasks;
     EndWhatRuns;
     if not OldVersionIsKept then
-      Result := 'Files of musicctl are in use, so nothing was changed. Close what uses them, such as a terminal in ' +
+      Result := 'Files of Tarab are in use, so nothing was changed. Close what uses them, such as a terminal in ' +
         ExpandConstant('{app}') + ', or restart the computer. Then try again.';
   end;
 end;
@@ -152,14 +164,14 @@ end;
 procedure SayWhatIsReplaced;
 begin
   WizardForm.PageDescriptionLabel.Caption := 'Your music, playlists, settings and logins stay as they are.';
-  WizardForm.ReadyLabel.Caption := 'musicctl closes for a moment. Music that plays goes on.';
+  WizardForm.ReadyLabel.Caption := 'Tarab closes for a moment. Music that plays goes on.';
   if IsOlderThanBefore then
-    WizardForm.PageNameLabel.Caption := 'Go back from musicctl ' + VersionBefore + ' to {#Version}'
+    WizardForm.PageNameLabel.Caption := 'Go back from Tarab ' + VersionBefore + ' to {#Version}'
   else if VersionBefore = '{#Version}' then begin
-    WizardForm.PageNameLabel.Caption := 'Repair musicctl {#Version}';
+    WizardForm.PageNameLabel.Caption := 'Repair Tarab {#Version}';
     WizardForm.NextButton.Caption := '&Repair';
   end else begin
-    WizardForm.PageNameLabel.Caption := 'Update musicctl ' + VersionBefore + ' to {#Version}';
+    WizardForm.PageNameLabel.Caption := 'Update Tarab ' + VersionBefore + ' to {#Version}';
     WizardForm.NextButton.Caption := '&Update';
   end;
 end;
@@ -173,9 +185,9 @@ begin
     NameNextButton(nil);
   end;
   if Page = wpFinished then begin
-    WizardForm.FinishedHeadingLabel.Caption := 'musicctl {#Version} is installed';
+    WizardForm.FinishedHeadingLabel.Caption := 'Tarab {#Version} is installed';
     if OffersAreRead and (GetArrayLength(Offers) = 0) then
-      WizardForm.FinishedLabel.Caption := 'It is not known which programs are missing. musicctl offers mpv, yt-dlp ' +
+      WizardForm.FinishedLabel.Caption := 'It is not known which programs are missing. Tarab offers mpv, yt-dlp ' +
         'and others when it needs them.' + #13#10#13#10 + SetupMessage(msgClickFinish);
   end;
 end;
@@ -212,13 +224,21 @@ begin
   end;
 end;
 
+{ As in tarab/platform/former.py: whoever had musicctl still has its folders. }
+function FolderIn(Parent: String): String;
+begin
+  Result := ExpandConstant(Parent + '\tarab');
+  if not DirExists(Result) and DirExists(ExpandConstant(Parent + '\musicctl')) then
+    Result := ExpandConstant(Parent + '\musicctl');
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 begin
   if Step = usUninstall then
     RegWriteExpandStringValue(HKCU, Environment, 'Path', PathWithout(ExpandConstant('{app}')));
   if Step = usPostUninstall then
     SuppressibleMsgBox('Your music and your playlists are where they were.' + #13#10#13#10 +
-      'Your settings are still in ' + ExpandConstant('{userappdata}\musicctl') + ', and what musicctl remembers in ' +
-      ExpandConstant('{localappdata}\musicctl') + '. Delete these two folders if you do not want them any more.',
+      'Your settings are still in ' + FolderIn('{userappdata}') + ', and what Tarab remembers in ' +
+      FolderIn('{localappdata}') + '. Delete these two folders if you do not want them any more.',
       mbInformation, MB_OK, IDOK);
 end;

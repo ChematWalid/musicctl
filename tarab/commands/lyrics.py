@@ -1,4 +1,4 @@
-"""`musicctl lyrics`: check, fix, transcribe, or show synced lyrics live."""
+"""`tarab lyrics`: check, fix, transcribe, or show synced lyrics live."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import Any
 from ..core.lock import library_lock
 from ..core.naming import fold
 from ..core.progress import StepProgress
-from ..errors import EXIT_PARTIAL, MusicctlError, UsageError
+from ..errors import EXIT_PARTIAL, TarabError, UsageError
 from ..lyrics.fix import FixOptions, LyricsReport, audio_files, fix, state_of
 from ..lyrics.player import CliampFollower
 from ..lyrics.plugin import install_plugin
@@ -133,7 +133,7 @@ def _live(ctx: Context) -> int:
     if ctx.out.json_mode:
         raise UsageError("lyrics live is interactive; use `lyrics check --json` for data.")
     if find_spec("_curses") is None:
-        raise MusicctlError("lyrics live needs curses, which Python does not have on Windows.")
+        raise TarabError("lyrics live needs curses, which Python does not have on Windows.")
     from ..lyrics.live import run_live
 
     run_live(CliampFollower(), ctx.cfg.state_dir)

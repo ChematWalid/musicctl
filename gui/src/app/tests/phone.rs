@@ -10,7 +10,7 @@ const SWITCH: &str = "Play on the phone what is on this computer";
 
 pub fn status(changes: Value) -> Value {
     let mut all = json!({"on": true, "running": true, "possible": true, "why": "", "ok": true, "reach": "tailscale",
-        "addresses": ["http://127.0.0.1:8766"], "user": "musicctl", "has_password": true, "last_seen": null,
+        "addresses": ["http://127.0.0.1:8766"], "user": "tarab", "has_password": true, "last_seen": null,
         "apps": [{"name": "Tempus", "system": "Android", "page": "https://example.org/tempus", "hint": "",
                   "tried": "emulator"},
                  {"name": "Amperfy", "system": "iPhone", "page": "https://example.org/amperfy", "hint": "Set Raw.",
@@ -21,7 +21,7 @@ pub fn status(changes: Value) -> Value {
     all
 }
 
-/// The tab, where musicctl says this.
+/// The tab, where Tarab says this.
 fn tab(changes: Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     answer(&client, "phone status", status(changes));

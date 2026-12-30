@@ -10,7 +10,7 @@ import pytest
 from tarab.cli import main
 from tarab.core.config import MusicConfig
 from tarab.download import resolver
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tests.fake_downloaders import Downloaders
 
 SPECIAL = [
@@ -61,7 +61,7 @@ def test_spotdl_is_not_given_a_name_that_it_takes_for_more(
 ) -> None:
     """Dashes before a title are dropped, but not those of a text without artist and title."""
     song = {"query" if name.startswith("-") else "title": name}
-    with pytest.raises(MusicctlError, match="spotDL"):
+    with pytest.raises(TarabError, match="spotDL"):
         resolver.resolve_and_download(cfg, **song, searches=("spotdl",))
     monkeypatch.setattr(resolver, "download_same_song", lambda _cfg, song, *_args: song)
     assert resolver.resolve_and_download(cfg, **song) == name

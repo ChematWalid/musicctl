@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from itertools import batched
 from pathlib import Path
 
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.files import read_bytes, remove
 from ..platform.processes import running
 from .programs import needed, run
@@ -39,7 +39,7 @@ class Step:
 
 
 def git(clone: Path | str, *words: str, apart: bool = False) -> str:
-    """What git says there. With `apart`, Ctrl+C in the terminal does not reach it. Raises `MusicctlError`."""
+    """What git says there. With `apart`, Ctrl+C in the terminal does not reach it. Raises `TarabError`."""
     command = [needed("git"), "--no-optional-locks", "--literal-pathspecs", *NOTHING_ELSE_RUNS, "-C", clone]
     return run([*command, *words], f"git {words[0]} did not work in {clone}", apart=apart).strip()
 
@@ -57,7 +57,7 @@ def _changes(step: Step) -> list[tuple[str, str]]:
 
 
 def refuse_what_is_in_the_way(step: Step, source: Path) -> None:
-    """Raises `MusicctlError` for a file that git does not know and the release in `source` has. It stays."""
+    """Raises `TarabError` for a file that git does not know and the release in `source` has. It stays."""
     added = [name for how, name in _changes(step) if how == ADDED]
     there = [name for name in added if os.path.lexists(Path(step.clone, name))]
     if not there:
@@ -65,17 +65,17 @@ def refuse_what_is_in_the_way(step: Step, source: Path) -> None:
     more = f" and {len(there) - 1} more" if len(there) > 1 else ""
     same = all(_is_begun(Path(step.clone, name), source / name) for name in there)
     advice = "They are the same as in the release: delete them." if same else "Move them away first."
-    raise MusicctlError(
+    raise TarabError(
         f"In {step.clone} there are files that git does not know, but the new version has them: "
         f"{there[0]}{more}. {advice} Nothing was changed."
     )
 
 
 def go(step: Step) -> None:
-    """The clone goes forward. Raises `MusicctlError`; then `go_back` has to follow."""
+    """The clone goes forward. Raises `TarabError`; then `go_back` has to follow."""
     git(step.clone, "merge", *ONLY_FORWARD, "--quiet", step.after, apart=True)
     if _head(step) != step.after:
-        raise MusicctlError(f"git did not move {step.clone} to the new version.")
+        raise TarabError(f"git did not move {step.clone} to the new version.")
 
 
 def is_done(step: Step) -> bool:
@@ -108,7 +108,7 @@ def go_back(step: Step, source: Path) -> None:
     for names in batched([it for it in others if it in ours], AT_ONCE):
         git(step.clone, "checkout", "--quiet", step.before, "--", *names, apart=True)
     if foreign := [it for it in (*added, *others) if it not in ours]:
-        log.warning("Look at %s in %s: it is of no version of musicctl.", ", ".join(foreign), step.clone)
+        log.warning("Look at %s in %s: it is of no version of Tarab.", ", ".join(foreign), step.clone)
 
 
 def _forget(step: Step, names: Sequence[str]) -> None:
@@ -138,12 +138,12 @@ def _wait_for_git(step: Step) -> None:
     Until no git works there. The lock of one that was killed is removed.
 
     Raises:
-        MusicctlError: If it does not end.
+        TarabError: If it does not end.
     """
     lock = Path(step.clone, git(step.clone, "rev-parse", "--git-path", "index.lock"))
     deadline = time.monotonic() + LONGEST_GIT
     while lock.exists() and running("git"):
         if time.monotonic() > deadline:
-            raise MusicctlError(f"git still works in {step.clone}. Start musicctl again when it has ended.")
+            raise TarabError(f"git still works in {step.clone}. Start Tarab again when it has ended.")
         time.sleep(LOOK_SECONDS)
     remove(lock, missing_ok=True)

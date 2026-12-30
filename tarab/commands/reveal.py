@@ -1,10 +1,10 @@
-"""`musicctl reveal`: a song in the file manager."""
+"""`tarab reveal`: a song in the file manager."""
 
 from __future__ import annotations
 
 import argparse
 
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.file_manager import reveal
 from .base import CommandSpec, Context, register
 
@@ -17,7 +17,7 @@ def run_reveal(ctx: Context) -> int:
     """Execute `reveal`."""
     file = ctx.cfg.tracks_dir / ctx.args.file
     if not file.is_file():
-        raise MusicctlError(f"There is no such file: {file}")
+        raise TarabError(f"There is no such file: {file}")
     selected = False if ctx.dry_run else reveal(file)
     ctx.out.emit({"file": ctx.args.file, "folder": str(file.parent), "selected": selected}, str(file))
     return 0

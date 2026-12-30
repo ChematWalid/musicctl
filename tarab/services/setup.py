@@ -12,7 +12,7 @@ from ..core.config import MusicConfig, expand_path, resolve_config_path
 from ..core.toml import set_key
 from ..download.spotdl_env import find_spotdl, run_json_helper
 from ..download.tools import find_bin, find_ffmpeg, find_ytdlp
-from ..errors import MusicctlError, UsageError
+from ..errors import TarabError, UsageError
 from ..helpers import HELPERS_DIR
 from ..ops.config_file import rewrite
 from ..ops.library import folders
@@ -26,20 +26,20 @@ from .accounts import account_status
 from .taste import offered
 from .updating import update_command
 
-FOLDER = "musicctl"
+FOLDER = "Tarab"
 """The suggested library, in the music folder of the user."""
 SERVICES = ("spotify", "ytmusic")
 
 
 @dataclass(frozen=True)
 class Program:
-    """Another program that musicctl uses.
+    """Another program that Tarab uses.
 
     Attributes:
         purpose: What for, after "for".
         page: Where it tells how to install it, for a computer without any of the package managers.
         packages: Its name for each of `platform.programs.INSTALLERS` that has it.
-        find: Its path; raises `MusicctlError` without it.
+        find: Its path; raises `TarabError` without it.
         ages: An old one stops working, as the services change.
         title: How its makers write it, if that is not its name.
     """
@@ -53,7 +53,7 @@ class Program:
 
 
 _SYSTEMS = ("pacman", "apt", "dnf", "zypper", "brew")
-ITSELF = "musicctl"
+ITSELF = "tarab"
 """The one of `INSTALLERS` that is always there."""
 TOOLS = {
     "uv": {"winget": "astral-sh.uv", "powershell": "uv"} | dict.fromkeys(("pacman", "dnf", "brew"), "uv"),
@@ -70,7 +70,7 @@ PROGRAMS = {
     "mpv": Program(
         "playing",
         "https://mpv.io/installation/",
-        {"winget": "shinchiro.mpv", "musicctl": "mpv"} | dict.fromkeys(_SYSTEMS, "mpv"),
+        {"winget": "shinchiro.mpv", "tarab": "mpv"} | dict.fromkeys(_SYSTEMS, "mpv"),
         partial(find_bin, "mpv"),
     ),
     "yt-dlp": Program(
@@ -91,7 +91,7 @@ PROGRAMS = {
     "ffmpeg": Program(
         "converting new songs, and reading their length",
         "https://ffmpeg.org/download.html",
-        {"winget": "Gyan.FFmpeg", "musicctl": "ffmpeg", "dnf": "ffmpeg-free"}
+        {"winget": "Gyan.FFmpeg", "tarab": "ffmpeg", "dnf": "ffmpeg-free"}
         | dict.fromkeys(("pacman", "apt", "zypper", "brew"), "ffmpeg"),
         find_ffmpeg,
         title="FFmpeg",
@@ -106,7 +106,7 @@ class Choice:
 
     Attributes:
         sends: What goes where, in one sentence.
-        read: Whether it is on (None: never decided). Raises `MusicctlError` where it cannot be had.
+        read: Whether it is on (None: never decided). Raises `TarabError` where it cannot be had.
         write: Turns it on or off.
     """
 
@@ -181,7 +181,7 @@ def programs() -> list[dict[str, Any]]:
     for name, program in PROGRAMS.items():
         try:
             path = program.find()
-        except MusicctlError:
+        except TarabError:
             path = ""
         steps = [] if path else install_steps(program.packages)
         found.append(
@@ -206,7 +206,7 @@ def choices(cfg: MusicConfig) -> list[dict[str, Any]]:
         on, problem = None, ""
         try:
             on = choice.read(cfg)
-        except MusicctlError as exc:
+        except TarabError as exc:
             problem = str(exc)
         found.append(
             {"name": name, "on": on, "question": choice.question, "sends": choice.sends, "problem": problem}

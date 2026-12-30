@@ -6,7 +6,7 @@ import time
 from collections.abc import Sequence
 
 from ..core.config import MusicConfig
-from ..errors import MusicctlError
+from ..errors import TarabError
 from . import player_settings
 from .control import POLL_SECONDS, REACT_SECONDS, Control, MpvControl, Status, find, idle
 from .place import SHUFFLES, Draw
@@ -33,12 +33,12 @@ def set_mode(cfg: MusicConfig, mode: str, value: str, draw: Draw, name: str = ""
         name: The player; default as in `status`.
 
     Raises:
-        MusicctlError: If the player cannot do it.
+        TarabError: If the player cannot do it.
     """
     found = find(cfg, name)
     if found is None:
         if name or mode == "mute":
-            raise MusicctlError(f"{name} is not running." if name else "No player is running.")
+            raise TarabError(f"{name} is not running." if name else "No player is running.")
         return _set_for_later(cfg, mode, value)
     return set_mode_of(cfg, *found, mode, value, draw)
 
@@ -55,8 +55,8 @@ def set_mode_of(
     present = getattr(before, field)
     if present is None:
         if mode == "mute":
-            raise MusicctlError(f"Mute needs mpv, not {control.name}.", action=way_to_mpv())
-        raise MusicctlError(f"{control.name} cannot {mode}.")
+            raise TarabError(f"Mute needs mpv, not {control.name}.", action=way_to_mpv())
+        raise TarabError(f"{control.name} cannot {mode}.")
     if mode == "mute":
         value = value if value in MUTES else _following(MUTES, "on" if present else "off")
     elif mode == "repeat":
@@ -81,10 +81,10 @@ def _set_for_later(cfg: MusicConfig, mode: str, value: str) -> Status:
 
 
 def _await(control: Control, field: str, value: object) -> Status:
-    """The status once `field` is `value`. Raises `MusicctlError` when it stays another one."""
+    """The status once `field` is `value`. Raises `TarabError` when it stays another one."""
     deadline = time.monotonic() + REACT_SECONDS
     while getattr(now := control.status(), field) != value:
         if time.monotonic() > deadline:
-            raise MusicctlError(f"{control.name} did not react.")
+            raise TarabError(f"{control.name} did not react.")
         time.sleep(POLL_SECONDS)
     return now

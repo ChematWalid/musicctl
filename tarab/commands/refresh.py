@@ -1,4 +1,4 @@
-"""`musicctl refresh`: make every enabled player reload the playlists."""
+"""`tarab refresh`: make every enabled player reload the playlists."""
 
 from __future__ import annotations
 

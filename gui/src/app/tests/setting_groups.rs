@@ -47,7 +47,7 @@ fn focused(harness: &Harness<Gui>) -> String {
 }
 
 #[test]
-fn the_groups_are_listed_in_the_order_of_musicctl_and_the_first_is_open() {
+fn the_groups_are_listed_in_the_order_of_tarab_and_the_first_is_open() {
     let (_, harness) = settings((1200, 760), 1.0);
     let links = harness.all(Role::Link).into_iter();
     let mut rows: Vec<_> = links

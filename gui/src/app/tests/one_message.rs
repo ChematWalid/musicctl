@@ -8,7 +8,7 @@ const OTHER: &str = "The song could not be added.";
 
 fn refuse_all(client: &Fake) {
     let envelope = json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "MusicctlError", "message": WHY, "exit_code": 1, "action": "show_library"}});
+        "error": {"type": "TarabError", "message": WHY, "exit_code": 1, "action": "show_library"}});
     client.answers.lock().unwrap().insert(0, (String::new(), envelope));
 }
 

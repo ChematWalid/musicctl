@@ -22,7 +22,7 @@ mod tests {
 
     #[test]
     fn others_cannot_read_it() {
-        let path = std::env::temp_dir().join(format!("musicctl-gui-private-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("tarab-gui-private-{}", std::process::id()));
         let mode = create_private(&path).unwrap().metadata().unwrap().permissions().mode();
         assert!(create_private(&path).is_err(), "a file that is there is not taken over");
         std::fs::remove_file(&path).unwrap();

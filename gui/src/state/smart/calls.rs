@@ -159,7 +159,7 @@ impl Shared {
 
     /// Saves the rule and fills its playlist. What is wrong with it goes to the editor.
     ///
-    /// A new one is not saved over a playlist that has the name that musicctl makes of the typed one.
+    /// A new one is not saved over a playlist that has the name that Tarab makes of the typed one.
     pub fn save_smart(&mut self, ui: &Ui<'_>, draft: &Draft) {
         let (rule, typed) = (draft.rule.clone(), draft.rule.name.trim().to_owned());
         if !draft.is_new {

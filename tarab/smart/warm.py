@@ -1,4 +1,4 @@
-"""Library data kept in memory between the requests of `musicctl serve`."""
+"""Library data kept in memory between the requests of `tarab serve`."""
 
 from __future__ import annotations
 

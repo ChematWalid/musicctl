@@ -1,4 +1,4 @@
-"""CSV and JSON batch file parsers for musicctl."""
+"""CSV and JSON batch file parsers for Tarab."""
 
 from __future__ import annotations
 

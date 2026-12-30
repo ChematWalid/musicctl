@@ -1,4 +1,4 @@
-"""What clients can ask of musicctl, and the answers."""
+"""What clients can ask of Tarab, and the answers."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from ..app import App, open_app
 from ..cli import build_parser, dispatch, refuse_secret_value
 from ..core.config import MusicConfig, load_config, resolve_config_path
 from ..core.jobs import Job, JobCancelled, report
-from ..errors import EXIT_PARTIAL, BrokenConfigError, MusicctlError, UsageError
+from ..errors import EXIT_PARTIAL, BrokenConfigError, TarabError, UsageError
 from ..events import EventHub
 from ..ops.config_file import last_good
 from ..query.stages import RaisingParser
@@ -94,14 +94,14 @@ class Service:
                 self.app().context(report)
         except JobCancelled:
             log.debug("The server stops before the library is read.")
-        except (MusicctlError, OSError, ValueError) as exc:
+        except (TarabError, OSError, ValueError) as exc:
             log.warning("Cannot read the library: %s", exc)
 
     def _library_config(self) -> MusicConfig:
         """The config in use; a file that became invalid is reported by requests, not by the event stream."""
         try:
             return self.app().cfg
-        except (MusicctlError, OSError, ValueError) as exc:
+        except (TarabError, OSError, ValueError) as exc:
             if self._app is None and isinstance(exc, BrokenConfigError):
                 return last_good(self.config)
             if self._app is None:
@@ -123,7 +123,7 @@ class Service:
 
     def command(self, args: list[str], request: str = "") -> dict[str, Any]:
         """
-        Run a musicctl command line such as `["list", "Liked"]`; returns the `--json` envelope.
+        Run a Tarab command line such as `["list", "Liked"]`; returns the `--json` envelope.
 
         `cancel_request` finds it by `request`, a name that the client makes up.
         """
@@ -136,7 +136,7 @@ class Service:
 
     def start(self, args: list[str], title: str = "") -> dict[str, Any]:
         """
-        Run a musicctl command line in the background; progress and result come as events.
+        Run a Tarab command line in the background; progress and result come as events.
 
         `title` is what the activity log calls it, where it has the id `entry`.
         """
@@ -186,7 +186,7 @@ class Service:
             raise UsageError("Either a value or clear.")
         try:
             return secrets.change(self.app().cfg, key, None if clear else value, self.dry_run)
-        except MusicctlError as exc:
+        except TarabError as exc:
             problem = str(exc)
         except (OSError, ValueError):
             problem = "The config file cannot be read. Nothing was changed."
@@ -198,7 +198,7 @@ class Service:
             raise UsageError("Nothing is changed in a dry run.")
         try:
             return phone.new_password(self.app().cfg)
-        except MusicctlError as exc:
+        except TarabError as exc:
             problem = str(exc)
         except (OSError, ValueError):
             problem = "The config file cannot be read. Nothing was changed."
@@ -240,7 +240,7 @@ class Service:
                 raise UsageError(f"{parsed.spec.name} needs a terminal; it is not available here.")
             code, error = dispatch(parsed, args, out, self.app)
             return out.envelope(code, error)
-        except MusicctlError as exc:
+        except TarabError as exc:
             return out.envelope(exc.exit_code, exc)
         except SystemExit:
             return out.envelope(2, UsageError("Help is not available here; call `capabilities`."))

@@ -13,7 +13,7 @@ from ..core.config import MusicConfig
 from ..core.downloading import bring_in, unfinished
 from ..core.jobs import Popen
 from ..core.models import TrackResult
-from ..errors import DownloadError, MusicctlError
+from ..errors import DownloadError, TarabError
 from ..helpers import HELPERS_DIR
 from . import cookies
 from .patience import YouTubeRefusesError, look_for_refusal
@@ -72,7 +72,7 @@ def find_refusal(printed: str, cfg: MusicConfig) -> None:
             ask_for(failed[1], cfg)
         except YouTubeRefusesError:
             raise
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.debug("%s: %s", failed[1], exc)
 
 
@@ -116,7 +116,7 @@ def download_via_spotdl(
     if dry_run:
         return TrackResult(path=cfg.tracks_dir / f"{query}.{cfg.audio_format}", label=query, duration=0)
 
-    with unfinished(cfg.tracks_dir) as folder, tempfile.TemporaryDirectory(prefix="musicctl-") as tmp:
+    with unfinished(cfg.tracks_dir) as folder, tempfile.TemporaryDirectory(prefix="tarab-") as tmp:
         m3u_path = Path(tmp) / "out.m3u8"
         args = spotdl_download_args(query, cfg, m3u_path)
         py_bin = resolve_spotdl_python(spotdl)

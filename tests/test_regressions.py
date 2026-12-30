@@ -32,7 +32,7 @@ from tarab.core.merged import record_merged
 from tarab.core.models import PlaylistEntry, TrackResult
 from tarab.core.snapshots import Snapshots
 from tarab.download.local import find_existing_in_tracks
-from tarab.errors import MusicctlError, UsageError
+from tarab.errors import TarabError, UsageError
 from tarab.formats.m3u import M3U
 from tarab.health import CHECKS
 from tarab.health.duplicates import duplicate_key
@@ -103,7 +103,7 @@ def test_failed_spotify_query_aborts_removal(
     cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     def boom(*args: object, **kwargs: object) -> object:
-        raise MusicctlError("network down")
+        raise TarabError("network down")
 
     monkeypatch.setattr(spotify_fetch, "run_json_helper", boom)
     monkeypatch.setattr(
@@ -188,11 +188,11 @@ class DownSource:
         return True
 
     def fetch(self, query: object) -> object:
-        raise MusicctlError("offline")
+        raise TarabError("offline")
 
     def artist_genres(self, cfg: MusicConfig, artist: str) -> list[str]:
         if self.fail:
-            raise MusicctlError("offline")
+            raise TarabError("offline")
         return ["rock"]
 
 
@@ -243,8 +243,8 @@ def test_server_sinks_push_every_playlist_even_when_one_is_incomplete(
     sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
-    monkeypatch.setenv("MUSICCTL_JELLYFIN_TOKEN", "tok")
+    monkeypatch.setenv("TARAB_SUBSONIC_PASSWORD", "pw")
+    monkeypatch.setenv("TARAB_JELLYFIN_TOKEN", "tok")
     cfg = extend(
         sandbox,
         f'\n[sinks.subsonic]\nurl = "{url}"\nuser = "me"\n[sinks.jellyfin]\nurl = "{url}"\nuser_id = "u"\n',
@@ -338,7 +338,7 @@ def test_pins_of_a_merged_block_keep_their_order_after_sync(cfg: MusicConfig) ->
     "table", [{"year_min": "2000"}, {"title": "("}, {"limit": True}, {"artist": 5}, {"never_played": "no"}]
 )
 def test_bad_smart_rule_values_are_usage_errors(table: dict[str, Any]) -> None:
-    with pytest.raises(MusicctlError, match="Mix"):
+    with pytest.raises(TarabError, match="Mix"):
         parse_rule("Mix", table)
 
 
@@ -439,8 +439,8 @@ def test_lastfm_scrobbles_travel_in_the_request_body(
     cfg: MusicConfig, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_LASTFM_API_KEY", "key")
-    monkeypatch.setenv("MUSICCTL_LASTFM_API_SECRET", "secret")
+    monkeypatch.setenv("TARAB_LASTFM_API_KEY", "key")
+    monkeypatch.setenv("TARAB_LASTFM_API_SECRET", "secret")
     monkeypatch.setattr(lastfm_mod, "API", url + "/2.0/")
     cfg.state_dir.mkdir()
     lastfm_mod.session_path(cfg).write_text('{"key": "sk1"}')
@@ -781,7 +781,7 @@ def test_undo_of_a_created_playlist_keeps_the_one_on_the_server(
     sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
+    monkeypatch.setenv("TARAB_SUBSONIC_PASSWORD", "pw")
     cfg = extend(sandbox, f'\n[sinks.subsonic]\nenabled = true\nurl = "{url}"\nuser = "me"\n')
     server.routes[("GET", "/rest/getPlaylists")] = ok(playlists={"playlist": [{"id": "p", "name": "Pulled"}]})
     open_app(cfg).store.save("Pulled", [PlaylistEntry(1, "Alpha - One", "../Tracks/Alpha - One.mp3")])
@@ -943,8 +943,8 @@ def test_starting_lastfm_auth_keeps_the_working_session(
     cfg: MusicConfig, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_LASTFM_API_KEY", "k")
-    monkeypatch.setenv("MUSICCTL_LASTFM_API_SECRET", "s")
+    monkeypatch.setenv("TARAB_LASTFM_API_KEY", "k")
+    monkeypatch.setenv("TARAB_LASTFM_API_SECRET", "s")
     monkeypatch.setattr(lastfm_mod, "API", url + "/2.0/")
     server.routes[("GET", "/2.0/")] = {"token": "t", "session": {"key": "sk2", "name": "me"}}
     path = lastfm_mod.session_path(cfg)
@@ -972,7 +972,7 @@ def test_dropped_connection_is_retried_then_reported(answer: bytes, monkeypatch:
 
         thread = threading.Thread(target=drop, daemon=True)
         thread.start()
-        with pytest.raises(MusicctlError):
+        with pytest.raises(TarabError):
             http.request_json("GET", f"http://127.0.0.1:{server.getsockname()[1]}/x")
         thread.join(5)
     assert len(requests) == http.MAX_ATTEMPTS

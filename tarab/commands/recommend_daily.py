@@ -1,4 +1,4 @@
-"""`musicctl recommend --daily`, `recommend days` and `recommend keep`."""
+"""`tarab recommend --daily`, `recommend days` and `recommend keep`."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 
 from ..core.daily_names import WEEKDAYS, daily_name
 from ..core.downloading import take_turn
-from ..errors import MusicctlError, UsageError
+from ..errors import TarabError, UsageError
 from ..history.cliamp import CLIAMP
 from ..ops import days
 from ..ops.days import Gone
@@ -54,7 +54,7 @@ def make_daily(ctx: Context) -> int:
         before = replace(days.look(store, name), files=there)
         entries = save(ctx, entries, name, replace=True)
         if not entries:
-            raise MusicctlError(f"None of the {count(len(recs), 'song')} could be downloaded.")
+            raise TarabError(f"None of the {count(len(recs), 'song')} could be downloaded.")
         made = Made(name, now.date(), basis.songs, basis.reason, tuple(rec.label for rec in recs))
         files = [entry.filename for entry in entries]
         gone = days.close(ctx.app, made, files, before, settings, ctx.dry_run)
@@ -77,7 +77,7 @@ def make_daily(ctx: Context) -> int:
 def _find_songs(
     ctx: Context, settings: daily.DailySettings, now: datetime
 ) -> tuple[Basis, list[Recommendation]]:
-    """What today is based on, and the songs. Raises `MusicctlError` without any."""
+    """What today is based on, and the songs. Raises `TarabError` without any."""
     args, store, source = ctx.args, ctx.store, default_history(ctx.cfg)
     basis = choose(store, settings.daily_from, source, daily.last_seeds(ctx.cfg.state_dir))
     seeds = basis.seeds
@@ -88,7 +88,7 @@ def _find_songs(
     size = settings.daily_size if args.size is None else args.size
     recs = fetch_recommendations(ctx.cfg, seeds, size, args.include_known, skip)
     if not recs:
-        raise MusicctlError("YouTube Music has no new songs for today.")
+        raise TarabError("YouTube Music has no new songs for today.")
     return basis, recs
 
 
@@ -103,7 +103,7 @@ def _tell(ctx: Context, payload: dict[str, Any], message: str, gone: list[Gone],
         return
     ctx.out.removed = [{"playlist": it.playlist, "songs": it.songs, "batch": it.batch} for it in went]
     lines = [
-        f"Went with {it.playlist}: {count(len(it.songs), 'song')}. `musicctl activity` names the way back"
+        f"Went with {it.playlist}: {count(len(it.songs), 'song')}. `tarab activity` names the way back"
         for it in went
     ]
     if emptied:
@@ -193,7 +193,7 @@ def show_days(ctx: Context) -> int:
     going = songs_go_on([d.name for d in found], load(state_dir), settings, first)
     lines = [_line(d, going.get(d.name)) for d in found]
     if due:
-        lines.insert(0, "Today's is not made yet: `musicctl recommend --daily` downloads it.")
+        lines.insert(0, "Today's is not made yet: `tarab recommend --daily` downloads it.")
     ctx.out.emit(
         {
             "due": due,

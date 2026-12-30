@@ -78,7 +78,7 @@ class CommandSpec:
 
     Attributes:
         name: Subcommand name.
-        help: One-line help shown in `musicctl --help`.
+        help: One-line help shown in `tarab --help`.
         configure: Adds the command's own arguments to its parser.
         run: Executes the command and returns an exit code.
         aliases: Alternative names.
@@ -86,7 +86,7 @@ class CommandSpec:
             that take the lock themselves, for as long as they change something.
         locks_itself: Whether it is `changing` the library itself, only around what it writes, since it takes long.
         interactive: Values of its `action` argument that need a terminal or run until stopped
-            (`("*",)`: always); `musicctl serve` refuses them, unless the command has a
+            (`("*",)`: always); `tarab serve` refuses them, unless the command has a
             `--background` option and it is given.
         needs_config: Whether the file given with `-c` must exist.
         title: What the activity log calls a run, in plain words, or a function that tells it from the
@@ -152,7 +152,7 @@ def run_command(spec: CommandSpec, ctx: Context) -> int:
     """
     Run `spec`, holding the library lock when it mutates the library (and is not a dry run).
 
-    Raises `MusicctlError` when it needs the library and the disk of that is gone.
+    Raises `TarabError` when it needs the library and the disk of that is gone.
     """
     if spec.needs_library(ctx.args):
         refuse_missing(ctx.cfg)

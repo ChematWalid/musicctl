@@ -13,7 +13,7 @@ from pathlib import Path
 
 from ...core.copying import Stamp, stamp, stands_for
 from ...core.fsutil import remove_empty
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...platform.files import remove
 from .folders import INDEX
 from .plan import Journal, Plan, Proof
@@ -61,11 +61,11 @@ def clear(plan: Plan, journal: Journal) -> list[Path]:
         Those that cannot be deleted now, as another program has them open: they need their proofs later.
 
     Raises:
-        MusicctlError: If the new place is not there.
+        TarabError: If the new place is not there.
     """
     for old, new in ((plan.old_tracks, plan.tracks), (plan.old_playlists, plan.playlists)):
         if old.is_dir() and (not new.is_dir() or old.samefile(new)):
-            raise MusicctlError(f"{new} is not where the library was moved to: nothing was deleted.")
+            raise TarabError(f"{new} is not where the library was moved to: nothing was deleted.")
     proofs = list(journal.items())
     lists = [old for old, _ in proofs if old.parent == plan.old_playlists and old.suffix == INDEX]
     folders = [folder for old in lists if (folder := old.with_suffix("")).is_dir()]

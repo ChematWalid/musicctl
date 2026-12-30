@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from tarab import __version__
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.updates import clone as clones
 from tarab.updates import forward, mark, programs, swap
 from tests.conftest import REAL_PATH, executable
@@ -208,7 +208,7 @@ def test_what_does_not_start_as_the_old_version_is_taken_back_before_the_clone_m
     before = place(clone)
     monkeypatch.setattr(clones, "__version__", "0.0.1")
     monkeypatch.setattr(forward, "go", lambda step: pytest.fail("the clone moved"))
-    assert "is not musicctl 0.0.1" in update("install")["error"]["message"]
+    assert "is not Tarab 0.0.1" in update("install")["error"]["message"]
     assert place(clone) == before and computer.versions == OLD and computer.left_over == []
 
 
@@ -224,7 +224,7 @@ def test_a_clone_that_does_not_start_as_the_new_version_goes_back_and_loses_noth
         monkeypatch.setattr(clones.with_uv, "starts_as", broken)
 
     def broken(version: str) -> None:
-        raise MusicctlError("ModuleNotFoundError")
+        raise TarabError("ModuleNotFoundError")
 
     monkeypatch.setattr(forward, "go", and_then_it_is_broken)
     assert "ModuleNotFound" in update("install")["error"]["message"]
@@ -279,7 +279,7 @@ def test_a_merge_that_fails_in_the_middle_leaves_nothing_in_the_clone(
     assert update("install")["data"]["done"]
 
 
-def test_a_merge_that_was_killed_with_musicctl_is_taken_back_at_the_next_start(
+def test_a_merge_that_was_killed_with_tarab_is_taken_back_at_the_next_start(
     update: Ask, computer: Computer, clone: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(forward, "running", lambda program: [])

@@ -1,4 +1,4 @@
-//! A group of settings, as `musicctl config options` describes them.
+//! A group of settings, as `tarab config options` describes them.
 
 use cpui::{FileDialog, Time, Ui};
 

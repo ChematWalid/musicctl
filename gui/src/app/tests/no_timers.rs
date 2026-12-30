@@ -12,9 +12,9 @@ use crate::state::problem::{Action, Problem};
 const WHY: &str = "Counting plays in the background needs systemd, which does not run here.";
 const COUNT: &str = "Count what I listen to";
 
-/// What musicctl answers there: the row, and an error for people in a terminal.
+/// What Tarab answers there: the row, and an error for people in a terminal.
 fn leave_out_timers(client: &Fake, harness: &mut Harness<Gui>) {
-    let message = "This needs systemd, which does not run here. `musicctl watch` counts as long as it runs.";
+    let message = "This needs systemd, which does not run here. `tarab watch` counts as long as it runs.";
     let envelope = json!({"ok": false, "data": {"name": "daily", "enabled": false, "possible": false},
         "error": {"type": "NoTimersError", "message": message, "exit_code": 1, "action": ""},
         "meta": {"warnings": []}});
@@ -30,13 +30,13 @@ fn leave_out_timers(client: &Fake, harness: &mut Harness<Gui>) {
 fn only_says_why(harness: &Harness<Gui>) {
     assert!(shows(harness, WHY));
     assert!(harness.find(Role::Button, COUNT).is_none() && harness.find(Role::Switch, COUNT).is_none());
-    assert!(!shows(harness, "musicctl watch") && !shows(harness, "This needs systemd"));
+    assert!(!shows(harness, "tarab watch") && !shows(harness, "This needs systemd"));
 }
 
 #[test]
 fn home_without_plays_says_why() {
     let (client, mut harness) = home(&json!({"greeting": "Hi", "songs": 5, "plays": 0, "sections": []}));
-    assert!(harness.find(Role::Button, COUNT).is_some(), "an older musicctl does not say what is possible");
+    assert!(harness.find(Role::Button, COUNT).is_some(), "an older Tarab does not say what is possible");
     leave_out_timers(&client, &mut harness);
     only_says_why(&harness);
 }

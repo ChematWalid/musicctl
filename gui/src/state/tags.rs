@@ -20,7 +20,7 @@ const BETWEEN: &str = ";";
 
 /// A tag that can be changed.
 pub struct Field {
-    /// As `musicctl tag edit` calls it.
+    /// As `tarab tag edit` calls it.
     id: &'static str,
     pub name: &'static str,
     /// A song needs it.

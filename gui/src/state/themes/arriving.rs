@@ -22,7 +22,7 @@ const TAKEN: &str = "NameTakenError";
 #[serde(default)]
 struct Came {
     theme: String,
-    /// What musicctl does not know of it.
+    /// What Tarab does not know of it.
     left_out: Vec<String>,
 }
 
@@ -116,7 +116,7 @@ impl Model {
         };
         let left_out: Vec<_> = came.iter().flat_map(|it| it.left_out.clone()).collect();
         let left_out = (!left_out.is_empty())
-            .then(|| format!("Left out, as musicctl does not know it: {}", left_out.join(", ")));
+            .then(|| format!("Left out, as Tarab does not know it: {}", left_out.join(", ")));
         let text: Vec<_> = last.into_iter().chain(left_out).collect();
         self.shared.undo = Some(Undo::Themes);
         message(ui, title).success().action("Undo", Command::Undo).key("edit").description(text.join("\n"));

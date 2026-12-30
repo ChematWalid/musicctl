@@ -21,10 +21,10 @@ const STOP_LIMIT: Duration = Duration::from_secs(40);
 
 /// The option that ends the server when this program is gone, however it ended: its stdin closes then.
 const WITH_US: &str = "--with-stdin";
-const TOO_OLD: &str = "This musicctl is too old for this GUI: update it.";
+const TOO_OLD: &str = "This Tarab is too old for this GUI: update it.";
 
 impl Server {
-    fn musicctl(&self) -> Vec<OsString> {
+    fn tarab(&self) -> Vec<OsString> {
         let mut line = vec![self.program.clone()];
         if let Some(config) = &self.config {
             line.extend(["--config".into(), config.clone()]);
@@ -32,7 +32,7 @@ impl Server {
         line
     }
 
-    /// The config file musicctl uses, and where its servers write their address.
+    /// The config file Tarab uses, and where its servers write their address.
     ///
     /// JSON is UTF-8 whatever the locale, also where the desktop starts programs without one.
     pub(super) fn config_path(&self) -> Result<(PathBuf, PathBuf), String> {
@@ -41,7 +41,7 @@ impl Server {
             path: PathBuf,
             state_dir: PathBuf,
         }
-        let line = self.musicctl();
+        let line = self.tarab();
         let output = command(&line[0])
             .args(&line[1..])
             .args(["--json", "config", "path"])
@@ -51,7 +51,7 @@ impl Server {
             .map_err(|e| format!("Cannot run {}: {e}", self.program.to_string_lossy()))?;
         let envelope: Envelope = serde_json::from_slice(&output.stdout).map_err(|e| {
             let stderr = String::from_utf8_lossy(&output.stderr);
-            last_line(&stderr).unwrap_or_else(|| format!("Unexpected answer from musicctl: {e}"))
+            last_line(&stderr).unwrap_or_else(|| format!("Unexpected answer from Tarab: {e}"))
         })?;
         let paths: Paths = envelope.data_or_problem()?;
         Ok((paths.path, paths.state_dir.join("serve.json")))
@@ -62,9 +62,9 @@ impl Server {
     /// The log is read to the end, also after the start: a full pipe would block the server.
     pub(super) fn launch(&self, state_file: &Path) -> Result<(Address, (Child, ChildStdin)), String> {
         let before = read_state(state_file);
-        let mut child = self.spawn().map_err(|e| format!("Cannot start the musicctl server: {e}"))?;
+        let mut child = self.spawn().map_err(|e| format!("Cannot start the Tarab server: {e}"))?;
         let (Some(keeper), Some(stderr)) = (child.stdin.take(), child.stderr.take()) else {
-            return Err("Cannot start the musicctl server: no pipes".into());
+            return Err("Cannot start the Tarab server: no pipes".into());
         };
         let log = std::thread::spawn(move || {
             let mut last = None;
@@ -89,11 +89,11 @@ impl Server {
                 if why.ends_with(&format!("unrecognized arguments: {WITH_US}")) {
                     return Err(TOO_OLD.into());
                 }
-                return Err(format!("The musicctl server does not start: {why}"));
+                return Err(format!("The Tarab server does not start: {why}"));
             }
             if self.is_closing() || started.elapsed() > START_LIMIT {
                 stop((child, keeper));
-                return Err("The musicctl server does not start: it takes too long.".into());
+                return Err("The Tarab server does not start: it takes too long.".into());
             }
             sleep(Duration::from_millis(50));
         }
@@ -101,7 +101,7 @@ impl Server {
 
     /// Nobody waits for it or reads what it says: it is there when this program has ended.
     pub(super) fn spawn_apart(&self, args: &[String]) -> Result<(), String> {
-        let line = self.musicctl();
+        let line = self.tarab();
         let started = command_apart(&line[0])
             .args(&line[1..])
             .args(args)
@@ -115,7 +115,7 @@ impl Server {
 
     /// Ctrl+C in a terminal is for the window, which then ends the server.
     fn spawn(&self) -> std::io::Result<Child> {
-        let line = self.musicctl();
+        let line = self.tarab();
         command_apart(&line[0])
             .args(&line[1..])
             .args(["serve", "--port", "0", WITH_US])
@@ -141,7 +141,7 @@ pub fn stop((mut server, keeper): (Child, ChildStdin)) {
         }
         sleep(Duration::from_millis(20));
     }
-    eprintln!("musicctl-gui: the musicctl server did not end; killing it");
+    eprintln!("tarab-gui: the Tarab server did not end; killing it");
     let _ = server.kill();
     let _ = server.wait();
 }

@@ -1,4 +1,4 @@
-//! Where each setting is, as musicctl says it, and finding one by words.
+//! Where each setting is, as Tarab says it, and finding one by words.
 
 use serde::Deserialize;
 
@@ -91,7 +91,7 @@ fn one_off(typed: &str, known: &str) -> bool {
     wrong || missing || known.starts_with(typed_on)
 }
 
-/// Whether there are words in `typed`, and each begins one of `known`, as `musicctl config options WORD` finds them.
+/// Whether there are words in `typed`, and each begins one of `known`, as `tarab config options WORD` finds them.
 /// If `near`, one letter may be wrong.
 fn begins(typed: &str, known: &str, near: bool) -> bool {
     let (typed, known) = (words(typed), words(known));
@@ -181,7 +181,7 @@ mod tests {
         assert!(options.groups.iter().flat_map(|it| &it.sections).all(|section| !section.items.is_empty()));
     }
 
-    /// The examples that `musicctl config options WORD` is tested with too.
+    /// The examples that `tarab config options WORD` is tested with too.
     #[derive(Deserialize)]
     struct Search {
         rule: Vec<(String, String, String)>,

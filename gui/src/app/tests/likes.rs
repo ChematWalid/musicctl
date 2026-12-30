@@ -37,7 +37,7 @@ fn a_key_likes_the_song_that_plays_and_undo_takes_it_back() {
     let heart = harness.get(Role::Button, "Like");
     assert_eq!(heart.node.toggled(), Some(cpui::accesskit::Toggled::False));
     press(&mut harness, "l");
-    assert!(harness.app.shared.likes.has("Two.mp3"), "before musicctl answers");
+    assert!(harness.app.shared.likes.has("Two.mp3"), "before Tarab answers");
     assert_eq!(until_called(&client, &mut harness, "like"), ["like -- Two.mp3"]);
     assert_eq!(harness.all(Role::Status).len(), 0, "no words for it");
     press(&mut harness, "ctrl-z");
@@ -52,7 +52,7 @@ fn a_heart_goes_back_when_it_failed() {
         (
             "like --".into(),
             json!({"ok": false, "data": null, "error":
-        {"type": "MusicctlError", "message": "The library is busy.", "exit_code": 1}, "meta": {}}),
+        {"type": "TarabError", "message": "The library is busy.", "exit_code": 1}, "meta": {}}),
         ),
     );
     harness.click(Role::Button, "Like");

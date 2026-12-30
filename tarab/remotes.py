@@ -18,7 +18,7 @@ from typing import Protocol, runtime_checkable
 from .core.config import MusicConfig
 from .core.fsutil import atomic_write_text
 from .core.naming import sanitize_filename
-from .errors import MusicctlError
+from .errors import TarabError
 from .platform.files import remove, replace
 from .platform.reading import read_json_if_there
 from .registry import Registry
@@ -69,7 +69,7 @@ class Remote(Protocol):
         Every track of the playlist `remote_id`, else of the one called `name`.
 
         Raises:
-            MusicctlError: If it does not exist or could not be read completely.
+            TarabError: If it does not exist or could not be read completely.
         """
         ...
 
@@ -163,7 +163,7 @@ def push_finished(
     """
     try:
         now = read()
-    except MusicctlError as exc:
+    except TarabError as exc:
         log.warning(
             "Pushed '%s', but could not read it back (%s): removals on %s stay unknown until the next push.",
             playlist,
@@ -187,7 +187,7 @@ def find_playlist(name: str, remote_id: str, ids: dict[str, str]) -> str:
     Id of playlist `remote_id`, else `name`, in `ids` (title -> id); case and unsafe characters are ignored last.
 
     Raises:
-        MusicctlError: If there is none.
+        TarabError: If there is none.
     """
     if remote_id in ids.values():
         return remote_id
@@ -195,5 +195,5 @@ def find_playlist(name: str, remote_id: str, ids: dict[str, str]) -> str:
     similar = (pid for title, pid in ids.items() if sanitize_filename(title).casefold() == wanted)
     found = ids.get(name) or next(similar, "")
     if not found:
-        raise MusicctlError(f"There is no playlist '{name}' on the server.")
+        raise TarabError(f"There is no playlist '{name}' on the server.")
     return found

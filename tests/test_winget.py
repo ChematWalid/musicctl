@@ -1,4 +1,4 @@
-"""The real programs from winget, installed while `musicctl serve` runs. Only where a workflow asks for it."""
+"""The real programs from winget, installed while `tarab serve` runs. Only where a workflow asks for it."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import pytest
 from tarab.cli import main
 from tests.conftest import GUARD, NAMES, REAL_PATH, SONG_SECONDS, silent, wait_for
 
-ASKED = "MUSICCTL_TEST_WINGET"
+ASKED = "TARAB_TEST_WINGET"
 REAL_ENVIRONMENT = dict(os.environ)
 """Of who runs the tests: winget and what it installs know the real folders only."""
 PACKAGES = {"mpv": "shinchiro.mpv", "yt-dlp": "yt-dlp.yt-dlp", "ffmpeg": "Gyan.FFmpeg"}
@@ -59,7 +59,7 @@ def test_what_winget_installs_is_found_without_a_restart(
         silent(song, SONG_SECONDS)
         assert main(["-c", config, "-q", "add", str(song), "-p", "Mix"]) == 0
     (sandbox / "mpv.conf").write_text("ao=null\n", encoding="utf-8")
-    line = [sys.executable, "-m", "musicctl", "-c", config, "serve", "--port", "0", "--with-stdin"]
+    line = [sys.executable, "-m", "tarab", "-c", config, "serve", "--port", "0", "--with-stdin"]
     environment = REAL_ENVIRONMENT | {"MPV_HOME": str(sandbox)}
     state = sandbox / "state" / "serve.json"
     with subprocess.Popen(line, stdin=subprocess.PIPE, env=environment) as server:

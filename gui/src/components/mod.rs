@@ -1,5 +1,5 @@
 //! Reusable pieces of the window. Each gets what it shows as arguments and returns what the user
-//! did; none of them talks to musicctl.
+//! did; none of them talks to Tarab.
 
 pub mod account_card;
 pub mod activity;

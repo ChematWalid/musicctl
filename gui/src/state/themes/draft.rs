@@ -46,7 +46,7 @@ pub struct Draft {
     dragged: Option<String>,
 }
 
-/// What musicctl says about a draft.
+/// What Tarab says about a draft.
 #[derive(Default)]
 pub struct Checked {
     /// The command that asked, and the one that was answered.
@@ -176,7 +176,7 @@ impl Draft {
         self.values != self.start || self.keep != self.kept || (!self.own && self.name != self.named)
     }
 
-    /// What to ask musicctl about it.
+    /// What to ask Tarab about it.
     fn question(&self) -> Vec<String> {
         let name = (!self.name.trim().is_empty()).then(|| format!("--name={}", self.name));
         [args!["theme", "check"], self.options(), name.into_iter().collect(), args!["--", self.base.as_str()]]
@@ -191,7 +191,7 @@ impl Draft {
 }
 
 impl Checked {
-    /// What is drawn instead of some colours of `draft`. While something is dragged, or as long as musicctl has not
+    /// What is drawn instead of some colours of `draft`. While something is dragged, or as long as Tarab has not
     /// looked at it, the colours are those that the user chooses.
     pub fn of(&self, draft: &Draft, dragging: bool) -> Option<&Values> {
         (!dragging && self.answered == draft.question()).then_some(&self.corrected)
@@ -271,6 +271,6 @@ mod tests {
         list.themes.push(mine.clone());
         assert_eq!(Draft::of(&mine, &list, true).origin, list.get("Paper").unwrap().values);
         let gone = Theme { copied_from: "Gone".into(), ..mine };
-        assert_eq!(Draft::of(&gone, &list, true).origin, list.get("musicctl").unwrap().values);
+        assert_eq!(Draft::of(&gone, &list, true).origin, list.get("Tarab").unwrap().values);
     }
 }

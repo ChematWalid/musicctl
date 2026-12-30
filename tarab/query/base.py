@@ -85,7 +85,7 @@ class Stage:
         configure: Declares arguments (None: the stage takes its text unparsed, as `args.text`).
         run: Gets the arguments, the incoming tracks and the run. Besides what `configure` declares,
             the arguments have `piped` (it has input) and `quoted` (the words that stood in quotes).
-        interactive: Waits for the user, so `musicctl serve` refuses it without `--background`.
+        interactive: Waits for the user, so `tarab serve` refuses it without `--background`.
         takes_filter: It is followed by a filter (then `configure` is None), given as `args.filter`.
         takes_clauses: Clauses may follow its arguments without `|`: `from Liked limit 5`. Their
             keywords then end its arguments, so only choose it for a new stage.

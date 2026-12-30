@@ -22,7 +22,7 @@ from ...core.merged import merged_files
 from ...core.naming import AUDIO_EXTENSIONS, file_stem, name_key, sanitize_filename
 from ...core.progress import StepProgress, no_progress
 from ...download.local import TrackIndex
-from ...errors import MusicctlError, UsageError
+from ...errors import TarabError, UsageError
 from ...platform.drives import same_drive
 from ...platform.files import remove, settle_folder
 from ...services import daily_runs
@@ -137,7 +137,7 @@ class _Library:
 
 def _bring(source: Path, target: Path, how: How, meter: Meter, sources: _Sources) -> None:
     """
-    Put one file into the library; the source stays. Raises `OSError` or `MusicctlError`.
+    Put one file into the library; the source stays. Raises `OSError` or `TarabError`.
 
     Another drive, or one without links, needs a copy.
     """
@@ -205,7 +205,7 @@ def add(
 
     Raises:
         UsageError: If there is no such folder, or it is in the library.
-        MusicctlError: If there is too little space.
+        TarabError: If there is too little space.
     """
     folder = _ready(cfg, raw)
     songs = list(songs_in(folder, (cfg.tracks_dir, cfg.playlists_dir, cfg.state_dir)))
@@ -219,7 +219,7 @@ def add(
         meter.begin(song)
         try:
             _add_one(song, library, how, dry_run, report, meter)
-        except (OSError, MusicctlError) as exc:
+        except (OSError, TarabError) as exc:
             log.warning("%s was not added: %s", song, exc)
             report.failed.append(f"{song}: {exc}")
         meter.end(song)

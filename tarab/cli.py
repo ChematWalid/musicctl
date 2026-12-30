@@ -18,14 +18,14 @@ from .core.config import load_config, resolve_config_path
 from .core.full_disk import full_disk_told
 from .core.jobs import JobCancelled
 from .core.messages import TerminalFormatter
-from .core.own import own_command
+from .core.own import command_name, own_command
 from .errors import (
     EXIT_CANCELLED,
     EXIT_PARTIAL,
     EXIT_USAGE,
     BrokenConfigError,
-    MusicctlError,
     ProgramMissingError,
+    TarabError,
     UsageError,
 )
 from .global_options import add_global_options
@@ -42,17 +42,17 @@ from .updates.mark import is_marked
 log = logging.getLogger("tarab")
 
 EPILOG = """Examples:
-  musicctl add 'Juno Reed - Harbour' -p Liked Party --at start
-  musicctl add --from-playlist Gym -p Liked --at 10 --no-dupes
-  musicctl recommend --from Liked --size 15 --save
-  musicctl recommend --from-history -p Party --at end
-  musicctl merge Gym Party -p Combined --at end --no-dupes
-  musicctl dedupe Liked
-  musicctl slice Liked Chill --artist 'Juno Reed' --random 25
-  musicctl stats
-  musicctl "recommend --genre synthwave | add Liked"
-  musicctl "sync spotify ; from library where added<7 order by plays limit 20 | add New"
-  musicctl list --where 'artist:alpha plays:0' | musicctl remove -p Liked
+  tarab add 'Juno Reed - Harbour' -p Liked Party --at start
+  tarab add --from-playlist Gym -p Liked --at 10 --no-dupes
+  tarab recommend --from Liked --size 15 --save
+  tarab recommend --from-history -p Party --at end
+  tarab merge Gym Party -p Combined --at end --no-dupes
+  tarab dedupe Liked
+  tarab slice Liked Chill --artist 'Juno Reed' --random 25
+  tarab stats
+  tarab "recommend --genre synthwave | add Liked"
+  tarab "sync spotify ; from library where added<7 order by plays limit 20 | add New"
+  tarab list --where 'artist:alpha plays:0' | tarab remove -p Liked
 """
 
 
@@ -70,13 +70,13 @@ def build_parser(
 ) -> argparse.ArgumentParser:
     """Assemble the parser from every registered command, or from those in `only`."""
     parser = parser_class(
-        prog="musicctl",
+        prog="tarab",
         description="Manage a local music library and keep playlists in sync across players and services.",
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     add_global_options(parser, suppress_defaults=False)
-    parser.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("-V", "--version", action="version", version=f"{command_name()} {__version__}")
 
     common = argparse.ArgumentParser(add_help=False)
     add_global_options(common, suppress_defaults=True)
@@ -116,7 +116,7 @@ def dispatch(
         with recorded(app.cfg, args, argv, out) as outcome, full_disk_told():
             outcome.code = run_command(args.spec, Context(app=app, args=args, out=out))
         return outcome.code, None
-    except MusicctlError as exc:
+    except TarabError as exc:
         log.error("%s", exc)
         out.needs = exc.program if isinstance(exc, ProgramMissingError) else ""
         return exc.exit_code, exc
@@ -209,9 +209,9 @@ def _after_a_broken_update(argv: list[str]) -> None:
     try:
         if repair():
             os.execv(sys.executable, [*own_command(), *argv])
-    except (OSError, MusicctlError) as exc:
+    except (OSError, TarabError) as exc:
         configure_logging(verbose=False, quiet=False)
-        log.error("An update of musicctl was stopped in the middle and cannot be taken back: %s", exc)
+        log.error("An update of Tarab was stopped in the middle and cannot be taken back: %s", exc)
 
 
 def main(argv: list[str] | None = None) -> int:

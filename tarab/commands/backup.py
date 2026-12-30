@@ -1,4 +1,4 @@
-"""`musicctl backup`: save playlists, pins, state, lyrics files and config in one portable file."""
+"""`tarab backup`: save playlists, pins, state, lyrics files and config in one portable file."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def run(ctx: Context) -> int:
     """Execute `backup`."""
     target = ctx.args.output.expanduser().resolve()
     if target.is_dir():
-        target /= f"musicctl-backup-{datetime.now():%Y%m%d-%H%M%S}.zip"
+        target /= f"tarab-backup-{datetime.now():%Y%m%d-%H%M%S}.zip"
     bar = ctx.steps()
     report = create_backup(ctx.cfg, target, ctx.args.audio, dry_run=ctx.dry_run, progress=bar)
     bar.finish("Backup written")

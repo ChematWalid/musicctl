@@ -74,6 +74,34 @@ jobs:
           path: |
             pictures
             *.log
+  former:
+    needs: installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-installer-next
+          path: setups
+      - name: The last release that was called musicctl
+        run: |
+          New-Item -ItemType Directory build/released
+          gh release download v0.4.2 -p musicctl-0.4.2-windows-setup.exe -O build/released/setup.exe
+          if ((Get-FileHash build/released/setup.exe).Hash -ne "7268f404e2436567d0551063abb6b75648d97b8636af2e5f260b73f42bceec66") { throw "another file" }
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: >
+          packaging/windows/try-former.ps1 -Released (Resolve-Path build/released/setup.exe).Path
+          -Next (Get-Item setups/*.exe).FullName
+        shell: powershell
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-former-pictures
+          path: |
+            pictures
+            *.log
   programs:
     needs: installer
     runs-on: windows-latest

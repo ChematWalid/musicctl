@@ -12,7 +12,7 @@ import pytest
 
 from tarab.cli import main
 from tarab.core.config import MusicConfig, load_config
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.history import HISTORY, Play
 from tarab.history import lastfm as lastfm_mod
 from tarab.history import listenbrainz as lb_mod
@@ -97,7 +97,7 @@ class RecordingTarget:
 
     def submit(self, cfg: MusicConfig, plays: list[Play]) -> int:
         if self.fail:
-            raise MusicctlError("server down")
+            raise TarabError("server down")
         self.batches.append([p.title for p in plays])
         return len(plays)
 
@@ -128,7 +128,7 @@ def test_listenbrainz_submit_and_read(
     sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_LISTENBRAINZ_TOKEN", "tok")
+    monkeypatch.setenv("TARAB_LISTENBRAINZ_TOKEN", "tok")
     cfg = configure(sandbox, f'\n[listenbrainz]\nuser = "me"\napi_url = "{url}"\n')
     server.routes[("GET", "/1/user/me/listens")] = {
         "payload": {
@@ -160,7 +160,7 @@ def test_a_play_that_listenbrainz_refuses_holds_back_no_other(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_LISTENBRAINZ_TOKEN", "tok")
+    monkeypatch.setenv("TARAB_LISTENBRAINZ_TOKEN", "tok")
     cfg = configure(sandbox, f'\n[listenbrainz]\nuser = "me"\napi_url = "{url}"\n')
     asked = {"bad": "Two"}
 
@@ -179,7 +179,7 @@ def test_a_play_that_listenbrainz_refuses_holds_back_no_other(
     metadata = server.requests[0][3]["payload"][0]["track_metadata"]
     assert "duration_ms" not in metadata["additional_info"]
     server.routes[("POST", "/1/submit-listens")] = lambda _query: {"__status__": 400}
-    with pytest.raises(MusicctlError, match="400"):
+    with pytest.raises(TarabError, match="400"):
         lb_mod.ListenBrainz().submit(cfg, plays)
 
 
@@ -194,15 +194,15 @@ def test_lastfm_signature_and_scrobble(
     sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_LASTFM_API_KEY", "key")
-    monkeypatch.setenv("MUSICCTL_LASTFM_API_SECRET", "secret")
+    monkeypatch.setenv("TARAB_LASTFM_API_KEY", "key")
+    monkeypatch.setenv("TARAB_LASTFM_API_SECRET", "secret")
     monkeypatch.setattr(lastfm_mod, "API", url + "/2.0/")
     cfg = configure(sandbox, '\n[lastfm]\nuser = "me"\n')
     assert (
         lastfm_mod.sign({"b": "2", "a": "1", "format": "json"}, "s")
         == __import__("hashlib").md5(b"a1b2s").hexdigest()
     )
-    with pytest.raises(MusicctlError, match="not logged in"):
+    with pytest.raises(TarabError, match="not logged in"):
         lastfm_mod.LastFM().submit(cfg, [Play(at(10), "Alpha", "One")])
     lastfm_mod.session_path(cfg).parent.mkdir(parents=True, exist_ok=True)
     lastfm_mod.session_path(cfg).write_text(json.dumps({"key": "sk1", "name": "me"}))
@@ -272,7 +272,7 @@ def test_only_a_sure_word_says_that_a_login_has_ended(
     """The plays wait for the login."""
     server, url = fake
     for name in ("LASTFM_API_KEY", "LASTFM_API_SECRET", "LISTENBRAINZ_TOKEN"):
-        monkeypatch.setenv(f"MUSICCTL_{name}", "k")
+        monkeypatch.setenv(f"TARAB_{name}", "k")
     monkeypatch.setattr(lastfm_mod, "API", url + "/2.0/")
     cfg = configure(sandbox, f'\n[listenbrainz]\nuser = "me"\napi_url = "{url}"\n[lastfm]\nuser = "me"\n')
     lastfm_mod.session_path(cfg).parent.mkdir(exist_ok=True)

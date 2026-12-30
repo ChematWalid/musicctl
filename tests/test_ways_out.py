@@ -11,7 +11,7 @@ import pytest
 
 from tarab.cli import main
 from tarab.core.config import MusicConfig
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.ops import config_file
 from tarab.services import timers
 
@@ -61,7 +61,7 @@ def test_a_wrong_setting_is_named_before_the_system_is_asked(
     run: Run, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def refuse(*_: object) -> None:
-        raise MusicctlError("The system does not say what runs.")
+        raise TarabError("The system does not say what runs.")
 
     monkeypatch.setattr(timers, "status", refuse)
     assert run("[phone]\nport = 7", "phone", "status")["error"]["setting"] == "phone.port"

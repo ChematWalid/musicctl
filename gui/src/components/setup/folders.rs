@@ -24,7 +24,7 @@ pub enum FolderEvent {
 }
 
 /// Why what changes the place of the library cannot be used now.
-pub const WAITS: &str = "musicctl is working. Wait until that is done, or cancel it in Activity.";
+pub const WAITS: &str = "Tarab is working. Wait until that is done, or cancel it in Activity.";
 
 /// `busy` while something is being done with the library.
 pub fn folders(ui: &mut Ui<'_>, folders: &Folders, busy: bool) -> Option<FolderEvent> {

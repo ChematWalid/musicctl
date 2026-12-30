@@ -24,7 +24,7 @@ pub fn discover() -> (Arc<Fake>, Harness<Gui>) {
 
 fn fails(client: &Fake, line: &str, why: &str) {
     let envelope = json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "MusicctlError", "message": why, "exit_code": 1}});
+        "error": {"type": "TarabError", "message": why, "exit_code": 1}});
     client.answers.lock().unwrap().insert(0, (line.into(), envelope));
 }
 

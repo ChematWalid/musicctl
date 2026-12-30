@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..errors import MusicctlError
+from ..errors import TarabError
 
 
-class DamagedFileError(MusicctlError):
+class DamagedFileError(TarabError):
     """
     A file in the state folder cannot be understood.
 
@@ -21,5 +21,5 @@ class DamagedFileError(MusicctlError):
     action = "set_aside"
 
     def __init__(self, path: Path, holds: str, lost: str, reason: object) -> None:
-        super().__init__(f"musicctl cannot read {holds}: {path} is damaged ({reason}).")
+        super().__init__(f"Tarab cannot read {holds}: {path} is damaged ({reason}).")
         self.path, self.holds, self.lost = path, holds, lost

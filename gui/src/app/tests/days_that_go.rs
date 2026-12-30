@@ -136,7 +136,7 @@ fn songs_that_cannot_come_back_have_words_and_no_button() {
 }
 
 #[test]
-fn what_musicctl_refuses_to_bring_back_is_said() {
+fn what_tarab_refuses_to_bring_back_is_said() {
     let (client, mut harness) = went("trash");
     let why = "These songs were deleted from the trash for good.";
     let refused = json!({"ok": false, "data": null, "meta": {"warnings": []},

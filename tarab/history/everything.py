@@ -1,5 +1,5 @@
 """
-Every play on this computer: what cliamp noted, what `musicctl watch` counted, what was heard on
+Every play on this computer: what cliamp noted, what `tarab watch` counted, what was heard on
 the phone and what was imported.
 
 One listen that two of them know is one play, and where nobody measured the time it is estimated.

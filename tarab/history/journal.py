@@ -1,7 +1,7 @@
 """
 The files with plays in the state folder: one JSON object per line, added at the end, never deleted.
 
-`plays.jsonl` keeps its first form, since an older musicctl drops lines with other fields. What was added later
+`plays.jsonl` keeps its first form, since an older Tarab drops lines with other fields. What was added later
 about its plays is in a file of its own, `plays-details.jsonl`.
 """
 
@@ -67,7 +67,7 @@ def _stamp(path: Path) -> _Stamp | None:
 
 
 def _play(line: str) -> Play:
-    """A newer musicctl may have written more fields."""
+    """A newer Tarab may have written more fields."""
     row, end = _decode(line)
     if end != len(line):
         raise ValueError("something follows the play")

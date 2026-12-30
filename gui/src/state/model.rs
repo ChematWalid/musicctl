@@ -1,4 +1,4 @@
-//! All that the window knows: what was read from musicctl, and what a finished call may change. The
+//! All that the window knows: what was read from Tarab, and what a finished call may change. The
 //! screens keep only what is typed and chosen there.
 
 use std::sync::Arc;
@@ -81,7 +81,7 @@ pub struct Model {
     pub year: Year,
     pub setup: Setup,
     pub upkeep: Upkeep,
-    /// Newer versions of musicctl.
+    /// Newer versions of Tarab.
     pub updates: Updates,
     pub settings: Settings,
     pub themes: Themes,

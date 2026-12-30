@@ -14,6 +14,6 @@ chmod +x /tmp/rustup-init
 . "$HOME/.cargo/env"
 export CARGO_TARGET_DIR=/tmp/target
 cargo build --release --locked
-"$CARGO_TARGET_DIR/release/musicctl-gui" --help > /dev/null
+"$CARGO_TARGET_DIR/release/tarab-gui" --help > /dev/null
 
-exec ./archive.sh "$CARGO_TARGET_DIR/release/musicctl-gui"
+exec ./archive.sh "$CARGO_TARGET_DIR/release/tarab-gui"

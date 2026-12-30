@@ -1,4 +1,4 @@
-"""`musicctl like`, `unlike` and `liked`: the songs that the user likes."""
+"""`tarab like`, `unlike` and `liked`: the songs that the user likes."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import argparse
 from dataclasses import asdict
 
 from ..core.liked import liked_name
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..ops.likes import Wish, change
 from ..services.control import status
 from .args import add_no_refresh
@@ -27,11 +27,11 @@ def _current(ctx: Context) -> str:
     """The file of the song in the player."""
     now = status(ctx.cfg)
     if now.title is None:
-        raise MusicctlError("Nothing is playing: name a file, or play something first.")
+        raise TarabError("Nothing is playing: name a file, or play something first.")
     if now.file is None:
         what = f"'{now.artist} - {now.title}'" if now.artist else f"'{now.title}'"
         playlist = liked_name(ctx.store)
-        raise MusicctlError(
+        raise TarabError(
             f"{what} is not in your library. It can be added to {playlist!r}.", action="add_song"
         )
     return now.file
@@ -63,7 +63,7 @@ def run_liked(ctx: Context) -> int:
     entries = ctx.store.load(name)
     text = "\n".join(f"{i:4d}. {entry.label}" for i, entry in enumerate(entries, 1))
     data = {"playlist": name, "files": list(dict.fromkeys(entry.filename for entry in entries))}
-    ctx.out.emit(data, text or "No song is liked yet: musicctl like")
+    ctx.out.emit(data, text or "No song is liked yet: tarab like")
     return 0
 
 

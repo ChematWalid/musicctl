@@ -80,7 +80,7 @@ mod tests {
     const WITHOUT: [&str; 3] = ["undo", "versions", "earlier_days"];
 
     #[test]
-    fn every_action_of_musicctl_leads_somewhere() {
+    fn every_action_of_tarab_leads_somewhere() {
         let source = include_str!("../../../tarab/actions.py");
         let table =
             source.split("ACTIONS: dict[Action, str] = {").nth(1).unwrap().split("\n}").next().unwrap();

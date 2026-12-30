@@ -2,7 +2,9 @@
 Units of the user's systemd: written, turned on and off, and asked how they went.
 
 A unit that the user wrote or copied themselves is never changed or deleted. What the settings say wins all the
-same: it stands in a file of ours beside it (`NAME.timer.d/musicctl.conf`), which systemd reads after it.
+same: it stands in a file of ours beside it (`NAME.timer.d/tarab.conf`), which systemd reads after it.
+
+Units that musicctl wrote, and what it added to those of the user, keep their names until the task is turned off.
 """
 
 from __future__ import annotations
@@ -16,7 +18,8 @@ from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 
-from ...errors import MusicctlError, NoTimersError
+from ...errors import NoTimersError, TarabError
+from .. import former
 from ..programs import find_program
 from ..task import Task, TaskState
 from ..writing import atomic_write_text
@@ -26,7 +29,9 @@ log = logging.getLogger("tarab")
 NO_SYSTEMD = "This needs systemd, which does not run here."
 IS_IT_THERE = ("show", "--property=Version")
 """What the systemd of the user answers whenever it runs, whatever it thinks of our units."""
-MARK = "# Written by `musicctl timer`, which also removes it."
+MARK = "# Written by `tarab timer`, which also removes it."
+MARKS = (MARK, f"# Written by `{former.NAME} timer`, which also removes it.")
+KINDS = ("service", "timer")
 SYSTEMCTL_SECONDS = 30
 OUR_PATH = "%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
 OLD_TIMER = "spotify-sync.timer"
@@ -37,23 +42,31 @@ def _folder() -> Path:
     return Path("~/.config/systemd/user").expanduser()
 
 
+def _name(task: Task) -> str:
+    """What its units are called: as musicctl did while such a one is there, so that there are never two."""
+    before = former.unit(task.name)
+    return before if any((_folder() / f"{before}.{kind}").exists() for kind in KINDS) else task.name
+
+
 def _files(task: Task) -> tuple[Path, ...]:
     """Its service and, unless it runs all the time, its timer unit. The last one is turned on and off."""
-    names = ("service",) if task.steady else ("service", "timer")
-    return tuple(_folder() / f"{task.name}.{name}" for name in names)
+    names = KINDS[:1] if task.steady else KINDS
+    return tuple(_folder() / f"{_name(task)}.{name}" for name in names)
 
 
 def _is_own(task: Task) -> bool:
-    return any(path.exists() and MARK not in path.read_text(encoding="utf-8") for path in _files(task))
+    texts = [path.read_text(encoding="utf-8") for path in _files(task) if path.exists()]
+    return any(not any(mark in text for mark in MARKS) for text in texts)
 
 
 def _addition(path: Path) -> Path:
     """The file of ours that adds to the unit `path` of the user."""
-    return path.with_name(f"{path.name}.d") / "musicctl.conf"
+    name = former.NAME if path.name.startswith(f"{former.NAME}-") else "tarab"
+    return path.with_name(f"{path.name}.d") / f"{name}.conf"
 
 
 def _systemctl(*args: str) -> str:
-    """What `systemctl --user` prints. Raises `NoTimersError` where no systemd runs, `MusicctlError` when it refuses."""
+    """What `systemctl --user` prints. Raises `NoTimersError` where no systemd runs, `TarabError` when it refuses."""
     done = _asked(*args)
     if done.returncode == 0:
         return done.stdout
@@ -61,7 +74,7 @@ def _systemctl(*args: str) -> str:
     if _asked(*IS_IT_THERE).returncode != 0:
         log.debug("systemctl --user %s: %s", " ".join(args), said)
         raise NoTimersError(NO_SYSTEMD)
-    raise MusicctlError(f"systemd refused: {said}")
+    raise TarabError(f"systemd refused: {said}")
 
 
 def _asked(*args: str) -> subprocess.CompletedProcess[str]:
@@ -76,7 +89,7 @@ def _asked(*args: str) -> subprocess.CompletedProcess[str]:
             timeout=SYSTEMCTL_SECONDS,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise MusicctlError(f"systemd does not answer: {exc}") from exc
+        raise TarabError(f"systemd does not answer: {exc}") from exc
 
 
 def quoted(text: str) -> str:
@@ -163,7 +176,7 @@ def enable(task: Task, at: str | None) -> None:
 
     Raises:
         NoTimersError: Where no systemd runs. Then nothing is written.
-        MusicctlError: If systemd does not do it.
+        TarabError: If systemd does not do it.
     """
     _systemctl(*IS_IT_THERE)
     if _is_own(task):
@@ -180,13 +193,13 @@ def enable(task: Task, at: str | None) -> None:
 
 
 def restart(task: Task) -> None:
-    """End a steady task and start it again. Raises `MusicctlError` if systemd does not do it."""
+    """End a steady task and start it again. Raises `TarabError` if systemd does not do it."""
     _systemctl("restart", _files(task)[-1].name)
 
 
 def disable(task: Task) -> None:
     """
-    Turn a task off, and remove its units if musicctl wrote them. Raises `MusicctlError` if systemd refuses.
+    Turn a task off, and remove its units if Tarab wrote them. Raises `TarabError` if systemd refuses.
 
     The folder stays when the user has other files there.
     """
@@ -215,13 +228,13 @@ def _time(task: Task) -> str | None:
 
 
 def state(task: Task) -> TaskState:
-    """How the task is doing. Raises `MusicctlError` without systemd."""
+    """How the task is doing. Raises `TarabError` without systemd."""
     if task.steady:
         return _steady_state(task)
     wanted = ("UnitFileState", "ActiveState", "NextElapseUSecRealtime", "LastTriggerUSec")
-    found = _show(f"{task.name}.timer", wanted)
+    found = _show(f"{_name(task)}.timer", wanted)
     last = _moment(found.get("LastTriggerUSec", ""))
-    result = _show(f"{task.name}.service", ("Result", "ActiveState"))
+    result = _show(f"{_name(task)}.service", ("Result", "ActiveState"))
     return TaskState(
         found.get("UnitFileState") == "enabled" or found.get("ActiveState") == "active",
         _is_own(task),
@@ -233,7 +246,7 @@ def state(task: Task) -> TaskState:
 
 
 def _steady_state(task: Task) -> TaskState:
-    found = _show(f"{task.name}.service", ("UnitFileState", "ActiveState", "MainPID", "Result"))
+    found = _show(f"{_name(task)}.service", ("UnitFileState", "ActiveState", "MainPID", "Result"))
     enabled = found.get("UnitFileState") == "enabled" or found.get("ActiveState") == "active"
     pid = int(found.get("MainPID") or 0)
     return TaskState(
@@ -268,7 +281,7 @@ def started_by_timer() -> bool:
 
 def where_to_look(task: Task) -> str:
     """What tells why a steady task does not run."""
-    return f"`journalctl --user -u {task.name}` says why"
+    return f"`journalctl --user -u {_name(task)}` says why"
 
 
 def print_old_timer() -> None:

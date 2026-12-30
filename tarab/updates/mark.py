@@ -1,4 +1,4 @@
-"""Whether an update was stopped in the middle, which each start of musicctl asks: so this needs nothing else."""
+"""Whether an update was stopped in the middle, which each start of Tarab asks: so this needs nothing else."""
 
 from __future__ import annotations
 

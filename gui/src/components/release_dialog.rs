@@ -17,11 +17,11 @@ pub enum ReleaseEvent {
 pub fn release_dialog(ui: &mut Ui<'_>, release: &Release<'_>, updated: bool) -> Option<ReleaseEvent> {
     let Release { version, published, notes } = release;
     let mut event = None;
-    ui.dialog(RELEASE).title(format_args!("{WHAT_IS_NEW} in musicctl {version}")).children(|ui| {
+    ui.dialog(RELEASE).title(format_args!("{WHAT_IS_NEW} in Tarab {version}")).children(|ui| {
         take_keys();
         ui.row().w_fill().gap(space::MEDIUM).children(|ui| {
             if updated {
-                ui.text(format_args!("Updated to musicctl {version}")).muted().text_sm();
+                ui.text(format_args!("Updated to Tarab {version}")).muted().text_sm();
             }
             ui.text(day(published)).muted().text_sm().w_fill();
         });

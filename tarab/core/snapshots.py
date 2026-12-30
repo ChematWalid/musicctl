@@ -1,4 +1,4 @@
-"""Playlist snapshots for `musicctl undo`: the previous contents of every changed playlist."""
+"""Playlist snapshots for `tarab undo`: the previous contents of every changed playlist."""
 
 from __future__ import annotations
 

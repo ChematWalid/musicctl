@@ -64,7 +64,7 @@ fn a_new_name_is_chosen_with_enter_and_the_song_lands_there() {
         until(&mut harness, "Added Mira - Bahr to Road_trip");
         wait(&mut harness, idle);
         assert!(harness.app.shared.has(&Source::Playlist("Road_trip".into())), "without being told of it");
-        assert_eq!(field(&harness, "Playlist").as_deref(), Some("Road_trip"), "as musicctl calls it");
+        assert_eq!(field(&harness, "Playlist").as_deref(), Some("Road_trip"), "as Tarab calls it");
         picture(&harness, &format!("new-playlist-added-{look}"));
         harness.click(Role::Button, "Open");
         wait(&mut harness, |gui| gui.browse.source == Source::Playlist("Road_trip".into()));
@@ -195,7 +195,7 @@ fn a_typed_value_of_a_setting_is_shown_while_it_is_saved() {
 
 /// Windows has no file called "CON", and neither system has one that ends with a dot here.
 #[test]
-fn the_field_takes_the_name_that_musicctl_gave_and_the_next_song_goes_there() {
+fn the_field_takes_the_name_that_tarab_gave_and_the_next_song_goes_there() {
     for (typed, saved) in [("CON", "CON_"), ("Gym.", "Gym")] {
         let (client, mut harness) = form(Setup::new());
         type_playlist(&mut harness, typed);

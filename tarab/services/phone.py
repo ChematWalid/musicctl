@@ -15,6 +15,7 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.secrets import saved_secret
 from ..errors import NoTimersError, SettingError
+from ..platform import former
 from ..platform.reading import read_json_if_there
 from ..settings.secrets import save
 from . import timers
@@ -41,7 +42,7 @@ class PhoneSettings:
 
     reach: str = "tailscale"
     port: int = 8766
-    user: str = "musicctl"
+    user: str = "tarab"
 
     @property
     def host(self) -> str:
@@ -49,12 +50,14 @@ class PhoneSettings:
 
 
 DEFAULTS = PhoneSettings()
+BEFORE = {DEFAULTS.user: former.NAME}
+"""The user that an app may still log in as, which was set up when Tarab was called musicctl."""
 
 
 @dataclass(frozen=True)
 class App:
     """
-    A music app whose requests musicctl knows.
+    A music app whose requests Tarab knows.
 
     Attributes:
         tried: With the app itself on a `phone` or in an `emulator`, or only its `requests`, taken from its source.
@@ -173,12 +176,12 @@ def status(cfg: MusicConfig) -> dict[str, Any]:
 
 
 def turn_on(cfg: MusicConfig) -> None:
-    """Have the system run it. Raises `MusicctlError` when it does not; a password is there then all the same."""
+    """Have the system run it. Raises `TarabError` when it does not; a password is there then all the same."""
     settings(cfg)
     password(cfg)
     timers.enable(cfg, "phone")
 
 
 def turn_off(cfg: MusicConfig) -> None:
-    """Raises `MusicctlError` if the system refuses."""
+    """Raises `TarabError` if the system refuses."""
     timers.disable(cfg, "phone")

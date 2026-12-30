@@ -1,4 +1,4 @@
-//! What a list is narrowed down to: chosen from menus, or written in musicctl's filter language.
+//! What a list is narrowed down to: chosen from menus, or written in Tarab's filter language.
 
 use std::collections::BTreeMap;
 
@@ -39,7 +39,7 @@ pub struct Filter {
     pub plays: Option<Choice>,
     pub added: Option<Choice>,
     pub in_no_playlist: bool,
-    /// Written by the user, in the language of `musicctl query`.
+    /// Written by the user, in the language of `tarab query`.
     pub text: String,
     /// What is typed instead of `text` and not used yet, as half of a filter is a mistake.
     pub typed: Option<String>,
@@ -114,7 +114,7 @@ pub struct Facets {
 }
 
 impl Facets {
-    /// Genres are kept by how musicctl compares them, so that "Pop" and "pop" are one.
+    /// Genres are kept by how Tarab compares them, so that "Pop" and "pop" are one.
     pub fn of(tracks: &[Track]) -> Facets {
         let mut genres = BTreeMap::new();
         for genre in tracks.iter().map(|track| &track.genre) {

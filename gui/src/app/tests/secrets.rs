@@ -1,4 +1,4 @@
-//! Keys and passwords: a value goes to musicctl once, and is nowhere else.
+//! Keys and passwords: a value goes to Tarab once, and is nowhere else.
 
 use cpui::{Key, Shortcut};
 
@@ -106,7 +106,7 @@ fn a_value_that_was_not_saved_is_gone() {
 }
 
 #[test]
-fn what_musicctl_refuses_is_said_without_the_value() {
+fn what_tarab_refuses_is_said_without_the_value() {
     let (client, mut harness) = accounts(json!({}));
     *client.refuses.lock().unwrap() = Some("The file cannot be written.".into());
     type_value(&mut harness);
@@ -119,10 +119,10 @@ fn what_musicctl_refuses_is_said_without_the_value() {
 
 #[test]
 fn one_from_the_environment_is_changed_there() {
-    let note = "MUSICCTL_LASTFM_API_KEY counts before the one that is saved here.";
+    let note = "TARAB_LASTFM_API_KEY counts before the one that is saved here.";
     let (client, mut harness) =
         accounts(json!({"set": true, "origin": "environment", "in_file": true, "note": note}));
-    assert!(shows(&harness, "Set by MUSICCTL_LASTFM_API_KEY in the environment") && shows(&harness, note));
+    assert!(shows(&harness, "Set by TARAB_LASTFM_API_KEY in the environment") && shows(&harness, note));
     for name in ["Set…", "Change…"] {
         assert!(harness.find(Role::Button, &format!("{name} {LABEL}")).is_none());
     }

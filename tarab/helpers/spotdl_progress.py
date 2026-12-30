@@ -1,5 +1,5 @@
 """
-Run spotDL with progress hooks: prints `__PCT__:<percent>:<stage>` lines for musicctl's bar.
+Run spotDL with progress hooks: prints `__PCT__:<percent>:<stage>` lines for Tarab's bar.
 
 Usage: spotdl_progress.py <spotdl arguments...>
 """

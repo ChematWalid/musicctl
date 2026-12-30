@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 from ...core.config import MusicConfig
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...platform.media import bus_players
 from .. import last_played, player_settings
 from ..listening import watched_players
@@ -26,7 +26,7 @@ log = logging.getLogger("tarab")
 
 
 def _controls(cfg: MusicConfig, name: str, bus: bool) -> Iterator[Control]:
-    """Players called `name` (default: `[watch] players`), those musicctl started first."""
+    """Players called `name` (default: `[watch] players`), those Tarab started first."""
     started = [p for p in started_players(cfg) if name in ("", p.player)]
     mpvs = [MpvControl(cfg, p) for p in started if p.player == "mpv"]
     yield from mpvs
@@ -34,15 +34,15 @@ def _controls(cfg: MusicConfig, name: str, bus: bool) -> Iterator[Control]:
         return
     try:
         yield from sorted(on_bus(cfg, name, started), key=lambda c: c.started is None)
-    except MusicctlError as exc:
-        log.warning("Only mpv started by musicctl can be controlled. %s", exc)
+    except TarabError as exc:
+        log.warning("Only mpv started by Tarab can be controlled. %s", exc)
 
 
 def on_bus(cfg: MusicConfig, name: str, started: list[Started]) -> list[MprisControl]:
     """
-    Players called `name` (default: all known ones) on the session bus. Raises `MusicctlError` without it.
+    Players called `name` (default: all known ones) on the session bus. Raises `TarabError` without it.
 
-    An mpv that musicctl started is reached by its socket, also when it has mpv-mpris.
+    An mpv that Tarab started is reached by its socket, also when it has mpv-mpris.
     """
     found = {p.pid: p for p in bus_players([name] if name else watched_players(cfg) + list(PLAYERS))}
     controls = [
@@ -52,7 +52,7 @@ def on_bus(cfg: MusicConfig, name: str, started: list[Started]) -> list[MprisCon
 
 
 def control_of(cfg: MusicConfig, started: Started) -> Control | None:
-    """How to reach `started` (None: not on the bus yet). Raises `MusicctlError` without a bus."""
+    """How to reach `started` (None: not on the bus yet). Raises `TarabError` without a bus."""
     if started.player == "mpv":
         return MpvControl(cfg, started)
     bus = next((p for p in bus_players([started.player]) if started.owns(p.pid)), None)
@@ -60,12 +60,12 @@ def control_of(cfg: MusicConfig, started: Started) -> Control | None:
 
 
 def find(cfg: MusicConfig, name: str = "", bus: bool = True) -> tuple[Control, Status] | None:
-    """The player to show or control: one musicctl started, else one that plays, else the last one paused."""
+    """The player to show or control: one Tarab started, else one that plays, else the last one paused."""
     found = []
     for control in _controls(cfg, name, bus):
         try:
             found.append((control, control.status()))
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.info("%s", exc)
     order = ("playing", "paused", "stopped")
     last = last_controlled(cfg)
@@ -77,7 +77,7 @@ def find(cfg: MusicConfig, name: str = "", bus: bool = True) -> tuple[Control, S
 
 
 def status(cfg: MusicConfig, name: str = "") -> Status:
-    """What player `name` does (default: the one musicctl started, else the one that plays)."""
+    """What player `name` does (default: the one Tarab started, else the one that plays)."""
     found = find(cfg, name)
     if found:
         return found[1]

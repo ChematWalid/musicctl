@@ -1,4 +1,4 @@
-"""`musicctl auth status` and `--logout`."""
+"""`tarab auth status` and `--logout`."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from tarab.core.config import MusicConfig
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.history import lastfm
 from tarab.server import Service
 from tarab.services import ytmusic
@@ -23,8 +23,8 @@ SECRET = "hunter2"
 @pytest.fixture
 def ready(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> Service:
     """A server for a library where every service can be logged in to."""
-    monkeypatch.setenv("MUSICCTL_LASTFM_API_KEY", SECRET)
-    monkeypatch.setenv("MUSICCTL_LASTFM_API_SECRET", SECRET)
+    monkeypatch.setenv("TARAB_LASTFM_API_KEY", SECRET)
+    monkeypatch.setenv("TARAB_LASTFM_API_SECRET", SECRET)
     return Service(sandbox / "config.toml")
 
 
@@ -107,7 +107,7 @@ def test_check_asks_the_services(
     )
 
     def offline(*args: object, **options: object) -> None:
-        raise MusicctlError("no network")
+        raise TarabError("no network")
 
     monkeypatch.setattr(spotify, "_helper", lambda cfg, reply, check: {"unknown": "Try later."})
     assert states(ready, "--check")["spotify"] == ("connected", None, "Try later.")

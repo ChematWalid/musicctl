@@ -1,4 +1,4 @@
-"""`musicctl config`: locate, show, create, change or migrate the configuration."""
+"""`tarab config`: locate, show, create, change or migrate the configuration."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from ..core.config import (
 )
 from ..core.secrets import SECRET_KEY, redact
 from ..core.toml import dotted, set_key
-from ..errors import MusicctlError, UsageError
+from ..errors import TarabError, UsageError
 from ..ops.config_file import restore, rewrite
 from ..platform import folders
 from ..platform.programs import EDITOR, find_program
@@ -41,10 +41,10 @@ from .base import CommandSpec, Context, register
 EXAMPLE = Path(__file__).resolve().parents[1] / "config.example.toml"
 
 EXAMPLE_FOLDERS = {
-    "~/Music/musicctl/Tracks": folders.TRACKS,
-    "~/Music/musicctl/Playlists": folders.PLAYLISTS,
-    "~/.local/state/musicctl": folders.STATE,
-    "~/.config/musicctl": folders.CONFIG,
+    "~/Music/Tarab/Tracks": folders.TRACKS,
+    "~/Music/Tarab/Playlists": folders.PLAYLISTS,
+    "~/.local/state/tarab": folders.STATE,
+    "~/.config/tarab": folders.CONFIG,
 }
 """What stands in the example, and what it is on this computer."""
 
@@ -189,7 +189,7 @@ def _editor() -> list[str]:
     words.whitespace_split, words.commenters, words.escape = True, "", ""
     name, *options = [*words] or [editor]
     if not (program := find_program(name)):
-        raise MusicctlError(f"The editor {editor} is not there. Name another one in the variable EDITOR.")
+        raise TarabError(f"The editor {editor} is not there. Name another one in the variable EDITOR.")
     return [program, *options]
 
 
@@ -211,9 +211,7 @@ def _init(ctx: Context, path: Path) -> None:
         written = load_config(path)
         for folder in (written.tracks_dir, written.playlists_dir):
             folder.mkdir(parents=True, exist_ok=True)
-    ctx.out.emit(
-        {"path": str(path)}, f"Created {path} from the example; edit it with `musicctl config edit`."
-    )
+    ctx.out.emit({"path": str(path)}, f"Created {path} from the example; edit it with `tarab config edit`.")
 
 
 def run(ctx: Context) -> int:

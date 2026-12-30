@@ -3,7 +3,8 @@
 use super::features::{until, until_called};
 use super::*;
 
-const PLAIN: &str = "musicctl cannot read its settings: there is a mistake in line 5 of /home/mira/.config/musicctl/config.toml.";
+const PLAIN: &str =
+    "Tarab cannot read its settings: there is a mistake in line 5 of /home/mira/.config/tarab/config.toml.";
 const PARSER: &str = "Expected ']' at the end of a table declaration (at line 5, column 6)";
 const KEPT: &str = "The file as it is now is kept beside it.";
 const BACK: &str = "Use the last settings that worked";

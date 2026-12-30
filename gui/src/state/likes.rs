@@ -26,7 +26,7 @@ pub struct Liked {
 #[derive(Default)]
 pub struct Likes {
     known: Loaded<Liked>,
-    /// What was asked for each file, until musicctl has done it.
+    /// What was asked for each file, until Tarab has done it.
     wanted: BTreeMap<String, bool>,
     /// A change runs: the next one waits, so that they are done in their order.
     busy: bool,
@@ -109,7 +109,7 @@ impl Shared {
 }
 
 impl Model {
-    /// musicctl liked `files`, or no longer, in this playlist and with these warnings; or says why not.
+    /// Tarab liked `files`, or no longer, in this playlist and with these warnings; or says why not.
     ///
     /// Only when a row goes away with its like, that needs words.
     fn liked(

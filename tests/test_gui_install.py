@@ -33,15 +33,15 @@ class Computer:
 
     @property
     def gui(self) -> Path:
-        return self.home / ".local/bin/musicctl-gui"
+        return self.home / ".local/bin/tarab-gui"
 
     def install(self, version: str, *options: str) -> subprocess.CompletedProcess[str]:
         """What the script of the release `version` says."""
-        return self.install_program(f"echo musicctl-gui {version}", *options)
+        return self.install_program(f"echo tarab-gui {version}", *options)
 
     def install_program(self, does: str, *options: str) -> subprocess.CompletedProcess[str]:
         """The same for a program that `does` this."""
-        script(self.release / "musicctl-gui", does)
+        script(self.release / "tarab-gui", does)
         env = {"HOME": str(self.home), "PATH": f"{self.programs}{os.pathsep}{REAL_PATH}"}
         command = ["sh", str(self.release / "install.sh"), *options]
         return subprocess.run(command, env=env, capture_output=True, text=True, check=False)
@@ -59,7 +59,7 @@ def computer(tmp_path: Path) -> Computer:
     shutil.copy(GUI / "install.sh", made.release)
     script(made.programs / "ldconfig", "echo 'libxkbcommon-x11.so.0 => /usr/lib/libxkbcommon-x11.so.0'")
     script(made.programs / "pgrep", "exit 1")
-    script(made.programs / "musicctl", "echo musicctl 0.2.0")
+    script(made.programs / "tarab", "echo tarab 0.2.0")
     return made
 
 
@@ -77,8 +77,8 @@ def test_a_missing_library_is_named_and_the_gui_is_installed(
 ) -> None:
     script(computer.programs / "ldconfig", ldconfig)
     done = computer.install("0.2.0")
-    assert (done.returncode, computer.version()) == (0, "musicctl-gui 0.2.0\n")
-    assert "Installed musicctl-gui 0.2.0." in done.stdout
+    assert (done.returncode, computer.version()) == (0, "tarab-gui 0.2.0\n")
+    assert "Installed tarab-gui 0.2.0." in done.stdout
     assert ("libxkbcommon-x11 is not installed" in done.stderr) is warned
     assert ("libxkbcommon-x11-0 on Debian" in done.stderr) is warned
 
@@ -86,9 +86,9 @@ def test_a_missing_library_is_named_and_the_gui_is_installed(
 @pytest.mark.parametrize(
     ("before", "said"),
     [
-        ("echo musicctl-gui 0.1.9", "Updated musicctl-gui 0.1.9 to 0.1.10."),
-        ("echo Usage >&2; exit 2", "Updated musicctl-gui 0.1.0 to 0.1.10."),
-        ("echo musicctl-gui 0.1.10", "Installed musicctl-gui 0.1.10 again."),
+        ("echo tarab-gui 0.1.9", "Updated tarab-gui 0.1.9 to 0.1.10."),
+        ("echo Usage >&2; exit 2", "Updated tarab-gui 0.1.0 to 0.1.10."),
+        ("echo tarab-gui 0.1.10", "Installed tarab-gui 0.1.10 again."),
     ],
     ids=["older", "the first release, which does not say its version", "the same"],
 )
@@ -96,25 +96,25 @@ def test_it_says_which_version_it_replaces(computer: Computer, before: str, said
     script(computer.gui, before)
     done = computer.install("0.1.10")
     assert said in done.stdout
-    assert computer.version() == "musicctl-gui 0.1.10\n"
+    assert computer.version() == "tarab-gui 0.1.10\n"
 
 
 def test_an_older_version_is_installed_only_when_asked_for(computer: Computer) -> None:
     computer.install("0.2.0")
     refused = computer.install("0.1.9")
     assert refused.returncode == 1
-    assert "musicctl-gui 0.2.0 is installed, and this one is older: 0.1.9." in refused.stderr
+    assert "tarab-gui 0.2.0 is installed, and this one is older: 0.1.9." in refused.stderr
     assert "./install.sh --older" in refused.stderr
-    assert computer.version() == "musicctl-gui 0.2.0\n"
+    assert computer.version() == "tarab-gui 0.2.0\n"
     assert computer.install("0.1.9", "--older").returncode == 0
-    assert computer.version() == "musicctl-gui 0.1.9\n"
+    assert computer.version() == "tarab-gui 0.1.9\n"
 
 
 def test_a_program_that_does_not_run_here_replaces_nothing(computer: Computer) -> None:
     computer.install("0.1.9")
     done = computer.install_program("echo no such glibc >&2; exit 1")
     assert done.returncode == 1 and "no such glibc" in done.stderr and "does not run" in done.stderr
-    assert computer.version() == "musicctl-gui 0.1.9\n"
+    assert computer.version() == "tarab-gui 0.1.9\n"
 
 
 def test_a_gui_that_is_open_goes_on_and_the_user_is_told(computer: Computer) -> None:
@@ -125,20 +125,44 @@ def test_a_gui_that_is_open_goes_on_and_the_user_is_told(computer: Computer) -> 
         done = computer.install("0.2.0")
         assert "0.1.9" in running.read()
     assert "still the version before" in done.stdout
-    assert [file.name for file in computer.gui.parent.iterdir()] == ["musicctl-gui"]
+    assert [file.name for file in computer.gui.parent.iterdir()] == ["tarab-gui"]
 
 
 @pytest.mark.parametrize(
-    ("musicctl", "said"),
+    ("tarab", "said"),
     [
-        ("echo musicctl 0.2.0", ""),
-        ("echo musicctl 0.1.0", "is 0.1.0, and this GUI is 0.2.0"),
+        ("echo tarab 0.2.0", ""),
+        ("echo tarab 0.1.0", "is 0.1.0, and this GUI is 0.2.0"),
         ("exit 127", "does not run"),
     ],
 )
-def test_a_musicctl_of_another_version_is_named(computer: Computer, musicctl: str, said: str) -> None:
-    script(computer.programs / "musicctl", musicctl)
+def test_a_tarab_of_another_version_is_named(computer: Computer, tarab: str, said: str) -> None:
+    script(computer.programs / "tarab", tarab)
     done = computer.install("0.2.0")
     assert done.returncode == 0
     assert said in done.stderr
     assert ("uv tool install --force ./musicctl-0.2.0-py3-none-any.whl" in done.stderr) is bool(said)
+
+
+def test_the_gui_of_musicctl_goes_on_under_its_name_and_is_in_the_menu_once(computer: Computer) -> None:
+    """Shortcuts of the user still start it. An update of 0.4.2 asks the program of that name for its version."""
+    before, share = computer.gui.with_name("musicctl-gui"), computer.home / ".local/share"
+    script(before, "echo musicctl-gui 0.4.2")
+    old = [
+        share / "applications/musicctl-gui.desktop",
+        share / "icons/hicolor/scalable/apps/musicctl-gui.svg",
+    ]
+    for path in old:
+        path.parent.mkdir(parents=True)
+        path.touch()
+    refused = computer.install("0.1.9")
+    assert refused.returncode == 1 and "tarab-gui 0.4.2 is installed" in refused.stderr
+    assert "Updated tarab-gui 0.4.2 to 0.5.0." in computer.install("0.5.0").stdout
+    assert before.resolve() == computer.gui and computer.version() == "tarab-gui 0.5.0\n"
+    assert not any(path.exists() for path in old)
+    assert (share / "applications/tarab-gui.desktop").is_file()
+
+
+def test_a_new_user_gets_only_the_new_name(computer: Computer) -> None:
+    computer.install("0.5.0")
+    assert [file.name for file in computer.gui.parent.iterdir()] == ["tarab-gui"]

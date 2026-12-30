@@ -1,4 +1,4 @@
-//! What a theme says, as `musicctl theme list` gives it: [`crate::theme`] makes the colours and sizes of CPUI from it.
+//! What a theme says, as `tarab theme list` gives it: [`crate::theme`] makes the colours and sizes of CPUI from it.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -12,7 +12,7 @@ use crate::theme::colour;
 /// Every field by its key: `corners`, or `dark.background` for what each side has.
 pub type Values = BTreeMap<String, Value>;
 
-/// What `musicctl theme list` says of the present look; a test in `tests/test_themes.py` keeps it as it is.
+/// What `tarab theme list` says of the present look; a test in `tests/test_themes.py` keeps it as it is.
 const PRESENT: &str = include_str!("../assets/look.json");
 
 /// What the GUI wears.

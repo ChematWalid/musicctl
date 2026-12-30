@@ -33,10 +33,10 @@ type Draw = fn(&mut Ui<'_>, &mut Shared, &mut Around<'_>, &Found);
 
 /// The pages in their order. For another question, add a line.
 const STEPS: [(&str, Draw); 8] = [
-    ("Welcome to musicctl", welcome),
+    ("Welcome to Tarab", welcome),
     ("Where should your music go?", folder),
     ("Do you have songs already?", songs),
-    ("What musicctl needs", needs),
+    ("What Tarab needs", needs),
     ("Your playlists", playlists),
     ("What do you like?", tastes),
     ("Your choice", wishes),
@@ -168,12 +168,12 @@ pub fn show_adding(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, foun
 }
 
 /// What a program is for that is installed from the guide.
-const SETTING_UP: &str = "Setting up musicctl";
+const SETTING_UP: &str = "Setting up Tarab";
 
 fn needs(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: &Found) {
     let mut missing = found.programs.iter().filter(|program| !program.found).peekable();
     let about = if missing.peek().is_none() {
-        "All programs that musicctl uses are here."
+        "All programs that Tarab uses are here."
     } else if missing.all(|program| program.installs) {
         "Some things need other programs, which you can install here. All the rest works without them."
     } else {
@@ -256,12 +256,12 @@ fn done(ui: &mut Ui<'_>, shared: &mut Shared, _: &mut Around<'_>, found: &Found)
     ways_on(ui, shared, songs.items == 0, likes);
 }
 
-/// Names what musicctl does about newer versions of itself, with the way to change it.
+/// Names what Tarab does about newer versions of itself, with the way to change it.
 fn updates(ui: &mut Ui<'_>, shared: &mut Shared) {
     let Some(mode) = shared.options.value.as_ref().and_then(|options| options.get(MODE)) else { return };
     let Some(chosen) = mode.offered().into_iter().find(|choice| mode.value == choice.value) else { return };
     let text = format!("Updates: {}", chosen.label);
-    if notice_line(ui, &text, "Change", "Change what musicctl does about updates") {
+    if notice_line(ui, &text, "Change", "Change what Tarab does about updates") {
         shared.later(ui, |model, _| model.show_setting(MODE));
     }
 }

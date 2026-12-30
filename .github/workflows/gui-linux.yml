@@ -26,13 +26,13 @@ jobs:
           uv tool install -e . --force
           mkdir -p "$RUNNER_TEMP/home/Music" "$RUNNER_TEMP/home/.config/mpv"
           echo ao=null > "$RUNNER_TEMP/home/.config/mpv/mpv.conf"
-          cp gui/target/release/musicctl-gui gui/
+          cp gui/target/release/tarab-gui gui/
           gh release download v0.1.0 -p "musicctl-gui-*-linux.tar.gz" -O released.tar.gz
           echo "281cc23ec0221851d9aa9b154b3c28f0b165731eb10cdefc55d4823b1b4d3c75  released.tar.gz" | sha256sum --check
           mkdir released && tar -xzf released.tar.gz -C released --strip-components 1
           HOME="$RUNNER_TEMP/home" released/install.sh
           HOME="$RUNNER_TEMP/home" gui/install.sh | tee installed.txt
-          grep "^Updated musicctl-gui 0.1.0 to\|^Installed musicctl-gui 0.1.0 again" installed.txt
+          grep "^Updated tarab-gui 0.1.0 to\|^Installed tarab-gui 0.1.0 again" installed.txt
           uv run python gui/click-through/library.py "$RUNNER_TEMP/library"
           cp -r "$RUNNER_TEMP/library/Tracks" "$RUNNER_TEMP/home/Music/Old songs"
         env:
@@ -41,18 +41,29 @@ jobs:
         run: >
           dbus-run-session xvfb-run -s "-screen 0 1280x900x24"
           /usr/bin/python3 -u gui/click-through/linux.py
-          "$RUNNER_TEMP/home/.local/bin/musicctl-gui" "$RUNNER_TEMP/home" "$RUNNER_TEMP/library/config.toml" pictures
+          "$RUNNER_TEMP/home/.local/bin/tarab-gui" "$RUNNER_TEMP/home" "$RUNNER_TEMP/library/config.toml" pictures
       - name: The files of a release, and those of a newer one
         run: |
           uv build --wheel
-          gui/archive.sh gui/target/release/musicctl-gui
+          gui/archive.sh gui/target/release/tarab-gui
           python3 packaging/set_version.py "$NEXT"
           uv build --wheel
           (cd gui && cargo build --release --locked)
-          gui/archive.sh gui/target/release/musicctl-gui
+          gui/archive.sh gui/target/release/tarab-gui
           git checkout -- .
-      - name: A musicctl from a clone updates itself in a terminal
+      - name: A Tarab from a clone updates itself in a terminal
         run: python3 packaging/try_update.py dist "$NEXT" "$RUNNER_TEMP/clone"
+      - name: The last release that was called musicctl updates itself to Tarab
+        run: |
+          gh release download v0.4.2 -p "musicctl-*.whl" -p "musicctl-gui-*-linux.tar.gz" -D former
+          (cd former && printf "%s  %s\n" \
+            235e6e6a81cd46e8482489a5a0504fc793d6efb868330e7e567bf907e5466655 musicctl-0.4.2-py3-none-any.whl \
+            d9cebcfb4807cc920dd0cc516a4eb91f132e3ccc6205d986207c4ce06f95ef78 musicctl-gui-0.4.2-x86_64-linux.tar.gz |
+            sha256sum --check)
+          cp dist/*-"$NEXT"-* former
+          python3 packaging/try_update.py former "$NEXT" "$RUNNER_TEMP/former" 0.4.2
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: One from a release updates itself in the GUI, while a song plays
         run: |
           uv run python gui/click-through/library.py "$RUNNER_TEMP/library-of-another"

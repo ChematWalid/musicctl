@@ -8,7 +8,7 @@ from .base import CHECKS, Finding, NoFix
 
 
 class StateFilesCheck(NoFix):
-    """What musicctl notes about the library can be read."""
+    """What Tarab notes about the library can be read."""
 
     name = "state-files"
     description = "The files with your choices can be read"

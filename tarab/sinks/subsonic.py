@@ -17,7 +17,7 @@ from typing import Any
 from ..core.config import MusicConfig
 from ..core.models import PlaylistEntry
 from ..core.secrets import require_secret
-from ..errors import MusicctlError, SettingError
+from ..errors import SettingError, TarabError
 from ..formats.m3u import M3U
 from ..remotes import (
     REMOTES,
@@ -36,10 +36,10 @@ from .remote_match import IDS_PER_REQUEST, Candidate, IdCache, pick_match, searc
 log = logging.getLogger("tarab")
 
 API_VERSION = "1.16.1"
-CLIENT = "musicctl"
+CLIENT = "tarab"
 
 
-class SubsonicError(MusicctlError):
+class SubsonicError(TarabError):
     """The server answered, but refused the request."""
 
 
@@ -87,7 +87,7 @@ class SubsonicClient:
         """Every song of a playlist (the API has no pages: one answer holds them all)."""
         body = self.call("getPlaylist", [("id", playlist_id)]).get("playlist")
         if body is None:
-            raise MusicctlError("Subsonic getPlaylist returned no playlist.")
+            raise TarabError("Subsonic getPlaylist returned no playlist.")
         songs = body.get("entry", [])
         items = [
             RemoteItem(
@@ -163,7 +163,7 @@ class SubsonicSink:
             existing = client.playlist_ids()
             complete = all([self._push(client, cache, cfg, name, existing) for name in names])
             cache.save()
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("%s", exc)
             return False
         return complete
@@ -206,7 +206,7 @@ class SubsonicSink:
             client = self._client(cfg)
             if playlist_id := client.playlist_ids().get(playlist):
                 client.call("deletePlaylist", [("id", playlist_id)])
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("%s", exc)
 
 

@@ -1,4 +1,4 @@
-"""`musicctl pull`: merge edits made on YouTube Music, Subsonic or Jellyfin into local playlists."""
+"""`tarab pull`: merge edits made on YouTube Music, Subsonic or Jellyfin into local playlists."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def _summary(changes: Comparison, done: dict[str, Any], remove: bool) -> str:
     if changes.removed and not changes.certain:
         text += (
             f"\n  {len(changes.removed)} missing on {changes.remote}, kept: it has unreadable entries or the "
-            "last push did not finish, so they may not have been removed. Check with `musicctl diff "
+            "last push did not finish, so they may not have been removed. Check with `tarab diff "
             f"{changes.playlist!r} --remote {changes.remote}`."
         )
     elif changes.removed and not remove:

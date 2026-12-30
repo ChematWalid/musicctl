@@ -1,8 +1,8 @@
 """
 Secrets (API tokens, passwords) kept out of config.toml and the repo.
 
-`SECRETS` are all that musicctl asks for. Lookup order: environment variable `MUSICCTL_<NAME>` (upper-case, `.`/`-` -> `_`),
-then `~/.config/musicctl/secrets.toml` (`name = "value"` or nested tables).
+`SECRETS` are all that Tarab asks for. Lookup order: environment variable `TARAB_<NAME>` (upper-case, `.`/`-` -> `_`),
+then `~/.config/tarab/secrets.toml` (`name = "value"` or nested tables).
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import Any
 
 from ..actions import Action
-from ..errors import DamagedSecretsError, MusicctlError
-from ..platform import folders
+from ..errors import DamagedSecretsError, TarabError
+from ..platform import folders, former
 from ..platform.files import others_can_read
 from ..platform.reading import read_if_there
 from .config import MARK
@@ -36,7 +36,7 @@ LASTFM_PAGE = "https://www.last.fm/api/account/create"
 @dataclass(frozen=True)
 class Secret:
     """
-    A key or password that musicctl can use.
+    A key or password that Tarab can use.
 
     Attributes:
         page: Where to get it.
@@ -96,7 +96,7 @@ def redact(value: Any, key: str = "") -> Any:
 
 def env_name(name: str) -> str:
     """Environment variable consulted for `name`."""
-    return "MUSICCTL_" + name.upper().replace(".", "_").replace("-", "_")
+    return former.variable("TARAB_" + name.upper().replace(".", "_").replace("-", "_"))
 
 
 def _load_file(path: Path) -> dict[str, Any]:
@@ -129,9 +129,9 @@ def saved_secret(name: str, path: Path | None = None) -> str | None:
 
 
 def require_secret(name: str) -> str:
-    """Like `get_secret` but raises a `MusicctlError` when there is none."""
+    """Like `get_secret` but raises a `TarabError` when there is none."""
     value = get_secret(name)
     if value is None:
         label = SECRETS[name].label if name in SECRETS else name
-        raise MusicctlError(f"{label}: not set.", action="set_secret")
+        raise TarabError(f"{label}: not set.", action="set_secret")
     return value

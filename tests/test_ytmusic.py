@@ -126,7 +126,7 @@ def test_a_login_alone_does_not_sync_the_whole_library(
     login.write_text("{}", encoding="utf-8")
     main(words)
     said = capsys.readouterr().err
-    assert "YouTube Music is left out" in said and "musicctl config edit" in said
+    assert "YouTube Music is left out" in said and "tarab config edit" in said
     assert asked == ["spotify", "spotify"]
     main([*words, "ytmusic"])
     assert asked[-1] == "ytmusic"

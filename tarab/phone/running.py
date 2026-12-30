@@ -15,7 +15,7 @@ from ..core import secrets
 from ..core.config import MusicConfig, load_config
 from ..core.lock import library_lock
 from ..core.signals import on_stop
-from ..errors import MusicctlError, SettingError
+from ..errors import SettingError, TarabError
 from ..services import phone
 from ..services.timers import PHONE_LOCK
 from .api import Api
@@ -65,7 +65,11 @@ def _stamp(config: Path | None) -> Stamp:
 def _server(cfg: MusicConfig) -> Iterator[None]:
     """Answers inside the block. Raises `SettingError` when the port is taken."""
     chosen = phone.settings(cfg)
-    api = Api(Login(chosen.user, phone.password(cfg)), Library(open_app(cfg)), seen=Seen(cfg))
+    api = Api(
+        Login(chosen.user, phone.password(cfg), phone.BEFORE.get(chosen.user, "")),
+        Library(open_app(cfg)),
+        seen=Seen(cfg),
+    )
     try:
         server = PhoneServer(api, chosen.host, chosen.port)
     except OSError as exc:
@@ -97,7 +101,7 @@ def _newer(cfg: MusicConfig, stopped: threading.Event) -> MusicConfig:
             changed = load_config(cfg.path, must_exist=False)
             phone.settings(changed)
             phone.password(changed)
-        except (MusicctlError, OSError, ValueError) as exc:
+        except (TarabError, OSError, ValueError) as exc:
             log.warning("phone: the old settings stay in use: %s", exc)
             continue
         return changed
@@ -114,7 +118,7 @@ def serve(cfg: MusicConfig, wait: bool = False, ready: Callable[[], object] = la
 
     Raises:
         LibraryBusyError: If another one is running, unless it waits.
-        MusicctlError: If the settings or the port cannot be used.
+        TarabError: If the settings or the port cannot be used.
     """
     stopped = threading.Event()
     timeout, poll = (math.inf, TAKE_OVER_SECONDS) if wait else (0.0, 0.0)

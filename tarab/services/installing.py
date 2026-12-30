@@ -1,4 +1,4 @@
-"""Installing the programs that musicctl uses, with the package manager that is here."""
+"""Installing the programs that Tarab uses, with the package manager that is here."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import subprocess
 from dataclasses import dataclass, field
 
 from ..core import jobs
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.programs import UNATTENDED, find_program
 from .fetching import fetch
 from .setup import ITSELF, PROGRAMS, TOOL_PAGES, Program, asks, install_steps
@@ -47,10 +47,10 @@ class Installed:
 
 
 def is_there(program: Program) -> bool:
-    """Whether musicctl finds it."""
+    """Whether Tarab finds it."""
     try:
         return bool(program.find())
-    except MusicctlError:
+    except TarabError:
         return False
 
 
@@ -78,7 +78,7 @@ def _tool(step: str) -> str:
 
 
 def _by_hand(steps: list[str], page: str) -> str:
-    """What the user has to do ("" when musicctl can do it): a package manager that asks for a password is not started."""
+    """What the user has to do ("" when Tarab can do it): a package manager that asks for a password is not started."""
     if not steps:
         return f"It cannot be installed from here. See {page}"
     step = asks(steps)
@@ -94,7 +94,7 @@ def install(name: str) -> Installed:
     problem = _by_hand(steps, program.page) or _run_all(steps)
     if is_there(program):
         return Installed(name, "")
-    return Installed(name, problem or "It was installed, but musicctl does not find it.")
+    return Installed(name, problem or "It was installed, but Tarab does not find it.")
 
 
 def _run_all(steps: list[str]) -> str:

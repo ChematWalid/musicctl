@@ -1,4 +1,4 @@
-"""A made-up GitHub on this computer, and a musicctl that a made-up uv installed."""
+"""A made-up GitHub on this computer, and a Tarab that a made-up uv installed."""
 
 from __future__ import annotations
 
@@ -22,10 +22,11 @@ from tests.conftest import REAL_PATH, executable
 
 NEW = "99.0.0"
 WHEEL = f"musicctl-{NEW}-py3-none-any.whl"
-GUI = f"musicctl-gui-{NEW}-{platform.machine()}-linux"
-SETUP = f"musicctl-{NEW}-windows-setup.exe"
+"""uv still knows the package by its former name."""
+GUI = f"tarab-gui-{NEW}-{platform.machine()}-linux"
+SETUP = f"tarab-{NEW}-windows-setup.exe"
 REPOSITORY = "/ChematWalid/musicctl/releases"
-INSTALL = 'cp musicctl-gui "$HOME/.local/bin/musicctl-gui"'
+INSTALL = 'cp tarab-gui "$HOME/.local/bin/tarab-gui"'
 PROGRAMS = ("sh", "cp", "git")
 """Of the real ones, only these are found in the tests."""
 
@@ -33,7 +34,7 @@ PROGRAMS = ("sh", "cp", "git")
 def packed(install: str = INSTALL, version: str = NEW, name: str = GUI) -> bytes:
     """The archive with a GUI that can only say its version."""
     out = io.BytesIO()
-    texts = {"musicctl-gui": f"echo musicctl-gui {version}", "install.sh": install}
+    texts = {"tarab-gui": f"echo tarab-gui {version}", "install.sh": install}
     with tarfile.open(fileobj=out, mode="w:gz") as archive:
         for file, does in texts.items():
             text = f"#!/bin/sh\n{does}\n".encode()
@@ -134,7 +135,7 @@ def script(path: Path, text: str) -> None:
 
 class Computer:
     """
-    A made-up user with an old musicctl.
+    A made-up user with an old Tarab.
 
     Attributes:
         programs: The folder with all programs that are found.
@@ -144,7 +145,7 @@ class Computer:
     def __init__(self, folder: Path) -> None:
         self.programs, self.tools = folder / "programs", folder / "tools"
         self.environment, self.links = self.tools / "musicctl", Path.home() / ".local/bin"
-        self.gui = self.links / "musicctl-gui"
+        self.gui = self.links / "tarab-gui"
         for made in (self.programs, self.environment / "bin", self.links):
             made.mkdir(parents=True)
         for name in PROGRAMS:
@@ -152,9 +153,9 @@ class Computer:
                 (self.programs / name).symlink_to(real)
         uv = Path(__file__).with_name("fake_uv.py").read_text(encoding="utf-8")
         script(self.programs / "uv", f"#!{sys.executable}\n{uv}")
-        script(self.environment / "bin/musicctl", "#!/bin/sh\necho musicctl old\n")
-        script(self.gui, "#!/bin/sh\necho musicctl-gui old\n")
-        (self.links / "musicctl").symlink_to(self.environment / "bin/musicctl")
+        script(self.environment / "bin/tarab", "#!/bin/sh\necho tarab old\n")
+        script(self.gui, "#!/bin/sh\necho tarab-gui old\n")
+        (self.links / "tarab").symlink_to(self.environment / "bin/tarab")
         self.receipt()
 
     def receipt(self, itself: str = 'path = "/old.whl"', more: str = "") -> None:
@@ -162,7 +163,7 @@ class Computer:
         text = (
             f'[tool]\nrequirements = [{{ name = "musicctl", {itself} }}, {{ name = "idna", specifier = ">=3" }}]\n'
             f'python = "3.13"\n{more}\n'
-            f'entrypoints = [{{ name = "musicctl", install-path = "{self.links / "musicctl"}" }}]\n'
+            f'entrypoints = [{{ name = "tarab", install-path = "{self.links / "tarab"}" }}]\n'
         )
         (self.environment / "uv-receipt.toml").write_text(text, encoding="utf-8")
 
@@ -177,7 +178,7 @@ class Computer:
         """What the command and the GUI say."""
         said = [
             subprocess.run([program], check=True, capture_output=True, encoding="utf-8").stdout.split()[1]
-            for program in (self.links / "musicctl", self.gui)
+            for program in (self.links / "tarab", self.gui)
         ]
         return said[0], said[1]
 

@@ -66,7 +66,7 @@ fn changes(result: Result<Envelope, String>) -> Answer<Vec<Change>> {
             let (warnings, actions) = (envelope.meta.warnings, envelope.meta.actions);
             Answer { value: Some(changes), error: None, warnings, actions }
         }
-        None if envelope.ok => Err("This musicctl does not say what it would change.".to_owned()).into(),
+        None if envelope.ok => Err("This Tarab does not say what it would change.".to_owned()).into(),
         None => Err(problem).into(),
     }
 }

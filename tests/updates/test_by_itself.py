@@ -17,7 +17,7 @@ from tarab.core import config
 from tarab.core.activity import ActivityLog
 from tarab.core.config import MusicConfig
 from tarab.core.lock import library_lock
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.platform.processes import identity
 from tarab.services import timers
 from tarab.services.control import actions
@@ -30,7 +30,7 @@ from tests.updates.conftest import Ask
 from tests.updates.releases import NEW, Computer
 
 OLD, BOTH_NEW = ("old", "old"), (NEW, NEW)
-TIMER = "musicctl-update.timer"
+TIMER = "tarab-update.timer"
 
 
 @pytest.fixture
@@ -44,7 +44,7 @@ def asked(computer: Computer) -> Path:
 
 @pytest.fixture(autouse=True)
 def found(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The config of the tests is the one that musicctl finds by itself; all name it with `-c`, as timers do."""
+    """The config of the tests is the one that Tarab finds by itself; all name it with `-c`, as timers do."""
     monkeypatch.setattr(config, "DEFAULT_CONFIG_PATH", cfg.path)
 
 
@@ -54,7 +54,7 @@ def set_mode(cfg: MusicConfig, mode: str) -> int:
 
 def units() -> dict[str, str]:
     folder = Path("~/.config/systemd/user").expanduser()
-    return {it.name: it.read_text() for it in folder.glob("musicctl-update.*")}
+    return {it.name: it.read_text() for it in folder.glob("tarab-update.*")}
 
 
 def by_hand(cfg: MusicConfig, mode: str) -> None:
@@ -66,7 +66,7 @@ def by_hand(cfg: MusicConfig, mode: str) -> None:
 
 def test_the_setting_turns_the_timer_on_and_off(cfg: MusicConfig, asked: Path) -> None:
     assert set_mode(cfg, "auto") == 0
-    assert f'"-c" "{cfg.path}" update install --if-idle\n' in units()["musicctl-update.service"]
+    assert f'"-c" "{cfg.path}" update install --if-idle\n' in units()["tarab-update.service"]
     assert "OnCalendar=daily" in units()[TIMER] and f"enable --now {TIMER}" in asked.read_text()
     assert set_mode(cfg, "ask") == 0 and units() == {}
     assert set_mode(cfg, "auto") == 0 and units()
@@ -117,7 +117,7 @@ def test_the_default_config_keeps_its_timer_when_it_is_named(
     set_mode(cfg, "auto")
     assert update("check")["ok"] and units()
     assert update("install", "--if-idle")["data"]["done"] and computer.versions == BOTH_NEW
-    assert units() and "KillMode=mixed" in units()["musicctl-update.service"]
+    assert units() and "KillMode=mixed" in units()["tarab-update.service"]
 
 
 def test_a_timer_that_the_setting_does_not_want_ends_itself(
@@ -135,7 +135,7 @@ def test_without_timers_the_setting_stays_as_it_was(
     assert cfg.path
     before = cfg.path.read_text()
     assert set_mode(cfg, "auto") == 1 and cfg.path.read_text() == before
-    assert "`musicctl update` looks" in capsys.readouterr().err
+    assert "`tarab update` looks" in capsys.readouterr().err
     assert set_mode(cfg, "off") == 0
     by_hand(cfg, "auto")
     looked = update("check")
@@ -172,7 +172,7 @@ def test_it_does_nothing_at_a_wrong_moment_and_all_at_a_right_one(
             case "gui":
                 now.setattr(idle, "running", lambda program: [1])
             case "run":
-                ActivityLog(cfg.state_dir).start("terminal", "musicctl sync", "Sync")
+                ActivityLog(cfg.state_dir).start("terminal", "tarab sync", "Sync")
             case "lock":
                 now.setattr(idle, "LOCK_FILENAME", other.name)
             case "music":
@@ -198,7 +198,7 @@ def test_what_fails_is_tried_a_few_times_further_apart_until_there_is_a_newer_ve
 
     def no_space(*_: object) -> None:
         tried.append(day)
-        raise MusicctlError("No space is left.")
+        raise TarabError("No space is left.")
 
     def a_day_later(known: memory.Known) -> memory.Known:
         last = known.tried and datetime.fromisoformat(known.tried.last) - timedelta(days=1)
@@ -228,7 +228,7 @@ def test_a_strange_answer_to_the_timer_is_no_failed_update(
     set_mode(cfg, "auto")
 
     def strange() -> None:
-        raise MusicctlError("A page of a proxy.")
+        raise TarabError("A page of a proxy.")
 
     monkeypatch.setattr("tarab.updates.looking.release.newest", strange)
     assert not update("install", "--if-idle")["ok"] and memory.load(cfg.state_dir).failed == ""
@@ -239,9 +239,9 @@ import os, sys, time
 from pathlib import Path
 from tarab.core.activity import ActivityLog
 from tarab.core.lock import library_lock
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 folder = Path(sys.argv[1])
-ActivityLog(folder).start("terminal", "musicctl sync", "Sync")
+ActivityLog(folder).start("terminal", "tarab sync", "Sync")
 with library_lock(folder):
     print(os.getpid(), flush=True)
     time.sleep(600)
@@ -264,7 +264,7 @@ def test_where_no_system_can_tell_what_was_killed_a_day_is_the_longest(
     cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("tarab.core.activity.identity", lambda pid: "")
-    ActivityLog(cfg.state_dir).start("terminal", "musicctl sync", "Sync")
+    ActivityLog(cfg.state_dir).start("terminal", "tarab sync", "Sync")
     assert idle.what_runs(cfg) == "Sync"
     tomorrow = time.time() + idle.LONGEST_RUN + 60
     monkeypatch.setattr("tarab.core.activity.time.time", lambda: tomorrow)
@@ -282,7 +282,7 @@ def test_music_that_plays_is_noticed_in_every_player(
 
         def status(self) -> Status:
             if self.state == "silent":
-                raise actions.MusicctlError("no answer")
+                raise actions.TarabError("no answer")
             return Status(state=self.state)  # type: ignore[arg-type]
 
     for states, plays in ((("paused", "playing"), True), (("paused", "stopped"), False), (("silent",), True)):
@@ -299,11 +299,11 @@ def test_what_runs_all_the_time_starts_again_with_the_new_version(
     with library_lock(cfg.state_dir, filename=timers.TIMERS["watch"].lock):
         update("install")
         assert "restart" not in asked.read_text()
-        (computer.environment / "musicctl-old").touch()
+        (computer.environment / "tarab-old").touch()
         (computer.programs / "pid").write_text(str(os.getpid()))
         assert timers.restart_steady(cfg) == ["watch"]
-    assert asked.read_text().count("restart musicctl-watch.service") == 1
-    assert "musicctl-phone" not in asked.read_text().partition("restart")[2]
+    assert asked.read_text().count("restart tarab-watch.service") == 1
+    assert "tarab-phone" not in asked.read_text().partition("restart")[2]
 
 
 def test_who_cannot_update_cannot_choose_it(cfg: MusicConfig, computer: Computer) -> None:

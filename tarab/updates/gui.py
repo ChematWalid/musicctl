@@ -6,13 +6,13 @@ import shutil
 import tarfile
 from pathlib import Path
 
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.files import replace
 from ..platform.release import GUI_ARCHIVE, gui
 from .programs import needed, run
 
 MOST_UNPACKED = 1024 * 1024 * 1024
-SAVED = "musicctl-gui.before"
+SAVED = "tarab-gui.before"
 
 
 def archives(version: str) -> list[str]:
@@ -26,7 +26,7 @@ def files() -> list[Path]:
 
 
 def _version_of(program: Path) -> str:
-    return run([program, "--version"], "The GUI does not start").strip().removeprefix("musicctl-gui ")
+    return run([program, "--version"], "The GUI does not start").split()[-1]
 
 
 def is_version(version: str) -> bool:
@@ -38,7 +38,7 @@ def unpack(archive: Path, target: Path, version: str) -> Path:
     """
     The folder with the GUI of `archive`, unpacked into `target` and tried: it has to run here, and be `version`.
 
-    Raises `MusicctlError`. The filter refuses what would leave `target`.
+    Raises `TarabError`. The filter refuses what would leave `target`.
     """
     try:
         with tarfile.open(archive) as packed:
@@ -46,10 +46,10 @@ def unpack(archive: Path, target: Path, version: str) -> Path:
                 raise tarfile.TarError("it is too large")
             packed.extractall(target, filter="data")
     except (tarfile.TarError, EOFError) as exc:
-        raise MusicctlError(f"{archive.name} cannot be unpacked: {exc}. Nothing was changed.") from exc
+        raise TarabError(f"{archive.name} cannot be unpacked: {exc}. Nothing was changed.") from exc
     folder = target / archive.name.removesuffix(".tar.gz")
-    if (found := _version_of(folder / "musicctl-gui")) != version:
-        raise MusicctlError(f"{archive.name} has the GUI {found}, not {version}. Nothing was changed.")
+    if (found := _version_of(folder / "tarab-gui")) != version:
+        raise TarabError(f"{archive.name} has the GUI {found}, not {version}. Nothing was changed.")
     return folder
 
 
@@ -67,7 +67,7 @@ def save(stage: Path) -> None:
 
 
 def put(unpacked: Path) -> None:
-    """Install the GUI of `unpack`. Raises `MusicctlError`."""
+    """Install the GUI of `unpack`. Raises `TarabError`."""
     run([needed("sh"), unpacked / "install.sh"], "The GUI could not be installed", folder=unpacked)
 
 

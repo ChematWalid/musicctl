@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from ..errors import MusicctlError
+from ..errors import TarabError
 
 _LIBRARY = r"(saved|all-(user|saved)-[\w-]+)"
 _MORE_THAN_WORDS = re.compile(
@@ -28,8 +28,8 @@ def plain_words(name: str) -> str:
     `name`, which may come from a file of somebody else, if spotDL only searches for it.
 
     Raises:
-        MusicctlError: If spotDL would open, follow or download something else, or run with another option.
+        TarabError: If spotDL would open, follow or download something else, or run with another option.
     """
     if _MORE_THAN_WORDS.search(name):
-        raise MusicctlError(f"spotDL would not take “{name}” for the name of a song, so it was not asked.")
+        raise TarabError(f"spotDL would not take “{name}” for the name of a song, so it was not asked.")
     return name

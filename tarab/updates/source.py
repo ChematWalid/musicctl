@@ -18,28 +18,29 @@ from typing import IO, Any
 
 from ..core import jobs
 from ..core.progress import StepProgress
-from ..errors import MusicctlError, UsageError
+from ..errors import TarabError, UsageError
+from ..platform import former
 from ..platform.programs import find_program
 
 REPOSITORY = "ChematWalid/musicctl"
 SITE, API = "https://github.com", "https://api.github.com"
 FILES_OF_GITHUB = ".githubusercontent.com"
 """GitHub sends who asks for a file on to a server of this name."""
-ANOTHER_PLACE = "MUSICCTL_RELEASES"
+ANOTHER_PLACE = "TARAB_RELEASES"
 """For tests: a program on this computer that answers like GitHub."""
 THIS_COMPUTER = re.compile(r"http://127\.0\.0\.1:[0-9]{1,5}")
-HEADERS = {"User-Agent": "musicctl"}
+HEADERS = {"User-Agent": "tarab"}
 TIMEOUT_SECONDS = 30
 PART = 256 * 1024
 TOO_MANY = (403, 429)
 
 
-class NotReachedError(MusicctlError):
+class NotReachedError(TarabError):
     """The releases cannot be asked now, as without a network."""
 
 
 def _another_place() -> str:
-    place = os.environ.get(ANOTHER_PLACE, "")
+    place = os.environ.get(former.variable(ANOTHER_PLACE), "")
     if place and not THIS_COMPUTER.fullmatch(place):
         raise UsageError(f"{ANOTHER_PLACE} can only be like http://127.0.0.1:8000, a place on this computer.")
     return place
@@ -122,7 +123,7 @@ def _told() -> Iterator[None]:
     except (OSError, http.client.HTTPException) as exc:
         why = _why(exc)
         end = "?" if "Is this" in why else "."
-        raise NotReachedError(f"GitHub could not be asked for musicctl: {why}{end}") from exc
+        raise NotReachedError(f"GitHub could not be asked for Tarab: {why}{end}") from exc
 
 
 def read(address: str, most: int) -> bytes:
@@ -130,9 +131,7 @@ def read(address: str, most: int) -> bytes:
     with _told(), _open_with_new_certificates(address) as answer:
         data = answer.read(most + 1)
     if len(data) > most:
-        raise NotReachedError(
-            "GitHub gave a longer answer than a release of musicctl has. Nothing was changed."
-        )
+        raise NotReachedError("GitHub gave a longer answer than a release of Tarab has. Nothing was changed.")
     return data
 
 

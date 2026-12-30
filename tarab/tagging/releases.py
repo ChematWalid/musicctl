@@ -9,7 +9,7 @@ from typing import Any
 from ..core.cleaning import version_words
 from ..core.config import MusicConfig
 from ..core.naming import normalize_key, strip_noise
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..sinks.http import build_url, request_json
 from .musicbrainz import API, MIN_SCORE, USER_AGENT, MusicBrainzGenres
 
@@ -56,16 +56,16 @@ class Releases:
         The best release of `song`, or None when MusicBrainz does not know it.
 
         Raises:
-            MusicctlError: If MusicBrainz cannot be reached (after 5 failures in a row, without trying).
+            TarabError: If MusicBrainz cannot be reached (after 5 failures in a row, without trying).
         """
         if self._failures >= GIVE_UP_AFTER:
-            raise MusicctlError("MusicBrainz is unavailable; will retry next run")
+            raise TarabError("MusicBrainz is unavailable; will retry next run")
         time.sleep(max(0.0, MusicBrainzGenres.min_interval - (time.monotonic() - self._last_call)))
         query = f'recording:"{_escape(strip_noise(song.title))}" AND artist:"{_escape(song.artist)}"'
         url = build_url(self.api, "/recording", [("query", query), ("fmt", "json"), ("limit", "25")])
         try:
             data = request_json("GET", url, {"User-Agent": USER_AGENT})
-        except MusicctlError:
+        except TarabError:
             self._failures += 1
             raise
         finally:

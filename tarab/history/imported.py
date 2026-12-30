@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from ..core.config import MusicConfig
-from ..errors import MusicctlError, UnusableFileError, UsageError
+from ..errors import TarabError, UnusableFileError, UsageError
 from ..platform.files import read_bytes
 from . import journal
 from .base import HISTORY, Play
@@ -34,7 +34,7 @@ READ = frozenset({END, MILLISECONDS, TITLE, ARTIST, ALBUM, EPISODE})
 
 
 class ImportedHistory:
-    """What `musicctl history import` has read."""
+    """What `tarab history import` has read."""
 
     name = NAME
     local = True
@@ -76,7 +76,7 @@ def import_files(cfg: MusicConfig, paths: Sequence[Path], dry_run: bool = False)
     The files overlap, so each play is taken once.
 
     Raises:
-        MusicctlError: If a file cannot be read or is something else. Nothing is imported then.
+        TarabError: If a file cannot be read or is something else. Nothing is imported then.
     """
     found = {(p.played_at, p.label): p for path in paths for p in _plays_in(path)}
     plays = sorted(found.values(), key=lambda p: p.played_at)
@@ -102,9 +102,9 @@ def _plays_in(path: Path) -> list[Play]:
         zlib.error,
         zipfile.BadZipFile,
     ) as exc:
-        raise MusicctlError(f"Cannot read {path}: {exc}") from exc
+        raise TarabError(f"Cannot read {path}: {exc}") from exc
     if not rows:
-        raise MusicctlError(
+        raise TarabError(
             f"{path} has no plays. It has to be the “Extended streaming history” from Spotify, as ZIP or JSON."
         )
     return [play for row in rows if (play := _to_play(row))]

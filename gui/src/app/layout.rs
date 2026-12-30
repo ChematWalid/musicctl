@@ -134,12 +134,12 @@ impl Gui {
                 let Model { suggestions, player, upkeep, .. } = model;
                 self.upkeep.show(ui, shared, upkeep, &mut Listening { suggestions, now: &player.now });
             }
-            Page::Settings | Page::Setup | Page::Activity => self.page_of_musicctl(ui, width),
+            Page::Settings | Page::Setup | Page::Activity => self.page_of_tarab(ui, width),
         }
     }
 
-    /// The pages that are about musicctl itself.
-    fn page_of_musicctl(&mut self, ui: &mut Ui<'_>, width: f32) {
+    /// The pages that are about Tarab itself.
+    fn page_of_tarab(&mut self, ui: &mut Ui<'_>, width: f32) {
         let model = &mut self.model;
         if model.page == Page::Settings {
             self.settings.show(ui, model, width);

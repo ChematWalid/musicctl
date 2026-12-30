@@ -15,7 +15,7 @@ import pytest
 
 from tarab.cli import main
 from tarab.core.config import MusicConfig
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.history.mpris import MPRIS
 from tarab.services import listening
 from tarab.services.control import act, status
@@ -35,7 +35,7 @@ from tarab.platform.windows.players import _quit
 @pytest.fixture
 def theirs(tmp_path: Path) -> Iterator[subprocess.Popen[bytes]]:
     """
-    An mpv that musicctl did not start, with two songs and no sound.
+    An mpv that Tarab did not start, with two songs and no sound.
 
     A player that is killed would stay in the media controls for a while.
     """
@@ -77,7 +77,7 @@ def test_it_is_shown_and_controlled(cfg: MusicConfig, theirs: subprocess.Popen[b
     assert act(cfg, "resume").state == "playing"
     act(cfg, "next")
     wait_for(lambda: (status(cfg).position or 0) < 5 and status(cfg).state == "playing")
-    with pytest.raises(MusicctlError, match="mpv has no volume control"):
+    with pytest.raises(TarabError, match="mpv has no volume control"):
         act(cfg, "volume", 30)
 
 

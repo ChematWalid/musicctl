@@ -17,7 +17,7 @@ from tarab.download import cookies, patience, resolve_and_download
 from tarab.download.patience import YouTubeRefusesError
 from tarab.download.spotdl import spotdl_download_args
 from tarab.download.spotdl_env import find_spotdl
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.settings import choices
 from tarab.sources.base import RemoteTrack
 from tarab.sources.spotify.download import download_tracks
@@ -179,7 +179,7 @@ def test_the_login_is_given_to_every_program(cfg: MusicConfig, web: Downloaders)
 def test_the_login_from_a_file(cfg: MusicConfig, tmp_path: Path) -> None:
     file = tmp_path / "my cookies.txt"
     chosen = with_login(cfg, str(file))
-    with pytest.raises(MusicctlError, match="not there") as told:
+    with pytest.raises(TarabError, match="not there") as told:
         cookies.for_ytdlp(chosen)
     assert told.value.action == "edit_settings"
     file.write_text("", encoding="utf-8")
@@ -192,5 +192,5 @@ def test_windows_offers_only_what_works(cfg: MusicConfig, monkeypatch: pytest.Mo
     monkeypatch.setattr(cookies, "UNREADABLE_BROWSERS", UNREADABLE_BROWSERS)
     monkeypatch.setattr(choices, "UNREADABLE_BROWSERS", UNREADABLE_BROWSERS)
     assert [choice.value for choice in choices.youtube_logins(cfg) if choice.here] == ["", "firefox"]
-    with pytest.raises(MusicctlError, match="Chrome cannot be used"):
+    with pytest.raises(TarabError, match="Chrome cannot be used"):
         cookies.for_ytdlp(with_login(cfg, "chrome"))

@@ -1,7 +1,7 @@
 # Whose colours these are
 
-The themes with a `source` have the colours of other projects, mapped to what the GUI of musicctl draws. Each is under
-the licence that its file names. The others belong to musicctl.
+The themes with a `source` have the colours of other projects, mapped to what the GUI of Tarab draws. Each is under
+the licence that its file names. The others belong to Tarab.
 
 ## Dark palettes
 
@@ -29,7 +29,7 @@ the licence that its file names. The others belong to musicctl.
 
 ## Light, pink and colourful
 
-The roles of the colours were chosen for musicctl, with a few tones between two colours of a palette.
+The roles of the colours were chosen for Tarab, with a few tones between two colours of a palette.
 
 | Theme | Source | Licence | Notice |
 |---|---|---|---|

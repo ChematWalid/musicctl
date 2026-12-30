@@ -182,4 +182,4 @@ def test_the_server_for_the_phone_loads_nothing_that_runs_a_command() -> None:
     loaded = loads("tarab.phone")
     assert loaded("tarab.phone.transport")
     for module in ("server", "commands", "query", "cli"):
-        assert not loaded(f"musicctl.{module}")
+        assert not loaded(f"Tarab.{module}")

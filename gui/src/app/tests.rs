@@ -1,4 +1,4 @@
-//! The whole window against a musicctl that only says what it is told to.
+//! The whole window against a Tarab that only says what it is told to.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -84,7 +84,7 @@ use crate::state::client::{Client, Event, JobId, Started, State};
 use crate::state::envelope::Envelope;
 use crate::state::library::Source;
 
-/// The answer of `musicctl theme list` when nobody has a theme of their own; a test in `tests/test_themes.py` keeps it
+/// The answer of `tarab theme list` when nobody has a theme of their own; a test in `tests/test_themes.py` keeps it
 /// as it is.
 pub const THEMES: &str = include_str!("tests/themes.json");
 
@@ -257,7 +257,7 @@ impl Client for Fake {
     }
     fn phone_password(&self) -> Result<Value, String> {
         self.calls.lock().unwrap().push("a new password for the phone".into());
-        Ok(json!({"user": "musicctl", "password": phone::MADE}))
+        Ok(json!({"user": "tarab", "password": phone::MADE}))
     }
     fn start_apart(&self, args: &[String]) -> Result<(), String> {
         self.calls.lock().unwrap().push(format!("apart: {}", args.join(" ")));
@@ -417,9 +417,9 @@ fn shows(harness: &Harness<Gui>, text: &str) -> bool {
         .any(|it| [it.name(), it.node.value()].into_iter().flatten().any(|words| words.contains(text)))
 }
 
-/// Keeps what the window shows as `$MUSICCTL_PICTURES/name.ppm`, for somebody to look at.
+/// Keeps what the window shows as `$TARAB_PICTURES/name.ppm`, for somebody to look at.
 fn picture(harness: &Harness<Gui>, name: &str) {
-    let Some(folder) = std::env::var_os("MUSICCTL_PICTURES") else { return };
+    let Some(folder) = std::env::var_os("TARAB_PICTURES") else { return };
     let shot = harness.snapshot();
     let mut ppm = format!("P6 {} {} 255\n", shot.width, shot.height).into_bytes();
     ppm.extend(shot.pixels.iter().flat_map(|pixel| pixel.to_be_bytes().into_iter().skip(1)));

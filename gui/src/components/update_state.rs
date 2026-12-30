@@ -14,7 +14,7 @@ use crate::theme::space;
 pub struct UpdateState<'a> {
     /// What runs here now.
     pub version: &'a str,
-    /// `None` until musicctl has said it.
+    /// `None` until Tarab has said it.
     pub update: Option<&'a Update>,
     pub looking: bool,
     /// Why nobody knows, or why the last update did not work.
@@ -35,7 +35,7 @@ pub enum StateEvent {
 
 impl UpdateState<'_> {
     pub fn show(&self, ui: &mut Ui<'_>) -> Option<StateEvent> {
-        ui.text(format_args!("musicctl {}", self.version)).font_medium().w_fill().selectable();
+        ui.text(format_args!("Tarab {}", self.version)).font_medium().w_fill().selectable();
         self.line(ui);
         self.problems.iter().flatten().for_each(|why| problem_with_help(ui, why));
         let cancels = self.job.is_some_and(|job| {
@@ -44,7 +44,7 @@ impl UpdateState<'_> {
         });
         let newer = self.update.filter(|update| update.is_newer);
         if let Some(update) = self.update.filter(|update| !update.possible && !update.why_not.is_empty()) {
-            ui.alert(&update.why_not).title("musicctl cannot update itself here");
+            ui.alert(&update.why_not).title("Tarab cannot update itself here");
         }
         let mut event = cancels.then_some(StateEvent::Cancel);
         ui.flow().w_fill().gap(space::SMALL).children(|ui| {
@@ -83,17 +83,17 @@ impl UpdateState<'_> {
         let newest = &update.newest;
         let when = unix_time(&update.checked).map(|at| ago(now() - at).unwrap_or_else(|| date(at)));
         match when {
-            _ if self.job.is_some() => format!("Downloading musicctl {newest}…"),
+            _ if self.job.is_some() => format!("Downloading Tarab {newest}…"),
             _ if update.is_newer && update.skipped => {
-                format!("musicctl {newest} is available. You skipped it.")
+                format!("Tarab {newest} is available. You skipped it.")
             }
             _ if self.comes_at_the_end => {
-                format!("musicctl {newest} is ready. {AT_THE_END}")
+                format!("Tarab {newest} is ready. {AT_THE_END}")
             }
             _ if update.is_newer && update.ready && update.possible => {
-                format!("musicctl {newest} is ready. “Update…” restarts the GUI.")
+                format!("Tarab {newest} is ready. “Update…” restarts the GUI.")
             }
-            _ if update.is_newer => format!("musicctl {newest} is available."),
+            _ if update.is_newer => format!("Tarab {newest} is available."),
             None => "Not looked for a newer version yet.".to_owned(),
             Some(when) => format!("This is the newest version. Last checked: {when}."),
         }

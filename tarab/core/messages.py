@@ -5,14 +5,14 @@ from __future__ import annotations
 import logging
 
 from ..actions import Action, with_command
-from ..errors import MusicctlError
+from ..errors import TarabError
 
 
 def action_of(record: logging.LogRecord) -> Action:
     """The `action` in the `extra` of a message, else that of an error which it tells."""
     given: Action = getattr(record, "action", "")
     told = record.args if isinstance(record.args, tuple) else ()
-    return given or next((it.action for it in told if isinstance(it, MusicctlError) and it.action), "")
+    return given or next((it.action for it in told if isinstance(it, TarabError) and it.action), "")
 
 
 class TerminalFormatter(logging.Formatter):

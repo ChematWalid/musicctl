@@ -115,7 +115,7 @@ def test_the_window_is_tested_with_the_settings_that_there_are(
     not_here: tuple[str, ...],
 ) -> None:
     """
-    After a change of the settings: `musicctl --json config options`, its `data` in an empty home on Linux.
+    After a change of the settings: `tarab --json config options`, its `data` in an empty home on Linux.
 
     Only settings of players that this system does not have may be missing here.
     """

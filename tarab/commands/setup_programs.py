@@ -1,4 +1,4 @@
-"""`musicctl setup --programs` and `--install`: the programs that musicctl uses."""
+"""`tarab setup --programs` and `--install`: the programs that Tarab uses."""
 
 from __future__ import annotations
 

@@ -92,7 +92,7 @@ fn shuffle_and_repeat_go_to_the_next_mode_and_show_it_at_once() {
 fn a_mode_that_the_player_refused_is_not_shown() {
     let (client, mut harness) = start_playing(json!({}));
     let error = json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "MusicctlError", "message": "mpv did not react.", "exit_code": 1}});
+        "error": {"type": "TarabError", "message": "mpv did not react.", "exit_code": 1}});
     answer(&client, "player status", status(json!({})));
     client.answers.lock().unwrap().insert(0, ("player shuffle".into(), error));
     harness.click(Role::Button, "Shuffle is off");

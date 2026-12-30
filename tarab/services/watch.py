@@ -21,7 +21,7 @@ from functools import partial
 from ..core.config import MusicConfig
 from ..core.lock import library_lock
 from ..core.signals import on_stop
-from ..errors import MusicctlError, UnreadableError
+from ..errors import TarabError, UnreadableError
 from ..history import HISTORY, Play
 from ..history.cliamp import CLIAMP
 from ..history.mpris import MPRIS, NAME
@@ -112,7 +112,7 @@ class Sender(threading.Thread):
         """The watcher must outlive any single failure."""
         try:
             return action()
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("%s", exc)
         except Exception:
             log.exception("Unexpected error while scrobbling")
@@ -134,13 +134,13 @@ def watch(
     Record and submit plays until SIGTERM or Ctrl+C; returns how many were counted.
 
     A player that is also a history provider (cliamp) is never recorded twice: its own history
-    is submitted instead, through the cursors `musicctl scrobble` uses.
+    is submitted instead, through the cursors `tarab scrobble` uses.
 
     Args:
         wait: While another watcher is running, wait for its end: no play may be counted twice.
 
     Raises:
-        MusicctlError: Without busctl or a session bus.
+        TarabError: Without busctl or a session bus.
         LibraryBusyError: If another watcher is running, unless it waits.
     """
     players = watched_players(cfg)
@@ -173,10 +173,10 @@ def _heard(cfg: MusicConfig, players: list[str]) -> dict[int, Playback]:
 
 
 def _own_mpv(cfg: MusicConfig, started: Started) -> Playback | None:
-    """What an mpv that musicctl started plays: without mpv-mpris it is not on the bus as itself."""
+    """What an mpv that Tarab started plays: without mpv-mpris it is not on the bus as itself."""
     try:
         now = MpvControl(cfg, started).status()
-    except MusicctlError as exc:
+    except TarabError as exc:
         log.info("%s", exc)
         return None
     if now.state == "stopped" or not (now.artist and now.title):
@@ -203,7 +203,7 @@ class Ears:
         """Nothing when they could not be read twice in a row."""
         try:
             self._last, self._missed = _heard(self._cfg, self._players), False
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("Cannot read the players: %s", exc)
             self._last, self._missed = {} if self._missed else self._last, True
         return self._last
@@ -244,7 +244,7 @@ def _watch(cfg: MusicConfig, players: list[str], sender: Sender | None) -> int:
 
 
 def _source(cfg: MusicConfig, play: Play) -> str:
-    """The list that `play` belongs to, if musicctl started the player."""
+    """The list that `play` belongs to, if Tarab started the player."""
     if not any(own.player == play.player for own in started_players(cfg)):
         return ""
     source = last_played.source_of_song(cfg.state_dir, os.path.basename(play.path))

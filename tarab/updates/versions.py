@@ -1,4 +1,4 @@
-"""Numbers of versions, as musicctl gives them to its releases."""
+"""Numbers of versions, as Tarab gives them to its releases."""
 
 from __future__ import annotations
 

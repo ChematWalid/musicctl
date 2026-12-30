@@ -3,7 +3,7 @@
   "id": "lyrics",
   "name": "Lyrics",
   "version": "1.0.0",
-  "description": "Synced lyrics, word by word (musicctl)",
+  "description": "Synced lyrics, word by word (Tarab)",
   "visualizer": true,
   "permissions": ["fs"],
   "events": ["app.start", "track.change", "playback.state", "player.seek"],

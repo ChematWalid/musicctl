@@ -1,4 +1,4 @@
-//! Playlists that musicctl fills by rules: the list of them, and the editor of one.
+//! Playlists that Tarab fills by rules: the list of them, and the editor of one.
 
 mod editor;
 

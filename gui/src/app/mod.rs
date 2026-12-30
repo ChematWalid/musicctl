@@ -64,12 +64,12 @@ pub fn opened(client: Arc<dyn Client>, mut window: Window, other_settings: bool)
 
 /// How the window opens: as `state` says it was. On a desktop that is `still`, nothing moves.
 ///
-/// The icon is `assets/musicctl-gui.svg` at 128 px. On Wayland it comes from the menu entry instead.
+/// The icon is `assets/tarab-gui.svg` at 128 px. On Wayland it comes from the menu entry instead.
 fn options(state: &WindowState, still: bool) -> Options {
     let icon = Bitmap::from_png(include_bytes!("../../assets/icon.png")).expect("icon.png is a valid PNG");
     let themes = theme::themes(&state.look, Tint::default(), still);
-    Options::new("musicctl")
-        .app_id("musicctl-gui")
+    Options::new("Tarab")
+        .app_id("tarab-gui")
         .icon(icon)
         .size(state.size.0, state.size.1)
         .maximized(state.maximised)

@@ -21,7 +21,7 @@ from mutagen.mp4 import MP4, MP4Cover, MP4FreeForm
 from mutagen.oggopus import OggOpus
 from mutagen.wave import WAVE
 
-from ..errors import MusicctlError
+from ..errors import TarabError
 from .copying import PART
 from .fsutil import keep_added_time
 
@@ -39,7 +39,7 @@ def open_tags(path: Path, easy: bool = False) -> Any:
     copy, whose name ends with `PART`.
 
     Raises:
-        MusicctlError: If the file cannot be read or its format has no standard tags.
+        TarabError: If the file cannot be read or its format has no standard tags.
     """
     try:
         if path.name.lower().removesuffix(PART).endswith(".mp3"):
@@ -50,12 +50,12 @@ def open_tags(path: Path, easy: bool = False) -> Any:
                 return kind()
         audio = mutagen.File(path, easy=easy)
         if audio is None or isinstance(audio, WAVE):
-            raise MusicctlError(f"Unsupported audio file: {path.name}")
+            raise TarabError(f"Unsupported audio file: {path.name}")
         if audio.tags is None:
             audio.add_tags()
         return audio
     except (MutagenError, OSError) as exc:
-        raise MusicctlError(f"Cannot read the tags of {path.name}: {exc}") from exc
+        raise TarabError(f"Cannot read the tags of {path.name}: {exc}") from exc
 
 
 @contextmanager
@@ -67,7 +67,7 @@ def _editing(path: Path, easy: bool = False) -> Iterator[Any]:
         with keep_added_time(path):
             tags.save(path)
     except (MutagenError, OSError) as exc:
-        raise MusicctlError(f"Cannot write tags to {path.name}: {exc}") from exc
+        raise TarabError(f"Cannot write tags to {path.name}: {exc}") from exc
 
 
 def write_fields(path: Path, fields: dict[str, list[str]]) -> None:
@@ -84,7 +84,7 @@ def write_cover(path: Path, image: bytes) -> None:
     """Embed a JPEG or PNG as front cover, in place of the pictures that are there."""
     png = image.startswith(b"\x89PNG\r\n\x1a\n")
     if not png and not image.startswith(b"\xff\xd8\xff"):
-        raise MusicctlError("The cover art is neither JPEG nor PNG")
+        raise TarabError("The cover art is neither JPEG nor PNG")
     mime = "image/png" if png else "image/jpeg"
     with _editing(path) as tags:
         if isinstance(tags, ID3):

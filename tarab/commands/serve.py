@@ -1,4 +1,4 @@
-"""`musicctl serve`: answer JSON-RPC requests on localhost, with the library kept in memory."""
+"""`tarab serve`: answer JSON-RPC requests on localhost, with the library kept in memory."""
 
 from __future__ import annotations
 

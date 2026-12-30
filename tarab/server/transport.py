@@ -27,7 +27,7 @@ log = logging.getLogger("tarab")
 MAX_REQUEST_BYTES = 1024 * 1024
 IDLE_SECONDS = 60
 HEARTBEAT_SECONDS = 15.0
-CLIENT_HEADER = "X-Musicctl-Client"
+CLIENT_HEADER = "X-Tarab-Client"
 
 
 class RpcServer(ThreadingHTTPServer):

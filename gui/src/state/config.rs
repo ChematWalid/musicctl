@@ -141,7 +141,7 @@ impl Model {
         for (i, _) in numbers.iter().enumerate() {
             let Ok(answer) = answers.recv_timeout(end.saturating_duration_since(Instant::now())) else {
                 for (key, value) in &numbers[i..] {
-                    eprintln!("musicctl-gui: closed without an answer that {key} = {value} is saved");
+                    eprintln!("tarab-gui: closed without an answer that {key} = {value} is saved");
                 }
                 break;
             };

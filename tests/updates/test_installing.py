@@ -1,4 +1,4 @@
-"""`musicctl update install`: both are new or both are old, whatever happens in between. No network, no real uv."""
+"""`tarab update install`: both are new or both are old, whatever happens in between. No network, no real uv."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def test_the_command_and_the_gui_are_new_and_nothing_is_left(
     assert told[:-1] == ["tool", "install", "--force", "--python", "3.13", "--with", "idna>=3"]
     assert told[-1] == f"musicctl @ {(memory.folder(cfg.state_dir) / NEW / WHEEL).as_uri()}"
     [entry] = ActivityLog(cfg.state_dir).entries()
-    assert (entry.title, entry.state) == (f"Updated musicctl: {NEW}", "done")
+    assert (entry.title, entry.state) == (f"Updated Tarab: {NEW}", "done")
 
 
 def test_the_new_environment_knows_nothing_of_where_it_was_made(update: Ask, computer: Computer) -> None:
@@ -55,12 +55,12 @@ def test_the_new_environment_knows_nothing_of_where_it_was_made(update: Ask, com
     texts = [it.read_text() for it in computer.environment.rglob("*") if it.is_file()]
     assert len(texts) == 3 and not any(swap.STAGE in text for text in texts)
     assert f"# {computer.environment}/bin/python" in "".join(texts)
-    assert f'install-path = "{computer.links}/musicctl"' in "".join(texts)
+    assert f'install-path = "{computer.links}/tarab"' in "".join(texts)
 
 
 def test_a_command_that_is_new_is_there_too(update: Ask, computer: Computer) -> None:
     update("install")
-    assert (computer.links / "musicctl-more").resolve() == computer.environment / "bin/musicctl-more"
+    assert (computer.links / "tarab-more").resolve() == computer.environment / "bin/tarab-more"
 
 
 def test_without_a_gui_none_is_installed(update: Ask, computer: Computer) -> None:
@@ -72,7 +72,7 @@ def test_what_was_got_needs_no_network(
     update: Ask, computer: Computer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     update("get")
-    monkeypatch.setenv("MUSICCTL_RELEASES", "http://127.0.0.1:9")
+    monkeypatch.setenv("TARAB_RELEASES", "http://127.0.0.1:9")
     assert update("install")["ok"] and computer.versions == BOTH_NEW
 
 
@@ -156,7 +156,7 @@ def test_a_program_that_was_killed_is_repaired_by_the_next_one(
 def test_what_was_only_not_tidied_up_is_kept(
     update: Ask, computer: Computer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The new musicctl, with the new GUI, finds the mark."""
+    """The new Tarab, with the new GUI, finds the mark."""
     with monkeypatch.context() as dead:
         dead.setattr(swap, "_finish", lambda: None)
         dead.setattr(swap, "identity", lambda pid: ENDED)
@@ -202,7 +202,7 @@ def test_folders_trade_places_also_where_there_is_no_single_step(
 def test_it_waits_for_nobody_who_changes_the_library_and_says_who(
     update: Ask, computer: Computer, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    entry = ActivityLog(cfg.state_dir).start("terminal", "musicctl sync spotify", "Sync Spotify")
+    entry = ActivityLog(cfg.state_dir).start("terminal", "tarab sync spotify", "Sync Spotify")
     refused = update("install")["error"]
     assert "Sync Spotify" in refused["message"] and refused["exit_code"] == 3
     ActivityLog(cfg.state_dir).finish(entry, "done", 1.0, None, None)
@@ -275,7 +275,7 @@ def test_now_asks_only_in_a_terminal(
 
 
 def test_links_to_nowhere_in_the_folder_of_the_commands_are_replaced(update: Ask, computer: Computer) -> None:
-    more = computer.links / "musicctl-more"
+    more = computer.links / "tarab-more"
     more.symlink_to("/nowhere")
     assert update("install")["data"]["done"] and computer.versions == BOTH_NEW
     assert more.exists() and computer.left_over == []
@@ -286,7 +286,7 @@ def test_an_error_takes_the_links_of_new_commands_away(
 ) -> None:
     gui_whose_script(github, "exit 1")
     assert not update("install")["ok"]
-    assert not (computer.links / "musicctl-more").is_symlink() and computer.versions == OLD
+    assert not (computer.links / "tarab-more").is_symlink() and computer.versions == OLD
 
 
 def test_a_name_of_the_stage_in_another_form_is_refused(
@@ -312,7 +312,7 @@ def test_an_error_between_trying_and_putting_in_place_leaves_nothing(
 
 @pytest.fixture
 def setup(computer: Computer, monkeypatch: pytest.MonkeyPatch, cfg: MusicConfig) -> Path:
-    """musicctl was installed by an installer; the next one is a script that says how it ends."""
+    """Tarab was installed by an installer; the next one is a script that says how it ends."""
 
     def command(setup: Path, ended: Path, open_gui: Sequence[str]) -> list[str]:
         assert setup == memory.folder(cfg.state_dir) / NEW / SETUP
@@ -321,7 +321,7 @@ def setup(computer: Computer, monkeypatch: pytest.MonkeyPatch, cfg: MusicConfig)
 
     fifo = computer.programs / "fifo"
     os.mkfifo(fifo)
-    monkeypatch.setattr(with_setup, "SETUP", "musicctl-{}-windows-setup.exe")
+    monkeypatch.setattr(with_setup, "SETUP", "tarab-{}-windows-setup.exe")
     monkeypatch.setattr(with_setup, "setup_command", command)
     monkeypatch.setattr(kinds, "present", lambda: kinds.WINDOWS)
     monkeypatch.setattr(installing, "present", lambda: kinds.WINDOWS)

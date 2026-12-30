@@ -1,4 +1,4 @@
-//! What is among the settings and no key of the config file, by the names that `musicctl config options` gives it.
+//! What is among the settings and no key of the config file, by the names that `tarab config options` gives it.
 
 use cpui::{Time, Ui};
 use serde_json::Value;
@@ -44,7 +44,7 @@ const COUNTED_PLAYERS: &str = "watch.players";
 /// Rules of smart playlists have a page of their own.
 const SMART: &str = "smart.";
 
-/// Draws the part `name`; one that only a newer musicctl knows is not there.
+/// Draws the part `name`; one that only a newer Tarab knows is not there.
 pub fn part(ui: &mut Ui<'_>, model: &mut Model, time: &mut Option<Time>, name: &str) {
     if let Some((_, draw)) = PARTS.iter().find(|(known, _)| *known == name) {
         draw(ui, model, time);
@@ -98,7 +98,7 @@ fn daily(ui: &mut Ui<'_>, model: &mut Model, time: &mut Option<Time>) {
     }
 }
 
-/// The values of the config file that musicctl does not describe, such as those of a plugin.
+/// The values of the config file that Tarab does not describe, such as those of a plugin.
 fn others(ui: &mut Ui<'_>, model: &mut Model) {
     let Model { shared, settings, .. } = model;
     if settings.config.is_new() {
@@ -111,7 +111,7 @@ fn others(ui: &mut Ui<'_>, model: &mut Model) {
         return;
     }
     ui.text("Other values in the config file").font_medium();
-    ui.text("musicctl does not know what they mean. They may be those of a plugin.").muted().w_fill();
+    ui.text("Tarab does not know what they mean. They may be those of a plugin.").muted().w_fill();
     ui.description_list().children(|list| {
         for (key, value) in values {
             list.key(&key, |list| list.item(&key).text(value));

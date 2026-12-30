@@ -16,7 +16,7 @@ use super::waiting::Came;
 use crate::args;
 use crate::platform::browser;
 
-/// The login of one service, as `musicctl auth status` tells it.
+/// The login of one service, as `tarab auth status` tells it.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Account {
     pub service: String,
@@ -127,7 +127,7 @@ impl Shared {
     pub fn start_login(&self, ui: &Ui<'_>, service: &'static str, name: &str, slot: &mut Loaded<Value>) {
         let request = slot.begin();
         let title = format!("Log in to {name}");
-        self.ask_musicctl(ui, title, args!["auth", service, "--start"], move |model, _, started, came| {
+        self.ask_tarab(ui, title, args!["auth", service, "--start"], move |model, _, started, came| {
             let logins = &mut model.settings.accounts.logins;
             if came == Came::NotNow {
                 logins.remove(service);

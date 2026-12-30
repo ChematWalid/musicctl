@@ -2,7 +2,7 @@
 Which list played last, and how far: `<state_dir>/last_played.json`, for `play --resume`.
 
 mpv writes it itself, through `last_played.lua`: it knows its playlist best, and is the only one that
-is there when a song ends and nobody else runs. For other players it is written when musicctl looks at them.
+is there when a song ends and nobody else runs. For other players it is written when Tarab looks at them.
 """
 
 from __future__ import annotations
@@ -48,9 +48,9 @@ def modes_of(data: Mapping[str, Any]) -> dict[str, Any]:
 
 def source_of(data: Any) -> Source | None:
     """
-    A `Source` from JSON. What a newer musicctl wrote is None.
+    A `Source` from JSON. What a newer Tarab wrote is None.
 
-    An older musicctl knew only playlists, and wrote a text.
+    An older Tarab knew only playlists, and wrote a text.
     """
     if isinstance(data, str):
         return Source("playlist", data) if data else None

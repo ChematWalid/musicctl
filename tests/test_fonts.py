@@ -40,7 +40,7 @@ def long_form(letters: str) -> bytes:
 def made_up(
     name: str, letters: str, form: Callable[[str], bytes] = short_form, kind: int = 0, unicode: bool = True
 ) -> bytes:
-    """A font file with only what musicctl looks at."""
+    """A font file with only what Tarab looks at."""
     text = name.encode("utf-16-be")
     tables = {
         b"OS/2": bytes(30) + bytes([kind, 0]),
@@ -148,7 +148,7 @@ def test_the_usual_look_brings_the_usual_fonts_back(there: Path, run: Run) -> No
     run("config", "set", "gui.title_font", "Nihon")
     run("theme", "use", "Paper")
     assert run("theme", "list")["fonts"]["font"] == "Plain", "a theme leaves the font as it is"
-    run("theme", "use", "musicctl", "--usual-fonts")
+    run("theme", "use", "tarab", "--usual-fonts")
     worn = run("theme", "list")["fonts"]
     assert (worn["font"], worn["title_font"]) == ("", "")
     run("undo", "--theme")

@@ -1,4 +1,4 @@
-//! Newer versions of musicctl: told, shown, fetched and put in place, and nothing of it by surprise.
+//! Newer versions of Tarab: told, shown, fetched and put in place, and nothing of it by surprise.
 
 use cpui::{App, Key, Window as WindowId};
 
@@ -12,11 +12,11 @@ use crate::state::updates::MODE;
 use crate::state::window::WhenClosed;
 
 const CHECK: &str = "update check";
-const NEW: &str = "musicctl 0.9.0 is available";
-const READY: &str = "musicctl 0.9.0 is ready";
+const NEW: &str = "Tarab 0.9.0 is available";
+const READY: &str = "Tarab 0.9.0 is ready";
 const NOTES: &str = include_str!("notes.md");
 
-/// What `musicctl update check` says about a newer version, with these `changes`.
+/// What `tarab update check` says about a newer version, with these `changes`.
 pub fn update(changes: Value) -> Value {
     let mut all = json!({"installed": "0.4.0", "newest": "0.9.0", "is_newer": true, "skipped": false,
         "notes": NOTES, "url": "https://github.com/ChematWalid/musicctl/releases/tag/v0.9.0",
@@ -193,7 +193,7 @@ fn a_skipped_version_is_not_told_again() {
     answer(&client, CHECK, update(json!({"skipped": true})));
     harness.click(Role::Button, "Skip this version");
     assert_eq!(until_called(&client, &mut harness, "update skip"), ["update skip 0.9.0"]);
-    until(&mut harness, "Skipped musicctl 0.9.0");
+    until(&mut harness, "Skipped Tarab 0.9.0");
     wait(&mut harness, |gui| gui.model.updates.now.value.as_ref().unwrap().skipped);
     assert!(!has(&harness, "Later") && !shows(&harness, NEW));
 }
@@ -241,7 +241,7 @@ fn a_download_can_be_cancelled_and_nothing_restarts() {
 #[test]
 fn a_failed_download_says_why_and_can_be_tried_again() {
     let (client, mut harness) = looked(update(json!({})));
-    let error = json!({"type": "MusicctlError", "message": "No connection to GitHub.", "exit_code": 1});
+    let error = json!({"type": "TarabError", "message": "No connection to GitHub.", "exit_code": 1});
     let failed = json!({"ok": false, "data": null, "error": error, "meta": {"warnings": []}});
     client.answers.lock().unwrap().insert(0, ("update get".into(), failed));
     see(&mut harness);
@@ -347,7 +347,7 @@ fn what_is_typed_is_named_before_it_is_lost() {
 
 const SAVES: &str = "config set -- recommend.daily_size 150";
 
-/// The dialog is open, and musicctl refuses the number that somebody has just typed.
+/// The dialog is open, and Tarab refuses the number that somebody has just typed.
 fn number_refused() -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = looked(update(json!({"ready": true})));
     let error = json!({"type": "UsageError", "message": "The disk is full.", "exit_code": 2});
@@ -390,10 +390,10 @@ fn a_change_that_is_refused_meanwhile_keeps_the_gui_open_and_says_why() {
 #[test]
 fn an_install_that_does_not_start_keeps_the_gui_open_and_says_why() {
     let (client, mut harness) = looked(update(json!({"ready": true})));
-    *client.refuses.lock().unwrap() = Some("Cannot run musicctl: it is gone".into());
+    *client.refuses.lock().unwrap() = Some("Cannot run Tarab: it is gone".into());
     see(&mut harness);
     harness.click(Role::Button, "Update now");
-    until(&mut harness, "Cannot run musicctl: it is gone");
+    until(&mut harness, "Cannot run Tarab: it is gone");
     assert!(has(&harness, "Try again"));
 }
 
@@ -436,8 +436,8 @@ fn nothing_is_put_in_place_at_the_end_unless_it_comes_by_itself() {
 fn an_update_that_failed_is_told_once_and_can_be_tried_again() {
     let why = "The disk is full.";
     let (client, mut harness) = looked(update(json!({"failed": why, "ready": true, "looked": false})));
-    until(&mut harness, "musicctl was not updated");
-    assert!(shows(&harness, why) && shows(&harness, "You still have musicctl 0.4.0."));
+    until(&mut harness, "Tarab was not updated");
+    assert!(shows(&harness, why) && shows(&harness, "You still have Tarab 0.4.0."));
     assert!(!shows(&harness, NEW), "one message is enough");
     picture(&harness, "update-failed");
     assert!(until_called(&client, &mut harness, "update seen").contains(&"update seen".to_owned()));
@@ -475,13 +475,13 @@ fn the_page_has_one_clear_line_for_each_state() {
             "Not looked for a newer version yet.",
         ),
         ("newer", json!({}), NEW),
-        ("skipped", json!({"skipped": true}), "musicctl 0.9.0 is available. You skipped it."),
+        ("skipped", json!({"skipped": true}), "Tarab 0.9.0 is available. You skipped it."),
         (
             "comes",
             json!({"mode": "auto", "ready": true}),
             "It is put in place when you close the GUI and no music plays.",
         ),
-        ("ready", json!({"ready": true}), "musicctl 0.9.0 is ready. “Update…” restarts the GUI."),
+        ("ready", json!({"ready": true}), "Tarab 0.9.0 is ready. “Update…” restarts the GUI."),
         ("impossible", json!({"possible": false, "why_not": "Update it with pip."}), "Update it with pip."),
     ] {
         let (_, harness) = page(update(changes));
@@ -509,7 +509,7 @@ fn the_page_says_that_it_is_ready_and_a_message_only_elsewhere() {
     harness.click(Role::Button, "Go on working");
     draw_until(&mut harness, "it is closed", |harness| !has(harness, "Go on working"));
     end_job(&client, &mut harness, update(json!({"ready": true})));
-    until(&mut harness, "musicctl 0.9.0 is ready. “Update…” restarts the GUI.");
+    until(&mut harness, "Tarab 0.9.0 is ready. “Update…” restarts the GUI.");
     harness.settle();
     assert!(!has(&harness, "Restart now"));
     harness.click(Role::Link, "Statistics");
@@ -523,17 +523,17 @@ fn what_failed_is_said_once_on_the_page() {
     let (client, mut harness) = page(update(json!({"failed": why})));
     until(&mut harness, why);
     until_called(&client, &mut harness, "update seen");
-    assert!(!shows(&harness, "musicctl was not updated"));
+    assert!(!shows(&harness, "Tarab was not updated"));
 
     let (client, mut harness) = page(update(json!({"mode": "auto", "is_newer": false})));
-    let error = json!({"type": "MusicctlError", "message": why, "exit_code": 1});
+    let error = json!({"type": "TarabError", "message": why, "exit_code": 1});
     let failed = json!({"ok": false, "data": null, "error": error, "meta": {"warnings": []}});
     client.answers.lock().unwrap().insert(0, ("update get".into(), failed));
     answer(&client, CHECK, update(json!({"mode": "auto"})));
     harness.click(Role::Button, "Check for updates");
     until(&mut harness, why);
     harness.settle();
-    assert!(!shows(&harness, "The new musicctl was not downloaded"));
+    assert!(!shows(&harness, "The new Tarab was not downloaded"));
 }
 
 #[test]
@@ -545,7 +545,7 @@ fn the_page_is_good_in_every_look() {
 #[test]
 fn a_look_by_hand_says_that_it_looks_and_why_it_could_not() {
     let (client, mut harness) = page(update(json!({"is_newer": false})));
-    let error = json!({"type": "MusicctlError", "message": "No connection to GitHub.", "exit_code": 1});
+    let error = json!({"type": "TarabError", "message": "No connection to GitHub.", "exit_code": 1});
     let failed = json!({"ok": false, "data": null, "error": error, "meta": {"warnings": []}});
     client.answers.lock().unwrap().insert(0, (CHECK.into(), failed));
     *client.held.lock().unwrap() = Some(CHECK.into());
@@ -578,7 +578,7 @@ fn the_page_shows_what_is_new_in_the_version_that_runs() {
     for found in [mine, same] {
         let (_, mut harness) = page(update(found));
         harness.click(Role::Button, "What is new in this version");
-        until(&mut harness, &format!("What is new in musicctl {VERSION}"));
+        until(&mut harness, &format!("What is new in Tarab {VERSION}"));
         harness.settle();
         assert!(harness.find(Role::Heading, "Themes").is_some());
         assert!(has(&harness, "Close") && !has(&harness, "Update now") && !shows(&harness, "Updated to"));
@@ -595,6 +595,6 @@ fn the_first_start_names_what_happens_about_updates() {
     until(&mut harness, "Updates: Only when I look");
     harness.settle();
     picture(&harness, "setup-updates");
-    harness.click(Role::Button, "Change what musicctl does about updates");
+    harness.click(Role::Button, "Change what Tarab does about updates");
     draw_until(&mut harness, "the setting", |harness| super::settings::is_open(harness, "Updates"));
 }

@@ -1,4 +1,4 @@
-"""What musicctl has the system run by itself: turned on and off, and asked how it went."""
+"""What Tarab has the system run by itself: turned on and off, and asked how it went."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ class Timer:
 
     Attributes:
         unit: Its name for the system.
-        command: What it runs, after `musicctl`.
+        command: What it runs, after `tarab`.
         delay: How much later than planned it may start, so that not all timers start at once.
         instead: What to do where the system cannot run it.
         lock: Of a command that runs all the time: the file it locks, so that it runs only once.
@@ -46,31 +46,31 @@ class Timer:
 
 TIMERS = {
     "daily": Timer(
-        "musicctl-daily-recommend",
+        "tarab-daily-recommend",
         "Daily music recommendation playlist",
         ("--lock-timeout", "3600", "recommend", "--daily", "--if-due"),
-        "`musicctl recommend --daily` makes the playlist of today.",
+        "`tarab recommend --daily` makes the playlist of today.",
         last_run=lambda state_dir: daily.last_run(state_dir, "timer"),
     ),
     "watch": Timer(
-        "musicctl-watch",
+        "tarab-watch",
         "Count what players play",
         ("watch", "--wait"),
-        "`musicctl watch` counts as long as it runs.",
+        "`tarab watch` counts as long as it runs.",
         lock=WATCH_LOCK,
     ),
     "phone": Timer(
-        "musicctl-phone",
+        "tarab-phone",
         "Songs and playlists for the phone",
         ("phone", "serve", "--wait"),
-        "`musicctl phone serve` answers the phone as long as it runs.",
+        "`tarab phone serve` answers the phone as long as it runs.",
         lock=PHONE_LOCK,
     ),
     "update": Timer(
-        "musicctl-update",
-        "Updates of musicctl",
+        "tarab-update",
+        "Updates of Tarab",
         ("update", "install", "--if-idle"),
-        "`musicctl update` looks for a new version and puts it in place.",
+        "`tarab update` looks for a new version and puts it in place.",
         delay="2h",
     ),
 }
@@ -106,7 +106,7 @@ class TimerStatus:
 
 
 def _task(cfg: MusicConfig, timer: Timer) -> Task:
-    program = find_program("musicctl")
+    program = find_program("tarab")
     words = [program] if program else own_command()
     if cfg.path is not None and cfg.path != DEFAULT_CONFIG_PATH:
         words += ["-c", str(cfg.path)]
@@ -132,7 +132,7 @@ def enable(cfg: MusicConfig, name: str, at: str | None = None) -> TimerStatus:
 
     Raises:
         UsageError: For a bad time.
-        MusicctlError: If the system does not do it.
+        TarabError: If the system does not do it.
     """
     timer = TIMERS[name]
     if at is not None and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", at):
@@ -145,7 +145,7 @@ def enable(cfg: MusicConfig, name: str, at: str | None = None) -> TimerStatus:
 
 
 def disable(cfg: MusicConfig, name: str) -> TimerStatus:
-    """Turn a timer off, and remove it if musicctl made it. Raises `MusicctlError` if the system refuses."""
+    """Turn a timer off, and remove it if Tarab made it. Raises `TarabError` if the system refuses."""
     with _or_instead(TIMERS[name]):
         system.disable(_task(cfg, TIMERS[name]))
     return status(cfg, name)
@@ -155,7 +155,7 @@ def status(cfg: MusicConfig, name: str) -> TimerStatus:
     """
     How the timer is doing.
 
-    Raises `NoTimersError` where the system has no timers, `MusicctlError` when it does not say it.
+    Raises `NoTimersError` where the system has no timers, `TarabError` when it does not say it.
 
     Windows only knows that a run ended, so the log says whether it failed. No system knows that there was
     nothing to do yet.
@@ -183,9 +183,9 @@ def status(cfg: MusicConfig, name: str) -> TimerStatus:
 
 def restart_steady(cfg: MusicConfig) -> list[str]:
     """
-    Start again those that the system runs all the time and that run now, as with a new musicctl.
+    Start again those that the system runs all the time and that run now, as with a new Tarab.
 
-    Returns their names. Raises `MusicctlError` when the system refuses.
+    Returns their names. Raises `TarabError` when the system refuses.
     """
     names = [name for name, timer in TIMERS.items() if timer.lock and runs(cfg, name)]
     found = [name for name in names if not (now := status(cfg, name)).elsewhere and now.enabled]

@@ -7,7 +7,7 @@ minimize, maximize and close. At the end it kills the GUI, then opens it again a
 .PARAMETER Plays
 There is a player: also start a song. It goes on when the GUI is killed, and the next GUI asks about it when it closes.
 .EXAMPLE
-run.ps1 -Program musicctl-gui.exe -Config config.toml -Pictures pictures -Plays
+run.ps1 -Program tarab-gui.exe -Config config.toml -Pictures pictures -Plays
 #>
 param(
     [Parameter(Mandatory)] [string]$Program,

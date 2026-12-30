@@ -1,4 +1,4 @@
-//! What is asked of `musicctl update`, and what is said about the answers.
+//! What is asked of `tarab update`, and what is said about the answers.
 
 use std::time::Duration;
 
@@ -15,7 +15,7 @@ use crate::text::{RESTART, RESTARTS, now};
 
 /// The start of the GUI has enough to do.
 const FIRST_LOOK: Duration = Duration::from_secs(5);
-/// How often musicctl is asked whether it is time to look: it looks once a day.
+/// How often Tarab is asked whether it is time to look: it looks once a day.
 const NEXT_LOOK: Duration = Duration::from_secs(60 * 60);
 /// For so many seconds nobody is told of the same version again.
 const DAY: f64 = 24.0 * 60.0 * 60.0;
@@ -88,7 +88,7 @@ impl Model {
         } else if update.is_newer && !update.skipped && !self.is_told(&update.newest) {
             if !update.comes_by_itself() {
                 self.note_told(&update.newest);
-                let toast = message(ui, format_args!("musicctl {} is available", update.newest));
+                let toast = message(ui, format_args!("Tarab {} is available", update.newest));
                 toast.action("See", Command::SeeUpdate).key(UPDATE).persistent();
             }
             self.updates.tells = update.comes_by_itself();
@@ -114,17 +114,16 @@ impl Model {
         let Some(update) = self.updates.now.value.clone() else { return };
         self.note_told(&update.newest);
         let what = if update.comes_by_itself() { AT_THE_END } else { RESTARTS };
-        let toast = message(ui, format_args!("musicctl {} is ready", update.newest)).success();
+        let toast = message(ui, format_args!("Tarab {} is ready", update.newest)).success();
         toast.description(what).action(RESTART, Command::RestartForUpdate).key(UPDATE).persistent();
     }
 
-    /// musicctl forgets the failure once it is told.
+    /// Tarab forgets the failure once it is told.
     fn tell_failure(&mut self, ui: &mut Ui<'_>, update: &Update, why: String) {
         self.note_told(&update.newest);
         if !self.shows_updates() {
-            let toast = message(ui, "musicctl was not updated").danger().key(UPDATE).persistent();
-            let toast =
-                toast.description(format_args!("{why}\nYou still have musicctl {}.", update.installed));
+            let toast = message(ui, "Tarab was not updated").danger().key(UPDATE).persistent();
+            let toast = toast.description(format_args!("{why}\nYou still have Tarab {}.", update.installed));
             let can = update.is_newer && update.possible;
             drop(if can { toast.action("Try again", Command::UpdateAgain) } else { toast });
         }
@@ -158,7 +157,7 @@ impl Model {
 
     fn get_update(&mut self, ui: &Ui<'_>) {
         let Some(update) = &self.updates.now.value else { return };
-        let title = format!("Download musicctl {}", update.newest);
+        let title = format!("Download Tarab {}", update.newest);
         self.updates.problem = None;
         let job = self.shared.start(ui, title, args!["update", "get"], |model, ui, result| {
             let is_on_page = model.shows_updates();
@@ -178,7 +177,7 @@ impl Model {
             }
             let why = error.unwrap_or_else(|| "The files did not come.".into());
             if !in_sight && !is_on_page {
-                let toast = message(ui, "The new musicctl was not downloaded").warning();
+                let toast = message(ui, "The new Tarab was not downloaded").warning();
                 let toast = toast.description(&why.text).action("Try again", Command::UpdateAgain);
                 toast.key(UPDATE).persistent();
             }
@@ -196,7 +195,7 @@ impl Model {
     /// Does not want to hear of this version again.
     pub fn skip_update(&mut self, ui: &mut Ui<'_>) {
         let Some(update) = &self.updates.now.value else { return };
-        let (version, done) = (update.newest.clone(), format!("Skipped musicctl {}", update.newest));
+        let (version, done) = (update.newest.clone(), format!("Skipped Tarab {}", update.newest));
         close_message(ui, UPDATE);
         self.shared.act_then(ui, args!["update", "skip", version], done, |model, ui| {
             model.look_for_update(ui, Look::WhenDue);

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from ..app import App
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.programs import find_program
 from ..services.player import installed_players
 from ..services.setup import PROGRAMS, Program
@@ -16,7 +16,7 @@ SINK_BINARIES = {"mpd": "rmpc"}
 
 
 class BinariesCheck(NoFix):
-    """The programs that `musicctl setup` offers and those of enabled sinks are installed."""
+    """The programs that `tarab setup` offers and those of enabled sinks are installed."""
 
     name = "binaries"
     description = "Required external programs are installed"
@@ -44,7 +44,7 @@ def _missing(programs: dict[str, Program]) -> Iterator[tuple[str, str]]:
     for name, program in programs.items():
         try:
             program.find()
-        except MusicctlError:
+        except TarabError:
             yield name, program.purpose
 
 

@@ -1,4 +1,4 @@
-"""`musicctl home`: what to put on now, from what is on this computer."""
+"""`tarab home`: what to put on now, from what is on this computer."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ ALLOWED = "\n[recommend]\nsuggestions = true\n"
 
 @pytest.fixture(autouse=True)
 def offline(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Any connection fails the test. The plays are those that `musicctl watch` notes."""
+    """Any connection fails the test. The plays are those that `tarab watch` notes."""
     configure(sandbox, '\n[history]\nsource = "mpris"\n')
 
     def connect(*args: Any) -> None:
@@ -260,7 +260,7 @@ def test_the_hint_of_an_empty_library_names_commands_that_work(
 ) -> None:
     capsys.readouterr()
     assert main(["-c", str(sandbox / "config.toml"), "home"]) == 0
-    hinted = re.findall(r"`musicctl ([^`]+)`", capsys.readouterr().out)
+    hinted = re.findall(r"`tarab ([^`]+)`", capsys.readouterr().out)
     assert hinted
     for command in hinted:
         build_parser().parse_args(command.split())

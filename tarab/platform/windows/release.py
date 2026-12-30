@@ -10,7 +10,7 @@ from pathlib import Path
 
 GUI_ARCHIVE = ""
 """The GUI comes with the installer."""
-SETUP = "musicctl-{}-windows-setup.exe"
+SETUP = "tarab-{}-windows-setup.exe"
 """The installer, where `{}` stands for the version."""
 RUN_SETUP = (
     "$ended = {ended}; $options = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=' + [char]34 + {log} + [char]34; "
@@ -23,7 +23,7 @@ RUN_SETUP = (
 Not `-Wait`: that also waits for the GUI that the installer opens. `Handle` keeps the code of a program that ended.
 It has no quotation mark, which would need another form in a command line of Windows: `[char]34` is one.
 """
-OPEN_GUI = "; if (-not (Get-Process musicctl-gui -ErrorAction SilentlyContinue)) {{ Start-Process -FilePath {gui}{options} }}"
+OPEN_GUI = "; if (-not (Get-Process tarab-gui, musicctl-gui -ErrorAction SilentlyContinue)) {{ Start-Process -FilePath {gui}{options} }}"
 GUI_OPTION = "([char]34 + {} + [char]34)"
 SINGLE_QUOTES = re.compile("['\u2018\u2019\u201a\u201b]")
 """PowerShell takes each of them for the end of a word."""
@@ -31,7 +31,7 @@ SINGLE_QUOTES = re.compile("['\u2018\u2019\u201a\u201b]")
 
 def gui() -> Path:
     """The GUI is beside the command."""
-    return Path(sys.executable).with_name("musicctl-gui.exe")
+    return Path(sys.executable).with_name("tarab-gui.exe")
 
 
 def _quoted(text: object) -> str:
@@ -44,7 +44,7 @@ def setup_command(setup: Path, ended: Path, open_gui: Sequence[str]) -> list[str
     Runs the installer `setup` without questions, and writes the code that it ends with into `ended`,
     or why Windows did not start it.
 
-    The installer ends every program of musicctl and opens the GUI again if it was open; `open_gui` is the command for one
+    The installer ends every program of Tarab and opens the GUI again if it was open; `open_gui` is the command for one
     that had closed before, or when the installer failed. So a program of Windows has to wait for it.
     """
     log = setup.with_suffix(".log")

@@ -38,7 +38,7 @@ impl RunDetails {
             ("Started", started(run)),
             ("Took", took(duration(run))),
             ("Started from", origin(run).to_owned()),
-            ("Command", command.map(|command| format!("musicctl {command}")).unwrap_or_default()),
+            ("Command", command.map(|command| format!("tarab {command}")).unwrap_or_default()),
         ];
         RunDetails {
             title: title.unwrap_or_default(),

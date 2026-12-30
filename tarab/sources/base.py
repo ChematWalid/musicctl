@@ -106,13 +106,13 @@ class Source(Protocol):
     """Lists remote playlists and downloads their tracks into `Tracks/`.
 
     Attributes:
-        name: Registry name, also the CLI argument of `musicctl sync <name>`.
+        name: Registry name, also the CLI argument of `tarab sync <name>`.
     """
 
     name: str
 
     def configured(self, cfg: MusicConfig) -> bool:
-        """Whether the user configured this source (it then runs on a bare `musicctl sync`)."""
+        """Whether the user configured this source (it then runs on a bare `tarab sync`)."""
         ...
 
     def fetch(self, cfg: MusicConfig, request: FetchRequest, workdir: Path) -> list[RemoteTrack]:

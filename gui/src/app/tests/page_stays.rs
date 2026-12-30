@@ -14,7 +14,7 @@ fn places(harness: &Harness<Gui>, wanted: &[(Role, &str)]) -> Vec<Rect> {
         .collect()
 }
 
-/// Looks at the places before, during and after a job, and while musicctl does not answer.
+/// Looks at the places before, during and after a job, and while Tarab does not answer.
 fn nothing_moves(client: &Fake, harness: &mut Harness<Gui>, wanted: &[(Role, &str)]) {
     harness.settle();
     let before = places(harness, wanted);

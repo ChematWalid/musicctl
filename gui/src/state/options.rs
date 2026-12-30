@@ -1,4 +1,4 @@
-//! The settings as `musicctl config options` describes them, and the choices of commands.
+//! The settings as `tarab config options` describes them, and the choices of commands.
 
 use cpui::Ui;
 use serde::Deserialize;
@@ -324,7 +324,7 @@ mod tests {
     }
 
     #[test]
-    fn what_a_newer_musicctl_says_does_no_harm() {
+    fn what_a_newer_tarab_says_does_no_harm() {
         let new = &options("mp3").settings[2];
         assert_eq!((new.kind, new.action, new.path), (Kind::Unknown, Action::Nothing, PathKind::Nothing));
     }

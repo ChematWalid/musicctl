@@ -17,7 +17,7 @@ from typing import Any
 
 from ..core.damaged import DamagedFileError
 from ..core.fsutil import atomic_write_text
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.reading import read_json_if_there
 from .daily_cleanup import KEEP
 
@@ -25,9 +25,7 @@ log = logging.getLogger("tarab")
 
 FILENAME = "daily.json"
 HOLDS = "how the daily playlists were made"
-LOST = (
-    "musicctl no longer knows from what they were made. Their songs are kept, and those in no playlist too."
-)
+LOST = "Tarab no longer knows from what they were made. Their songs are kept, and those in no playlist too."
 
 
 @dataclass(frozen=True)
@@ -37,7 +35,7 @@ class Made:
 
     Attributes:
         songs: What was recommended, as `Artist - Title`.
-        files: What it downloaded itself (None: an older musicctl did not note it).
+        files: What it downloaded itself (None: an older Tarab did not note it).
         after: What `[recommend] daily_after` was then.
         saved: Whether the user made the day an ordinary playlist.
     """
@@ -181,7 +179,7 @@ def load(state_dir: Path) -> Runs:
     """The same for those who can do without: nothing, and a warning, when it cannot be read."""
     try:
         return read(state_dir)
-    except MusicctlError as exc:
+    except TarabError as exc:
         log.warning("%s", exc)
         return Runs()
 
@@ -195,7 +193,7 @@ def change(state_dir: Path, work: Callable[[Runs], Runs]) -> bool:
     """Replace what is noted by what `work` makes of it. Returns False, with a warning, when that fails."""
     try:
         write(state_dir, work(read(state_dir)))
-    except (MusicctlError, OSError) as exc:
+    except (TarabError, OSError) as exc:
         log.warning("What is known about the daily playlists stays as it was: %s", exc)
         return False
     return True
@@ -206,7 +204,7 @@ def never_pruned(state_dir: Path, exists: Callable[[str], bool]) -> frozenset[st
     Files that stay although no playlist has them: spared and undecided ones, and those of a day that is there.
 
     Raises:
-        MusicctlError: If it cannot be known.
+        TarabError: If it cannot be known.
     """
     runs = read(state_dir)
     names = {run.name for run in runs.made if exists(run.name)}

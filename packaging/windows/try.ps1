@@ -3,9 +3,10 @@
 Goes the way of a user: installs the first release, follows its guide to a playing song, updates while the GUI is open,
 repairs, goes back to an older version, lets that one update itself, and uninstalls.
 .DESCRIPTION
-Only for a machine that has no musicctl and no library: CI. mpv and ffmpeg have to be on the PATH.
+The first release was called musicctl, so its folders, its tasks and its command keep that name. Only for a machine that
+has no Tarab and no library: CI. mpv and ffmpeg have to be on the PATH.
 .EXAMPLE
-try.ps1 -Released build/released/setup.exe -Next next/musicctl-99.0.0-windows-setup.exe -Setup dist/musicctl-VERSION-windows-setup.exe
+try.ps1 -Released build/released/setup.exe -Next next/tarab-99.0.0-windows-setup.exe -Setup dist/tarab-VERSION-windows-setup.exe
 #>
 param(
     [Parameter(Mandatory)] [string]$Released,
@@ -18,7 +19,8 @@ Set-StrictMode -Version Latest
 . $PSScriptRoot/try-update.ps1
 . $PSScriptRoot/try-ended.ps1
 $app = "$env:LOCALAPPDATA\Programs\musicctl"
-$menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\musicctl.lnk"
+$menus = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
+$menu = "$menus\Tarab.lnk"
 $music = [Environment]::GetFolderPath("MyMusic")
 $library = "$music\musicctl"
 $settings = "$env:APPDATA\musicctl"
@@ -80,12 +82,12 @@ function Assert-TasksRun {
     foreach ($task in $steady) { [void](Wait-For $task { (Get-Task $task).State -eq $running }) }
 }
 function Get-UserPath { @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ }) }
-function Get-Own { @(Get-Process musicctl, musicctl-gui -ErrorAction SilentlyContinue) }
+function Get-Own { @(Get-Process tarab, tarab-gui, musicctl, musicctl-gui -ErrorAction SilentlyContinue) }
 function Assert([bool]$Holds, [string]$What) {
     if (-not $Holds) { Save-Picture "failed"; throw "Not so: $What" }
     "ok: $What"
 }
-function Get-Version { (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object { $_.PSObject.Properties["DisplayName"] -and $_.DisplayName -like "musicctl*" }).DisplayVersion }
+function Get-Version { (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object { $_.PSObject.Properties["DisplayName"] -and $_.DisplayName -match "^(musicctl|Tarab)" }).DisplayVersion }
 
 function Set-PlayerWithoutSound {
     [void](New-Item -ItemType Directory -Force "$env:APPDATA\mpv")
@@ -99,14 +101,14 @@ function Add-OldSongs([string[]]$Titles) {
     }
 }
 
-Assert (-not (Test-Path $library) -and -not (Test-Path "$env:APPDATA\musicctl")) "nobody has used musicctl here"
+Assert (-not (Test-Path $library) -and -not (Test-Path "$env:APPDATA\musicctl")) "nobody has used Tarab here"
 $before = Get-UserPath
 
 Set-PlayerWithoutSound
 Add-OldSongs "Lanterns", "Seven Windows", "Zo$([char]0xEB)"
 
 Invoke-Setup $Released "install-released.log"
-Assert (Test-Path $menu) "it is in the Start menu"
+Assert (Test-Path "$menus\musicctl.lnk") "it is in the Start menu"
 Assert (@(Get-UserPath)[-1] -eq $app) "the command is on the PATH"
 $env:PATH = "$((Get-UserPath) -join ';');$env:PATH"
 Assert ((Get-Command musicctl).Source -eq "$app\musicctl.exe") "the command is found"
@@ -160,28 +162,30 @@ $first = $window
 
 $starts = Start-TasksAllTheTime
 [void](Start-Process $Next -ArgumentList "/LOG=`"$PWD\update.log`"")
-Join-Window "musicctl-*-setup.tmp"
-Wait-Shown "Update musicctl 0.1.0 to 99.0.0"
+Join-Window "tarab-*-setup.tmp"
+Wait-Shown "Update Tarab 0.1.0 to 99.0.0"
 Save-Picture "7-update"
 Send-Key "{ENTER}"
 Wait-Shown "yt-dlp, for"
 Invoke-Click "yt-dlp"
 Save-Picture "7-update-programs"
 Send-Key "{ENTER}"
-Wait-Shown "musicctl 99.0.0 is installed"
+Wait-Shown "Tarab 99.0.0 is installed"
 Stop-StartingTasks
 Save-Picture "8-updated"
 Assert-Tasks "the update"
 Assert $first.HasExited "the GUI was closed for the new version"
 Assert ((Get-Process mpv).Id -eq $player) "the music went on"
 Send-Key "{ENTER}"
-Join-Window "musicctl-gui"
-Wait-Shown "Updated to musicctl"
+Join-Window "tarab-gui"
+Wait-Shown "Updated to Tarab"
 Save-Picture "9-new-version"
-if (Find-Place "What is new in musicctl") { Send-Key "{ESC}" }
+if (Find-Place "What is new in Tarab") { Send-Key "{ESC}" }
 Wait-Shown "Find a setting"
 Wait-Shown "Pause"
 Assert ((Get-Version) -eq "99.0.0") "Windows lists the new version"
+Assert ((Test-Path $menu) -and -not (Test-Path "$menus\musicctl.lnk")) "only Tarab is in the Start menu"
+Assert ("$(& "$app\musicctl.exe" --version)" -eq "musicctl 99.0.0") "the former command still works"
 Assert-Works "99.0.0" "the update"
 Assert (-not (Test-Path "$app\_internal\of-the-older-version.txt")) "nothing of the older version is left"
 Assert (@(Get-UserPath | Where-Object { $_ -eq $app }).Count -eq 1) "the command is on the PATH once"
@@ -194,7 +198,7 @@ Invoke-Setup $Next "repair.log"
 Stop-StartingTasks
 Assert-Tasks "the repair"
 Assert $first.HasExited "the GUI was closed for the repair"
-Join-Window "musicctl-gui"
+Join-Window "tarab-gui"
 Wait-Shown "Find a setting"
 Assert ((Get-Process mpv).Id -eq $player) "the music went on during the repair"
 Assert-Kept "the repair"
@@ -203,30 +207,30 @@ Assert-Works "99.0.0" "the repair"
 Assert ((Get-SetupCode $Setup "older.log") -ne 0) "an older version is refused"
 Assert (-not $window.HasExited -and (Get-Version) -eq "99.0.0") "nothing happened then"
 
-$version = (Split-Path $Setup -Leaf) -replace "^musicctl-(.+)-windows-setup.exe$", '$1'
+$version = (Split-Path $Setup -Leaf) -replace "^tarab-(.+)-windows-setup.exe$", '$1'
 [void](Start-Process $Setup -ArgumentList "/LOG=`"$PWD\way-back.log`"")
-Join-Window "musicctl-*-setup.tmp"
-Wait-Shown "musicctl 99.0.0 is installed, and this one is older"
+Join-Window "tarab-*-setup.tmp"
+Wait-Shown "Tarab 99.0.0 is installed, and this one is older"
 Save-Picture "10-older"
 Send-Key "%y"
-Wait-Shown "Go back from musicctl 99.0.0"
+Wait-Shown "Go back from Tarab 99.0.0"
 $starts = Start-TasksAllTheTime
 Send-Key "{ENTER}"
 Wait-Shown "yt-dlp, for"
 Send-Key "{ENTER}"
-Wait-Shown "musicctl $version is installed"
+Wait-Shown "Tarab $version is installed"
 Stop-StartingTasks
 Assert-Tasks "the way back"
 Assert ((Get-Version) -eq $version) "Windows lists the older version"
 Assert-Works $version "the way back"
-Assert (@(Get-ChildItem "$documents\musicctl-backup-99.0.0-*.zip").Count -eq 1) "a backup was made first"
+Assert (@(Get-ChildItem "$documents\tarab-backup-99.0.0-*.zip").Count -eq 1) "a backup was made first"
 Send-Key "{ENTER}"
-Join-Window "musicctl-gui"
+Join-Window "tarab-gui"
 Wait-Shown "Find a setting"
 Assert-Kept "the way back"
 Test-UpdateByItself $version
 $config = Get-Content -Raw "$settings\config.toml"
-musicctl player stop
+tarab player stop
 
 $cutOff = "is-CUTOFF.tmp"
 Test-EndedSetup
@@ -234,7 +238,7 @@ Test-EndedSetup
 Set-Content "$app\$cutOff" "A setup that was ended while it copied leaves this."
 Invoke-Setup $Next "after-failure.log"
 Assert (-not (Test-Path "$app\$cutOff")) "the next setup clears up after one that was ended"
-Open-Window "$app\musicctl-gui.exe"
+Open-Window "$app\tarab-gui.exe"
 Wait-Shown "Find a setting"
 
 Set-Content "$app\$cutOff" "The same."
@@ -245,9 +249,9 @@ Get-ChildItem $app -Recurse -Name -ErrorAction SilentlyContinue | ForEach-Object
 [void](Wait-For "the end of the program" { -not (Test-Path $app) })
 Assert $window.HasExited "the window was closed"
 Assert (@(Get-Own).Count -eq 0) "nothing of it runs"
-Assert (-not (Get-ScheduledTask "musicctl*" -ErrorAction SilentlyContinue)) "no task is left"
+Assert (-not (Get-ScheduledTask "musicctl*", "tarab*" -ErrorAction SilentlyContinue)) "no task is left"
 Assert (-not (Test-Path $menu)) "the Start menu entry is gone"
 Assert (((Get-UserPath) -join ";") -eq ($before -join ";")) "the PATH is as before"
 Assert (@(Get-ChildItem "$library\Tracks\*.mp3").Count -eq 3) "the music is still there"
 Assert ((Get-Content -Raw "$env:APPDATA\musicctl\config.toml") -eq $config) "the settings are still there"
-Assert (Test-Path "$env:LOCALAPPDATA\musicctl\last_played.json") "what musicctl remembers is still there"
+Assert (Test-Path "$env:LOCALAPPDATA\musicctl\last_played.json") "what Tarab remembers is still there"

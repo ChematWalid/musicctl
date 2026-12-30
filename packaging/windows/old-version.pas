@@ -1,10 +1,10 @@
 { The version before is kept beside the new one until that is complete. A setup that fails, or that is ended, so leaves
-  a musicctl that works: PutBackOldVersion runs at its end, or in the safety task of tasks.pas. Inno Setup comes to
+  a Tarab that works: PutBackOldVersion runs at its end, or in the safety task of tasks.pas. Inno Setup comes to
   ssPostInstall only after the section Run, whose first entry turns the tasks on: the old version is forgotten before.
   From the moment that the file IsReplaced is there the new version is complete, and the old one is only deleted. What
   could not be put back stays for another time, and the script leaves. Leave and Note are in tasks.pas. }
 const
-  PartsOfAVersion = '_internal|musicctl.exe|musicctl-gui.exe';
+  PartsOfAVersion = '_internal|tarab.exe|tarab-gui.exe|musicctl.exe|musicctl-gui.exe';
   OldVersion = 'old-version';
   IsReplaced = 'old-version-is-replaced';
   TriesToMove = 20;

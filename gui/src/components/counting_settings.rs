@@ -9,7 +9,7 @@ use crate::theme::space;
 
 /// Every play on this computer, as a source of the statistics.
 pub const ALL: &str = "all";
-/// The plays that musicctl counts itself.
+/// The plays that Tarab counts itself.
 const COUNTED_HERE: &str = "mpris";
 /// What the switch is called.
 pub const COUNTING: &str = "Count what I listen to";

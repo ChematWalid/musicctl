@@ -75,7 +75,7 @@ def test_the_example_config_names_the_folders_of_this_computer() -> None:
     text = example_text()
     paths = tomllib.loads(text)["paths"]
     assert (paths["tracks_dir"], paths["playlists_dir"]) == (folders.TRACKS, folders.PLAYLISTS)
-    assert sys.platform != "win32" or not re.search(r"~/(\.local/state|\.config)/musicctl", text)
+    assert sys.platform != "win32" or not re.search(r"~/(\.local/state|\.config)/tarab", text)
 
 
 def test_a_process_is_the_same_until_it_ends() -> None:
@@ -203,7 +203,7 @@ POWERSHELL = [
 
 @pytest.mark.parametrize(("word", "written"), BOTH + POWERSHELL)
 def test_a_command_to_copy_on_windows(word: str, written: str) -> None:
-    assert windows_programs.command_line(["musicctl", word]) == f"musicctl {written}"
+    assert windows_programs.command_line(["tarab", word]) == f"tarab {written}"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="needs cmd and PowerShell")

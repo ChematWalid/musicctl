@@ -1,4 +1,4 @@
-//! What is used now and then: each asks musicctl for what its button says.
+//! What is used now and then: each asks Tarab for what its button says.
 
 use super::features::{answer, until, until_called};
 use super::*;

@@ -137,7 +137,7 @@ fn a_preview_lists_what_would_change_and_changes_nothing() {
 fn a_preview_that_fails_says_why() {
     let (client, mut harness) = start();
     let failed = json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "MusicctlError", "message": "No network", "exit_code": 1}});
+        "error": {"type": "TarabError", "message": "No network", "exit_code": 1}});
     client.answers.lock().unwrap().push(("--dry-run sync".into(), failed));
     open_tool(&mut harness, "Sync and services");
     harness.click(Role::Button, "Preview: Sync everything");

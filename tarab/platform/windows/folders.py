@@ -1,4 +1,4 @@
-"""Where musicctl keeps its files unless the configuration says otherwise. `~` is the home of the user."""
+"""Where Tarab keeps its files unless the configuration says otherwise. `~` is the home of the user."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ import os
 import sys
 from ctypes import wintypes
 from pathlib import Path
+
+from .. import former
 
 assert sys.platform == "win32"
 
@@ -37,9 +39,10 @@ def music() -> Path:
     return folder
 
 
-CONFIG = _short(os.environ.get("APPDATA") or str(Path.home() / "AppData/Roaming")) + "/musicctl"
+CONFIG = former.folder(_short(os.environ.get("APPDATA") or str(Path.home() / "AppData/Roaming")))
 OLD_CONFIG = CONFIG
-"""`spotify-sync`, the script before musicctl, never ran here."""
-STATE = _short(os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData/Local")) + "/musicctl"
-TRACKS = _short(str(music())) + "/musicctl/Tracks"
-PLAYLISTS = _short(str(music())) + "/musicctl/Playlists"
+"""`spotify-sync`, the script before Tarab, never ran here."""
+STATE = former.folder(_short(os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData/Local")))
+LIBRARY = former.library(_short(str(music())), CONFIG, STATE)
+TRACKS = f"{LIBRARY}/Tracks"
+PLAYLISTS = f"{LIBRARY}/Playlists"

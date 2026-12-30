@@ -1,13 +1,13 @@
-# Example musicctl configuration (~/.config/musicctl/config.toml).
+# Example Tarab configuration (~/.config/tarab/config.toml).
 # Every table is optional; missing keys use the defaults shown, or the one that is named behind the setting.
 
 [paths]
-tracks_dir = "~/Music/musicctl/Tracks"        # one copy of every audio file
-playlists_dir = "~/Music/musicctl/Playlists"  # <name>.m3u8 + a folder of links per playlist
-state_dir = "~/.local/state/musicctl"
+tracks_dir = "~/Music/Tarab/Tracks"        # one copy of every audio file
+playlists_dir = "~/Music/Tarab/Playlists"  # <name>.m3u8 + a folder of links per playlist
+state_dir = "~/.local/state/tarab"
 
 [gui]
-# theme = "musicctl"                     # `musicctl theme list` names them
+# theme = "Tarab"                     # `tarab theme list` names them
 # brightness = "desktop"                 # desktop | light | dark
 # accent = "theme"                       # theme | cover | a colour like "#1a7f5a"
 # keep_colours = []                      # themes whose colours stay as they are, also where they are hard to read
@@ -47,10 +47,10 @@ ignore_playlists = []
 # client_id = "<id>"                     # your own Spotify app; its secret: "spotify.client_secret"
 
 [ytmusic]
-# Pull these into the library with `musicctl sync ytmusic` (or a bare `musicctl sync`).
-# "library" = your own playlists (needs `musicctl auth ytmusic`); public ids/URLs need no login.
+# Pull these into the library with `tarab sync ytmusic` (or a bare `tarab sync`).
+# "library" = your own playlists (needs `tarab auth ytmusic`); public ids/URLs need no login.
 playlists = []
-# auth_file = "~/.config/musicctl/ytmusic_auth.json"
+# auth_file = "~/.config/tarab/ytmusic_auth.json"
 
 [history]
 source = "all"                           # all (on this computer) | cliamp | mpris (counted by `watch`) | phone | imported | listenbrainz | lastfm
@@ -63,27 +63,27 @@ daily_days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 daily_from = ["most played"]             # what they are based on, also "playlist:NAME", "artist:NAME", "genre:NAME"
 daily_after = "keep"                     # the songs of a day when its playlist goes: keep | delete (only what it downloaded)
 daily_spare = ["liked", "played"]        # with "delete": songs that stay for good all the same
-daily_trash_days = 30                    # with "delete": how long `musicctl undo` can bring them back
+daily_trash_days = 30                    # with "delete": how long `tarab undo` can bring them back
 genres = []                              # genres that you like, such as ["Jazz"]: recommendations start from them until you play enough
 artists = []                             # the same for artists
 # suggestions = true                      # Home finds songs you do not have, by telling YouTube Music what you play | false (not set: it asks)
 
 [watch]
-# Players followed by `musicctl watch` (live scrobbling), by MPRIS name.
+# Players followed by `tarab watch` (live scrobbling), by MPRIS name.
 players = ["mpv", "cliamp", "vlc", "audacious"]
 
 [phone]
-# The server for a music app on the phone: `musicctl phone on`. See docs/GUIDE.md.
+# The server for a music app on the phone: `tarab phone on`. See docs/GUIDE.md.
 reach = "tailscale"                      # only through this computer | home (your network at home, not encrypted)
 port = 8766
-user = "musicctl"
+user = "tarab"
 
 [listenbrainz]
 # user = "me"                            # token: secret "listenbrainz.token"
 # api_url = "https://api.listenbrainz.org"   # another server that works like ListenBrainz
 
 [lastfm]
-# user = "me"                            # secrets "lastfm.api_key" + "lastfm.api_secret", then `musicctl auth lastfm`
+# user = "me"                            # secrets "lastfm.api_key" + "lastfm.api_secret", then `tarab auth lastfm`
 
 [tagging]
 auto_genres = false                      # after a sync that downloaded tracks, fill missing genre tags
@@ -96,18 +96,18 @@ max_genres = 2
 after_sync = true                        # embed/fetch timed lyrics for new downloads
 # line_sources = ["lrclib", "netease"]   # tried in order; name a plugin's source here to use it
 # word_sources = ["netease"]
-# Speech-to-text for songs without lyrics anywhere, only when you run `musicctl lyrics transcribe`.
+# Speech-to-text for songs without lyrics anywhere, only when you run `tarab lyrics transcribe`.
 # Needs whisper.cpp; nothing is downloaded for you. Models: https://huggingface.co/ggerganov/whisper.cpp
 # whisper_model = "~/.local/share/whisper/ggml-small.bin"
 # whisper_cli = "whisper-cli"            # name on PATH, or path to the program
 
 [update]
-mode = "ask"                             # new versions of musicctl: ask (looks once a day) | auto (updates by itself) | off
+mode = "ask"                             # new versions of Tarab: ask (looks once a day) | auto (updates by itself) | off
 
 [plugins]
-enabled = true                           # run the *.py files in ~/.config/musicctl/plugins/
+enabled = true                           # run the *.py files in ~/.config/tarab/plugins/
 
-# ---- Smart playlists (musicctl smart refresh; rebuilt after every sync/scrobble) -----
+# ---- Smart playlists (tarab smart refresh; rebuilt after every sync/scrobble) -----
 # Filters (all optional, all must match): source, artist, title (regex), genre, year_min/max,
 # duration_min/max, in_playlist, not_in_playlist, played_min/max, played_within_days,
 # never_played, added_within_days, where (where = "genre:rap AND plays>3"). Sort: plays | last_played | added | artist | title |
@@ -124,8 +124,8 @@ never_played = true
 added_within_days = 14
 sort = "added"
 
-# ---- Player / app / server sinks (musicctl players) ------------------------
-# subsonic, jellyfin and ytmusic can also be pulled from (`musicctl pull`), even when not enabled.
+# ---- Player / app / server sinks (tarab players) ------------------------
+# subsonic, jellyfin and ytmusic can also be pulled from (`tarab pull`), even when not enabled.
 # When enabled, every local change replaces the playlist there: pull first if you edited it there.
 # Defaults: cliamp on, mpd on when mpd_playlists_dir is set, cmus/termusic on when
 # their config exists; the rest are opt-in.
@@ -157,14 +157,14 @@ enabled = false
 url = "http://localhost:4533"            # default: none
 user = "me"                              # default: none
 # playlists = ["Liked", "Party"]            # default: all
-# password: secret "subsonic.password" (env MUSICCTL_SUBSONIC_PASSWORD or secrets.toml)
+# password: secret "subsonic.password" (env TARAB_SUBSONIC_PASSWORD or secrets.toml)
 
 [sinks.jellyfin]
 enabled = false
 url = "http://localhost:8096"            # default: none
 user_id = "<user guid>"                  # default: none
 # playlists = ["Liked", "Party"]            # default: all
-# API key: secret "jellyfin.token" (env MUSICCTL_JELLYFIN_TOKEN or secrets.toml)
+# API key: secret "jellyfin.token" (env TARAB_JELLYFIN_TOKEN or secrets.toml)
 
 [sinks.ytmusic]                          # push to your YouTube Music account (Metrolist shows them)
 enabled = false

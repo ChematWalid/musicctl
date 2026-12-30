@@ -21,7 +21,7 @@ def push_changes(store: PlaylistStore, name: str, privacy: str, videos: list[Son
     What pushing the playlist `name` as `videos` would change; reads its copy on the service.
 
     Raises:
-        MusicctlError: Without a login, or if the copy cannot be read.
+        TarabError: Without a login, or if the copy cannot be read.
     """
     state_dir = store.cfg.state_dir
     require_auth(store.cfg)

@@ -1,7 +1,7 @@
 """
-Python reads this when it starts: a musicctl that a test starts on Windows finds no program of the system either.
+Python reads this when it starts: a Tarab that a test starts on Windows finds no program of the system either.
 
-The registry and the folders for all users do not follow the environment. On Linux musicctl adds only a folder of
+The registry and the folders for all users do not follow the environment. On Linux Tarab adds only a folder of
 the home, which tests replace.
 """
 

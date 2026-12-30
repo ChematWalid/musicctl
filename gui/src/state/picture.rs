@@ -8,7 +8,7 @@ use cpui::Bitmap;
 
 use crate::colour::{Palette, palette};
 
-/// Largest file, as musicctl gives them.
+/// Largest file, as Tarab gives them.
 const LARGEST_FILE: u64 = 20 << 20;
 /// Most pixels along one side. Reading one takes 4 bytes a pixel: at most 64 MiB.
 const LARGEST_SIDE: u32 = 4096;

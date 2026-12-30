@@ -179,8 +179,8 @@ def service(
 @pytest.fixture(autouse=True)
 def library(sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch) -> MusicConfig:
     """`Mix` = Alpha, Beta; all three services configured; a fake yt-dlp that writes its URL."""
-    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
-    monkeypatch.setenv("MUSICCTL_JELLYFIN_TOKEN", "tok")
+    monkeypatch.setenv("TARAB_SUBSONIC_PASSWORD", "pw")
+    monkeypatch.setenv("TARAB_JELLYFIN_TOKEN", "tok")
     monkeypatch.setattr(http, "BACKOFF_SECONDS", 0.0)
     (sandbox / "bin").mkdir()
     ytdlp = sandbox / "bin" / "yt-dlp"

@@ -79,7 +79,7 @@ fn a_suggestion_that_the_library_has_is_only_added() {
 fn playlists_that_could_not_be_read_can_be_read_again() {
     let (client, mut harness) = start();
     let error = json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "MusicctlError", "message": "The disk is slow", "exit_code": 1}});
+        "error": {"type": "TarabError", "message": "The disk is slow", "exit_code": 1}});
     client.answers.lock().unwrap().insert(0, ("list".into(), error));
     harness.app.shared.playlists = crate::state::loaded::Loaded::default();
     harness.app.shared.stale = true;

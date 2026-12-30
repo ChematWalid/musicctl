@@ -29,7 +29,7 @@ class App:
     """Everything a command needs: config and the store.
 
     Attributes:
-        warm: Library data kept between commands (set by `musicctl serve`).
+        warm: Library data kept between commands (set by `tarab serve`).
         interactive: Whether a user is there to answer prompts or stop a player.
     """
 

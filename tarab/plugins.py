@@ -1,5 +1,5 @@
 """
-User plugins: every `*.py` file in `~/.config/musicctl/plugins/`, run once per process.
+User plugins: every `*.py` file in `~/.config/tarab/plugins/`, run once per process.
 
 A plugin registers things in the same registries the built-ins use. Plugins run with the
 user's rights, so a directory or file that other users could change is refused. The directory
@@ -122,7 +122,7 @@ def _load_file(path: Path, check: Callable[[], object]) -> PluginFile:
     from .commands.extension_points import REGISTRIES
 
     before = [(registry, dict(registry.items())) for registry, _type in REGISTRIES]
-    module = ModuleType(f"musicctl_user_plugin_{path.stem}")
+    module = ModuleType(f"tarab_user_plugin_{path.stem}")
     module.__file__ = str(path)
     try:
         if problem := untrusted(path):

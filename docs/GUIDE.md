@@ -1,60 +1,60 @@
-# musicctl — user guide & cheatsheet
+# Tarab — user guide & cheatsheet
 
 Everything you can do day to day, grouped by task. For exact flags of any command:
-`musicctl <command> --help`. Quick help in the terminal: `tldr musicctl`, or press
-**Ctrl+G** (navi) and type `musicctl`.
+`tarab <command> --help`. Quick help in the terminal: `tldr tarab`, or press
+**Ctrl+G** (navi) and type `tarab`.
 
 ---
 
 ## 0. Setup (one time)
 
-On Windows, begin with [WINDOWS.md](WINDOWS.md): the installer, and the programs that musicctl uses.
+On Windows, begin with [WINDOWS.md](WINDOWS.md): the installer, and the programs that Tarab uses.
 
-`musicctl setup` asks everything that is needed, one question after another, and tells which programs are missing
+`tarab setup` asks everything that is needed, one question after another, and tells which programs are missing
 and how to install them here. Everything can be answered again later.
 
 The window asks the same when it starts without a library, and again with **Settings, Library, Run the setup again**.
 
 ```sh
 # shell completion: commands, flags, and what they take: songs, artists, genres, playlists, settings, filters...
-musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
+tarab completion zsh --install && rm -f ~/.zcompdump* && exec zsh
 
 # where is my config? create / edit it
-musicctl config path
-musicctl config edit            # $EDITOR
-musicctl config restore         # a broken file: back to the last one that could be read; the broken one is kept
-musicctl config options                      # every setting: what it is now, and what it can be
-musicctl config options dark mode            # only what these words find, also words that musicctl does not use
-musicctl config set sync.link_mode symlink   # one setting; comments stay (`unset KEY` removes it)
-musicctl config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/musicctl/
+tarab config path
+tarab config edit            # $EDITOR
+tarab config restore         # a broken file: back to the last one that could be read; the broken one is kept
+tarab config options                      # every setting: what it is now, and what it can be
+tarab config options dark mode            # only what these words find, also words that Tarab does not use
+tarab config set sync.link_mode symlink   # one setting; comments stay (`unset KEY` removes it)
+tarab config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/tarab/
 
 # logins (only what you use)
-musicctl auth ytmusic --clipboard   # copy a 'browse' request's headers in DevTools first
-musicctl auth lastfm                # open the URL, approve, then:
-musicctl auth lastfm --finish
-musicctl auth spotify               # only for private playlists / Liked Songs
-musicctl auth status                # which logins work (--check asks the services)
-musicctl auth lastfm --logout       # delete a saved login
+tarab auth ytmusic --clipboard   # copy a 'browse' request's headers in DevTools first
+tarab auth lastfm                # open the URL, approve, then:
+tarab auth lastfm --finish
+tarab auth spotify               # only for private playlists / Liked Songs
+tarab auth status                # which logins work (--check asks the services)
+tarab auth lastfm --logout       # delete a saved login
 
 # check everything is healthy
-musicctl doctor
+tarab doctor
 ```
 
 ```sh
 # keys and passwords of services (never in config.toml)
-musicctl config secret                       # which there are, whether each is set, and where to get it
-musicctl config secret lastfm.api_key        # asks for it, and does not show what you type or paste
-wl-paste | musicctl config secret lastfm.api_key   # or reads it from another program
-musicctl config secret lastfm.api_key --clear      # removes it
+tarab config secret                       # which there are, whether each is set, and where to get it
+tarab config secret lastfm.api_key        # asks for it, and does not show what you type or paste
+wl-paste | tarab config secret lastfm.api_key   # or reads it from another program
+tarab config secret lastfm.api_key --clear      # removes it
 ```
 
-They are in `~/.config/musicctl/secrets.toml`, which only you can read, and in no backup. An environment variable such
-as `MUSICCTL_LASTFM_API_KEY` counts before the file; `config secret` says so when one is set. No output ever has the value
+They are in `~/.config/tarab/secrets.toml`, which only you can read, and in no backup. An environment variable such
+as `TARAB_LASTFM_API_KEY` counts before the file; `config secret` says so when one is set. No output ever has the value
 or a part of it, and it cannot be given as an argument: that would stay in the history of the terminal.
 
 ### The settings
 
-The GUI and `musicctl config options` have the same groups in the same order. In each, the usual things come first and the
+The GUI and `tarab config options` have the same groups in the same order. In each, the usual things come first and the
 rare ones last:
 
 | Group | What is in it |
@@ -69,7 +69,7 @@ rare ones last:
 | **Sync** | Playlists to follow · What a sync deletes · After a sync |
 | **Phone** | Your songs on the phone · The way to the phone · What the app has to know · Apps |
 | **Players and devices** | Playlists as folders · Copies of your playlists for others |
-| **Updates** | Updates of musicctl |
+| **Updates** | Updates of Tarab |
 | **Plugins** | Plugins |
 
 The field **Find a setting** in the GUI looks in all of them, and knows other words too: “dark mode”, “colours”, “folder”,
@@ -94,25 +94,25 @@ Exit codes: `0` ok · `1` partial failure · `2` bad input / missing playlist ·
 ## 2. Adding and removing songs
 
 ```sh
-musicctl add "Juno Reed - Harbour" -p Liked                # search (spotDL, then YouTube)
-musicctl add "https://music.youtube.com/watch?v=..." -p Party  # YouTube / YT Music URL
-musicctl add "https://open.spotify.com/track/..." -p Liked   # Spotify URL
-musicctl like                                                # the song that plays; `like --toggle` for a key
-musicctl unlike "Artist - Title.mp3"                         # `liked` lists them; config: [library] liked
-musicctl reveal "Artist - Title.mp3"                         # its file in the file manager
-musicctl add ~/Downloads/song.mp3 -p Liked                  # local file
-musicctl add "Artist - Title" -p Liked Party --at start     # several playlists, at the top
-musicctl add "..." -p Liked --at 5                          # position 5 (1-based); -1 = last
-musicctl add "..." -p Liked --no-dupes | --force | --move   # duplicate handling
-musicctl add --from-playlist Gym -p Liked --no-dupes        # whole playlist into another
-musicctl add "..." -p Liked --yt                            # force YouTube search
+tarab add "Juno Reed - Harbour" -p Liked                # search (spotDL, then YouTube)
+tarab add "https://music.youtube.com/watch?v=..." -p Party  # YouTube / YT Music URL
+tarab add "https://open.spotify.com/track/..." -p Liked   # Spotify URL
+tarab like                                                # the song that plays; `like --toggle` for a key
+tarab unlike "Artist - Title.mp3"                         # `liked` lists them; config: [library] liked
+tarab reveal "Artist - Title.mp3"                         # its file in the file manager
+tarab add ~/Downloads/song.mp3 -p Liked                  # local file
+tarab add "Artist - Title" -p Liked Party --at start     # several playlists, at the top
+tarab add "..." -p Liked --at 5                          # position 5 (1-based); -1 = last
+tarab add "..." -p Liked --no-dupes | --force | --move   # duplicate handling
+tarab add --from-playlist Gym -p Liked --no-dupes        # whole playlist into another
+tarab add "..." -p Liked --yt                            # force YouTube search
 
-musicctl rm Liked 3                 # remove song #3
-musicctl rm Liked "harbour"         # remove every song matching text
-musicctl rm "harbour" -p Liked Party  # same, in several playlists
-musicctl undo                       # revert the last playlist change (again = redo)
-musicctl undo Liked --list          # how it was before each of its last 20 changes; a list of songs is one
-musicctl undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
+tarab rm Liked 3                 # remove song #3
+tarab rm Liked "harbour"         # remove every song matching text
+tarab rm "harbour" -p Liked Party  # same, in several playlists
+tarab undo                       # revert the last playlist change (again = redo)
+tarab undo Liked --list          # how it was before each of its last 20 changes; a list of songs is one
+tarab undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
 ```
 
 **When YouTube refuses.** After many downloads, YouTube can take your computer for a robot. A list then waits and goes
@@ -120,22 +120,22 @@ on, more slowly. If that does not help, it stops and says how many songs are lef
 command again later, and it adds only what is missing. If it happens again and again, you can lend yt-dlp your login:
 
 ```sh
-musicctl config set download.cookies firefox          # the browser where you are logged in
-musicctl config set download.cookies ~/cookies.txt    # or a file with cookies
-musicctl config unset download.cookies
+tarab config set download.cookies firefox          # the browser where you are logged in
+tarab config set download.cookies ~/cookies.txt    # or a file with cookies
+tarab config unset download.cookies
 ```
 
 YouTube then sees your account and can block it for many downloads, so nothing is chosen until you do it. On Windows,
 only Firefox lets other programs read its logins.
 
 Playlist names are case-insensitive (`liked` = `Liked`). Songs added by hand are **pinned**:
-the daily Spotify sync keeps them (`musicctl unpin PLAYLIST FILE` to stop that).
+the daily Spotify sync keeps them (`tarab unpin PLAYLIST FILE` to stop that).
 
 A search takes only the song you asked for: same title and artist, about the same length if it is
 known, and no live version, cover or remix unless you name it (`"Juno Reed - Harbour (Live)"`). If
 there is none, nothing is downloaded, and you see the closest results. Add one of them by its link: a
 link is always taken as it is. A title in other letters (Arabic for a Latin one, or the reverse) cannot
-be compared, so it comes first among them. Some words without " - ", such as `musicctl add "juno reed harbour"`,
+be compared, so it comes first among them. Some words without " - ", such as `tarab add "juno reed harbour"`,
 are looked for on YouTube alone and show the results in a few seconds.
 
 For programs, `--json` has these results too, with exit code 1:
@@ -145,7 +145,7 @@ For programs, `--json` has these results too, with exit code 1:
  "data": {"track": null, "choices": [
    {"title": "Juno Reed - Harbour (Live)", "channel": "Juno Reed", "seconds": 231,
     "url": "https://www.youtube.com/watch?v=...", "why": "it is \u201clive\u201d",
-    "cover": "/home/me/.local/state/musicctl/choices/....jpg"}], "not_downloaded": [...]},
+    "cover": "/home/me/.local/state/tarab/choices/....jpg"}], "not_downloaded": [...]},
  "error": {"type": "ExitCode", "message": "No search result is \u201cJuno Reed - Harbour\u201d. ...", "exit_code": 1}}
 ```
 
@@ -164,7 +164,7 @@ prints the one that adds another result on the line after the text.
 Batch from a CSV/JSON request list (`url,artist,title,playlist,position`):
 
 ```sh
-musicctl batch songs.csv -p Liked --no-dupes
+tarab batch songs.csv -p Liked --no-dupes
 ```
 
 ---
@@ -172,70 +172,70 @@ musicctl batch songs.csv -p Liked --no-dupes
 ## 3. Looking at your library
 
 ```sh
-musicctl list                      # playlists with their songs and playing time
-musicctl list --playlists --sort last_played   # or name, tracks, duration, plays, updated, created, artists
-musicctl list --playlists --kind smart         # or own, daily, followed (copied from a service)
-musicctl list Liked                # numbered songs ([pinned] marks local additions)
-musicctl list --names              # names only (scripts)
-musicctl diff Liked Party          # shared / only-in-each
-musicctl diff Liked --remote ytmusic   # what changed on the service since the last push or pull
-musicctl home                      # what to put on now: go on, on repeat, long not heard, new
-musicctl query 'home on_repeat | play'   # also: forgotten, new
-musicctl stats --top 10            # disk usage, playlists, top artists/songs
-musicctl stats forgotten           # favourites you have not played for 6 months
-musicctl stats trends streaks      # plays per month, days in a row
-musicctl wrapped                   # your year in music
-musicctl stats genres decades coverage   # what the library holds; `stats all` = everything
-musicctl history -l 30             # recent plays
-musicctl artists --sort plays      # every artist; `albums` lists the albums
-musicctl artist "Juno Reed"        # albums, songs and playlists of one
-musicctl album "Hits" --artist "Various Artists"   # --artist only where several have the name
-musicctl query 'album "Harbour" | play'
-musicctl play                      # pick with fzf, play in mpv
-musicctl play Liked --player cliamp --shuffle   # stays on for the next lists
-musicctl play Liked --background   # returns at once; works without a terminal; pauses other players
-musicctl play Liked --start 12     # begin with the 12th song
-musicctl play --resume             # go on where the last list stopped (musicctl player last shows it)
-musicctl player                    # what plays now (--json for scripts)
-musicctl player toggle             # also pause, resume, next, previous, stop
-musicctl player seek +30           # or 90, or -10
-musicctl player volume 60          # 0 to 100; also: player mute
-musicctl player shuffle smart      # or on, off; also: player repeat all|one|off
-musicctl play Gym --next           # after this song, without a break (--queue: after all that was added)
-musicctl play Best --source "artist:Juno Reed"  # shown as what plays, instead of the playlist
-musicctl player queue              # what comes; also: jump 5, remove 3 4, move 7 2, clear, undo
+tarab list                      # playlists with their songs and playing time
+tarab list --playlists --sort last_played   # or name, tracks, duration, plays, updated, created, artists
+tarab list --playlists --kind smart         # or own, daily, followed (copied from a service)
+tarab list Liked                # numbered songs ([pinned] marks local additions)
+tarab list --names              # names only (scripts)
+tarab diff Liked Party          # shared / only-in-each
+tarab diff Liked --remote ytmusic   # what changed on the service since the last push or pull
+tarab home                      # what to put on now: go on, on repeat, long not heard, new
+tarab query 'home on_repeat | play'   # also: forgotten, new
+tarab stats --top 10            # disk usage, playlists, top artists/songs
+tarab stats forgotten           # favourites you have not played for 6 months
+tarab stats trends streaks      # plays per month, days in a row
+tarab wrapped                   # your year in music
+tarab stats genres decades coverage   # what the library holds; `stats all` = everything
+tarab history -l 30             # recent plays
+tarab artists --sort plays      # every artist; `albums` lists the albums
+tarab artist "Juno Reed"        # albums, songs and playlists of one
+tarab album "Hits" --artist "Various Artists"   # --artist only where several have the name
+tarab query 'album "Harbour" | play'
+tarab play                      # pick with fzf, play in mpv
+tarab play Liked --player cliamp --shuffle   # stays on for the next lists
+tarab play Liked --background   # returns at once; works without a terminal; pauses other players
+tarab play Liked --start 12     # begin with the 12th song
+tarab play --resume             # go on where the last list stopped (tarab player last shows it)
+tarab player                    # what plays now (--json for scripts)
+tarab player toggle             # also pause, resume, next, previous, stop
+tarab player seek +30           # or 90, or -10
+tarab player volume 60          # 0 to 100; also: player mute
+tarab player shuffle smart      # or on, off; also: player repeat all|one|off
+tarab play Gym --next           # after this song, without a break (--queue: after all that was added)
+tarab play Best --source "artist:Juno Reed"  # shown as what plays, instead of the playlist
+tarab player queue              # what comes; also: jump 5, remove 3 4, move 7 2, clear, undo
 
-musicctl search kettle on the hob  # title, artist, album, genre AND lyrics ("..." = phrase)
-musicctl search ketle              # No results for "ketle". Showing "kettle".
-musicctl search --group kettle     # songs, artists, albums and playlists by name, and lyrics
-musicctl search --in Gym --where jazz kettle   # only songs of a playlist, or that pass a filter
-musicctl list --where 'genre:rap plays:0'     # filter the library (or: list Liked --where ...)
-musicctl list Liked --sort artist             # or added, album, plays, year...; --reverse; the playlist stays as it is
-musicctl "list Liked | sort artist | play --start 5"  # play it in that order, from the 5th song
-musicctl show "harbour"            # tags, plays, playlists and lyrics of one song
-musicctl browse                    # fzf with preview; Tab selects several
+tarab search kettle on the hob  # title, artist, album, genre AND lyrics ("..." = phrase)
+tarab search ketle              # No results for "ketle". Showing "kettle".
+tarab search --group kettle     # songs, artists, albums and playlists by name, and lyrics
+tarab search --in Gym --where jazz kettle   # only songs of a playlist, or that pass a filter
+tarab list --where 'genre:rap plays:0'     # filter the library (or: list Liked --where ...)
+tarab list Liked --sort artist             # or added, album, plays, year...; --reverse; the playlist stays as it is
+tarab "list Liked | sort artist | play --start 5"  # play it in that order, from the 5th song
+tarab show "harbour"            # tags, plays, playlists and lyrics of one song
+tarab browse                    # fzf with preview; Tab selects several
 ```
 
 The first `search` reads every file once; later ones only what changed.
 
-`player` controls what musicctl started, else the player that plays (mpv, VLC, Audacious, cliamp;
+`player` controls what Tarab started, else the player that plays (mpv, VLC, Audacious, cliamp;
 `--player NAME` for others). An mpv you opened yourself needs the mpv-mpris plugin. The media keys of
-the desktop control musicctl's mpv without it ([README](../README.md#media-keys)). Keys that always mean
-musicctl's own choice of the player, in i3 or Sway:
+the desktop control Tarab's mpv without it ([README](../README.md#media-keys)). Keys that always mean
+tarab's own choice of the player, in i3 or Sway:
 
 ```
-bindsym XF86AudioPlay exec --no-startup-id ~/.local/bin/musicctl player toggle
-bindsym XF86AudioNext exec --no-startup-id ~/.local/bin/musicctl player next
-bindsym XF86AudioPrev exec --no-startup-id ~/.local/bin/musicctl player previous
-bindsym $mod+F9 exec --no-startup-id ~/.local/bin/musicctl player stop
+bindsym XF86AudioPlay exec --no-startup-id ~/.local/bin/tarab player toggle
+bindsym XF86AudioNext exec --no-startup-id ~/.local/bin/tarab player next
+bindsym XF86AudioPrev exec --no-startup-id ~/.local/bin/tarab player previous
+bindsym $mod+F9 exec --no-startup-id ~/.local/bin/tarab player stop
 ```
 
-Waybar, in `config` (add `"custom/musicctl"` to a module list):
+Waybar, in `config` (add `"custom/tarab"` to a module list):
 
 ```json
-"custom/musicctl": {
-  "exec": "musicctl --json player | jq -r 'if .data.player then \"\\(.data.artist // \"\") \\(.data.title // \"\")\" else \"\" end'",
-  "interval": 5, "escape": true, "on-click": "musicctl player toggle"
+"custom/tarab": {
+  "exec": "tarab --json player | jq -r 'if .data.player then \"\\(.data.artist // \"\") \\(.data.title // \"\")\" else \"\" end'",
+  "interval": 5, "escape": true, "on-click": "tarab player toggle"
 }
 ```
 
@@ -244,40 +244,40 @@ Waybar, in `config` (add `"custom/musicctl"` to a module list):
 `genre:rap AND (plays>3 OR added<30) NOT artist:"Juno Reed"` — the same language works in
 `list --where`, `browse --where`, pipelines and smart playlists (`where = "..."`). `AND` may be
 left out. `:` contains · `=` `!=` whole value (one of its playlists or genres) · `~` regex (quote it) · `<` `<=` `>` `>=` numbers ·
-a bare word matches artist, title, album, genre or filename (`jazz`). `musicctl query` without arguments lists
+a bare word matches artist, title, album, genre or filename (`jazz`). `tarab query` without arguments lists
 all fields, e.g. `liked:yes`, `has_lyrics:yes`, `lyrics:"old friend"`, `script:arabic`, `last_played>90`, `synced:no`, `bitrate<192`.
 
 ### The language
 
-`musicctl` is a small language. A pipeline passes songs from a source through filters to actions:
+`tarab` is a small language. A pipeline passes songs from a source through filters to actions:
 
 ```sh
-musicctl "recommend --genre synthwave --size 15 | add Liked"
-musicctl "list OldMix | where genre:pop plays:0 | remove from OldMix"
-musicctl "library | where script:arabic | sort plays | limit 50 | add Arabic"
-musicctl "add into Liked (recommend --artist 'Juno Reed')"          # nested form
-musicctl "search harbour | play"                              # or: play --background
-musicctl "remote ytmusic Liked | where genre:rap | add Rap"   # a playlist as it is on a service
-musicctl "library | where plays>=3 last_played>180 | sort plays | add Rediscover"   # forgotten favourites
-musicctl recommend --tag "late night" | musicctl add -p Liked       # ordinary shell pipes
-musicctl browse | musicctl remove -p Liked
+tarab "recommend --genre synthwave --size 15 | add Liked"
+tarab "list OldMix | where genre:pop plays:0 | remove from OldMix"
+tarab "library | where script:arabic | sort plays | limit 50 | add Arabic"
+tarab "add into Liked (recommend --artist 'Juno Reed')"          # nested form
+tarab "search harbour | play"                              # or: play --background
+tarab "remote ytmusic Liked | where genre:rap | add Rap"   # a playlist as it is on a service
+tarab "library | where plays>=3 last_played>180 | sort plays | add Rediscover"   # forgotten favourites
+tarab recommend --tag "late night" | tarab add -p Liked       # ordinary shell pipes
+tarab browse | tarab remove -p Liked
 ```
 
 After `from`, `library` and `history`, clauses need no `|`. Filter fields are options of every source:
 
 ```sh
-musicctl "from OldMix where artist:alpha order by title limit 1"
-musicctl "from library order by plays desc limit 50 | add Top"
-musicctl "list OldMix --genre pop --plays 0 | remove OldMix"
-musicctl list OldMix --genre pop                         # also on the command
-musicctl from "My Mix" where 'plays>3' limit 5           # without quoting everything
+tarab "from OldMix where artist:alpha order by title limit 1"
+tarab "from library order by plays desc limit 50 | add Top"
+tarab "list OldMix --genre pop --plays 0 | remove OldMix"
+tarab list OldMix --genre pop                         # also on the command
+tarab from "My Mix" where 'plays>3' limit 5           # without quoting everything
 ```
 
 `;` separates statements, and every command is one. They run in order and stop at the first that fails:
 
 ```sh
-musicctl "sync spotify ; from library where added<7 | add New ; dedupe New"
-musicctl query --explain "from Liked where NOT genre:rap | add Calm"     # show how it is read, run nothing
+tarab "sync spotify ; from library where added<7 | add New ; dedupe New"
+tarab query --explain "from Liked where NOT genre:rap | add Calm"     # show how it is read, run nothing
 ```
 
 The whole text is checked before anything runs, and a mistake is shown where it is:
@@ -289,7 +289,7 @@ ERROR: Unknown pipeline stage 'wher', did you mean 'where'? (known: ...)
 ```
 
 Put a name in quotes if it has spaces or is a clause word: `from "My Mix" "limit" limit 5`. In the
-shell, put the whole text in quotes if it has `|`, `;`, `<`, `>` or parentheses. `musicctl query` lists
+shell, put the whole text in quotes if it has `|`, `;`, `<`, `>` or parentheses. `tarab query` lists
 all stages, clauses and fields; the grammar is in [SPEC.md](../SPEC.md).
 
 ---
@@ -297,32 +297,32 @@ all stages, clauses and fields; the grammar is in [SPEC.md](../SPEC.md).
 ## 4. Reshaping playlists
 
 ```sh
-musicctl merge Gym Party -p Combined --no-dupes       # combine
-musicctl dedupe Liked --keep first                    # drop repeats
-musicctl duplicates                                   # same song in several files? (preview)
-musicctl duplicates --merge                           # keep the best file, the others go to the trash
-musicctl shuffle Liked                                # in place
-musicctl shuffle Liked -o "Liked Shuffled"            # into another playlist
-musicctl slice Liked Chill --artist "Juno Reed" --random 25
-musicctl slice Liked Top50 --range 1:50
-musicctl slice Liked Fresh --exclude Party --sort duration --reverse
+tarab merge Gym Party -p Combined --no-dupes       # combine
+tarab dedupe Liked --keep first                    # drop repeats
+tarab duplicates                                   # same song in several files? (preview)
+tarab duplicates --merge                           # keep the best file, the others go to the trash
+tarab shuffle Liked                                # in place
+tarab shuffle Liked -o "Liked Shuffled"            # into another playlist
+tarab slice Liked Chill --artist "Juno Reed" --random 25
+tarab slice Liked Top50 --range 1:50
+tarab slice Liked Fresh --exclude Party --sort duration --reverse
 
-musicctl playlist create "Road Trip"                  # an empty one
-musicctl playlist rename "Road Trip" Driving          # links, pins, undo history and players follow
-musicctl playlist delete Driving                      # `musicctl undo Driving` brings it back
-musicctl playlist move Liked 12 13 --to 1             # positions as `musicctl list Liked` shows them
-musicctl playlist pin Driving Liked                   # at the top of the window's sidebar; `unpin` takes them down
-musicctl playlist sort Liked title                    # for good; `musicctl undo Liked` brings the old order back
-musicctl playlist drop Liked 7                        # exactly this entry, even if the song is there twice
+tarab playlist create "Road Trip"                  # an empty one
+tarab playlist rename "Road Trip" Driving          # links, pins, undo history and players follow
+tarab playlist delete Driving                      # `tarab undo Driving` brings it back
+tarab playlist move Liked 12 13 --to 1             # positions as `tarab list Liked` shows them
+tarab playlist pin Driving Liked                   # at the top of the window's sidebar; `unpin` takes them down
+tarab playlist sort Liked title                    # for good; `tarab undo Liked` brings the old order back
+tarab playlist drop Liked 7                        # exactly this entry, even if the song is there twice
 ```
 
 A playlist that comes from Spotify or YouTube Music returns under its old name at the next sync when
 you rename or delete it only here; the renamed one stays and is yours. Rename it on the service too to
-keep it in sync. Nothing is deleted on a service, and config.toml is not edited: musicctl warns when it
+keep it in sync. Nothing is deleted on a service, and config.toml is not edited: Tarab warns when it
 still uses the old name.
 
 `duplicates --merge` updates every playlist and never deletes: the replaced files are in
-`~/.local/state/musicctl/trash/`. Live, remix and acoustic versions are kept apart. Install
+`~/.local/state/tarab/trash/`. Live, remix and acoustic versions are kept apart. Install
 `fpcalc` (package `chromaprint`) to compare the sound as well as names and length.
 
 ---
@@ -330,18 +330,18 @@ still uses the old name.
 ## 5. Syncing with services
 
 ```sh
-musicctl sync                      # every configured source (Spotify, YT Music)
-musicctl sync spotify              # = spotify-sync (the daily timer)
-musicctl -n sync                   # what it would download, add, remove and delete; changes nothing
-musicctl sync --playlist URL       # one Spotify playlist only
-musicctl sync --prune-orphans      # also delete songs no playlist uses
-musicctl doctor --only missing-songs  # what a sync could not download, why, and how to add it
-musicctl sync ytmusic --playlist "https://music.youtube.com/playlist?list=..."
-musicctl push ytmusic Liked Party  # local -> your YouTube Music account (Metrolist)
-musicctl push ytmusic --all --privacy UNLISTED   # for playlists that are new there (default: private)
-musicctl -n push ytmusic Liked     # which video each song is, and what it would add and remove there
-musicctl pull ytmusic Liked        # edits made on the phone -> local (also: subsonic, jellyfin)
-musicctl pull ytmusic --remove     # every playlist pushed or pulled before; drop what you removed there
+tarab sync                      # every configured source (Spotify, YT Music)
+tarab sync spotify              # = spotify-sync (the daily timer)
+tarab -n sync                   # what it would download, add, remove and delete; changes nothing
+tarab sync --playlist URL       # one Spotify playlist only
+tarab sync --prune-orphans      # also delete songs no playlist uses
+tarab doctor --only missing-songs  # what a sync could not download, why, and how to add it
+tarab sync ytmusic --playlist "https://music.youtube.com/playlist?list=..."
+tarab push ytmusic Liked Party  # local -> your YouTube Music account (Metrolist)
+tarab push ytmusic --all --privacy UNLISTED   # for playlists that are new there (default: private)
+tarab -n push ytmusic Liked     # which video each song is, and what it would add and remove there
+tarab pull ytmusic Liked        # edits made on the phone -> local (also: subsonic, jellyfin)
+tarab pull ytmusic --remove     # every playlist pushed or pulled before; drop what you removed there
 ```
 
 A song that a sync cannot download is named each time, with a command that adds another video in its
@@ -351,7 +351,7 @@ songs in `data.reports[].not_downloaded`:
 ```json
 {"song": "Juno Reed - Harbour", "why": "spotDL found another one, which was not kept: 45 seconds longer",
  "url": "https://www.youtube.com/watch?v=...", "playlist": "Mix", "skipped": false,
- "command": "musicctl add 'https://www.youtube.com/watch?v=...' '--artist=Juno Reed' --title=Harbour -p Mix",
+ "command": "tarab add 'https://www.youtube.com/watch?v=...' '--artist=Juno Reed' --title=Harbour -p Mix",
  "artist": "Juno Reed", "title": "Harbour"}
 ```
 
@@ -402,24 +402,24 @@ Config: `[spotify] queries`, `ignore_playlists` · `[ytmusic] playlists = ["libr
 ## 6. Recommendations
 
 ```sh
-musicctl setup --genres Jazz Folk --artists "Mira Vale"   # what you like: a start without a single play
-musicctl recommend                                   # from that, and more and more from what you play
-musicctl recommend --from Liked --size 15             # print
-musicctl recommend --from-history --size 20 --save    # new playlist "Recommendation"
-musicctl recommend --seed "Juno Reed - Harbour" -p Party --at start
-musicctl recommend --genre synthwave --size 15        # also --tag "late night"
-musicctl recommend --artist "Juno Reed" -p Liked # the artist and similar ones
-musicctl recommend --refresh-cache                   # others than the last ones, for `musicctl home`
-musicctl recommend last                              # the songs found last, again
-musicctl play --url URL --background                 # listen to one before you download it
-musicctl recommend dismiss URL                       # never again (restore URL: the reverse)
-musicctl recommend --daily                           # 20 songs in "<Weekday> Recommendation"; --if-due: once a day
-musicctl recommend days                              # these playlists: from when, and based on what
-musicctl recommend keep Monday --as "Calm week"      # make one an ordinary playlist: it and its songs stay
-musicctl config set recommend.daily_after delete     # songs of a day go when its playlist goes (default: keep)
-musicctl undo "Monday Recommendation"                # last week's playlist and its songs again
-musicctl undo --batch 20261221T050003123456Z         # one day exactly, beside the others (see `musicctl activity`)
-musicctl timer enable daily --at 07:30               # make it every day; also: status, disable
+tarab setup --genres Jazz Folk --artists "Mira Vale"   # what you like: a start without a single play
+tarab recommend                                   # from that, and more and more from what you play
+tarab recommend --from Liked --size 15             # print
+tarab recommend --from-history --size 20 --save    # new playlist "Recommendation"
+tarab recommend --seed "Juno Reed - Harbour" -p Party --at start
+tarab recommend --genre synthwave --size 15        # also --tag "late night"
+tarab recommend --artist "Juno Reed" -p Liked # the artist and similar ones
+tarab recommend --refresh-cache                   # others than the last ones, for `tarab home`
+tarab recommend last                              # the songs found last, again
+tarab play --url URL --background                 # listen to one before you download it
+tarab recommend dismiss URL                       # never again (restore URL: the reverse)
+tarab recommend --daily                           # 20 songs in "<Weekday> Recommendation"; --if-due: once a day
+tarab recommend days                              # these playlists: from when, and based on what
+tarab recommend keep Monday --as "Calm week"      # make one an ordinary playlist: it and its songs stay
+tarab config set recommend.daily_after delete     # songs of a day go when its playlist goes (default: keep)
+tarab undo "Monday Recommendation"                # last week's playlist and its songs again
+tarab undo --batch 20261221T050003123456Z         # one day exactly, beside the others (see `tarab activity`)
+tarab timer enable daily --at 07:30               # make it every day; also: status, disable
 ```
 
 What you like is `[recommend] genres` and `artists`, also in **Settings** and in the setup of the GUI. It stays on this
@@ -429,9 +429,9 @@ different songs you have played, the less it counts.
 Nothing is deleted unless you choose it. With `daily_after = "delete"`, only songs that a daily playlist downloaded
 itself go, when that playlist is replaced a week later or there are more than `daily_keep`. Songs that another
 playlist has, that you like, listened to or play now stay (`daily_spare` changes the choice of the liked and the
-played ones). What you listened to is known only while plays are counted (`musicctl timer enable watch`): when nobody
+played ones). What you listened to is known only while plays are counted (`tarab timer enable watch`): when nobody
 counted, the songs of that day stay. The others can be brought back with `undo` for `daily_trash_days`. The days that are there when you
-choose it are not touched, unless you run `musicctl recommend days --include-earlier`. `daily_days` are the weekdays
+choose it are not touched, unless you run `tarab recommend days --include-earlier`. `daily_days` are the weekdays
 with a playlist, and `daily_from` what they are based on: `["most played", "playlist:Rock", "artist:Juno Reed"]`.
 
 For programs: `recommend --daily --json` has `"removed": [{"playlist", "songs", "stays": {file: reason}, "batch"}]` and
@@ -441,7 +441,7 @@ today's was kept; `recommend days --include-earlier` has
 `{"included", "unknown"}`; `undo` has `"songs_back": [file]`; and each row of `activity` has
 `"removed": [{"playlist", "songs", "batch", "state"}]`. `undo --batch BATCH` brings exactly these songs back, also weeks
 later, and changes no playlist that is there: the day comes back as "Recommendations DATE", with all songs that it had
-when it went (`"whole": true`; a batch of an older musicctl only knows its own songs). `state` says whether that is
+when it went (`"whole": true`; a batch of an older Tarab only knows its own songs). `state` says whether that is
 possible now: `trash` (it can come back), `back` (it is in the library), `gone` (deleted for good) or empty (not known).
 
 ---
@@ -449,17 +449,17 @@ possible now: `trash` (it can come back), `back` (it is in the library), `gone` 
 ## 7. Other players and files
 
 ```sh
-musicctl players                   # which players are kept in sync (on/off)
-musicctl players sync              # push everything to every enabled player now
-musicctl players sync --only folder
-musicctl refresh                   # make cliamp / MPD reload
+tarab players                   # which players are kept in sync (on/off)
+tarab players sync              # push everything to every enabled player now
+tarab players sync --only folder
+tarab refresh                   # make cliamp / MPD reload
 
-musicctl export Liked -f xspf -o ~/Desktop      # for VLC / Strawberry
-musicctl export --all -f m3u8 -o /media/phone/Music --absolute
-musicctl export Liked -f csv -o -               # to stdout
-musicctl import mix.xspf -p "Party"             # m3u, m3u8, pls, xspf, jspf, csv
-musicctl import exportify.csv --no-download     # only use what you already have
-musicctl import ~/Downloads/*.mp3               # copy audio files into the library (-p NAME: and into a playlist)
+tarab export Liked -f xspf -o ~/Desktop      # for VLC / Strawberry
+tarab export --all -f m3u8 -o /media/phone/Music --absolute
+tarab export Liked -f csv -o -               # to stdout
+tarab import mix.xspf -p "Party"             # m3u, m3u8, pls, xspf, jspf, csv
+tarab import exportify.csv --no-download     # only use what you already have
+tarab import ~/Downloads/*.mp3               # copy audio files into the library (-p NAME: and into a playlist)
 ```
 
 Enable more players in config (`[sinks.<name>] enabled = true`): `cmus`, `audacious`,
@@ -467,12 +467,12 @@ Enable more players in config (`[sinks.<name>] enabled = true`): `cmus`, `audaci
 `subsonic` (Navidrome), `jellyfin`, `ytmusic` (auto-push). See `tarab/config.example.toml`.
 
 **Smaller files for the phone or an old car stereo:** add `transcode = "opus 128k"` (or
-`"mp3 320k"`) under `[sinks.device]`, then run `musicctl players sync --only device`. The first run
+`"mp3 320k"`) under `[sinks.device]`, then run `tarab players sync --only device`. The first run
 takes a while (about 3 s per song and CPU core) and can be stopped and continued; later runs only
 convert new or changed songs. Your library files are not touched. Edits with `--no-refresh` leave
-the conversion for the next `musicctl refresh`.
+the conversion for the next `tarab refresh`.
 
-The folder may have songs of its own, such as a stick that you used before: musicctl deletes only what it put there.
+The folder may have songs of its own, such as a stick that you used before: Tarab deletes only what it put there.
 
 ### Your songs on the phone
 
@@ -480,10 +480,10 @@ Your songs, playlists, covers and lyrics in a music app on the phone, straight f
 play there is liked and counted here. It is off until you turn it on:
 
 ```sh
-musicctl phone on          # the system keeps the server running
-musicctl phone password    # makes a new password and shows it: type it into the app
-musicctl phone status      # address, user, and when an app was here last
-musicctl phone off
+tarab phone on          # the system keeps the server running
+tarab phone password    # makes a new password and shows it: type it into the app
+tarab phone status      # address, user, and when an app was here last
+tarab phone off
 ```
 
 In the GUI all of this is in Settings, Phone.
@@ -508,7 +508,7 @@ encrypted, also away from home, and without an open port in your router.
 1. Install Tailscale on this computer and on the phone, and log in on both with the same account.
 2. On this computer: `tailscale serve --bg 8766`. The first time it asks to turn on HTTPS for your devices.
 3. It prints an address like `https://my-pc.my-tailnet.ts.net`. That is the address for the app, with the user and the
-   password of `musicctl phone`.
+   password of `tarab phone`.
 
 `tailscale serve status` shows it, `tailscale serve reset` ends all that it shares. For personal use, Tailscale is
 "Free forever", for up to 6 users ([its prices](https://tailscale.com/pricing), read on 2026-12-24). With HTTPS, the
@@ -516,14 +516,14 @@ name of your computer stands in a [public list](https://tailscale.com/kb/1153/en
 something that nobody should know. Whoever you share this computer with in Tailscale can reach the server too, and
 needs the password.
 
-Use `tailscale serve`, never `tailscale funnel`: that opens the address to the whole internet. musicctl refuses what
+Use `tailscale serve`, never `tailscale funnel`: that opens the address to the whole internet. Tarab refuses what
 comes in that way, but cannot see it when Funnel is set to pass on plain TCP.
 
-**The way to the phone, in the network at home.** `musicctl config set phone.reach home`, and `musicctl phone status`
+**The way to the phone, in the network at home.** `tarab config set phone.reach home`, and `tarab phone status`
 shows the address. This way is not encrypted: choose it only at home. In a network that is not yours, somebody can
 overhear the login and use it again.
 
-- Windows asks about its firewall at the first start. Allow private networks only. musicctl changes no firewall itself.
+- Windows asks about its firewall at the first start. Allow private networks only. Tarab changes no firewall itself.
 - Linux: if you have a firewall, open the port 8766 for your network at home.
 - Devices with an address of the internet are never answered, whatever your router lets through.
 - In the app, use the address, or a name that your network gives, such as `my-pc.local`. A name from the internet that
@@ -539,11 +539,11 @@ overhear the login and use it again.
 - A song counts once, also when the app tells it twice, or later because there was no connection.
 - Linked songs (`library add --link`) play too.
 - After 5 wrong logins in 20 seconds, the app has to wait a moment. Through Tailscale all devices count together.
-- A new password takes the place of the old one, so every app needs the new one. musicctl keeps it readably in
+- A new password takes the place of the old one, so every app needs the new one. Tarab keeps it readably in
   `secrets.toml`, since the login of these apps needs that: use it for nothing else.
 - Android can stop an app that plays with the screen off. Tempus asks about that at its first start: let it turn off
   the battery saving for itself.
-- Where the system cannot run it (Linux without systemd), `musicctl phone serve` answers as long as it runs.
+- Where the system cannot run it (Linux without systemd), `tarab phone serve` answers as long as it runs.
 
 ---
 
@@ -568,18 +568,18 @@ not_in_playlist = ["Gym"]
 ```
 
 ```sh
-musicctl smart                     # list rules
-musicctl smart preview "On Repeat" # show without writing
-musicctl smart refresh             # write them (also automatic after sync/scrobble)
-musicctl smart starters            # ready-made rules, with the command that saves each
-musicctl smart save "Rap Mix" --rule '{"genre": ["rap"], "sort": "plays", "limit": 50}'
+tarab smart                     # list rules
+tarab smart preview "On Repeat" # show without writing
+tarab smart refresh             # write them (also automatic after sync/scrobble)
+tarab smart starters            # ready-made rules, with the command that saves each
+tarab smart save "Rap Mix" --rule '{"genre": ["rap"], "sort": "plays", "limit": 50}'
                                    # --overwrite: may replace a playlist without a rule
-musicctl smart delete "Rap Mix" --playlist   # the rule and its playlist
+tarab smart delete "Rap Mix" --playlist   # the rule and its playlist
 ```
 
 `artist`, `title` and `genre` look into the tags, `artist` and `title` into the file name too; accents do not matter
 for `artist` and `genre`. A rule may use the playlist of another one: that one is filled first. A rule that names a
-playlist that is gone, such as one you renamed, is not filled again until you correct it; musicctl says so.
+playlist that is gone, such as one you renamed, is not filled again until you correct it; Tarab says so.
 
 Filters: `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`,
 `in_playlist`, `not_in_playlist`, `played_min/max`, `played_within_days`, `never_played`,
@@ -591,22 +591,22 @@ Filters: `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration
 ## 9. Tags, history, scrobbling
 
 ```sh
-musicctl tag genres -n             # preview genres (MusicBrainz, then Last.fm)
-musicctl tag genres                # write them into the files
-musicctl tag genres --overwrite --max 3
-musicctl tag clean -n              # "(Official Video)" out of the tags, missing album/year in
-musicctl tag cover                 # embed missing cover art (Cover Art Archive)
-musicctl tag gain                  # ReplayGain: same volume for every song (needs ffmpeg)
-musicctl tag edit "Ann - Song.mp3" --artist Ann --artist Ben --year 2016 --album ""   # what you say about one song
-musicctl undo --tags "Ann - Song.mp3"                                                 # as it was before (again: redo)
-musicctl "list Liked | tag gain"   # only these songs
-musicctl history --source lastfm
-musicctl stats --source listenbrainz
-musicctl scrobble                  # cliamp plays -> ListenBrainz / Last.fm
-musicctl watch                     # live: mpv, VLC, Audacious and cliamp (runs until stopped)
-musicctl timer enable watch        # the same all the time, by systemd; also: status, disable
-musicctl history --source mpris    # what `watch` recorded
-musicctl history import my_spotify_data.zip   # plays of earlier years, from Spotify
+tarab tag genres -n             # preview genres (MusicBrainz, then Last.fm)
+tarab tag genres                # write them into the files
+tarab tag genres --overwrite --max 3
+tarab tag clean -n              # "(Official Video)" out of the tags, missing album/year in
+tarab tag cover                 # embed missing cover art (Cover Art Archive)
+tarab tag gain                  # ReplayGain: same volume for every song (needs ffmpeg)
+tarab tag edit "Ann - Song.mp3" --artist Ann --artist Ben --year 2016 --album ""   # what you say about one song
+tarab undo --tags "Ann - Song.mp3"                                                 # as it was before (again: redo)
+tarab "list Liked | tag gain"   # only these songs
+tarab history --source lastfm
+tarab stats --source listenbrainz
+tarab scrobble                  # cliamp plays -> ListenBrainz / Last.fm
+tarab watch                     # live: mpv, VLC, Audacious and cliamp (runs until stopped)
+tarab timer enable watch        # the same all the time, by systemd; also: status, disable
+tarab history --source mpris    # what `watch` recorded
+tarab history import my_spotify_data.zip   # plays of earlier years, from Spotify
 ```
 
 These never rename files and keep lyrics, other tags and the "added" date. `clean` and `cover` ask
@@ -616,19 +616,19 @@ stopped and repeated. Turn on ReplayGain in the player (mpv: `replaygain=track`)
 Scrobble every 30 min:
 
 ```sh
-cp ~/.local/share/musicctl/contrib/systemd/musicctl-scrobble.* ~/.config/systemd/user/
-systemctl --user daemon-reload && systemctl --user enable --now musicctl-scrobble.timer
+cp ~/.local/share/musicctl/contrib/systemd/tarab-scrobble.* ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now tarab-scrobble.timer
 ```
 
 Or scrobble live (a song counts after half of it or 4 minutes of listening):
 
 ```sh
-musicctl timer enable watch
+tarab timer enable watch
 ```
 
-A `musicctl watch` that runs already goes on, and the service takes over when it ends: nothing is counted
+A `tarab watch` that runs already goes on, and the service takes over when it ends: nothing is counted
 twice. It can run next to the timer: nothing is sent twice either. mpv needs the mpv-mpris plugin, unless
-musicctl started it. Choose players with `[watch] players = ["mpv", "vlc"]`. Turn off a player's own
+tarab started it. Choose players with `[watch] players = ["mpv", "vlc"]`. Turn off a player's own
 scrobbling plugin first.
 
 ### Which plays count
@@ -638,25 +638,25 @@ that `watch` counted, those heard on the phone, and imported ones. A listen that
 was skipped within 30 seconds does not count. For the plays of one player only, set `[history] source = "mpris"`
 (or `cliamp`, `phone`, `imported`, `lastfm`, `listenbrainz`), or `history = "mpris"` in a smart playlist.
 
-cliamp keeps each song only once, with the last time, and only 200 of them. musicctl copies what is new there
+cliamp keeps each song only once, with the last time, and only 200 of them. Tarab copies what is new there
 whenever it reads it. Songs that you play again and again are only all counted while `watch` runs, so turn it on.
 
 ### Earlier years, from Spotify
 
 1. On [spotify.com/account/privacy](https://www.spotify.com/account/privacy), ask for the “Extended streaming
    history” (not the “Account data”). Spotify sends a link by mail, within 30 days.
-2. `musicctl history import my_spotify_data.zip`, or the JSON files from it. `-n` only shows how many are new.
+2. `tarab history import my_spotify_data.zip`, or the JSON files from it. `-n` only shows how many are new.
 
 Songs heard for at least 30 seconds are taken, and a second import adds nothing. The files also have your
-address, country and devices: musicctl does not keep them. Imported plays are never sent to other services.
+address, country and devices: Tarab does not keep them. Imported plays are never sent to other services.
 
 ### Your year in music
 
 ```sh
-musicctl wrapped                       # this year, as far as it has come
-musicctl wrapped 2025 --only artists,clock
-musicctl wrapped --save                # the playlist "Top Songs 2026"; again: brings it up to date
-musicctl wrapped --json
+tarab wrapped                       # this year, as far as it has come
+tarab wrapped 2025 --only artists,clock
+tarab wrapped --save                # the playlist "Top Songs 2026"; again: brings it up to date
+tarab wrapped --json
 ```
 
 It is made on this computer, from the plays described above. What was not recorded is not guessed: it says since
@@ -683,8 +683,8 @@ covers fit, the best first; may be empty) and `note` (what is estimated or not k
 do not know. Rows in `data` have `plays`, `seconds` and `file`, a song in `Tracks/` or `null`:
 
 - **song**: also `artist`, `title`. Without a `file` it is not in the library.
-- **artist**: also `name`, **album**: also `name` and `artist`. With a `file`, `musicctl artist NAME` and
-  `musicctl album NAME --artist ARTIST` find them; without one the library has nothing of them.
+- **artist**: also `name`, **album**: also `name` and `artist`. With a `file`, `tarab artist NAME` and
+  `tarab album NAME --artist ARTIST` find them; without one the library has nothing of them.
 
 | `id` | `data` |
 | --- | --- |
@@ -709,17 +709,17 @@ do not know. Rows in `data` have `plays`, `seconds` and `file`, a song in `Track
 ## 9b. Synced lyrics (word by word, Arabic right-to-left)
 
 ```sh
-musicctl lyrics fix        # embed timed lyrics, fetch missing lines + word timing (once)
-musicctl lyrics fix "Harbour"   # only this song, also when nothing was found for it lately
-musicctl lyrics plugin     # install the cliamp "Lyrics" visualizer, then in cliamp: v (V = fullscreen)
-musicctl lyrics            # same view in its own terminal (q quits, +/- fix timing)
-musicctl lyrics check      # counts: ready / fixable / machine / plain / missing
+tarab lyrics fix        # embed timed lyrics, fetch missing lines + word timing (once)
+tarab lyrics fix "Harbour"   # only this song, also when nothing was found for it lately
+tarab lyrics plugin     # install the cliamp "Lyrics" visualizer, then in cliamp: v (V = fullscreen)
+tarab lyrics            # same view in its own terminal (q quits, +/- fix timing)
+tarab lyrics check      # counts: ready / fixable / machine / plain / missing
 ```
 
 - **Alt+y** shows/hides a floating lyrics window (i3 scratchpad: it keeps running while hidden, so it reappears instantly; `q` inside quits).
 - Words light up as they are sung; songs without word timing get an estimated sweep.
 - Arabic is joined and right-to-left in both views (the sweep goes right to left). The plugin of cliamp 3 cannot see which terminal it runs in, so tell it under `[plugins.lyrics]` in cliamp's config: `rtl = "kitty"` in kitty (which shapes Arabic itself), `rtl = false` in Konsole and other terminals with full bidi; the default, `"visual"`, suits Alacritty. The plugin of cliamp 2 finds kitty by itself.
-- After updating musicctl, run `musicctl lyrics plugin` again and restart cliamp.
+- After updating Tarab, run `tarab lyrics plugin` again and restart cliamp.
 - New downloads get all of this automatically after each sync.
 
 ### No lyrics anywhere? Speech-to-text
@@ -728,49 +728,49 @@ Install [whisper.cpp](https://github.com/ggml-org/whisper.cpp), download a
 [model](https://huggingface.co/ggerganov/whisper.cpp) and set `whisper_model` under `[lyrics]` in the config. Then:
 
 ```sh
-musicctl lyrics transcribe "harbour" --language en          # one song (leave --language out to detect it)
-musicctl list Liked --where has_lyrics:no | musicctl lyrics transcribe
+tarab lyrics transcribe "harbour" --language en          # one song (leave --language out to detect it)
+tarab list Liked --where has_lyrics:no | tarab lyrics transcribe
 ```
 
 - It only runs when you ask, at low priority, and takes about a minute or more per song (much longer on a busy machine).
 - The result is a guess. With the small `base` model only about half of the words of a clear English
   song were right, and almost none of an Egyptian Arabic one: use `small` or larger, above all for Arabic.
 - Real lyrics are never overwritten, and `lyrics fix` replaces a guess when it finds real ones.
-- After correcting a `.lrc` by hand, delete its first line (`[by:musicctl speech-to-text...]`) so it counts as yours.
+- After correcting a `.lrc` by hand, delete its first line (`[by:Tarab speech-to-text...]`) so it counts as yours.
 
 ## 10. Maintenance
 
 ```sh
-musicctl doctor                    # broken entries, links, duplicates, stale pins, open secrets...
-musicctl doctor --fix              # repair what is safe (undoable)
-musicctl doctor --set-aside        # go on without damaged files of musicctl (it says what is lost, and asks)
-musicctl doctor --list             # available checks
+tarab doctor                    # broken entries, links, duplicates, stale pins, open secrets...
+tarab doctor --fix              # repair what is safe (undoable)
+tarab doctor --set-aside        # go on without damaged files of Tarab (it says what is lost, and asks)
+tarab doctor --list             # available checks
 spotify-sync --status              # library + timer status
 journalctl --user -u spotify-sync -n 50
-tail -f ~/.local/state/musicctl/sync.log
+tail -f ~/.local/state/tarab/sync.log
 ```
 
-### A new version of musicctl
+### A new version of Tarab
 
 ```sh
-musicctl update                    # looks, shows what is new, asks, and puts it in place
-musicctl update check              # only looks
-musicctl update skip 0.5.0         # no more word about this version; `update` still offers it
-musicctl config set update.mode auto   # or ask (default), or off
+tarab update                    # looks, shows what is new, asks, and puts it in place
+tarab update check              # only looks
+tarab update skip 0.5.0         # no more word about this version; `update` still offers it
+tarab config set update.mode auto   # or ask (default), or off
 ```
 
 - `ask`: the GUI looks once a day while it is open, and says so when there is a newer version.
-- `auto`: the system runs musicctl once a day, which updates itself, but never while the GUI is open, music plays or
-  musicctl has something else to do. `musicctl timer status update` says when it runs next.
+- `auto`: the system runs Tarab once a day, which updates itself, but never while the GUI is open, music plays or
+  Tarab has something else to do. `tarab timer status update` says when it runs next.
   An update that does not work is tried again three times within about two weeks, then only when you ask for it or
   when there is a newer version.
-- `off`: musicctl asks GitHub only when you do.
+- `off`: Tarab asks GitHub only when you do.
 
 GitHub is asked for the newest release and its files, and is told nothing about you or your music. Each file is compared
 with two checksums before it is used. Songs, playlists, settings, themes and logins are not touched.
 
 The command and the GUI are always of the same version. The new one is made and tried beside the old one first; if
-anything fails, or the computer goes off meanwhile, the old version is there as before. Then `musicctl update check` says
+anything fails, or the computer goes off meanwhile, the old version is there as before. Then `tarab update check` says
 why. What runs all the time, such as counting what you play, starts again with the new version.
 
 | Installed | What an update does |
@@ -780,18 +780,40 @@ why. What runs all the time, such as counting what you play, starts again with t
 | From a clone (`uv tool install -e .`) | `git fetch`, and forward to the release, only on `main` and only when nothing there is yours alone: no changed files, and no commits that GitHub does not have. Hooks of the clone do not run. Then the GUI if you have it |
 | Otherwise, such as with pip | nothing: update it the same way |
 
+### From musicctl to Tarab
+
+Tarab was called `musicctl` until 0.4.2. An update moves nothing and forgets nothing:
+
+| What you have | After the update |
+|---|---|
+| the command `musicctl`, the program `musicctl-gui` | both still start Tarab, beside `tarab` and `tarab-gui` |
+| `~/.config/musicctl`, `~/.local/state/musicctl` (Windows: `%APPDATA%\musicctl`, `%LOCALAPPDATA%\musicctl`) | stay in use. This guide says `tarab` for them |
+| `~/Music/musicctl` | stays your library; `tarab library move FOLDER` takes it elsewhere |
+| timers and services `musicctl-*` | go on. One gets its new name when you turn it off and on: `tarab timer disable watch`, `tarab timer enable watch` |
+| variables such as `MUSICCTL_LASTFM_API_KEY` | count where the one with `TARAB_` is not set |
+| the theme `musicctl` | is called Tarab |
+| apps on the phone that log in as `musicctl` | go on, unless you chose another user |
+| your own plugins | go on: `import musicctl` is `import tarab` |
+
+To have the folders under the new name as well, turn the timers off, close Tarab, let no music play, and rename both:
+`mv ~/.config/musicctl ~/.config/tarab` and `mv ~/.local/state/musicctl ~/.local/state/tarab`. The one with the name
+`tarab` counts as soon as it is there. If `config.toml` names one of them, as in `state_dir`, change it there too.
+
+What you may have to change yourself: players on the media bus are called `tarab` now (`playerctl -p tarab`), and links
+to files of `contrib/` lead to files that have `tarab` in their names. uv and pip still know the package as `musicctl`.
+
 ### The folders of the library
 
 ```sh
-musicctl library                          # where songs and playlists are, how large, what is wrong
-musicctl library use /mnt/disk/Music      # another library, or an empty folder; the present one stays as it is
-musicctl library empty-trash               # delete for good what went with a daily playlist or as a duplicate (it asks)
-musicctl library keep                      # an empty folder is taken for the place of a missing disk: it is the right one
-musicctl -n library move /mnt/big/Music   # what a move would do
-musicctl library move /mnt/big/Music      # songs and playlists go there
-musicctl library add ~/Albums             # songs from a folder and those inside it: copied
-musicctl library add ~/Albums --move      # ... and deleted there
-musicctl library add ~/Albums --link      # ... or left there, and used from there
+tarab library                          # where songs and playlists are, how large, what is wrong
+tarab library use /mnt/disk/Music      # another library, or an empty folder; the present one stays as it is
+tarab library empty-trash               # delete for good what went with a daily playlist or as a duplicate (it asks)
+tarab library keep                      # an empty folder is taken for the place of a missing disk: it is the right one
+tarab -n library move /mnt/big/Music   # what a move would do
+tarab library move /mnt/big/Music      # songs and playlists go there
+tarab library add ~/Albums             # songs from a folder and those inside it: copied
+tarab library add ~/Albums --move      # ... and deleted there
+tarab library add ~/Albums --link      # ... or left there, and used from there
 ```
 
 **Moving** never leaves you without a library. On the same drive the songs only get another place. To another drive
@@ -800,39 +822,39 @@ are deleted: only those whose copy was compared and that did not change since. E
 stays, and is named. "Date added" and the links between playlists and songs stay as they are.
 
 - Ctrl+C, no space, a disk pulled out: the library in use is still complete, and the same command goes on where it
-  stopped. `musicctl library move --give-up` forgets the move instead and deletes nothing.
+  stopped. `tarab library move --give-up` forgets the move instead and deletes nothing.
 - An old file that another program has open (Windows does not delete it then) stays for the moment, and is named:
   the library has moved all the same, and the same command deletes the file later.
 - FAT and exFAT have no links: there the playlists work, but their folders are empty (`sync.link_mode` becomes
   `m3u`). A drive that does not take some of the names is refused before anything is copied.
 - On drives without hard links (FAT, exFAT, some network drives), a finished download can replace a file of the
   same name that somebody puts there at the very same moment. A file that was there before is never replaced.
-- Music that musicctl plays is stopped; `musicctl play --resume` goes on. Players that you started yourself, and
+- Music that Tarab plays is stopped; `tarab play --resume` goes on. Players that you started yourself, and
   the `music_directory` of MPD, you have to tell yourself.
 
 **Adding** names songs after their tags, leaves out those that the library has already, and takes lyrics files
 (`.lrc`) along. With `--move` the files in the old folder are deleted
 at the end, together. A file that was left out stays where it is, unless it is the very same file.
 If you delete or move files that you added with `--link` from another drive, they are missing in the library.
-`musicctl doctor` names them.
+`tarab doctor` names them.
 
 ### Backup, restore, moving to another computer
 
 ```sh
-musicctl backup                    # musicctl-backup-<time>.zip here: playlists, pins, state, themes, lyrics, config
-musicctl backup -o /media/usb --audio    # also the songs
-musicctl -n restore FILE.zip       # check a backup and show what would change
-musicctl restore FILE.zip          # playlists and songs you added since stay
-musicctl restore FILE.zip --with-paths   # your own backup: also its folders, addresses of servers and programs
+tarab backup                    # tarab-backup-<time>.zip here: playlists, pins, state, themes, lyrics, config
+tarab backup -o /media/usb --audio    # also the songs
+tarab -n restore FILE.zip       # check a backup and show what would change
+tarab restore FILE.zip          # playlists and songs you added since stay
+tarab restore FILE.zip --with-paths   # your own backup: also its folders, addresses of servers and programs
 ```
 
 Passwords and logins are never in a backup: on a new computer, repeat the logins from section 0.
 Without `--audio`, copy your `Tracks/` folder over yourself **before** running `doctor --fix` there
 (it removes playlist entries without a file). Every restore first saves the current state in
-`~/.local/state/musicctl/backups/`; restore that file to go back. Delete old ones when you like.
+`~/.local/state/tarab/backups/`; restore that file to go back. Delete old ones when you like.
 
-Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, optional
-`musicctl-scrobble.timer`, optional `musicctl-watch.service` — `systemctl --user list-timers`.
+Timers: `spotify-sync.timer` (daily sync), `tarab-daily-recommend.timer`, optional
+`tarab-scrobble.timer`, optional `tarab-watch.service` — `systemctl --user list-timers`.
 
 ---
 
@@ -844,7 +866,7 @@ Build and use it as described in [gui/README.md](../gui/README.md).
 
 ### Updates in the GUI
 
-Settings → Updates shows your version, looks for a newer one, and has the choice what musicctl does by itself:
+Settings → Updates shows your version, looks for a newer one, and has the choice what Tarab does by itself:
 
 - **Check and ask me**: looks once a day while the GUI is open, and a message says when there is a newer version. “See”
   asks what to do, and has what is new for who wants to read it first. **Update now** gets it, closes the GUI and opens
@@ -867,11 +889,11 @@ again. To have it, the GUI may ask GitHub once, but not with “Only when I look
 Settings → Appearance has a card for each theme, and a click turns it on. The same in a terminal:
 
 ```sh
-musicctl theme                                # all, which one is on (*), and what is hard to read
-musicctl theme use "Paper"
-musicctl undo --theme                         # the one from before
-musicctl config set gui.brightness dark       # or light, or desktop: as the desktop is
-musicctl config set gui.accent "#1a7f5a"      # or cover: that of the cover that plays; or theme: as the theme says
+tarab theme                                # all, which one is on (*), and what is hard to read
+tarab theme use "Paper"
+tarab undo --theme                         # the one from before
+tarab config set gui.brightness dark       # or light, or desktop: as the desktop is
+tarab config set gui.accent "#1a7f5a"      # or cover: that of the cover that plays; or theme: as the theme says
 ```
 
 There are quiet and colourful ones, light, dark and pink, among them palettes that many people know from their editor,
@@ -879,57 +901,57 @@ with their authors in [LICENCES.md](../tarab/themes/ready/LICENCES.md). One that
 desktop; `--brightness` chooses a side:
 
 ```sh
-musicctl theme use "Paper" --brightness dark
+tarab theme use "Paper" --brightness dark
 ```
 
 These stay as they are. A copy is yours:
 
 ```sh
-musicctl theme save "Night" --from "Black" --set corners=0 --set dark.text=#e0d8c8 --use
-musicctl theme save "Night" --set row_height=28     # change it later
-musicctl theme check "Night"                        # what is hard to read, and what is drawn instead
-musicctl theme save "Night" --readable              # write that into the file too
-musicctl theme rename "Night" "Evening"
-musicctl theme delete "Evening"
+tarab theme save "Night" --from "Black" --set corners=0 --set dark.text=#e0d8c8 --use
+tarab theme save "Night" --set row_height=28     # change it later
+tarab theme check "Night"                        # what is hard to read, and what is drawn instead
+tarab theme save "Night" --readable              # write that into the file too
+tarab theme rename "Night" "Evening"
+tarab theme delete "Evening"
 ```
 
 **What is hard to see is corrected.** Where a theme makes texts, borders, the ring of the keyboard, selected rows,
-the open page in the sidebar or the empty part of the bars of the player hard to see, musicctl draws those colours a
+the open page in the sidebar or the empty part of the bars of the player hard to see, Tarab draws those colours a
 little lighter or darker, just as far as needed, and says which. The file stays as it is. To have your colours all the same, use “Keep my colours” in the GUI, or:
 
 ```sh
-musicctl theme use "Night" --keep-colours       # and it says what stays hard to see
-musicctl theme use "Night" --correct-colours    # the other way round
+tarab theme use "Night" --keep-colours       # and it says what stays hard to see
+tarab theme use "Night" --correct-colours    # the other way round
 ```
 
-If you cannot read the GUI at all, press Ctrl+Shift+T there or run `musicctl theme use musicctl`.
+If you cannot read the GUI at all, press Ctrl+Shift+T there or run `tarab theme use Tarab`.
 
 **The font** is a setting and no part of a theme. Settings → Appearance has one for all texts and one for titles, with every
 installed font that can write Latin letters, and shows how it looks. The same in a terminal:
 
 ```sh
-musicctl config options font                  # the fonts that you can choose
-musicctl config set gui.font "Noto Sans"
-musicctl config set gui.title_font "Noto Serif"
-musicctl config unset gui.font                # the usual one
+tarab config options font                  # the fonts that you can choose
+tarab config set gui.font "Noto Sans"
+tarab config set gui.title_font "Noto Serif"
+tarab config unset gui.font                # the usual one
 ```
 
 It holds from the next start of the GUI on; “Restart now” is beside the choice, and the music goes on meanwhile. Letters that a font
 does not have, such as Arabic or Japanese ones, come from the usual fonts. So do all letters when the font is damaged or not
 installed any more, and the page says so. Ctrl+Shift+T brings the usual font back too, like
-`musicctl theme use musicctl --usual-fonts`.
+`tarab theme use tarab --usual-fonts`.
 
 **To share a theme**, and to use one from somebody else:
 
 ```sh
-musicctl theme export "Night"                 # Night.toml here; -o for another place
-musicctl theme import Night.toml              # does not turn it on; --name "Other" if there is one of that name
+tarab theme export "Night"                 # Night.toml here; -o for another place
+tarab theme import Night.toml              # does not turn it on; --name "Other" if there is one of that name
 ```
 
 A theme has only colours, numbers and choices. Whatever else is in such a file is left out and named, so it can do no
 harm. In the GUI, drop the file on it.
 
-**As a file.** Your themes are in `~/.config/musicctl/themes/`, one `NAME.toml` for each, and you can write them by
+**As a file.** Your themes are in `~/.config/tarab/themes/`, one `NAME.toml` for each, and you can write them by
 hand. Say only what is to be another one than in the usual look. Colours stand under `[light]` and `[dark]`, the rest above
 them:
 
@@ -967,29 +989,29 @@ accent = "cover"
 | `text_size` | Size of text | 12 to 18 |
 | `motion` | Motion | `normal`, `less`, `none` |
 
-A file with a mistake is not used: the usual look is on instead, and the GUI and `musicctl theme` say which field it is.
+A file with a mistake is not used: the usual look is on instead, and the GUI and `tarab theme` say which field it is.
 
 ---
 
 ## 11. Scripting
 
 ```sh
-musicctl --json list | jq -r '.data[] | "\(.name)\t\(.tracks)"'
-musicctl --json diff Liked Party | jq '.data.only_first | length'
-musicctl --json sync | jq '.ok'
-for pl in $(musicctl list --names); do musicctl dedupe "$pl"; done   # names without spaces
-musicctl list --names | while read -r pl; do musicctl export "$pl" -f xspf -o out/; done
+tarab --json list | jq -r '.data[] | "\(.name)\t\(.tracks)"'
+tarab --json diff Liked Party | jq '.data.only_first | length'
+tarab --json sync | jq '.ok'
+for pl in $(tarab list --names); do tarab dedupe "$pl"; done   # names without spaces
+tarab list --names | while read -r pl; do tarab export "$pl" -f xspf -o out/; done
 ```
 
-For many quick calls (status bars, a GUI), keep the library in memory instead of starting musicctl
-each time. Protocol: `musicctl serve` in SPEC.md.
+For many quick calls (status bars, a GUI), keep the library in memory instead of starting Tarab
+each time. Protocol: `tarab serve` in SPEC.md.
 
 ```sh
-musicctl activity                  # what musicctl did, from the app, the terminal and timers
+tarab activity                  # what Tarab did, from the app, the terminal and timers
                                    # a sync or pull that only misses songs is "done": it says how many are missing
-musicctl cover -- 'Artist - Title.mp3'   # its album art as an image file
-musicctl serve &                   # JSON-RPC on 127.0.0.1:8765
-S=~/.local/state/musicctl/serve.json
+tarab cover -- 'Artist - Title.mp3'   # its album art as an image file
+tarab serve &                   # JSON-RPC on 127.0.0.1:8765
+S=~/.local/state/tarab/serve.json
 curl -s "$(jq -r .url $S)" -H "Authorization: Bearer $(jq -r .token $S)" -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"query","params":{"pipeline":"search harbour | limit 5"}}' | jq .result.data.tracks
 ```
@@ -1018,7 +1040,7 @@ rpc '"method":"cancel_request","params":{"request":"mine-1"}'     # {"request": 
 
 ### The setup, for programs
 
-`musicctl setup --json` only looks. Each answer is an option, sent on its own or with others, and every call returns
+`tarab setup --json` only looks. Each answer is an option, sent on its own or with others, and every call returns
 the whole state again, except for the first two:
 
 | Option | |
@@ -1041,14 +1063,14 @@ the whole state again, except for the first two:
 | `suggested` | `folder` and its `free` bytes |
 | `found` | folders that may have songs already, each with `folder`, `songs`, `size` |
 | `programs` | each with `name`, `title` (as people write it), `found`, `purpose` (after "for"), `steps` (the commands for this computer, one after the other and each in a new terminal; often one, such as two when `uv` has to come before spotDL), `installs` (whether `--install` can do that: no password is asked for), `update` (`null` when it need not be offered, else the command that updates it the way it was installed, or "" when that is not known) and `page` (a web page, for when there is none). Ask again to check again |
-| `logins` | each with `service`, `state` (`connected`, `expired`, `disconnected`, `unconfigured`), `account`, `detail`; log in with `musicctl auth SERVICE` |
+| `logins` | each with `service`, `state` (`connected`, `expired`, `disconnected`, `unconfigured`), `account`, `detail`; log in with `tarab auth SERVICE` |
 | `choices` | each with `name`, `question`, `sends` (what is sent where), `on` (`null`: never decided) and `problem` (why it cannot be had here, or "") |
 | `taste` | what the user likes: `genres` and `artists`; to choose from, `known_genres` and `known_artists`, those of the library first |
 | `found_artists` | up to 6 names, or `null` when nobody asked |
 | `looked` | `folder`, `songs`, `size`, or `null` |
 | `added` | `found`, `size`, `added`, `lyrics`, `doubles` and `failed` (lists of files), or `null` |
 
-`musicctl library --json` has `songs` and `playlists` as above, and `unfinished_move`: `null`, or `folder` and
+`tarab library --json` has `songs` and `playlists` as above, and `unfinished_move`: `null`, or `folder` and
 `in_use` (whether the new place is used already, so that only old files are left to delete). `library move` returns
 `tracks`, `playlists`, `songs`, `lists`, `size`, `linked` (nothing had to be copied), `left` (what stays in the old
 folders) and `notes` (sentences for the user); with `-n` the same before anything happens. `library add` returns
@@ -1056,12 +1078,12 @@ the same as `added`.
 
 ### What a message leads to, for programs
 
-A text of musicctl never tells the user to run a command. What helps is an *action* beside it: a name that is always
+A text of Tarab never tells the user to run a command. What helps is an *action* beside it: a name that is always
 the same. In a terminal its command is on the line after the text; a program has a button for it.
 
 ```json
 {"ok": false, "command": "push", "data": null,
- "error": {"type": "MusicctlError", "message": "You are not logged in to YouTube Music.", "exit_code": 1,
+ "error": {"type": "TarabError", "message": "You are not logged in to YouTube Music.", "exit_code": 1,
            "action": "login_ytmusic"},
  "meta": {"version": "0.4.2", "dry_run": false, "warnings": [], "actions": [], "needs": ""}}
 ```
@@ -1109,11 +1131,11 @@ the same. In a terminal its command is on the line after the text; a program has
 | `next_song` | go on to the next song |
 | `refresh_players` | tell the players about the playlists again |
 
-A name that a program does not know, from a newer musicctl, is to be treated like `""`.
+A name that a program does not know, from a newer Tarab, is to be treated like `""`.
 
 ### The settings, for programs
 
-`musicctl config options` lists every setting with its label, what it is now, and what it can be. With `--json`,
+`tarab config options` lists every setting with its label, what it is now, and what it can be. With `--json`,
 `data` is:
 
 ```json
@@ -1123,7 +1145,7 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
     "default": "mp3", "value": "opus", "origin": "config", "min": null, "max": null, "others": false, "needs": null,
     "words": "download format audio downloads new songs mp3 opus flac",
     "choices": [{"value": "mp3", "label": "MP3", "usable": true, "here": true, "why": "", "danger": ""}]}],
- "parts": [{"name": "folders", "label": "Folders of your library", "command": "musicctl library", "words": "..."}],
+ "parts": [{"name": "folders", "label": "Folders of your library", "command": "tarab library", "words": "..."}],
  "groups": [{"name": "Downloads", "sections": [{"title": "New songs", "items": ["download.format", "..."]}]}],
  "secrets": [{"key": "lastfm.api_key", "label": "Last.fm API key", "set": true, "origin": "environment", "...": ""}],
  "lists": {
@@ -1160,19 +1182,19 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
 - `lists` are choices of commands and no settings: `push_privacy` for `push ytmusic --privacy`, the default first,
   `remotes` for `pull` and `diff --remote`, and `playlist_files` for `export --format`; `import` reads all of their `extensions`.
 
-Names, defaults, limits and choices are those that musicctl works with, those of plugins included. Smart playlists
-(`smart.*`) are not in the list: `musicctl smart` shows them.
+Names, defaults, limits and choices are those that Tarab works with, those of plugins included. Smart playlists
+(`smart.*`) are not in the list: `tarab smart` shows them.
 
 ### The secrets, for programs
 
 `secrets` of `config options --json`, and `secrets` in the `data` of `config secret --json`, have a row for each key or
-password that musicctl can use:
+password that Tarab can use:
 
 ```json
 {"key": "lastfm.api_key", "label": "Last.fm API key", "help": "You get it together with the API secret.",
  "page": "https://www.last.fm/api/account/create", "action": "login_lastfm",
- "set": true, "origin": "environment", "in_file": true, "variable": "MUSICCTL_LASTFM_API_KEY",
- "note": "MUSICCTL_LASTFM_API_KEY is set in the environment, and counts before the one that is saved here."}
+ "set": true, "origin": "environment", "in_file": true, "variable": "TARAB_LASTFM_API_KEY",
+ "note": "TARAB_LASTFM_API_KEY is set in the environment, and counts before the one that is saved here."}
 ```
 
 - No row has the value, a part of it, or its length. There is no way to read one back.
@@ -1183,7 +1205,7 @@ password that musicctl can use:
 - `in_file` is whether `secrets.toml` has one: only then is there something to clear.
 - `note` is a sentence to show when what is saved here is not what counts, or `""`.
 
-To change one, `musicctl serve` has a method of its own. `command` and `start` refuse `config secret`.
+To change one, `tarab serve` has a method of its own. `command` and `start` refuse `config secret`.
 
 ```json
 {"jsonrpc": "2.0", "id": 1, "method": "secret", "params": {"key": "lastfm.api_key", "value": "..."}}
@@ -1201,7 +1223,7 @@ To change one, `musicctl serve` has a method of its own. `command` and `start` r
 
 ### Updates, for programs
 
-`musicctl --json update check`, and what `update get`, `skip` and `seen` return:
+`tarab --json update check`, and what `update get`, `skip` and `seen` return:
 
 ```json
 {"installed": "0.4.0", "newest": "0.5.0", "is_newer": true, "skipped": false, "notes": "...",
@@ -1220,18 +1242,18 @@ To change one, `musicctl serve` has a method of its own. `command` and `start` r
 - `failed`: why the last update did not work, until `update seen`.
 - Without a network `update check` is an error, whose envelope has what is remembered as `data`; with `--if-due` it is
   no error, and `looked` is `false`.
-- `update get` reports its progress in percent, and can be cancelled. `musicctl serve` refuses `update` and `update install`,
-  which would replace the server itself: a client starts `musicctl update install --after PID` and ends.
+- `update get` reports its progress in percent, and can be cancelled. `tarab serve` refuses `update` and `update install`,
+  which would replace the server itself: a client starts `tarab update install --after PID` and ends.
 - `update install` returns `{"version": "0.5.0", "done": true}`. On Windows `done` is `false`: the installer goes on by
   itself, and `update check` knows afterwards how it went.
 
 ### The server for the phone, for programs
 
-`musicctl --json phone status`, and what `phone on` and `phone off` return:
+`tarab --json phone status`, and what `phone on` and `phone off` return:
 
 ```json
 {"on": true, "running": true, "possible": true, "why": "", "ok": true, "reach": "tailscale",
- "addresses": ["http://127.0.0.1:8766"], "user": "musicctl", "has_password": true,
+ "addresses": ["http://127.0.0.1:8766"], "user": "tarab", "has_password": true,
  "last_seen": {"at": "2026-12-24T18:30:00+00:00", "app": "Tempus"},
  "apps": [{"name": "Tempus", "system": "Android", "page": "https://github.com/eddyizm/tempus",
            "tried": "phone", "hint": ""}]}
@@ -1242,22 +1264,22 @@ To change one, `musicctl serve` has a method of its own. `command` and `start` r
 - `addresses`: with `home`, what to type into the app, or none without a network. With `tailscale` it is only for this
   computer; the address for the app comes from Tailscale.
 - `last_seen` is the last login that worked, or `null`.
-- `tried` is how musicctl was tried with this app: `phone`, `emulator`, or `requests`, which means only what the app
+- `tried` is how Tarab was tried with this app: `phone`, `emulator`, or `requests`, which means only what the app
   asks for, taken from its source.
-- The password is never in it. `musicctl serve` has a method that makes a new one and gives it to the client that asks:
+- The password is never in it. `tarab serve` has a method that makes a new one and gives it to the client that asks:
 
 ```json
 {"jsonrpc": "2.0", "id": 1, "method": "phone_password"}
-{"jsonrpc": "2.0", "id": 1, "result": {"user": "musicctl", "password": "..."}}
+{"jsonrpc": "2.0", "id": 1, "result": {"user": "tarab", "password": "..."}}
 ```
 
 It comes in no event, in no log and not in `activity`. `command` and `start` refuse `phone password`.
 
 ## 12. Your own plugins
 
-Put Python files in `~/.config/musicctl/plugins/`. Each `*.py` file runs once at startup and
+Put Python files in `~/.config/tarab/plugins/`. Each `*.py` file runs once at startup and
 registers what it adds. This complete example adds a filter field, a pipeline stage and a lyric
-source; save it as `~/.config/musicctl/plugins/mine.py`:
+source; save it as `~/.config/tarab/plugins/mine.py`:
 
 ```python
 """Filter field `live`, pipeline stage `one-per-artist`, lyric source `folder`."""
@@ -1299,9 +1321,9 @@ LYRIC_SOURCES.register("folder", FolderLyrics())
 Then:
 
 ```sh
-musicctl plugins                                        # what each file added, or why it was not loaded
-musicctl list --where 'live:yes'
-musicctl "library | one-per-artist | add Sampler"
+tarab plugins                                        # what each file added, or why it was not loaded
+tarab list --where 'live:yes'
+tarab "library | one-per-artist | add Sampler"
 ```
 
 Lyric sources are used when the config names them: `[lyrics] line_sources = ["folder", "lrclib", "netease"]`
@@ -1309,7 +1331,7 @@ Lyric sources are used when the config names them: `[lyrics] line_sources = ["fo
 
 | To add | Register in | Used by |
 | --- | --- | --- |
-| command | `tarab.commands.COMMANDS` | `musicctl NAME`, statements |
+| command | `tarab.commands.COMMANDS` | `tarab NAME`, statements |
 | player or app | `tarab.sinks.SINKS` | every playlist write, `[sinks.NAME]` |
 | playlist file format | `tarab.formats.FORMATS` | `import`, `export` |
 | download site | `tarab.download.providers.URL_PROVIDERS` | `add URL` |
@@ -1324,7 +1346,7 @@ Lyric sources are used when the config names them: `[lyrics] line_sources = ["fo
 | genre provider | `tarab.tagging.GENRE_PROVIDERS` | `tag genres`, after MusicBrainz and Last.fm |
 
 Register an instance, not a class. The methods each type needs are described in the `base.py` next to its
-registry. Raise `tarab.errors.MusicctlError` for expected failures such as a service being down.
+registry. Raise `tarab.errors.TarabError` for expected failures such as a service being down.
 
 - **A plugin is a program that runs with your rights.** Only install files you have read.
 - The directory and its files must belong to you (or root) and must not be writable by anyone else;
@@ -1334,8 +1356,8 @@ registry. Raise `tarab.errors.MusicctlError` for expected failures such as a ser
 - Files starting with `_` or `.` are ignored. A plugin is one file; it cannot import a file next to it.
 - `[plugins] enabled = false` in the config switches the directory off. Plugins installed as Python
   packages (entry points) are not affected.
-- The package was called `musicctl` before. A plugin that imports `musicctl.…`, or a package with entry points such as
-  `musicctl.sinks`, goes on working: both names are the same modules.
+- The package was called `tarab` before. A plugin that imports `tarab.…`, or a package with entry points such as
+  `tarab.sinks`, goes on working: both names are the same modules.
 
 ---
 
@@ -1345,10 +1367,10 @@ registry. Raise `tarab.errors.MusicctlError` for expected failures such as a ser
 | --- | --- |
 | Audio (one copy each) | `[paths] tracks_dir` |
 | Playlists (`.m3u8` + link folders) | `[paths] playlists_dir` |
-| Config | `~/.config/musicctl/config.toml` (fallback `~/.config/spotify-sync/config.toml`) |
-| Plugins | `~/.config/musicctl/plugins/*.py` |
-| Themes of the GUI | `~/.config/musicctl/themes/*.toml` |
-| Secrets | `~/.config/musicctl/secrets.toml`, `ytmusic_auth.json` |
-| State, caches, snapshots, sync.log | `~/.local/state/musicctl/` |
-| Files of the newest version of musicctl | `~/.local/state/musicctl/update/` |
-| Completion / navi / tldr | `~/.zsh/completions/_musicctl`, `~/.local/share/navi/cheats/musicctl.cheat`, `~/.local/share/tealdeer/pages/musicctl.page.md` |
+| Config | `~/.config/tarab/config.toml` (fallback `~/.config/spotify-sync/config.toml`) |
+| Plugins | `~/.config/tarab/plugins/*.py` |
+| Themes of the GUI | `~/.config/tarab/themes/*.toml` |
+| Secrets | `~/.config/tarab/secrets.toml`, `ytmusic_auth.json` |
+| State, caches, snapshots, sync.log | `~/.local/state/tarab/` |
+| Files of the newest version of Tarab | `~/.local/state/tarab/update/` |
+| Completion / navi / tldr | `~/.zsh/completions/_tarab`, `~/.local/share/navi/cheats/tarab.cheat`, `~/.local/share/tealdeer/pages/tarab.page.md` |

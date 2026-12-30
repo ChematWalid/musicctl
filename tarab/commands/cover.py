@@ -1,4 +1,4 @@
-"""`musicctl cover`: the embedded album art of tracks, as image files."""
+"""`tarab cover`: the embedded album art of tracks, as image files."""
 
 from __future__ import annotations
 

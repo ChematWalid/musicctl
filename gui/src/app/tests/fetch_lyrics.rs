@@ -177,10 +177,10 @@ fn the_details_of_a_song_fetch_its_lyrics() {
 fn a_search_that_fails_can_be_done_again() {
     let (client, mut harness) = wordless();
     let locked = json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "LockError", "message": "Another musicctl changes the library.", "exit_code": 1}});
+        "error": {"type": "LockError", "message": "Another Tarab changes the library.", "exit_code": 1}});
     says(&client, "lyrics fix", locked);
     harness.click(Role::Button, "Fetch lyrics");
-    until(&mut harness, "Another musicctl changes the library.");
+    until(&mut harness, "Another Tarab changes the library.");
     harness.settle();
     assert_eq!(buttons(&harness, "Fetch lyrics"), 1);
 }

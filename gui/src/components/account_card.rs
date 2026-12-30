@@ -14,7 +14,7 @@ pub struct AccountCard<'a> {
     pub name: &'a str,
     /// What the login is for.
     pub about: &'a str,
-    /// The page to log in at, when musicctl does not name one; may be empty.
+    /// The page to log in at, when Tarab does not name one; may be empty.
     pub page: &'a str,
     /// What to do after the login has started, in this order.
     pub steps: &'a [&'a str],

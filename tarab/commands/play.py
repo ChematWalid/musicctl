@@ -1,4 +1,4 @@
-"""`musicctl play`: open a playlist in a player."""
+"""`tarab play`: open a playlist in a player."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from dataclasses import replace
 
 from ..core.models import PlaylistEntry
 from ..download.providers import video_url
-from ..errors import MusicctlError, UsageError
+from ..errors import TarabError, UsageError
 from ..query import playing
 from ..services import suggestions
 from ..services.control import preview
@@ -85,7 +85,7 @@ def _songs(ctx: Context, name: str) -> list[PlaylistEntry]:
 def _resume(ctx: Context) -> int:
     place = resumable(ctx.cfg.state_dir)
     if place is None:
-        raise MusicctlError("There is nothing to go on with: play something first.")
+        raise TarabError("There is nothing to go on with: play something first.")
     return _play(ctx, place.current.label, "Selection.m3u8", playing.resumed(ctx.app, place))
 
 

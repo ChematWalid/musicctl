@@ -1,4 +1,4 @@
-//! A song that musicctl suggests: listen to it, download it, or do not see it again.
+//! A song that Tarab suggests: listen to it, download it, or do not see it again.
 
 use cpui::{Font, IconName, TableColumn, TableRow, Theme, Ui};
 

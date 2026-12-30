@@ -13,7 +13,7 @@ from pathlib import Path
 from ..core.config import MusicConfig
 from ..core.lock import LibraryBusyError, library_lock
 from ..core.signals import on_stop
-from ..errors import BrokenConfigError, MusicctlError, UnreadableError
+from ..errors import BrokenConfigError, TarabError, UnreadableError
 from ..history.cliamp import CLIAMP
 from ..platform.files import remove
 from ..platform.reading import read_text
@@ -58,13 +58,13 @@ def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_st
     it listens; one that cannot be read at all does not, so that a client can ask for the last good one.
 
     Raises:
-        MusicctlError: If the address cannot be used.
+        TarabError: If the address cannot be used.
     """
     service = Service(_existing(cfg.path), dry_run)
     try:
         server = RpcServer(service, host, port)
     except (OSError, OverflowError) as exc:
-        raise MusicctlError(f"Cannot listen on {host}:{port}: {exc}") from exc
+        raise TarabError(f"Cannot listen on {host}:{port}: {exc}") from exc
     if not _is_loopback(host):
         log.warning("Listening on %s: requests and the token cross the network unencrypted.", host)
     starter = os.dup(0) if with_stdin else None

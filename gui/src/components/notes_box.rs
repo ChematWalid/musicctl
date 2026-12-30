@@ -42,7 +42,7 @@ fn scroll_by_keys(ui: &mut Ui<'_>, keys: &Response, area: &Response) {
     }
 }
 
-/// The day of a release, which musicctl gives with its time.
+/// The day of a release, which Tarab gives with its time.
 pub fn day(published: &str) -> String {
     published.get(..10).map(full_day).unwrap_or_default()
 }

@@ -81,7 +81,7 @@ impl Model {
     pub fn lose_jobs(&mut self, ui: &mut Ui<'_>) {
         let running = self.shared.jobs.list.iter().filter(|job| job.id.is_some() && job.result.is_none());
         for number in running.map(|job| job.number).collect::<Vec<_>>() {
-            let lost = "musicctl stopped while this ran. Part of it may have been done.";
+            let lost = "Tarab stopped while this ran. Part of it may have been done.";
             self.end(ui, number, Err(lost.into()));
         }
     }

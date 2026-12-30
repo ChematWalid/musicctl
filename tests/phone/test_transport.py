@@ -44,7 +44,7 @@ def test_an_answer_says_what_it_is(server: PhoneServer) -> None:
     response, body = get(server, target("ping", f="json"))
     assert response.status == 200 and b'"ok"' in body
     assert response.headers["Content-Type"].startswith("application/json")
-    assert response.headers["Server"] == "musicctl"
+    assert response.headers["Server"] == "tarab"
     assert not [name for name in response.headers if name.lower().startswith("access-control")]
 
 

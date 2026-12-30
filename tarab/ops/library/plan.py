@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ...core.copying import Stamp
 from ...core.fsutil import atomic_write_text
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...platform.files import remove
 from ...platform.reading import read_if_there, read_text
 
@@ -58,7 +58,7 @@ class Proof:
 
 
 def load(state_dir: Path) -> Plan | None:
-    """The move that has not ended (None: there is none). Raises `MusicctlError` if it cannot be read."""
+    """The move that has not ended (None: there is none). Raises `TarabError` if it cannot be read."""
     path = state_dir / PLAN
     try:
         data = json.loads(read_text(path))
@@ -73,9 +73,7 @@ def load(state_dir: Path) -> Plan | None:
     except FileNotFoundError:
         return None
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
-        raise MusicctlError(
-            f"Cannot read {path}, which tells how far a move of the library is: {exc}"
-        ) from exc
+        raise TarabError(f"Cannot read {path}, which tells how far a move of the library is: {exc}") from exc
 
 
 def forget(state_dir: Path) -> None:

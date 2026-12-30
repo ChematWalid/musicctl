@@ -213,7 +213,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def version_string(self) -> str:
         """Not which Python it is."""
-        return "musicctl"
+        return "tarab"
 
     def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
         """Refuse what is no request for us, without `message`, which repeats it."""

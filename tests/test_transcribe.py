@@ -86,7 +86,7 @@ def sources(monkeypatch: pytest.MonkeyPatch, lines: list[LyricLine]) -> list[str
 
 
 def run(lib: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, dict[str, Any]]:
-    """Exit code and JSON envelope of `musicctl lyrics ARGV`."""
+    """Exit code and JSON envelope of `tarab lyrics ARGV`."""
     capsys.readouterr()
     code = main(["-c", str(lib / "config.toml"), "lyrics", *argv, "--json"])
     envelope: dict[str, Any] = json.loads(capsys.readouterr().out)

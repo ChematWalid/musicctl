@@ -32,9 +32,9 @@ def test_nothing_of_the_system_is_found_not_even_after_an_undo(monkeypatch: pyte
 def test_the_real_home_is_never_changed() -> None:
     """In a folder that is not there: without the guard, this test changes nothing either."""
     with pytest.raises(pytest.fail.Exception, match="changes"):
-        (REAL_HOME / "musicctl-test" / "a").write_text("")
+        (REAL_HOME / "tarab-test" / "a").write_text("")
     with pytest.raises(pytest.fail.Exception, match="changes"):
-        (REAL_HOME / "musicctl-test" / "a").mkdir()
+        (REAL_HOME / "tarab-test" / "a").mkdir()
 
 
 @pytest.mark.parametrize("environment", [{HOME: str(REAL_HOME)}, {}], ids=["named", "not named"])

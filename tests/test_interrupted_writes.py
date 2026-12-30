@@ -18,7 +18,7 @@ from tarab.core.config import MusicConfig
 from tarab.core.manifest import pin_track
 from tarab.core.snapshots import Snapshots
 from tarab.core.tag_writing import write_cover, write_fields
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.lyrics.files import write as write_lyrics
 from tarab.lyrics.lrc import LyricLine
 from tarab.ops.config_file import rewrite
@@ -103,7 +103,7 @@ def test_a_failed_write_names_the_song(cfg: MusicConfig, song: Path, monkeypatch
         raise OSError("No space left on device")
 
     monkeypatch.setattr(ID3, "save", full)
-    with pytest.raises(MusicctlError, match=r"Alpha - One\.mp3: No space left") as failed:
+    with pytest.raises(TarabError, match=r"Alpha - One\.mp3: No space left") as failed:
         write_lyrics(song, [LyricLine(1000, "Hi")], cfg.playlists_dir)
     assert ".part" not in str(failed.value)
     assert read_tags(song).title == "One"

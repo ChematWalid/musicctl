@@ -81,7 +81,7 @@ def offers(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]):  # type: ignor
 
     def ask(kind: str, *words: str) -> list[str]:
         capsys.readouterr()
-        line = ["-c", str(cfg.path), "--json", "completion", "values", kind, "--", "musicctl", *words]
+        line = ["-c", str(cfg.path), "--json", "completion", "values", kind, "--", "tarab", *words]
         assert main(line) == 0
         found: list[str] = json.loads(capsys.readouterr().out)["data"]
         return found
@@ -141,7 +141,7 @@ def test_the_script_has_no_mistake_and_knows_all_kinds(
 ) -> None:
     assert main(["completion", shell]) == 0
     script = capsys.readouterr().out
-    assert all(f"_musicctl_{kind}()" in script for kind in KINDS)
+    assert all(f"_tarab_{kind}()" in script for kind in KINDS)
     if program := shutil.which(shell):
         (tmp_path / "script").write_text(script, encoding="utf-8")
         subprocess.run([program, "-n", "script"], check=True, cwd=tmp_path)

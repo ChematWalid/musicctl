@@ -1,4 +1,4 @@
-"""Updates musicctl in the real GUI on a virtual screen of Linux, as somebody does who has it from a release with uv.
+"""Updates Tarab in the real GUI on a virtual screen of Linux, as somebody does who has it from a release with uv.
 
 A song plays all the time. First a broken file comes: the old version goes on and says why. Then the right one: the GUI
 closes, and opens again as the new version. The names of the buttons are in `update.json`, for Windows too.
@@ -27,7 +27,7 @@ from try_update import SOURCES, Computer, releases
 
 TOUR = Path(__file__).with_name("update.json")
 KEPT = ("Tracks", "Playlists")
-"""What belongs to the user in LIBRARY. The rest is what musicctl remembers, such as the song that plays."""
+"""What belongs to the user in LIBRARY. The rest is what Tarab remembers, such as the song that plays."""
 
 
 class StartedByOthers:
@@ -60,7 +60,7 @@ def processes(name: str) -> set[int]:
 
 def kept(library: Path, home: Path) -> dict[str, str]:
     """Each file of the user, with its contents."""
-    places = [*(library / name for name in KEPT), home / ".config/musicctl"]
+    places = [*(library / name for name in KEPT), home / ".config/tarab"]
     files = [path for place in places for path in (place, *place.rglob("*")) if path.is_file()]
     return {str(path): sha256(path.read_bytes()) for path in files}
 
@@ -68,7 +68,7 @@ def kept(library: Path, home: Path) -> dict[str, str]:
 def new_computer(home: Path, library: Path) -> Computer:
     """A user with songs, and with a player without sound."""
     for folder, name, text in (
-        ("musicctl", "config.toml", (library / "config.toml").read_text(encoding="utf-8")),
+        ("tarab", "config.toml", (library / "config.toml").read_text(encoding="utf-8")),
         ("mpv", "mpv.conf", "ao=null\n"),
     ):
         place = home / ".config" / folder
@@ -88,7 +88,7 @@ def update(gui: Gui, computer: Computer, files: Path, version: str) -> Gui:
     with releases(files, version):
         gui.go(tour["update"])
         gui.process.wait(PATIENCE)
-        [process] = wait_for("the GUI again", lambda: processes("musicctl-gui"))
+        [process] = wait_for("the GUI again", lambda: processes("tarab-gui"))
     new = Gui(StartedByOthers(process), gui.pictures)
     new.go(tour["updated"])
     return new

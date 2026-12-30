@@ -17,7 +17,7 @@ import pytest
 
 from tarab.cli import main
 from tarab.core.config import MusicConfig
-from tarab.errors import MusicctlError, UnreadableError
+from tarab.errors import TarabError, UnreadableError
 from tarab.history import HISTORY, Play, journal
 from tarab.history.cliamp import CLIAMP
 from tarab.history.everything import with_times
@@ -174,7 +174,7 @@ def test_only_what_cliamp_still_lists_is_sent(
     assert target.sent == ["Song 2"]
     assert titles(CLIAMP.plays(cfg)) == ["Song 1", "Song 2"]
     for source in ("all", "imported"):
-        with pytest.raises(MusicctlError, match="sent"):
+        with pytest.raises(TarabError, match="sent"):
             scrobble(cfg, [], source=source)
     assert target.sent == ["Song 2"]
 
@@ -237,7 +237,7 @@ def test_the_end_of_a_song_tells_how_long_it_was_heard() -> None:
 
 def test_time_and_source_are_kept_beside_lines_that_an_older_version_reads(cfg: MusicConfig) -> None:
     """
-    It still plays. The watcher was restarted in between. An older musicctl would drop a play with any
+    It still plays. The watcher was restarted in between. An older Tarab would drop a play with any
     other key.
     """
     play = Play(START, "Juno Reed", "Harbour", SONG.path, 200, "mpv", source="playlist:Gym")
@@ -337,9 +337,9 @@ def test_a_file_that_is_something_else_imports_nothing(cfg: MusicConfig, tmp_pat
     for text in ("[]", "{", '{"a": 1}', "[1]", '[{"endTime": "2025-01-01 10:00", "msPlayed": 99999}]'):
         bad = tmp_path / "bad.json"
         bad.write_text(text)
-        with pytest.raises(MusicctlError, match=r"bad\.json"):
+        with pytest.raises(TarabError, match=r"bad\.json"):
             import_files(cfg, [good, bad])
-    with pytest.raises(MusicctlError, match="gone"):
+    with pytest.raises(TarabError, match="gone"):
         import_files(cfg, [tmp_path / "gone.zip"])
     assert HISTORY.get("imported").plays(cfg) == []
 

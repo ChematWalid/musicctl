@@ -1219,7 +1219,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "musicctl-gui"
+name = "tarab-gui"
 version = "0.4.2"
 dependencies = [
  "cpui",

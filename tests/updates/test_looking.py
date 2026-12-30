@@ -1,4 +1,4 @@
-"""`musicctl update check`, `get`, `skip` and `seen`: what GitHub is asked, what is believed, and what is remembered."""
+"""`tarab update check`, `get`, `skip` and `seen`: what GitHub is asked, what is believed, and what is remembered."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from tarab.core.config import MusicConfig
 from tarab.core.jobs import Job
 from tarab.server.service import Service
 from tarab.updates import kinds, memory, release, source, with_setup
+from tarab.updates.release import Release
 from tarab.updates.versions import is_newer, is_version
 from tests.updates.conftest import Ask
 from tests.updates.releases import GUI, NEW, SETUP, WHEEL, Computer, GitHub
@@ -50,7 +51,7 @@ def test_github_learns_nothing_about_the_user(update: Ask, computer: Computer, g
     known = {"Host", "Connection", "Accept-Encoding", "User-Agent"}
     assert github.asked
     for _path, headers in github.asked:
-        assert headers.keys() <= known and headers["User-Agent"] == "musicctl"
+        assert headers.keys() <= known and headers["User-Agent"] == "tarab"
 
 
 def test_without_a_gui_only_the_command_is_needed(update: Ask, computer: Computer) -> None:
@@ -84,7 +85,7 @@ def test_the_notes_of_the_version_that_runs_are_kept_when_there_is_a_newer_one(
     github.asked.clear()
     now = update("check")["data"]
     assert (now["newest"], now["notes"], now["installed_notes"]) == ("99.0.1", "Newer", brought)
-    monkeypatch.setenv("MUSICCTL_RELEASES", "http://127.0.0.1:9")
+    monkeypatch.setenv("TARAB_RELEASES", "http://127.0.0.1:9")
     assert update("check")["data"]["installed_notes"] == brought and github.names == ["latest"]
 
 
@@ -125,7 +126,7 @@ def test_notes_that_github_does_not_have_are_asked_for_once_a_day_or_by_hand(
 def test_without_a_network_only_a_look_by_hand_is_an_error(
     update: Ask, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("MUSICCTL_RELEASES", "http://127.0.0.1:9")
+    monkeypatch.setenv("TARAB_RELEASES", "http://127.0.0.1:9")
     never = update("check", "--if-due")
     assert never["ok"] and (never["data"]["newest"], never["data"]["checked"]) == (__version__, "")
     by_hand = update("check")
@@ -148,7 +149,7 @@ def test_without_a_network_only_a_look_by_hand_is_an_error(
 def test_what_is_no_release_is_refused(update: Ask, github: GitHub, about: dict[str, object]) -> None:
     github.about |= about
     refused = update("check")
-    assert "no release of musicctl" in refused["error"]["message"] and not refused["data"]["is_newer"]
+    assert "no release of Tarab" in refused["error"]["message"] and not refused["data"]["is_newer"]
 
 
 @pytest.mark.parametrize("answer", ["[" * 100_000, "half a name", "half a date"])
@@ -165,7 +166,7 @@ def test_an_answer_that_no_file_could_keep_is_no_release(
     if answer == "half a date":
         assert said["data"]["published"] == ""
     else:
-        assert "no release of musicctl" in said["error"]["message"]
+        assert "no release of Tarab" in said["error"]["message"]
 
 
 def test_an_older_release_is_none(update: Ask, computer: Computer, github: GitHub) -> None:
@@ -190,7 +191,7 @@ def test_notes_have_a_limit() -> None:
 def test_another_place_is_only_on_this_computer(
     update: Ask, monkeypatch: pytest.MonkeyPatch, place: str
 ) -> None:
-    monkeypatch.setenv("MUSICCTL_RELEASES", place)
+    monkeypatch.setenv("TARAB_RELEASES", place)
     assert update("check")["error"]["type"] == "UsageError"
 
 
@@ -308,5 +309,5 @@ def test_what_another_program_installed_says_how(update: Ask, github: GitHub) ->
 
 def test_windows_needs_only_the_installer(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.frozen", True, raising=False)
-    monkeypatch.setattr(with_setup, "SETUP", "musicctl-{}-windows-setup.exe")
-    assert kinds.present().name == "windows" and kinds.present().files(NEW) == [SETUP]
+    monkeypatch.setattr(with_setup, "SETUP", "tarab-{}-windows-setup.exe")
+    assert kinds.present().name == "windows" and kinds.present().files(Release(NEW)) == [SETUP]

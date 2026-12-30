@@ -3,10 +3,10 @@
 The part of try.ps1 in which a setup is held and then ended while it replaces the files. The task musicctl-after-setup
 keeps away before that, and afterwards makes everything good.
 #>
-$SafetyLog = "$env:LOCALAPPDATA\musicctl\after-setup.log"
+$SafetyLog = "$env:LOCALAPPDATA\Programs\musicctl\after-setup.log"
 Add-Type -Namespace Native -Name Held -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process);'
 
-function Get-Setups { @(Get-Process "musicctl-*-setup*" -ErrorAction SilentlyContinue) }
+function Get-Setups { @(Get-Process "tarab-*-setup*" -ErrorAction SilentlyContinue) }
 
 function Show-Safety {
     <# .SYNOPSIS
@@ -14,9 +14,9 @@ function Show-Safety {
     $mutex = $null
     "The mutex of a setup is there: $([Threading.Mutex]::TryOpenExisting("musicctl-setup", [ref]$mutex))"
     if ($mutex) { $mutex.Dispose() }
-    Get-ScheduledTask "musicctl*" | Select-Object TaskName, State, Description | Format-List
+    Get-ScheduledTask "musicctl*", "tarab*" | Select-Object TaskName, State, Description | Format-List
     Get-ScheduledTask $safety -ErrorAction SilentlyContinue | ForEach-Object { $_.Actions; $_ | Get-ScheduledTaskInfo } | Format-List *
-    Get-CimInstance Win32_Process | Where-Object { "$($_.Name) $($_.CommandLine)" -match "musicctl|after-setup|is-.*tmp" } |
+    Get-CimInstance Win32_Process | Where-Object { "$($_.Name) $($_.CommandLine)" -match "tarab|musicctl|after-setup|is-.*tmp" } |
         Select-Object ProcessId, ParentProcessId, CreationDate, CommandLine | Format-List
     Get-ChildItem $app, "$app\old-version" -ErrorAction SilentlyContinue | Select-Object FullName, Length, LastWriteTime | Format-Table -AutoSize
     "$SafetyLog has:"

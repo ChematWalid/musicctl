@@ -119,7 +119,7 @@ fn warnings_of_a_finished_run_are_quiet() {
 fn a_run_that_failed_is_red_as_before() {
     let (client, mut harness) = start();
     let failed = json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "MusicctlError", "message": "No connection.", "exit_code": 1}});
+        "error": {"type": "TarabError", "message": "No connection.", "exit_code": 1}});
     client.answers.lock().unwrap().insert(0, ("recommend --daily".into(), failed));
     harness.app.page = Page::Activity;
     let args = vec!["recommend".into(), "--daily".into()];

@@ -1,4 +1,4 @@
-"""`musicctl remove`: remove tracks by index or substring."""
+"""`tarab remove`: remove tracks by index or substring."""
 
 from __future__ import annotations
 

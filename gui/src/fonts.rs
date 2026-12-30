@@ -1,4 +1,4 @@
-//! The fonts that the user chose, as `musicctl theme list` tells them, and what became of them.
+//! The fonts that the user chose, as `tarab theme list` tells them, and what became of them.
 //!
 //! CPUI takes fonts only when the program starts, so what is chosen later is worn from the next start on.
 
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 pub const TEXTS: &str = "font";
 pub const TITLES: &str = "title_font";
 
-/// What musicctl says; an empty name is the usual font.
+/// What Tarab says; an empty name is the usual font.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Fonts {
@@ -121,7 +121,7 @@ mod tests {
 
     #[test]
     fn it_is_known_when_the_settings_were_changed() {
-        let file = std::env::temp_dir().join(format!("musicctl-gui-fonts-{}.toml", std::process::id()));
+        let file = std::env::temp_dir().join(format!("tarab-gui-fonts-{}.toml", std::process::id()));
         std::fs::write(&file, "").unwrap();
         let time = file.metadata().unwrap().modified().unwrap().duration_since(UNIX_EPOCH).unwrap();
         let mut fonts = Fonts { settings: file.display().to_string(), ..Fonts::default() };

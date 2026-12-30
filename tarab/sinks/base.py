@@ -23,7 +23,7 @@ class Sink(Protocol):
 
     Attributes:
         name: Registry name, also the config table `[sinks.<name>]`.
-        description: One line for `musicctl players list`.
+        description: One line for `tarab players list`.
     """
 
     name: str

@@ -253,7 +253,7 @@ cpui::actions! {
         Rules = "rules",
         /// Puts the last settings that could be read in the place of a broken file.
         RestoreSettings = "restore-settings",
-        /// Says what is lost without the damaged files of musicctl, and goes on without them.
+        /// Says what is lost without the damaged files of Tarab, and goes on without them.
         SetAside = "set-aside",
         /// Looks for the disk of the library again.
         LookAgain = "look-again",
@@ -269,7 +269,7 @@ cpui::actions! {
         Orphans = "orphans",
         /// Opens the web page about this version.
         News = "news",
-        /// Shows the newer version of musicctl.
+        /// Shows the newer version of Tarab.
         SeeUpdate = "see-update",
         /// Begins again with an update that did not work.
         UpdateAgain = "update-again",

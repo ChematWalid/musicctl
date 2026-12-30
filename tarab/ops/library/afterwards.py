@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from ...app import App
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...remotes import REMOTES
 from ...services import last_played
 from ...services.player import started_players
@@ -31,7 +31,7 @@ def tell_players(app: App, plan: Plan) -> list[str]:
             for name in names:
                 sink.export(app.cfg, name, app.store.load(name), False)
             sink.refresh(app.cfg, names, False)
-        except (MusicctlError, OSError) as exc:
+        except (TarabError, OSError) as exc:
             log.warning(
                 "%s still knows the old place of the songs: %s",
                 sink.name,
@@ -49,6 +49,6 @@ def _stop_music(app: App) -> list[str]:
     for player in playing:
         try:
             player.terminate()
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("%s", exc)
     return ["The music was stopped, as its songs have moved. Play goes on where it was."] if playing else []

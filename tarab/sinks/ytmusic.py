@@ -6,7 +6,7 @@ import logging
 
 from ..core.config import MusicConfig
 from ..core.models import PlaylistEntry
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..formats.m3u import M3U
 from ..remotes import REMOTES, RemotePlaylist
 from ..services.ytm_push import push_playlist
@@ -46,7 +46,7 @@ class YouTubeMusicSink:
                     M3U.read(cfg.playlists_dir / f"{name}.m3u8"),
                     str(opts.get("privacy", PRIVACY_CHOICES[0])),
                 )
-            except MusicctlError as exc:
+            except TarabError as exc:
                 log.warning("%s", exc)
                 return False
             for song in done.missing:

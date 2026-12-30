@@ -122,7 +122,7 @@ STARTS = {"run", "Popen", "check_output"}
 
 
 def python_looks_for_programs(sources: Sources) -> set[str]:
-    """Only `platform.programs.find_program` does: it also finds what was installed after musicctl started."""
+    """Only `platform.programs.find_program` does: it also finds what was installed after Tarab started."""
     return {
         path
         for path, text in _python(sources)
@@ -227,7 +227,7 @@ def _offered(tree: ast.AST, owner: str = "") -> Iterator[str]:
 
 
 def _python(sources: Sources) -> Iterator[tuple[str, str]]:
-    """The files of musicctl itself; the tests and scripts only have to follow `python_comments`."""
+    """The files of Tarab itself; the tests and scripts only have to follow `python_comments`."""
     return ((p, text) for p, text in sources.items() if p.startswith("tarab/") and p.endswith(".py"))
 
 

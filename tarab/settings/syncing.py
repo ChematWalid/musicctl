@@ -1,4 +1,4 @@
-"""The settings of `musicctl sync`, and the folders."""
+"""The settings of `tarab sync`, and the folders."""
 
 from __future__ import annotations
 
@@ -148,7 +148,7 @@ FOLDERS = [
     Setting(
         "paths.state_dir",
         "text",
-        "Folder for what musicctl remembers",
+        "Folder for what Tarab remembers",
         folders.STATE,
         path="folder",
         advanced=True,

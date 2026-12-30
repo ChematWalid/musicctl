@@ -21,7 +21,7 @@ def installs_what_it_needs(args: argparse.Namespace, out: Output) -> bool:
     offer = next((it for it in installing.offers() if it.name == out.needs), None)
     if offer is None or offer.state == "impossible":
         return False
-    what = args.spec.title_of(args) or f"musicctl {args.spec.name}"
+    what = args.spec.title_of(args) or f"tarab {args.spec.name}"
     brings = f" It brings {offer.brings}, which it needs." if offer.brings else ""
     print(f"{what}: this needs {offer.title}.{brings}", file=sys.stderr)
     if not _agrees():

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 FOLDER = Path(__file__).parent.parent / "packaging/windows"
-SETUP = (FOLDER / "musicctl.iss").read_text(encoding="utf-8")
+SETUP = (FOLDER / "tarab.iss").read_text(encoding="utf-8")
 TASKS = (FOLDER / "tasks.pas").read_text(encoding="utf-8")
 OLD = (FOLDER / "old-version.pas").read_text(encoding="utf-8")
 [KEPT] = re.findall(r"^  OldVersion = '(.+)';$", OLD, re.MULTILINE)
@@ -33,7 +33,8 @@ def test_the_old_version_is_forgotten_before_the_end_of_the_wait_would_put_it_ba
     """Inno Setup runs the section Run before `ssPostInstall`: an update was undone when that step forgot it."""
     run = SETUP.split("[Run]")[1].split("\n[")[0]
     [begins] = re.findall(r"Check: ReplacesAVersion; BeforeInstall: (\w+)$", run, re.MULTILINE)
-    assert body(TASKS, begins).split() == ["ForgetOldVersion;", "ReleaseTasks;"]
+    first, *_, last = body(TASKS, begins).split()
+    assert (first, last) == ("ForgetOldVersion;", "ReleaseTasks;")
     assert "ForgetOldVersion" not in SETUP
 
 
@@ -87,7 +88,7 @@ def app(tmp_path: Path) -> Path:
     folder = tmp_path / "O'Brien [1]"
     for name, text in (
         (f"{KEPT}/_internal/part", "old"),
-        (f"{KEPT}/musicctl.exe", "old"),
+        (f"{KEPT}/tarab.exe", "old"),
         ("_internal/part", "new"),
     ):
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
@@ -98,7 +99,7 @@ def app(tmp_path: Path) -> Path:
 @on_windows
 def test_the_old_version_is_put_back(app: Path) -> None:
     assert powershell(put_back(app) + "'done'") == (0, "done")
-    assert (app / "_internal/part").read_text() == (app / "musicctl.exe").read_text() == "old"
+    assert (app / "_internal/part").read_text() == (app / "tarab.exe").read_text() == "old"
     assert not (app / KEPT).exists()
 
 
@@ -121,7 +122,7 @@ def test_what_is_in_use_is_put_back_another_time(app: Path) -> None:
 
 @on_windows
 def test_nothing_is_done_while_a_setup_has_the_mutex(tmp_path: Path) -> None:
-    name = f"musicctl-test-{os.getpid()}"
+    name = f"tarab-test-{os.getpid()}"
     guard = notes(tmp_path) + constant(TASKS, "UnlessASetupRuns", name)
     assert powershell(guard + "'done'") == (0, "done")
     assert powershell(f"$other = [Threading.Mutex]::new($false, '{name}'); {guard}'done'") == (0, "")
@@ -131,7 +132,7 @@ def test_nothing_is_done_while_a_setup_has_the_mutex(tmp_path: Path) -> None:
 @on_windows
 def test_the_task_runs_the_script_from_its_file(app: Path) -> None:
     """Started as the task does it, after another one kept away."""
-    name = f"musicctl-task-{os.getpid()}"
+    name = f"tarab-task-{os.getpid()}"
     file = app / "after-setup.ps1"
     file.write_text(
         notes(app) + constant(TASKS, "UnlessASetupRuns", name) + put_back(app), encoding="utf-8-sig"

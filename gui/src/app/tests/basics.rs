@@ -177,7 +177,7 @@ fn several_chosen_songs_have_a_bar_and_play_alone() {
     assert!(harness.app.browse.selection.is_empty() && !shows(&harness, "selected"));
 }
 
-/// The song that musicctl would go on with.
+/// The song that Tarab would go on with.
 fn last_song() -> Value {
     json!({"player": null, "state": "stopped", "artist": "A", "title": "Last", "file": "Last.mp3",
            "position": 42.0, "duration": 200.0})
@@ -283,7 +283,7 @@ fn the_choice_for_closing_is_a_setting() {
 
 /// A window that finds `state` in its file.
 pub fn restart(name: &str, state: &Value) -> (std::path::PathBuf, Arc<Fake>, Harness<Gui>) {
-    let folder = std::env::temp_dir().join(format!("musicctl-gui-restart-{}-{name}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("tarab-gui-restart-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let path = folder.join("window.json");
     std::fs::write(&path, state.to_string()).unwrap();
@@ -325,7 +325,7 @@ fn a_playlist_that_is_gone_opens_the_library() {
 
 #[test]
 fn music_that_was_left_playing_is_taken_over() {
-    let folder = std::env::temp_dir().join(format!("musicctl-gui-left-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("tarab-gui-left-{}", std::process::id()));
     let mut window = Window::load(Some(folder.join("window.json")));
     window.state.left_playing = Some("mpv".into());
     let client = Arc::new(Fake::default());
@@ -370,7 +370,7 @@ fn a_lost_connection_is_said_once() {
     harness.app.shared.offline = Some("It does not answer".into());
     harness.settle();
     let alerts = harness.all(Role::Alert);
-    assert_eq!(alerts.iter().filter(|it| it.name() == Some("No connection to musicctl")).count(), 1);
+    assert_eq!(alerts.iter().filter(|it| it.name() == Some("No connection to Tarab")).count(), 1);
 }
 
 /// `sides` are the pixels of its colour at the sides of the first and the last row.

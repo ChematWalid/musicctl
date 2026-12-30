@@ -15,7 +15,7 @@ from ..core.models import PlaylistEntry
 from ..core.progress import StepProgress, no_progress
 from ..core.same_song import Recording, difference, of_label
 from ..download.spotdl_env import run_json_helper
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..helpers import HELPERS_DIR
 from ..remotes import load_base, push_finished, push_started, save_base
 from .song_videos import SongVideo, find_videos
@@ -80,7 +80,7 @@ def push_playlist(
     concluded from those that are not there.
 
     Raises:
-        MusicctlError: Without a login, when YouTube Music does not answer, or when there are too many songs.
+        TarabError: Without a login, when YouTube Music does not answer, or when there are too many songs.
     """
     auth = require_auth(cfg)
     state = PushState(cfg.state_dir)
@@ -162,7 +162,7 @@ def _send(
         "video_ids": video_ids,
     }
     push_started(cfg.state_dir, "ytmusic", name)
-    with login_in_use(cfg), tempfile.TemporaryDirectory(prefix="musicctl-push-") as tmp:
+    with login_in_use(cfg), tempfile.TemporaryDirectory(prefix="tarab-push-") as tmp:
         payload_file = Path(tmp) / "payload.json"
         payload_file.write_text(json.dumps(payload), encoding="utf-8")
         result: dict[str, Any] = run_json_helper(
@@ -175,7 +175,7 @@ def _send(
     if "too_many" in result:
         if base.id:
             save_base(cfg.state_dir, "ytmusic", name, base)
-        raise MusicctlError(_too_many(name, result["too_many"], len(video_ids)))
+        raise TarabError(_too_many(name, result["too_many"], len(video_ids)))
     state.playlists[name] = str(result["playlist_id"])
     state.save()
     return result

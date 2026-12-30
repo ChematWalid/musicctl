@@ -13,7 +13,7 @@ from typing import Any
 from ..core.jobs import Popen
 from ..core.jobs import run as run_process
 from ..core.progress import StepProgress
-from ..errors import MusicctlError, UnreadableError
+from ..errors import TarabError, UnreadableError
 from ..platform.programs import interpreter
 from ..platform.reading import read_text
 from .reasons import reason
@@ -58,7 +58,7 @@ def spotdl_python() -> str:
     spotdl_bin = find_spotdl()
     py_bin = resolve_spotdl_python(spotdl_bin)
     if py_bin is None:
-        raise MusicctlError(
+        raise TarabError(
             f"Cannot find the Python interpreter of {spotdl_bin} (needed for helper scripts).",
             action="install_programs",
         )
@@ -111,7 +111,7 @@ def run_json_helper(
     or unparsable output is retried (`attempts` total) before giving up.
 
     Raises:
-        MusicctlError: If every attempt fails; the message carries the last error.
+        TarabError: If every attempt fails; the message carries the last error.
     """
     last_error = ""
     for attempt in range(1, attempts + 1):
@@ -130,4 +130,4 @@ def run_json_helper(
         if attempt < attempts:
             log.warning("%s failed (attempt %d/%d): %s; retrying...", what, attempt, attempts, last_error)
             time.sleep(RETRY_DELAY_SECONDS)
-    raise MusicctlError(f"{what} failed: {last_error}")
+    raise TarabError(f"{what} failed: {last_error}")

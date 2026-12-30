@@ -1,4 +1,4 @@
-"""Everything that a plugin can add to. It loads all of musicctl, so only plugins need it."""
+"""Everything that a plugin can add to. It loads all of Tarab, so only plugins need it."""
 
 from __future__ import annotations
 
