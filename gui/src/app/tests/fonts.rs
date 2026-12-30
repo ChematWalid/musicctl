@@ -13,7 +13,7 @@ use cpui::Key;
 const LONG: Duration = Duration::from_secs(20);
 const USUAL_LETTERS: &str = "Arabic and Japanese letters come from the usual fonts.";
 
-/// `musicctl theme list` with these fonts.
+/// `tarab theme list` with these fonts.
 fn listing(font: &str, title_font: &str, problems: Value) -> Value {
     let mut all: Value = serde_json::from_str(THEMES).unwrap();
     all["fonts"] = json!({"font": font, "title_font": title_font, "problems": problems});
@@ -174,13 +174,13 @@ fn the_usual_look_brings_the_usual_font_with_the_next_start() {
     let chosen: Fonts = serde_json::from_value(json!({"font": "C059"})).unwrap();
     harness.app.shared.opened.fonts = Worn::of(&chosen);
     harness.shortcut(cpui::Shortcut::parse("mod-shift-t").unwrap());
-    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use --usual-fonts -- musicctl"]);
+    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use --usual-fonts -- Tarab"]);
     until(&mut harness, "The usual font comes with the next start of the GUI");
     assert!(wants_restart(&harness));
 }
 
 #[test]
-fn the_start_asks_musicctl_only_when_the_settings_were_changed() {
+fn the_start_asks_tarab_only_when_the_settings_were_changed() {
     let fake = Arc::new(Fake::default());
     answer(&fake, "theme list", listing("Asked", "", json!({})));
     let client: Arc<dyn Client> = fake.clone();
@@ -197,10 +197,10 @@ fn the_start_asks_musicctl_only_when_the_settings_were_changed() {
     assert!(asked(&client, LONG).is_some());
 }
 
-/// `MUSICCTL_PICTURES=FOLDER MUSICCTL_FONTS=name,name cargo test in_these_fonts` makes the pictures.
+/// `TARAB_PICTURES=FOLDER TARAB_FONTS=name,name cargo test in_these_fonts` makes the pictures.
 #[test]
 fn every_page_can_be_looked_at_in_these_fonts() {
-    let wanted = std::env::var("MUSICCTL_FONTS").unwrap_or_default();
+    let wanted = std::env::var("TARAB_FONTS").unwrap_or_default();
     for name in wanted.split(',').filter(|name| !name.is_empty()) {
         let own: Fonts = serde_json::from_value(json!({"font": name, "title_font": name})).unwrap();
         assert!(Worn::of(&own).problem(&own, "font").is_none(), "{name}");

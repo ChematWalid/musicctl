@@ -1,7 +1,7 @@
 """
 Work that somebody watches and may cancel.
 
-`musicctl serve` runs each request as a `Job`. Code below it needs no reference to the job: progress
+`tarab serve` runs each request as a `Job`. Code below it needs no reference to the job: progress
 reports and child processes find it through a context variable. Outside `serve` there is no job and
 everything here behaves like the standard library.
 

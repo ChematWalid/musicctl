@@ -66,7 +66,7 @@ def run(cfg: MusicConfig, *args: str) -> int:
 
 def test_the_music_goes_on_after_the_command_and_is_there_again_after_a_stop(home: MusicConfig) -> None:
     """A virus scanner has the file like this for a moment."""
-    command = [sys.executable, "-m", "musicctl", "-c", str(home.path), "-q"]
+    command = [sys.executable, "-m", "tarab", "-c", str(home.path), "-q"]
     subprocess.run([*command, "play", "حب", "--background", "--start", "2"], check=True, timeout=60)
     [started] = started_players(home)
     assert started.owns(started.pid) and not started.owns(os.getpid())

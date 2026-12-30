@@ -21,13 +21,13 @@ INSTALLERS = {
     "uv": "uv tool install {}",
     "pipx": "pipx install {}",
     "powershell": 'powershell -NoProfile -ExecutionPolicy ByPass -Command "irm https://astral.sh/{}/install.ps1 | iex"',
-    "musicctl": "musicctl setup --install {}",
+    "tarab": "tarab setup --install {}",
 }
 """
 How each package manager installs something; those of the system come first.
 
 A Windows may be without winget, and the way of Microsoft to get it often fails. Then PowerShell runs the installer of
-uv, and musicctl itself gets what is in `DOWNLOADS`.
+uv, and Tarab itself gets what is in `DOWNLOADS`.
 """
 UNATTENDED: dict[str, tuple[str, ...]] = {
     "winget": (
@@ -37,10 +37,10 @@ UNATTENDED: dict[str, tuple[str, ...]] = {
     "uv": (),
     "pipx": (),
     "powershell": ("; trap { Write-Output $_.Exception.Message; exit 1 }",),
-    "musicctl": (),
+    "tarab": (),
 }
-"""Those of `INSTALLERS` that ask nothing with these options: musicctl can start them itself."""
-DOWNLOADED = "%LOCALAPPDATA%/musicctl/programs"
+"""Those of `INSTALLERS` that ask nothing with these options: Tarab can start them itself."""
+DOWNLOADED = "%LOCALAPPDATA%/tarab/programs"
 """The folder for `DOWNLOADS`, each in one with its name."""
 DOWNLOADS = {
     "mpv": (
@@ -97,7 +97,7 @@ def program_folders() -> list[str]:
     """
     Where programs may be that are not on the PATH of this process.
 
-    The PATH in the registry changes while musicctl runs, and the installers of players do not add to it. Each is
+    The PATH in the registry changes while Tarab runs, and the installers of players do not add to it. Each is
     one that Windows itself starts programs from, or in a folder that only the user or an administrator can change.
     """
     on_path = [folder for key in PATHS for folder in _registered(key, "Path").split(";")]

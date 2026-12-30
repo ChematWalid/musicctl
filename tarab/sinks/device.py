@@ -8,7 +8,7 @@ Layout: `<dir>/Tracks/<audio>` (original files, hardlinked when possible) and
 With `transcode = "opus 128k"` the device gets converted files instead. `export` only writes the
 playlist, so edits stay fast; `refresh` (once per command) converts what is new or changed. What
 each converted file was made from is remembered in `<state_dir>/device/converted.json`, and which
-original files are musicctl's own in `copied.json`: a stick or phone may have had songs before.
+original files are Tarab's own in `copied.json`: a stick or phone may have had songs before.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from ..core.jobs import JobThreads
 from ..core.lock import LibraryBusyError, library_lock
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS
-from ..errors import MusicctlError, SettingError
+from ..errors import SettingError, TarabError
 from ..formats.m3u import M3U
 from ..platform.files import remove
 from ..platform.programs import find_program
@@ -113,7 +113,7 @@ class DeviceSink:
         """
         A copy that is left from when `transcode` was set is forgotten, and one of a song that was changed is made anew.
 
-        A hard link to a song is ours, also when an older musicctl did not note it.
+        A hard link to a song is ours, also when an older Tarab did not note it.
         """
         if tracks.resolve() == cfg.tracks_dir:
             return
@@ -159,7 +159,7 @@ class DeviceSink:
                 self._prune(cfg, root, keep_stems={src.stem for src in failed})
         except LibraryBusyError:
             log.warning(
-                "Another musicctl is updating the device folder: refresh it later.",
+                "Another Tarab is updating the device folder: refresh it later.",
                 extra={"action": "refresh_players"},
             )
             return False
@@ -213,7 +213,7 @@ class DeviceSink:
                 src, dest = jobs[job]
                 try:
                     converted.items[str(dest)] = job.result()
-                except (MusicctlError, MutagenError, OSError) as exc:
+                except (TarabError, MutagenError, OSError) as exc:
                     log.warning("Not converted for the device: %s: %s", src.name, exc)
                     failed.append(src)
                 if done % SAVE_EVERY == 0:
@@ -243,7 +243,7 @@ class DeviceSink:
         """
         Whether `path` still has one of the sizes that it was `made` with, or is a song that the library has too.
 
-        An older musicctl did not note its copies, and a hard link changes with the tags in the library.
+        An older Tarab did not note its copies, and a hard link changes with the tags in the library.
         """
         size, song = path.stat().st_size, cfg.tracks_dir / path.name
         return size in made or (song.is_file() and song.stat().st_size == size)

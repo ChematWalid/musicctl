@@ -11,7 +11,7 @@ const GONE: &str = "The folder of the songs is not there: /mnt/disk/Tracks. Conn
 fn without_disk(message: &str, action: &str) -> (Arc<Fake>, Harness<Gui>) {
     let client = Arc::new(Fake::default());
     let refused = json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "MusicctlError", "message": message, "exit_code": 1, "action": action}});
+        "error": {"type": "TarabError", "message": message, "exit_code": 1, "action": action}});
     client.answers.lock().unwrap().push((String::new(), refused));
     let mut harness = Harness::with(Setup::new(), Gui::new(client.clone(), Window::default()));
     harness.resize(1200, 760);

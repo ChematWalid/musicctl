@@ -6,7 +6,7 @@ const
   SafetyTask = 'musicctl-after-setup';
   MinutesUntilSafety = '10';
   SafetyFile = 'after-setup.ps1';
-  SafetyLog = '{localappdata}\musicctl\after-setup.log';
+  SafetyLog = '{app}\after-setup.log';
   Notes =
     'function Note($Text) { [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName(''%1'')); ' +
     '[IO.File]::AppendAllText(''%1'', (Get-Date -Format s) + '' '' + $Text + [Environment]::NewLine) }; ' +
@@ -104,6 +104,7 @@ end;
 procedure KeepNewVersion;
 begin
   ForgetOldVersion;
+  DeleteFile(ExpandConstant('{autoprograms}\musicctl.lnk'));
   ReleaseTasks;
 end;
 

@@ -1,4 +1,4 @@
-"""Downloading what `musicctl recommend` found, into playlists."""
+"""Downloading what `tarab recommend` found, into playlists."""
 
 from __future__ import annotations
 

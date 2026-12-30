@@ -110,7 +110,7 @@ const CHAPTERS: [(&str, Read); 15] = [
 pub fn parts_of(id: &str, data: Value) -> Vec<Part> {
     let Some((_, read)) = CHAPTERS.iter().find(|(known, _)| *known == id) else { return Vec::new() };
     read(data).unwrap_or_else(|error| {
-        eprintln!("musicctl-gui: only the headline of “{id}”: {error}");
+        eprintln!("tarab-gui: only the headline of “{id}”: {error}");
         Vec::new()
     })
 }
@@ -202,7 +202,7 @@ mod tests {
     use crate::state::year::Review;
 
     #[test]
-    fn every_chapter_that_musicctl_tells_has_content() {
+    fn every_chapter_that_tarab_tells_has_content() {
         let review: Review = serde_json::from_str(include_str!("../../app/tests/year.json")).unwrap();
         assert_eq!(review.chapters.len(), 14);
         for chapter in &review.chapters {

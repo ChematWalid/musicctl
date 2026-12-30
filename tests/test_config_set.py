@@ -154,7 +154,7 @@ def test_config_set_refuses_secrets_without_printing_them(
     ):
         assert config_run(sandbox, "set", key, value) == 2
     shown = capsys.readouterr()
-    assert "hunter2" not in shown.out + shown.err and "musicctl config secret" in shown.err
+    assert "hunter2" not in shown.out + shown.err and "tarab config secret" in shown.err
     assert (sandbox / "config.toml").read_text() == before
 
 
@@ -180,7 +180,7 @@ def test_config_show_hides_secrets_everywhere(sandbox: Path, capsys: pytest.Capt
 
 def test_spotify_secret_may_be_in_the_secrets_file(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = configure(sandbox, '\n[spotify]\nclient_id = "id"\n')
-    monkeypatch.setenv("MUSICCTL_SPOTIFY_CLIENT_SECRET", "s")
+    monkeypatch.setenv("TARAB_SPOTIFY_CLIENT_SECRET", "s")
     assert credentials(cfg) == ("id", "s")
 
 

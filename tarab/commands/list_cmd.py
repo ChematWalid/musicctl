@@ -1,4 +1,4 @@
-"""`musicctl list`: list playlists, or the tracks of one playlist."""
+"""`tarab list`: list playlists, or the tracks of one playlist."""
 
 from __future__ import annotations
 

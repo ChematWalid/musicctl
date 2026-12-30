@@ -1,6 +1,6 @@
 {
  "look": {
-  "theme": "musicctl",
+  "theme": "Tarab",
   "values": {
    "sides": "both",
    "now_playing": "cover",
@@ -53,7 +53,7 @@
   "settings": "",
   "stamp": ""
  },
- "present": "musicctl",
+ "present": "Tarab",
  "folder": "",
  "fields": [
   {
@@ -417,7 +417,7 @@
  ],
  "themes": [
   {
-   "name": "musicctl",
+   "name": "Tarab",
    "about": "Quiet greys, so that the covers bring the colour.",
    "own": false,
    "copied_from": "",

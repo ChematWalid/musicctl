@@ -1,4 +1,4 @@
-"""`musicctl undo`: restore a playlist to its state before the last change, or an earlier one."""
+"""`tarab undo`: restore a playlist to its state before the last change, or an earlier one."""
 
 from __future__ import annotations
 

@@ -183,7 +183,7 @@ fn plays_from_spotify_are_added_and_the_year_is_told_again() {
 
 #[test]
 fn a_chapter_is_saved_as_a_picture() {
-    let folder = std::env::temp_dir().join(format!("musicctl-gui-picture-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("tarab-gui-picture-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let (_, mut harness) = year();
     for (chapter, name) in [(2, "songs.png"), (9, "repeat.png"), (12, "months.png")] {
@@ -195,7 +195,7 @@ fn a_chapter_is_saved_as_a_picture() {
         until(&mut harness, &format!("Saved the picture to {}", file.display()));
         let png = std::fs::read(&file).unwrap();
         assert_eq!(cpui::Bitmap::from_png(&png).unwrap().size(), (1800, 1125));
-        if let Some(shots) = std::env::var_os("MUSICCTL_PICTURES") {
+        if let Some(shots) = std::env::var_os("TARAB_PICTURES") {
             std::fs::write(std::path::Path::new(&shots).join(format!("saved-{name}")), png).unwrap();
         }
     }

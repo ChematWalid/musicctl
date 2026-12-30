@@ -50,7 +50,7 @@ impl UpdateView<'_> {
     pub fn show(&self, ui: &mut Ui<'_>) -> Option<UpdateEvent> {
         let Update { newest, notes, .. } = self.update;
         ui.dialog(UPDATE)
-            .title(format_args!("musicctl {newest} is available"))
+            .title(format_args!("Tarab {newest} is available"))
             .children(|ui| {
                 take_keys();
                 ui.text(self.facts()).muted().text_sm().w_fill();
@@ -89,7 +89,7 @@ impl UpdateView<'_> {
             explained(ui, why);
         }
         if !possible {
-            ui.alert(why_not).warning().title("musicctl cannot update itself here");
+            ui.alert(why_not).warning().title("Tarab cannot update itself here");
             return;
         }
         if !self.unsaved.is_empty() {

@@ -1,4 +1,4 @@
-//! All themes as cards: those of the user, those of musicctl, and those with the colours of other projects.
+//! All themes as cards: those of the user, those of Tarab, and those with the colours of other projects.
 
 use cpui::{Key, Response, Ui};
 
@@ -65,7 +65,7 @@ impl<'a> ThemeGrid<'a, '_> {
             }
             found
         };
-        let titles = ["Yours", "Made for musicctl", "Palettes that many people know"];
+        let titles = ["Yours", "Made for Tarab", "Palettes that many people know"];
         titles.into_iter().zip((0..3).map(of)).filter(|(_, themes)| !themes.is_empty()).collect()
     }
 

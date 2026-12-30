@@ -109,7 +109,7 @@ impl Gui {
             return;
         }
         if let Err(why) = self.model.shared.start_apart(&install) {
-            eprintln!("musicctl-gui: the update was not begun: {why}");
+            eprintln!("tarab-gui: the update was not begun: {why}");
         }
     }
 }

@@ -20,7 +20,7 @@ from ...core.config import MusicConfig, expand_path
 from ...core.copying import PART, Stamp, copy, link, place, same_content, stamp, stands_for
 from ...core.progress import StepProgress, no_progress
 from ...core.store import PlaylistStore
-from ...errors import MusicctlError, UnreadableError, UnusableFileError, UsageError
+from ...errors import TarabError, UnreadableError, UnusableFileError, UsageError
 from ...platform.drives import remove_probes, takes_hard_link
 from ...platform.files import remove, settle, settle_all
 from ...ui.plural import count
@@ -44,7 +44,7 @@ class Moved:
     Attributes:
         linked: It was on one drive, so nothing had to be copied.
         size: Bytes of the songs.
-        left: What is still in the old folders, as musicctl did not put it there or it was changed meanwhile.
+        left: What is still in the old folders, as Tarab did not put it there or it was changed meanwhile.
         notes: What the user should know or do.
     """
 
@@ -81,7 +81,7 @@ class _Mover:
         for _ in range(PASSES):
             if not sum([self._bring(old) for old in self.files()]):
                 return
-        raise MusicctlError("The library is being changed by another program all the time. Close it first.")
+        raise TarabError("The library is being changed by another program all the time. Close it first.")
 
     def _bring(self, old: Path) -> bool:
         """Whether there was something to do for `old`."""
@@ -120,7 +120,7 @@ class _Mover:
 
     def _found(self, old: Path, new: Path, mark: Stamp) -> Stamp:
         if stamp(old)[2:] != stamp(new)[2:] and not same_content(old, new, self.meter.tick):
-            raise MusicctlError(f"{new} is there already and is something else than {old}.")
+            raise TarabError(f"{new} is there already and is something else than {old}.")
         return mark
 
     def _symlink(self, old: Path, new: Path, again: bool) -> Stamp:
@@ -170,7 +170,7 @@ def move(
 
     Raises:
         UsageError: If that is no place for it, or another move has not ended.
-        MusicctlError: If it cannot begin, or breaks off. The library in use is complete all the same.
+        TarabError: If it cannot begin, or breaks off. The library in use is complete all the same.
     """
     folder = expand_path(raw)
     plan = load(cfg.state_dir)
@@ -188,7 +188,7 @@ def move(
             plan.save(cfg.state_dir)
         return _go(cfg, plan, progress)
     except (OSError, UnreadableError) as exc:
-        raise MusicctlError(
+        raise TarabError(
             f"The move broke off: {str(exc).rstrip('.')}. {GOES_ON}.", action="show_library"
         ) from exc
     except KeyboardInterrupt:
@@ -199,14 +199,14 @@ def move(
 def _go(cfg: MusicConfig, plan: Plan, progress: StepProgress) -> Moved:
     """The steps that are still to do. The new config is on its drive before anything is deleted."""
     if not (plan.tracks.is_dir() and plan.playlists.is_dir()):
-        raise MusicctlError(
+        raise TarabError(
             f"{plan.tracks.parent} is not there any more. Connect its disk, then go on.",
             action="show_library",
         )
     used = (cfg.tracks_dir, cfg.playlists_dir)
     if used == (plan.old_tracks, plan.old_playlists):
         if not plan.old_tracks.is_dir():
-            raise MusicctlError(
+            raise TarabError(
                 f"The folder of the songs is not there: {plan.old_tracks}.", action="connect_disk"
             )
         files = files_in(plan.old_tracks, SONG_FILES)

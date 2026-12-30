@@ -243,7 +243,7 @@ fn vivid(l: f32, dark: bool) -> f32 {
 }
 
 /// How well an accent can be read at least: a little better than it must be, as a lighter one also lightens the rows
-/// that it tints. musicctl counts on that too.
+/// that it tints. Tarab counts on that too.
 const ACCENT_READS: f32 = 4.6;
 
 /// The accent of a cover as vivid as a sign needs it, then readable on all of `backs`.
@@ -710,7 +710,7 @@ mod tests {
         tints
     }
 
-    /// musicctl works with colours of 8 bits, also where they are mixed.
+    /// Tarab works with colours of 8 bits, also where they are mixed.
     const ROUNDED: f32 = 0.02;
 
     fn assert_readable(what: &str, text: Color, back: Color, tint: Tint) {

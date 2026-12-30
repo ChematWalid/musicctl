@@ -10,7 +10,7 @@ use super::shared::Shared;
 #[derive(Default)]
 pub struct Changing {
     count: u64,
-    /// The names of the requests, as musicctl knows them, and whether each was called off.
+    /// The names of the requests, as Tarab knows them, and whether each was called off.
     running: Vec<(String, bool)>,
     /// How many changes run, also those that cannot be called off.
     all: usize,
@@ -24,7 +24,7 @@ pub enum CallOff {
     /// Nothing is changed yet: something is only read for it.
     Impossible,
     Possible,
-    /// musicctl was asked, and has not answered yet.
+    /// Tarab was asked, and has not answered yet.
     Asked,
 }
 
@@ -101,7 +101,7 @@ impl Shared {
         );
     }
 
-    /// Asks musicctl to leave what is changed now. The answer to each change itself says what became of it.
+    /// Asks Tarab to leave what is changed now. The answer to each change itself says what became of it.
     pub fn call_off_change(&mut self, ui: &Ui<'_>) {
         let running = self.changing.running.iter_mut().filter(|(_, called_off)| !called_off);
         let names: Vec<_> = running

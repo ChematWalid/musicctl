@@ -1,4 +1,4 @@
-"""What `musicctl serve` tells its clients without being asked (`GET /events`)."""
+"""What `tarab serve` tells its clients without being asked (`GET /events`)."""
 
 from __future__ import annotations
 

@@ -17,7 +17,7 @@ from tarab.cli import expand_pipeline, main
 from tarab.core.config import MusicConfig, load_config
 from tarab.core.lock import library_lock
 from tarab.core.models import PlaylistEntry
-from tarab.errors import MusicctlError, UsageError
+from tarab.errors import TarabError, UsageError
 from tarab.language import expr
 from tarab.language.parser import parse
 from tarab.language.syntax import Call, Or, Pipeline, Source, Term, Word
@@ -144,7 +144,7 @@ def test_bad_pipeline_syntax(bad: str) -> None:
     "bad", ["limit 2", "list Liked | list Liked", "list | limit x", "list | bogus", "list Nope"]
 )
 def test_misused_stages_are_reported(lib: MusicConfig, bad: str) -> None:
-    with pytest.raises(MusicctlError):
+    with pytest.raises(TarabError):
         titles(lib, bad)
 
 

@@ -11,7 +11,7 @@ use crate::state::model::Model;
 use crate::state::shared::Shared;
 use crate::theme::space;
 
-/// As musicctl calls them, with how to log in. musicctl's own instructions end with a command for the terminal.
+/// As Tarab calls them, with how to log in. Tarab's own instructions end with a command for the terminal.
 const ACCOUNTS: [(&str, AccountCard<'static>); 3] = [
     (
         "spotify",

@@ -1,7 +1,7 @@
 """
 Controlling players and what they play now.
 
-A player is reached over MPRIS, or over mpv's JSON IPC socket when musicctl started it in mpv. Both are
+A player is reached over MPRIS, or over mpv's JSON IPC socket when Tarab started it in mpv. Both are
 a `Control`; everything else is shared.
 """
 

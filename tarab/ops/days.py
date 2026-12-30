@@ -16,7 +16,7 @@ from pathlib import Path
 from ..app import App
 from ..core.config import MusicConfig
 from ..core.store import PlaylistStore
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.reading import read_if_there
 from ..services import daily, daily_runs
 from ..services.daily import DailySettings
@@ -247,5 +247,5 @@ def let_earlier_go(
         return replace(now, made=tuple(made))
 
     if known and not dry_run and not daily_runs.change(state_dir, included):
-        raise MusicctlError("Nothing was changed.")
+        raise TarabError("Nothing was changed.")
     return known, [run.name for run in there if run.files is None]

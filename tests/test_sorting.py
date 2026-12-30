@@ -65,7 +65,7 @@ def songs() -> list[Candidate]:
     ]
 
 
-def test_the_window_sorts_like_musicctl() -> None:
+def test_the_window_sorts_like_tarab() -> None:
     """The file is read by the tests of the window too. `UPDATE_GOLDEN=1` writes it."""
     orders = {}
     for key in sorted(SORTERS):

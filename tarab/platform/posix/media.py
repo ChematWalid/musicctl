@@ -12,14 +12,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ...errors import MusicctlError
+from ...errors import TarabError
+from .. import former
 from ..programs import find_program
 
 log = logging.getLogger("tarab")
 
 BUS_PREFIX = "org.mpris.MediaPlayer2."
 OBJECT = "/org/mpris/MediaPlayer2"
-OWN_NAME = f"{BUS_PREFIX}musicctl"
+OWN_NAME = f"{BUS_PREFIX}tarab"
+OWN_NAMES = (OWN_NAME, f"{BUS_PREFIX}{former.NAME}")
+"""A player that musicctl started may still run after an update."""
 """The name of `services/mpris_server`."""
 INTERFACE = "org.mpris.MediaPlayer2.Player"
 BUSCTL = ("busctl", "--user", "--json=short")
@@ -93,22 +96,22 @@ def bus_players(names: list[str]) -> list[BusPlayer]:
     """
     Every bus name of the running players in `names`.
 
-    `OWN_NAME` is left out: it stands for an mpv that is reached, and listed, without the bus.
+    `OWN_NAMES` are left out: each stands for an mpv that is reached, and listed, without the bus.
 
     Raises:
-        MusicctlError: Without busctl or a session bus.
+        TarabError: Without busctl or a session bus.
     """
     if find_program(BUSCTL[0]) is None:
-        raise MusicctlError("Following and controlling players needs busctl (part of systemd).")
+        raise TarabError("Following and controlling players needs busctl (part of systemd).")
     try:
         rows = busctl("--acquired", "list")
         found = [
             BusPlayer(row["name"].removeprefix(BUS_PREFIX).split(".")[0], row["pid"], row["connection"])
             for row in rows
-            if row["name"].startswith(BUS_PREFIX) and row["name"] != OWN_NAME
+            if row["name"].startswith(BUS_PREFIX) and row["name"] not in OWN_NAMES
         ]
     except BUS_ERRORS as exc:
-        raise MusicctlError(f"Cannot reach the session bus: {exc}") from exc
+        raise TarabError(f"Cannot reach the session bus: {exc}") from exc
     return [p for p in found if p.name in names]
 
 

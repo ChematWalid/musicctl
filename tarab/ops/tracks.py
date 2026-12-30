@@ -27,7 +27,7 @@ from ..download import (
     written_by_others,
 )
 from ..download.probe import probe_audio
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..services.suggestions import cover
 from ..smart.context import Candidate
 from ..ui.progress import ProgressTracker
@@ -70,7 +70,7 @@ def _with_details(cfg: MusicConfig, found: TrackResult, track: Candidate, changi
                 write_cover(copy, image)
     except LibraryBusyError as exc:
         log.warning("“%s” has no album or cover: %s", found.path.stem, exc)
-    except MusicctlError as exc:
+    except TarabError as exc:
         log.debug("%s: %s", found.path.name, exc)
     return replace(found, label=probe_audio(found.path)[0])
 

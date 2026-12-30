@@ -1,4 +1,4 @@
-//! Newer versions of musicctl: whether there is one, its files, and when it can be put in place.
+//! Newer versions of Tarab: whether there is one, its files, and when it can be put in place.
 
 mod calls;
 mod welcome;
@@ -20,10 +20,10 @@ use super::shared::Shared;
 pub const UPDATE: &str = "update";
 /// Id of the dialog about the version that runs.
 pub const RELEASE: &str = "release";
-/// The setting that says what musicctl does by itself.
+/// The setting that says what Tarab does by itself.
 pub const MODE: &str = "update.mode";
 
-/// How musicctl learns of newer versions.
+/// How Tarab learns of newer versions.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
@@ -37,7 +37,7 @@ pub enum Mode {
     Off,
 }
 
-/// What `musicctl update check` says.
+/// What `tarab update check` says.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Update {
@@ -72,7 +72,7 @@ pub struct Release<'a> {
     pub notes: &'a str,
 }
 
-/// Why musicctl is asked for the newest version.
+/// Why Tarab is asked for the newest version.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look {
     /// It asks GitHub once a day, if the user allows that.
@@ -95,7 +95,7 @@ pub struct Updates {
     tells: bool,
     /// Why the last try did not work.
     pub problem: Option<Problem>,
-    /// The version that musicctl tried to get by itself.
+    /// The version that Tarab tried to get by itself.
     tried: String,
     /// What is new was not shown yet.
     welcome: Option<Welcome>,
@@ -104,7 +104,7 @@ pub struct Updates {
 }
 
 impl Update {
-    /// Whether musicctl gets it and puts it in place by itself.
+    /// Whether Tarab gets it and puts it in place by itself.
     fn comes_by_itself(&self) -> bool {
         self.mode == Mode::Auto && self.is_newer && !self.skipped && self.possible
     }

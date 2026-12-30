@@ -7,7 +7,7 @@ import time
 from collections.abc import Collection
 
 from ...core.config import MusicConfig
-from ...errors import MusicctlError
+from ...errors import TarabError
 from .. import last_played, player_settings
 from ..player import (
     remember_controlled,
@@ -69,11 +69,11 @@ def act(cfg: MusicConfig, action: str, value: float = 0.0, relative: bool = Fals
 
     Raises:
         LastTrackError: For `next` on the last track.
-        MusicctlError: If no player runs, or it cannot do this, or does not.
+        TarabError: If no player runs, or it cannot do this, or does not.
     """
     found = find(cfg, name)
     if found is None:
-        raise MusicctlError(f"{name} is not running." if name else "No player is running.")
+        raise TarabError(f"{name} is not running." if name else "No player is running.")
     return act_on(cfg, *found, action, value, relative)
 
 
@@ -102,12 +102,12 @@ def act_on(
     elif action == "previous" and before.has_previous is False:
         return before
     if action == "volume" and before.volume is None:
-        raise MusicctlError(f"{control.name} has no volume control.")
+        raise TarabError(f"{control.name} has no volume control.")
     if action == "seek":
         if before.state == "stopped":
-            raise MusicctlError(f"{control.name} plays nothing.")
+            raise TarabError(f"{control.name} plays nothing.")
         if not before.can_seek:
-            raise MusicctlError(f"{control.name} cannot seek in this song.")
+            raise TarabError(f"{control.name} cannot seek in this song.")
         end = max(0.0, before.duration - 1) if before.duration else float("inf")
         value = min(end, max(0.0, value + ((before.position or 0) if relative else 0)))
     now = carry_out(control, action, before, value)
@@ -134,14 +134,14 @@ def note_place(cfg: MusicConfig, control: Control, now: Status) -> None:
 
 
 def carry_out(control: Control, action: str, before: Status, value: float = 0.0) -> Status:
-    """Send `action` and return the status once the player has reacted. Raises `MusicctlError` if it does not."""
+    """Send `action` and return the status once the player has reacted. Raises `TarabError` if it does not."""
     control.send(action, value)
     return settled(control, action, before, value)
 
 
 def settled(control: Control, action: str, before: Status, value: float = 0.0) -> Status:
     """
-    The status once the player has reacted to `action`. Raises `MusicctlError` if it does not.
+    The status once the player has reacted to `action`. Raises `TarabError` if it does not.
 
     `next`, `previous` and `jump` may lead to the same track again.
     """
@@ -154,18 +154,18 @@ def settled(control: Control, action: str, before: Status, value: float = 0.0) -
             break
         time.sleep(POLL_SECONDS)
     if action not in ("next", "previous", "jump"):
-        raise MusicctlError(f"{control.name} did not react to {action}.")
+        raise TarabError(f"{control.name} did not react to {action}.")
     return now
 
 
 def _everyone(cfg: MusicConfig) -> list[Control]:
-    """Every known player, also of other libraries. An mpv is only seen when musicctl started it, or with mpv-mpris."""
+    """Every known player, also of other libraries. An mpv is only seen when Tarab started it, or with mpv-mpris."""
     started = started_players(cfg, every_library=True)
     controls: list[Control] = [MpvControl(cfg, p) for p in started if p.player == "mpv"]
     try:
         controls += on_bus(cfg, "", started)
-    except MusicctlError as exc:
-        log.info("Of the players, only an mpv started by musicctl is seen. %s", exc)
+    except TarabError as exc:
+        log.info("Of the players, only an mpv started by Tarab is seen. %s", exc)
     return controls
 
 
@@ -175,7 +175,7 @@ def anything_plays(cfg: MusicConfig) -> bool:
         try:
             if control.status().state == "playing":
                 return True
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.info("%s may be playing: %s", control.name, exc)
             return True
     return False
@@ -185,7 +185,7 @@ def pause_others(cfg: MusicConfig, keep: Collection[int] = ()) -> None:
     """
     Pause every known player that plays, so that two never sound at once; none is closed.
 
-    One that cannot be paused is logged as a warning. An mpv is only seen when musicctl started it, for
+    One that cannot be paused is logged as a warning. An mpv is only seen when Tarab started it, for
     any library, or when it has the mpv-mpris plugin.
 
     Args:
@@ -199,5 +199,5 @@ def pause_others(cfg: MusicConfig, keep: Collection[int] = ()) -> None:
             if before.state == "playing":
                 carry_out(control, "pause", before)
                 log.info("Paused %s.", control.name)
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("%s may still be playing: %s", control.name, exc)

@@ -5,7 +5,7 @@ use super::*;
 
 const INSTALL: &str = "setup --install spotdl";
 
-/// musicctl answers to `line` that spotDL is missing, which it can install.
+/// Tarab answers to `line` that spotDL is missing, which it can install.
 fn without_spotdl(client: &Fake, line: &str) {
     let missing = json!({"ok": false, "data": null, "meta": {"warnings": [], "needs": "spotdl"},
         "error": {"type": "ProgramMissingError", "message": "spotDL is not installed.", "exit_code": 1,

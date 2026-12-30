@@ -48,8 +48,8 @@ def _continues(words: list[str]) -> bool:
 
 def expand_pipeline(argv: list[str]) -> list[str]:
     """
-    Let a program stand where a command is expected: `musicctl "list Liked | add Mix"`, which no
-    command name can look like, and `musicctl from "My Mix" limit 5`, if `from` is a stage but not a
+    Let a program stand where a command is expected: `tarab "list Liked | add Mix"`, which no
+    command name can look like, and `tarab from "My Mix" limit 5`, if `from` is a stage but not a
     command. The second keeps the words as the shell split them; options of `query` may be anywhere.
     """
     asked = asked_for(argv)

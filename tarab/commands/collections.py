@@ -1,4 +1,4 @@
-"""`musicctl artists`, `albums`, `artist NAME` and `album NAME`: the library by who made it."""
+"""`tarab artists`, `albums`, `artist NAME` and `album NAME`: the library by who made it."""
 
 from __future__ import annotations
 

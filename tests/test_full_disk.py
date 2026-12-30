@@ -14,7 +14,7 @@ from tarab.core.config import MusicConfig
 from tarab.core.store import PlaylistStore
 from tarab.download import resolver
 from tarab.download.reasons import look_for_full_disk
-from tarab.errors import DownloadError, FullDiskError, MusicctlError
+from tarab.errors import DownloadError, FullDiskError, TarabError
 from tarab.ops.trash import batches, discard
 
 type Run = Callable[..., tuple[int, str, str]]
@@ -47,7 +47,7 @@ def wrapped(*_: object, **__: object) -> None:
     try:
         raise OSError(errno.ENOSPC, "No space left on device", "Mix.m3u8")
     except OSError as exc:
-        raise MusicctlError("Mix cannot be written.") from exc
+        raise TarabError("Mix cannot be written.") from exc
 
 
 def bare(*_: object, **__: object) -> None:
@@ -131,7 +131,7 @@ def test_a_terminal_asks(
     assert "2 songs" in asked[0] and len(list(batches(cfg.state_dir))) == left
 
 
-def test_a_folder_that_musicctl_does_not_know_stays(run: Run, cfg: MusicConfig, trash: int) -> None:
+def test_a_folder_that_tarab_does_not_know_stays(run: Run, cfg: MusicConfig, trash: int) -> None:
     other = cfg.state_dir / "trash" / "mine"
     other.mkdir()
     (other / "song.mp3").write_bytes(b"mine")

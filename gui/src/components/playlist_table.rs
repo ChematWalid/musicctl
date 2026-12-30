@@ -221,7 +221,7 @@ fn about(playlist: &Playlist) -> String {
     [kind, gone].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
-/// What people call `source`, a name as `musicctl` has it.
+/// What people call `source`, a name as `tarab` has it.
 fn service_name(source: &str) -> &str {
     match source {
         "spotify" => "Spotify",

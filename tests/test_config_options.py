@@ -99,7 +99,7 @@ def test_each_setting_makes_sense() -> None:
 
 
 def test_texts_lead_to_actions_and_never_to_a_terminal() -> None:
-    commands = re.compile(rf"musicctl (-|({'|'.join(COMMANDS.names())})\b)")
+    commands = re.compile(rf"tarab (-|({'|'.join(COMMANDS.names())})\b)")
     used = set()
     for setting in ALL:
         texts = " ".join((setting.label, setting.help, setting.danger))
@@ -193,7 +193,7 @@ def test_no_secret_is_told(
         '[listenbrainz]\napi_url = "https://me:hunter2@host/"\n',
         encoding="utf-8",
     )
-    monkeypatch.setenv("MUSICCTL_LASTFM_API_KEY", "hunter2")
+    monkeypatch.setenv("TARAB_LASTFM_API_KEY", "hunter2")
     for flags in (["--json"], []):
         assert main(["-c", str(config), *flags, "config", "options"]) == 0
     printed = capsys.readouterr().out

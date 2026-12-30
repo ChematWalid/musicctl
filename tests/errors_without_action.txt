@@ -76,7 +76,7 @@ sync/engine.py _remove_deleted 1
 sync/engine.py _write 1
 tagging/musicbrainz.py official_genres 1
 
-# By itself: the server of musicctl: the GUI starts it again
+# By itself: the server of Tarab: the GUI starts it again
 server/service.py _load 1
 server/serving.py _keep_plays 1
 server/serving.py _wait_for_changes 1
@@ -161,7 +161,7 @@ themes/file.py read 1
 themes/store.py _own 1
 transcode.py _ffmpeg 1
 
-# Message only: musicctl refuses, or warns of what will happen: a button would go around a protection
+# Message only: Tarab refuses, or warns of what will happen: a button would go around a protection
 commands/sync.py run 1
 core/copying.py copy 1
 core/store.py delete 1
@@ -563,7 +563,7 @@ sinks/cliamp.py refresh 1
 sinks/cliamp.py remove 1
 sinks/mpd.py refresh 1
 
-# Message only: an update of musicctl did not work: the version before stays, and the page for updates has the button to try again
+# Message only: an update of Tarab did not work: the version before stays, and the page for updates has the button to try again
 cli.py _after_a_broken_update 1
 updates/clone.py _folder 1
 updates/files.py get 1

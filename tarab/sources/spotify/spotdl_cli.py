@@ -9,15 +9,15 @@ from typing import Any
 
 from ...core import jobs
 from ...core.config import MusicConfig
-from ...core.secrets import env_name, get_secret
+from ...core.secrets import get_secret
 from ...download.cookies import for_spotdl
 from ...download.spotdl_env import loggable, resolve_spotdl_python
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...helpers import HELPERS_DIR
 
 log = logging.getLogger("tarab")
 
-SECRET_VARIABLE = env_name("spotify.client_secret")
+SECRET_VARIABLE = "TARAB_SPOTIFY_CLIENT_SECRET"
 """Where `helpers/spotdl_secret.py` finds it."""
 
 
@@ -35,13 +35,13 @@ def spotdl_command(
     """
     The command for spotDL with `args`, and its environment (None: this one).
 
-    The secret goes through the environment: other users can read command lines. Raises `MusicctlError` if there is
+    The secret goes through the environment: other users can read command lines. Raises `TarabError` if there is
     one and spotDL is installed in a way that has no Python to take it.
     """
     cmd, env, secret = [spotdl_bin, *args], None, credentials(cfg)[1]
     if secret:
         if (python := resolve_spotdl_python(spotdl_bin)) is None:
-            raise MusicctlError(
+            raise TarabError(
                 f"{spotdl_bin} cannot get the secret of your Spotify app: install it with uv.",
                 action="install_programs",
             )

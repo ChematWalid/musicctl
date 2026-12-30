@@ -106,7 +106,7 @@ def alive(folder: Path) -> bool:
 
 
 def any_alive() -> bool:
-    """Whether a player that musicctl started runs, for any library."""
+    """Whether a player that Tarab started runs, for any library."""
     return any(alive(folder) for folder in (Path(STATE).expanduser() / "players").glob("*/*"))
 
 

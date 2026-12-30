@@ -1,4 +1,4 @@
-//! Playlists that musicctl fills by rules.
+//! Playlists that Tarab fills by rules.
 
 mod calls;
 mod describe;
@@ -40,7 +40,7 @@ pub struct Doomed {
 /// The tracks that rules find now, by the rule's name.
 pub type Preview = HashMap<String, Vec<String>>;
 
-/// What a playlist is filled with, as `musicctl smart` reads and writes it.
+/// What a playlist is filled with, as `tarab smart` reads and writes it.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
 pub struct Rule {

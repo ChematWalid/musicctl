@@ -1,4 +1,4 @@
-"""`musicctl scrobble`: submit new local plays to ListenBrainz and/or Last.fm."""
+"""`tarab scrobble`: submit new local plays to ListenBrainz and/or Last.fm."""
 
 from __future__ import annotations
 

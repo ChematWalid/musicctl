@@ -239,5 +239,5 @@ def groups() -> dict[str, list[Setting]]:
 
 
 def find(key: str) -> Setting | None:
-    """The setting with this name (None: musicctl does not know it, as those of a plugin)."""
+    """The setting with this name (None: Tarab does not know it, as those of a plugin)."""
     return definitions().get(key)

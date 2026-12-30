@@ -1,4 +1,4 @@
-//! The start page: what to put on now. It orders the sections that musicctl finds, and does what is asked
+//! The start page: what to put on now. It orders the sections that Tarab finds, and does what is asked
 //! of what is in them.
 
 mod asked;

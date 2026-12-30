@@ -1,4 +1,4 @@
-"""How musicctl starts itself again."""
+"""How Tarab starts itself again."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-//! That musicctl reads the library, and how far it is.
+//! That Tarab reads the library, and how far it is.
 
 use cpui::Ui;
 

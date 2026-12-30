@@ -21,7 +21,7 @@ def fetch(name: str) -> str:
     folder = Path(os.path.expandvars(DOWNLOADED)) / name
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="musicctl-") as work:
+        with tempfile.TemporaryDirectory(prefix="tarab-") as work:
             archive = Path(work) / "archive.zip"
             if problem := _download(url, archive):
                 return problem

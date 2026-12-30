@@ -21,7 +21,7 @@ from tarab.cli import main
 from tarab.core.cleaning import clean_song, strip_download_noise
 from tarab.core.config import MusicConfig, load_config
 from tarab.core.fsutil import keep_added_time
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.sinks import http
 from tarab.smart.tags import TagCache, read_tags
 from tarab.tagging import releases
@@ -319,7 +319,7 @@ def test_silence_and_broken_files_get_no_gain(online: Any, monkeypatch: pytest.M
     broken.write_bytes(b"not audio")
     report = run(cfg, "gain", silent, broken)
     assert (report.tagged, report.not_found, report.failed) == (0, 1, 1)
-    with pytest.raises(MusicctlError, match="could not measure"):
+    with pytest.raises(TarabError, match="could not measure"):
         measure(str(FFMPEG), broken)
 
 

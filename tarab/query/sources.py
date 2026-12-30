@@ -52,7 +52,7 @@ def matching(tracks: list[Candidate], where: str, run: Run) -> list[Candidate]:
 
 
 def add_seed_options(p: argparse.ArgumentParser) -> None:
-    """What to base recommendations on (shared with `musicctl recommend`)."""
+    """What to base recommendations on (shared with `tarab recommend`)."""
     p.add_argument(
         "-s", "--size", type=at_least_one, default=15, help="Number of recommendations (default: 15)"
     )
@@ -128,10 +128,10 @@ def _library(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> lis
 
 
 def _section_name(p: argparse.ArgumentParser) -> None:
-    p.add_argument("section", metavar="SECTION", help="Its id in `musicctl home --json`, such as on_repeat")
+    p.add_argument("section", metavar="SECTION", help="Its id in `tarab home --json`, such as on_repeat")
 
 
-@stage("home", "source", "Songs of a section of `musicctl home`", _section_name)
+@stage("home", "source", "Songs of a section of `tarab home`", _section_name)
 def _home(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     title, songs = songs_of(Home(run.app, run.progress), args.section)
     run.source = PlayedFrom("query", title)

@@ -1,6 +1,6 @@
 # Contributing
 
-The [README](README.md) says how to install musicctl, [SPEC.md](SPEC.md) what it does exactly, and
+The [README](README.md) says how to install Tarab, [SPEC.md](SPEC.md) what it does exactly, and
 [gui/README.md](gui/README.md) how the window is built.
 
 ## Rules
@@ -9,7 +9,7 @@ The [README](README.md) says how to install musicctl, [SPEC.md](SPEC.md) what it
    unit tests). Split by job, not into wrappers with one caller. No `utils` or `helpers` for everything.
 2. **One direction of dependencies.** `commands` → `query` → `services`, `ops` and the others → `core`. In the
    window `app` → `screens` → `components`; `state` knows none of them. Components get data and return events.
-3. **The window holds no rules about music or the player.** They live in musicctl, for every client. What
+3. **The window holds no rules about music or the player.** They live in Tarab, for every client. What
    works in the window works as a command too, and the other way round.
 4. **No magic values.** Constants have names; colours and sizes are in `gui/src/theme.rs`. What can change
    from outside (addresses, limits, formats) is data or a setting.
@@ -66,6 +66,6 @@ gh run list --workflow ci.yml --event workflow_dispatch --commit "$(git rev-pars
 For an older commit, push a branch that ends there and name that one. The trial with a real app on Android stays apart:
 `gh workflow run phone.yml`.
 
-**Updates.** The jobs with the real GUI also build version 99.0.0 and let musicctl update itself to it: first with a
+**Updates.** The jobs with the real GUI also build version 99.0.0 and let Tarab update itself to it: first with a
 broken file, then with the right one. `packaging/releases.py` stands in for GitHub, and
 `gui/click-through/update.json` names the buttons.

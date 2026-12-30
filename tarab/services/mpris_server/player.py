@@ -25,7 +25,7 @@ from dbus_fast.service import ServiceInterface, dbus_method, dbus_property, dbus
 
 from ...core.config import MusicConfig
 from ...download.providers import VIDEO_ID
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...platform.media import INTERFACE
 from ..control import LastTrackError, MpvControl, Status, act_on, jumped
 from ..control.mpris import LOOPS
@@ -41,7 +41,7 @@ READ = PropertyAccess.READ
 
 
 class Player(ServiceInterface):
-    """`org.mpris.MediaPlayer2.Player` for one mpv. Commands do what `musicctl player` does."""
+    """`org.mpris.MediaPlayer2.Player` for one mpv. Commands do what `tarab player` does."""
 
     def __init__(self, cfg: MusicConfig, control: MpvControl) -> None:
         """`turn` lets one command after the other through."""
@@ -56,7 +56,7 @@ class Player(ServiceInterface):
         """Read mpv, and announce what has changed. Between two songs, nothing is told."""
         try:
             now = await asyncio.to_thread(self.control.status)
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.debug("%s", exc)
             return
         if now.state == "stopped":
@@ -81,7 +81,7 @@ class Player(ServiceInterface):
             return picture(self.cfg.state_dir, now.url[-VIDEO_ID:])
         try:
             return covers(self.cfg, [now.file])[0] if now.file else None
-        except (MusicctlError, OSError) as exc:
+        except (TarabError, OSError) as exc:
             log.warning("No cover: %s", exc)
             return None
 
@@ -92,7 +92,7 @@ class Player(ServiceInterface):
                 await asyncio.to_thread(lambda: work(self.control.status()))
             except LastTrackError:
                 pass
-            except MusicctlError as exc:
+            except TarabError as exc:
                 raise DBusError(ErrorType.FAILED, str(exc)) from exc
 
     async def act(self, action: str, value: float = 0.0, relative: bool = False) -> None:
@@ -133,7 +133,7 @@ class Player(ServiceInterface):
 
     @dbus_method("Stop")
     async def stop(self) -> None:
-        """End the player, and with it this process; `musicctl play --resume` goes on."""
+        """End the player, and with it this process; `tarab play --resume` goes on."""
         await self.act("stop")
 
     @dbus_method("Seek")
@@ -159,7 +159,7 @@ class Player(ServiceInterface):
         """Where the song is now."""
         try:
             now = await asyncio.to_thread(self.control.status)
-        except MusicctlError as exc:
+        except TarabError as exc:
             raise DBusError(ErrorType.FAILED, str(exc)) from exc
         return round((now.position or 0.0) * SECOND)
 

@@ -139,7 +139,7 @@ fn a_song_that_the_service_has_no_link_for_is_shown_with_its_reason() {
     let (client, mut harness) = start();
     answer(&client, "doctor", json!({"findings": []}));
     let song = json!({"song": "Home - Demo", "why": "Spotify has no link for it", "url": "", "playlist": "Mix",
-                      "command": "musicctl add LINK -p Mix", "artist": "Home", "title": "Demo", "skipped": true});
+                      "command": "tarab add LINK -p Mix", "artist": "Home", "title": "Demo", "skipped": true});
     answer(&client, "sync", json!({"reports": [{"source": "spotify", "not_downloaded": [song]}]}));
     harness.app.shared.send(Box::new(|model, ui| _ = model.shared.sync(ui, "Sync", vec!["sync".into()])));
     until(&mut harness, "Still missing: 1 song");

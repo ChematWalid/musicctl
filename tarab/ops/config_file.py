@@ -14,7 +14,7 @@ from ..core.config import MARK, MusicConfig, config_from_dict, kept_copy, load_c
 from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
 from ..core.stamps import new_stamp
-from ..errors import BrokenConfigError, MusicctlError, UnusableFileError, UsageError
+from ..errors import BrokenConfigError, TarabError, UnusableFileError, UsageError
 from ..platform.files import read_bytes
 from ..platform.writing import atomic_write_bytes
 
@@ -64,9 +64,9 @@ def remember(cfg: MusicConfig) -> None:
         text, mode = read_bytes(cfg.path), _mode(cfg.path)
         if copy.is_file() and _mode(copy) == mode and read_bytes(copy) == text:
             return
-        if tomllib.loads(text.decode().removeprefix(MARK)) == cfg.raw:
+        if config_from_dict(tomllib.loads(text.decode().removeprefix(MARK))).raw == cfg.raw:
             atomic_write_bytes(copy, text, mode, lasting=True)
-    except (OSError, MusicctlError, ValueError) as exc:
+    except (OSError, TarabError, ValueError) as exc:
         log.debug("The settings are not kept: %s", exc)
 
 
@@ -78,7 +78,7 @@ def last_good(path: Path) -> MusicConfig:
     """What the config file `path` said when it could be read; the defaults when that is not known."""
     try:
         return replace(load_config(kept_copy(path), must_exist=False), path=path)
-    except MusicctlError:
+    except TarabError:
         return replace(config_from_dict({}), path=path)
 
 
@@ -91,7 +91,7 @@ def restore(path: Path, dry_run: bool = False) -> Path:
 
     Raises:
         UsageError: If the config file can be read.
-        MusicctlError: If no good text is kept, or nothing can be written.
+        TarabError: If no good text is kept, or nothing can be written.
     """
     try:
         load_config(path, must_exist=False)
@@ -100,7 +100,7 @@ def restore(path: Path, dry_run: bool = False) -> Path:
     else:
         raise UsageError(f"The settings in {path} can be read: there is no need to go back.")
     if not (copy := kept_copy(path)).is_file():
-        raise MusicctlError(f"{broken} No earlier settings are known.")
+        raise TarabError(f"{broken} No earlier settings are known.")
     load_config(copy)
     target = path.resolve()
     aside = target.with_name(f"{target.stem}.broken-{new_stamp(())}{target.suffix}")

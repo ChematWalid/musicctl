@@ -48,7 +48,7 @@ impl Controls {
 }
 
 impl Shared {
-    /// `musicctl player ACTION`.
+    /// `tarab player ACTION`.
     pub fn control(&mut self, ui: &Ui<'_>, action: Vec<String>) {
         let (sender, waker, heard) = (self.sender.clone(), ui.waker(), self.heard);
         let asks = action == ["status"];

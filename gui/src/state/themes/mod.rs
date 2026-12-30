@@ -25,7 +25,7 @@ use crate::look::{Correction, Look, Side, Unreadable, Values};
 use crate::nav::Command;
 use crate::theme::{self, Tint};
 
-/// The answer of `musicctl theme list`.
+/// The answer of `tarab theme list`.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Listing {
@@ -54,7 +54,7 @@ pub struct Theme {
     pub values: Values,
     /// What it has in common with others, such as `Catppuccin`.
     pub family: String,
-    /// Where its colours are from; empty for those of musicctl and of the user.
+    /// Where its colours are from; empty for those of Tarab and of the user.
     pub source: String,
     pub licence: String,
     /// `light`, `dark`, `pink` and so on.
@@ -109,7 +109,7 @@ impl Theme {
     }
 }
 
-/// A thing that a theme can change, by the table of musicctl.
+/// A thing that a theme can change, by the table of Tarab.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Field {
@@ -181,7 +181,7 @@ pub struct Themes {
     pub focus: Option<Focus>,
     /// The accent for every theme was chosen, and is saved when the pointer lets go.
     pub accent_waits: bool,
-    /// The usual look is worn, and musicctl hears of it when the change of now has ended.
+    /// The usual look is worn, and Tarab hears of it when the change of now has ended.
     usual_waits: bool,
     arriving: Arriving,
     pub samples: Samples,

@@ -1,4 +1,4 @@
-"""`musicctl watch`: scrobble what MPRIS players play, as it happens."""
+"""`tarab watch`: scrobble what MPRIS players play, as it happens."""
 
 from __future__ import annotations
 

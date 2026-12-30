@@ -55,9 +55,9 @@ jobs:
             "format fs=ntfs label=second quick", "assign letter=S" | Set-Content "$env:RUNNER_TEMP\second.txt"
           diskpart /s "$env:RUNNER_TEMP\second.txt"
           if (-not (Test-Path S:\)) { throw "no second drive" }
-          "MUSICCTL_TEST_DRIVE=S:\" >> $env:GITHUB_ENV
+          "TARAB_TEST_DRIVE=S:\" >> $env:GITHUB_ENV
       - run: uv run mypy tarab musicctl --exclude 'platform/posix|mpris_server'
-      - name: The tests, whose own files are in UTF-8; musicctl itself names its encoding
+      - name: The tests, whose own files are in UTF-8; Tarab itself names its encoding
         run: uv run python -m pytest -q -p tests.parts --part ${{ matrix.part }}
         env:
           PYTHONUTF8: "1"
@@ -71,11 +71,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --group dev
-      - name: Programs that are installed while musicctl runs
+      - name: Programs that are installed while Tarab runs
         run: uv run pytest -q tests/test_winget.py
         env:
           PYTHONUTF8: "1"
-          MUSICCTL_TEST_WINGET: "1"
+          TARAB_TEST_WINGET: "1"
   gui-tests:
     if: inputs.gui
     runs-on: windows-latest
@@ -101,8 +101,8 @@ jobs:
       - name: The program has its version and opens no terminal
         shell: pwsh
         run: |
-          $program = Get-Item target/release/musicctl-gui.exe
-          if ($program.VersionInfo.ProductName -ne "musicctl") { throw "no version" }
+          $program = Get-Item target/release/tarab-gui.exe
+          if ($program.VersionInfo.ProductName -cne "Tarab") { throw "no version" }
           $bytes = [IO.File]::ReadAllBytes($program)
           $header = [BitConverter]::ToInt32($bytes, 0x3C)
           if ([BitConverter]::ToInt16($bytes, $header + 0x5C) -ne 2) { throw "it is a program for the terminal" }
@@ -130,17 +130,17 @@ jobs:
         shell: powershell
         working-directory: .
         run: |
-          $env:MUSICCTL = "$PWD/.venv/Scripts/musicctl.exe"
-          gui/click-through/new-user.ps1 -Program (Resolve-Path gui/target/release/musicctl-gui.exe)
+          $env:TARAB = "$PWD/.venv/Scripts/tarab.exe"
+          gui/click-through/new-user.ps1 -Program (Resolve-Path gui/target/release/tarab-gui.exe)
       - name: Forget the page and the maximised window of the new user
         shell: powershell
-        run: Remove-Item "$env:LOCALAPPDATA\musicctl-gui\window.json"
+        run: Remove-Item "$env:LOCALAPPDATA\tarab-gui\window.json"
       - name: Click through the real GUI, and no server is left
         shell: powershell
         working-directory: .
         run: |
-          $env:MUSICCTL = "$PWD/.venv/Scripts/musicctl.exe"
-          gui/click-through/run.ps1 -Program gui/target/release/musicctl-gui.exe -Config $env:RUNNER_TEMP/library/config.toml -Pictures pictures -Plays
+          $env:TARAB = "$PWD/.venv/Scripts/tarab.exe"
+          gui/click-through/run.ps1 -Program gui/target/release/tarab-gui.exe -Config $env:RUNNER_TEMP/library/config.toml -Pictures pictures -Plays
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

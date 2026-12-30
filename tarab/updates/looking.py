@@ -10,7 +10,7 @@ from typing import Any
 
 from .. import __version__
 from ..core.config import MusicConfig
-from ..errors import MusicctlError
+from ..errors import TarabError
 from . import files, memory, release
 from .kinds import Kind, present
 from .memory import Known, Own
@@ -23,7 +23,7 @@ log = logging.getLogger("tarab")
 
 
 def look(cfg: MusicConfig, dry_run: bool = False, by_hand: bool = True) -> Known:
-    """Ask GitHub, and remember the answer. Raises `NotReachedError`, or `MusicctlError` for a strange answer."""
+    """Ask GitHub, and remember the answer. Raises `NotReachedError`, or `TarabError` for a strange answer."""
     found, now = release.newest(), _now()
 
     def with_answer(known: Known) -> Known:
@@ -59,27 +59,27 @@ def _remembered(cfg: MusicConfig, known: Known, work: Callable[[Known], Known], 
 
 
 def _with_own_notes(cfg: MusicConfig, known: Known, dry_run: bool, by_hand: bool) -> Known:
-    """Ask GitHub for the notes of this musicctl if they are not known. They are no reason for an error."""
+    """Ask GitHub for the notes of this Tarab if they are not known. They are no reason for an error."""
     if known.notes_of(__version__) or not (by_hand or known.may_ask_for_notes_of(__version__)):
         return known
     try:
         notes = release.notes_of(__version__)
-    except MusicctlError as exc:
-        log.debug("What is new in musicctl %s is not known: %s", __version__, exc)
+    except TarabError as exc:
+        log.debug("What is new in Tarab %s is not known: %s", __version__, exc)
         notes = ""
     own = Own(__version__, notes, _now())
     return _remembered(cfg, known, lambda now: replace(now, own=own), dry_run)
 
 
 def is_new(known: Known) -> bool:
-    """Whether the newest release is newer than this musicctl."""
+    """Whether the newest release is newer than this Tarab."""
     return known.release is not None and is_newer(known.release.version, than=__version__)
 
 
 def _lacks(kind: Kind, new: Release) -> str:
     """Why `new` cannot be installed: a file that this computer needs is not in it."""
-    missing = [name for name in kind.files(new.version) if name not in new.files]
-    return f"musicctl {new.version} has no {missing[0]}: wait for the next version." if missing else ""
+    missing = [name for name in kind.files(new) if name not in new.files]
+    return f"Tarab {new.version} has no {missing[0]}: wait for the next version." if missing else ""
 
 
 def why_not(kind: Kind, known: Known) -> str:
@@ -91,7 +91,7 @@ def described(cfg: MusicConfig, known: Known, looked: bool) -> dict[str, Any]:
     """All of it as JSON; docs/GUIDE.md describes it."""
     kind, new = present(), known.release
     why = why_not(kind, known)
-    names = kind.files(new.version) if new else []
+    names = kind.files(new) if new else []
     return {
         "installed": __version__,
         "newest": new.version if new else __version__,

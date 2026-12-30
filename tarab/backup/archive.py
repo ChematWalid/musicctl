@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.models import PlaylistEntry
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..formats.m3u import M3U
 from ..themes.file import ENDING, MAX_BYTES, why_not
 from ..themes.file import parse as parse_theme
@@ -79,10 +79,10 @@ def _check_listing(zf: zipfile.ZipFile) -> dict[str, dict[str, float]]:
     if len(set(names)) != len(names):
         raise ValueError("the same file occurs twice")
     if MANIFEST not in names:
-        raise ValueError("not a musicctl backup")
+        raise ValueError("not a Tarab backup")
     about = json.loads(zf.read(MANIFEST))
     if about["format"] != FORMAT:
-        raise ValueError(f"format {about['format']!r} needs another version of musicctl")
+        raise ValueError(f"format {about['format']!r} needs another version of Tarab")
     listing: dict[str, dict[str, float]] = about["files"]
     found = {m.filename: m.file_size for m in members if m.filename != MANIFEST}
     if {name: item["size"] for name, item in listing.items()} != found:
@@ -138,7 +138,7 @@ def read_archive(zf: zipfile.ZipFile) -> Contents:
     Encrypted entries and absurd nesting raise `RuntimeError`.
 
     Raises:
-        MusicctlError: If anything is damaged, unexpected or unsafe.
+        TarabError: If anything is damaged, unexpected or unsafe.
     """
     try:
         return _read(zf)
@@ -153,4 +153,4 @@ def read_archive(zf: zipfile.ZipFile) -> Contents:
         zlib.error,
         zipfile.BadZipFile,
     ) as exc:
-        raise MusicctlError(f"Cannot restore {zf.filename}: {shown(str(exc))}. Nothing was changed.") from exc
+        raise TarabError(f"Cannot restore {zf.filename}: {shown(str(exc))}. Nothing was changed.") from exc

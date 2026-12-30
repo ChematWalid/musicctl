@@ -1,4 +1,4 @@
-"""Programs that musicctl installs itself. The package managers are stand-ins."""
+"""Programs that Tarab installs itself. The package managers are stand-ins."""
 
 from __future__ import annotations
 
@@ -170,7 +170,7 @@ def without_winget(computer: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return computer
 
 
-LEFT = ("winget", "uv", "powershell", "musicctl")
+LEFT = ("winget", "uv", "powershell", "tarab")
 
 
 def test_without_winget_everything_can_be_ticked(without_winget: Path) -> None:

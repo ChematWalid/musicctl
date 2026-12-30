@@ -1,4 +1,4 @@
-"""`musicctl playlist`: every place that stores a name, pins across syncs, empty playlists, undo."""
+"""`tarab playlist`: every place that stores a name, pins across syncs, empty playlists, undo."""
 
 from __future__ import annotations
 
@@ -109,7 +109,7 @@ def test_create_never_empties_a_playlist_on_a_service(
     sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
+    monkeypatch.setenv("TARAB_SUBSONIC_PASSWORD", "pw")
     cfg = extend(sandbox, f'\n[sinks.subsonic]\nenabled = true\nurl = "{url}"\nuser = "me"\n')
     assert cli(cfg, "playlist", "create", "Jazz") == 0
     assert server.requests == []
@@ -262,7 +262,7 @@ def test_delete_keeps_the_copy_on_a_service_and_says_so(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
+    monkeypatch.setenv("TARAB_SUBSONIC_PASSWORD", "pw")
     cfg = extend(sandbox, f'\n[sinks.subsonic]\nenabled = true\nurl = "{url}"\nuser = "me"\n')
     server.routes[("GET", "/rest/getPlaylists")] = ok(playlists={"playlist": [{"id": "p", "name": "Mix"}]})
     write(cfg, "Mix", A)
@@ -447,8 +447,8 @@ def test_available_through_serve(cfg: MusicConfig) -> None:
 def test_completion_offers_playlists(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["completion", "bash"]) == 0
     script = capsys.readouterr().out
-    assert "_shtab_musicctl_playlist_pos_0_choices=(create rename delete move drop sort pin unpin)" in script
-    assert "_shtab_musicctl_playlist_pos_1_COMPGEN=_musicctl_playlists" in script
+    assert "_shtab_tarab_playlist_pos_0_choices=(create rename delete move drop sort pin unpin)" in script
+    assert "_shtab_tarab_playlist_pos_1_COMPGEN=_tarab_playlists" in script
 
 
 def favourites(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> list[str]:
@@ -474,7 +474,7 @@ def test_pinned_playlists_are_told_and_nothing_else_changes(
 
 
 def test_a_pin_follows_a_rename_and_goes_with_its_playlist(cfg: MusicConfig) -> None:
-    """The file goes behind the back of musicctl."""
+    """The file goes behind the back of Tarab."""
     write(cfg, "Mix", A)
     assert cli(cfg, "playlist", "pin", "Mix") == 0
     assert cli(cfg, "playlist", "rename", "Mix", "Gym") == 0

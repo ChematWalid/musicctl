@@ -1,4 +1,4 @@
-"""`musicctl export`: write playlists as M3U/PLS/XSPF/JSPF/CSV for other players and apps."""
+"""`tarab export`: write playlists as M3U/PLS/XSPF/JSPF/CSV for other players and apps."""
 
 from __future__ import annotations
 

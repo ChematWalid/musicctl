@@ -1,4 +1,4 @@
-"""musicctl's mpv on a session bus of its own: what desktops see, and what media keys do."""
+"""tarab's mpv on a session bus of its own: what desktops see, and what media keys do."""
 
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ def test_what_plays_in_the_words_of_mpris() -> None:
         "CanPause": True,
         "CanSeek": True,
     }
-    assert meta.pop("mpris:trackid").startswith("/org/musicctl/track/")
+    assert meta.pop("mpris:trackid").startswith("/org/tarab/track/")
     assert meta == {
         "mpris:length": 200 * SECOND,
         "mpris:artUrl": "file:///c/%C3%A9.png",
@@ -254,7 +254,7 @@ def test_changes_are_announced_but_not_the_time_that_passes(bus: Path, cfg: Musi
 
 def test_the_player_is_not_counted_twice(bus: Path, cfg: MusicConfig) -> None:
     play(bus)
-    assert bus_players(["mpv", "musicctl"]) == []
+    assert bus_players(["mpv", "tarab"]) == []
     [started] = started_players(cfg)
     pause_others(cfg, {started.pid})
     assert status(cfg).state == "playing"
@@ -358,7 +358,7 @@ def test_playerctl_shows_the_song_and_its_cover(bus: Path, cfg: MusicConfig) -> 
     tags.add(APIC(mime="image/png", type=3, data=PNG))
     tags.save(song)
     play(bus)
-    assert playerctl("-l") == "musicctl"
+    assert playerctl("-l") == "tarab"
     until(cfg, lambda now: now.title == "Uno")
     wait_for(lambda: playerctl("metadata", "title") == "Uno")
     assert playerctl("metadata", "artist") == "أ" and playerctl("metadata", "album") == "Eins"

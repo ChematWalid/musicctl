@@ -1,4 +1,4 @@
-//! How far musicctl is with the files of the library, which it reads before it can answer for the first time.
+//! How far Tarab is with the files of the library, which it reads before it can answer for the first time.
 
 use std::time::Duration;
 

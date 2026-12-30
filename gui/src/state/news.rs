@@ -15,9 +15,9 @@ pub fn page() -> String {
     format!("https://github.com/ChematWalid/musicctl/releases/tag/v{VERSION}")
 }
 
-/// For an update of which musicctl has no notes.
+/// For an update of which Tarab has no notes.
 pub(super) fn tell_in_short(ui: &mut Ui<'_>) {
-    let toast = message(ui, format_args!("Updated to musicctl {VERSION}")).success();
+    let toast = message(ui, format_args!("Updated to Tarab {VERSION}")).success();
     toast.description(NEWS.1).action("What is new", Command::News);
 }
 

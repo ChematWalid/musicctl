@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 
-from ..errors import EXIT_BUSY, MusicctlError
+from ..errors import EXIT_BUSY, TarabError
 from ..platform.locks import holder, release, take
 from .jobs import current_job
 
@@ -33,8 +33,8 @@ _held: set[Path] = set()
 """Lock files that this process holds."""
 
 
-class LibraryBusyError(MusicctlError):
-    """Raised when another musicctl/spotify-sync process holds the library lock."""
+class LibraryBusyError(TarabError):
+    """Raised when another tarab/spotify-sync process holds the library lock."""
 
     exit_code = EXIT_BUSY
 
@@ -53,7 +53,7 @@ def library_lock(
 
     Waits up to `timeout` seconds for another change to finish, then raises
     `LibraryBusyError`. Uses the same lock file as `spotify-sync`, so playlist edits
-    never interleave with a daily sync. A job of `musicctl serve` does not count the time
+    never interleave with a daily sync. A job of `tarab serve` does not count the time
     another job of the same server holds the lock.
 
     Args:
@@ -105,7 +105,7 @@ def library_lock(
 @contextmanager
 def brief_lock(path: Path) -> Iterator[None]:
     """
-    Hold `path` while one file of musicctl is read and written, which takes milliseconds.
+    Hold `path` while one file of Tarab is read and written, which takes milliseconds.
 
     Unlike `library_lock` it also works for a job that was cancelled.
     """

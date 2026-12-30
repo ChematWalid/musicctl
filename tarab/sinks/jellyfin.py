@@ -14,7 +14,7 @@ from typing import Any
 from ..core.config import MusicConfig
 from ..core.models import PlaylistEntry
 from ..core.secrets import require_secret
-from ..errors import MusicctlError, SettingError
+from ..errors import SettingError, TarabError
 from ..formats.m3u import M3U
 from ..remotes import (
     REMOTES,
@@ -41,7 +41,7 @@ class JellyfinClient:
 
     def __init__(self, url: str, user_id: str, token: str) -> None:
         self.url, self.user_id = url, user_id
-        self.headers = {"Authorization": f'MediaBrowser Client="musicctl", Token="{token}"'}
+        self.headers = {"Authorization": f'MediaBrowser Client="tarab", Token="{token}"'}
 
     def call(
         self, method: str, path: str, params: list[tuple[str, str]] | None = None, body: Any = None
@@ -94,7 +94,7 @@ class JellyfinClient:
             if len(entries) >= total:
                 return entries
             if not items:
-                raise MusicctlError(f"Jellyfin sent only {len(entries)} of {total} playlist entries.")
+                raise TarabError(f"Jellyfin sent only {len(entries)} of {total} playlist entries.")
 
     def read_playlist(self, playlist_id: str) -> RemotePlaylist:
         """Every track of a playlist."""
@@ -159,7 +159,7 @@ class JellyfinSink:
             existing = client.playlist_ids()
             complete = all([self._push(client, cache, cfg, name, existing) for name in names])
             cache.save()
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("%s", exc)
             return False
         return complete
@@ -208,7 +208,7 @@ class JellyfinSink:
             client = self._client(cfg)
             if playlist_id := client.playlist_ids().get(playlist):
                 client.call("DELETE", f"/Items/{playlist_id}")
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("%s", exc)
 
 

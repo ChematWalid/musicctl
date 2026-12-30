@@ -1,4 +1,4 @@
-//! What is typed while musicctl answers stays, and what is chosen stays on what it was chosen for.
+//! What is typed while Tarab answers stays, and what is chosen stays on what it was chosen for.
 
 use cpui::Key;
 

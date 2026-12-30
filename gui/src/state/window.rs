@@ -1,4 +1,4 @@
-//! What the window remembers between two starts: where the user was, not settings of musicctl.
+//! What the window remembers between two starts: where the user was, not settings of Tarab.
 //!
 //! To remember one more thing, add a field to [`WindowState`]. A part of the window that keeps its
 //! choice itself also gets a line in `Gui::remember` and one in `Gui::new` (`src/app`).
@@ -59,9 +59,9 @@ pub struct WindowState {
     pub guide: usize,
     /// The player that this window started, while it plays: the next window takes it over.
     pub left_playing: Option<String>,
-    /// What the GUI wears, so that the first frame has the right colours before musicctl answers.
+    /// What the GUI wears, so that the first frame has the right colours before Tarab answers.
     pub look: Worn,
-    /// The fonts that the user chose. They are needed before musicctl can answer.
+    /// The fonts that the user chose. They are needed before Tarab can answer.
     pub fonts: Fonts,
     /// A theme that is made and not saved.
     pub theme_draft: Option<Draft>,
@@ -146,7 +146,7 @@ impl Window {
             }
             Err(error) => {
                 let what = "it is left as it is, and nothing is remembered this time";
-                eprintln!("musicctl-gui: cannot read {}: {error}; {what}", path.display());
+                eprintln!("tarab-gui: cannot read {}: {error}; {what}", path.display());
                 Window::default()
             }
         }
@@ -155,7 +155,7 @@ impl Window {
     /// Where it is kept, and what else belongs to the GUI.
     pub fn folder(&self) -> PathBuf {
         let folder = self.path.as_deref().and_then(Path::parent).map(Path::to_owned);
-        folder.unwrap_or_else(|| std::env::temp_dir().join("musicctl-gui"))
+        folder.unwrap_or_else(|| std::env::temp_dir().join("tarab-gui"))
     }
 
     /// Saves a change a moment after it was made. For every frame.
@@ -177,7 +177,7 @@ impl Window {
         if let Some(path) = &self.path
             && let Err(error) = write(path, &self.state)
         {
-            eprintln!("musicctl-gui: cannot save {}: {error}", path.display());
+            eprintln!("tarab-gui: cannot save {}: {error}", path.display());
             self.problem = Some(format!(
                 "The GUI cannot remember how you left it: {} cannot be written ({error}). \
                  Make sure that there is room and that you may write there.",
@@ -193,9 +193,9 @@ impl Window {
     }
 }
 
-/// `musicctl-gui/window.json` where programs keep their state.
+/// `tarab-gui/window.json` where programs keep their state.
 pub fn default_path() -> Option<PathBuf> {
-    Some(folders::state()?.join("musicctl-gui").join("window.json"))
+    Some(folders::own(&folders::state()?).join("window.json"))
 }
 
 /// What `read` gives, `None` if there is no such file. Tries again after each `pause`.
@@ -214,7 +214,7 @@ fn patiently(mut read: impl FnMut() -> io::Result<Vec<u8>>, pause: Duration) -> 
 ///
 /// It is read field by field: one that a newer version writes differently does not cost the others.
 fn read(path: &Path, text: &[u8]) -> WindowState {
-    let log = |what: &str| eprintln!("musicctl-gui: {}: {what}", path.display());
+    let log = |what: &str| eprintln!("tarab-gui: {}: {what}", path.display());
     let fields: Map<String, Value> = match serde_json::from_slice(text) {
         Ok(fields) => fields,
         Err(error) => {
@@ -261,7 +261,7 @@ mod tests {
     use crate::state::sorting::SortKey;
 
     fn file(name: &str) -> PathBuf {
-        let folder = std::env::temp_dir().join(format!("musicctl-gui-window-{}-{name}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("tarab-gui-window-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         folder.join("window.json")
     }

@@ -1,7 +1,7 @@
 """
 The one search: songs, artists, albums and playlists by their words, also mistyped ones.
 
-`musicctl search`, the pipeline stage and the window all ask here, and nobody else ranks.
+`tarab search`, the pipeline stage and the window all ask here, and nobody else ranks.
 """
 
 from __future__ import annotations

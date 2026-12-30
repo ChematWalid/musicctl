@@ -1,4 +1,4 @@
-"""Theme files, what is hard to read in them, and `musicctl theme`."""
+"""Theme files, what is hard to read in them, and `tarab theme`."""
 
 from __future__ import annotations
 
@@ -155,9 +155,9 @@ def test_a_copy_says_only_what_is_another(run: Run, place: Path) -> None:
     assert said["dark"]["background"] == "#000000" and "light" not in said
 
 
-def test_themes_of_musicctl_stay_and_names_are_free(run: Run) -> None:
+def test_themes_of_tarab_stay_and_names_are_free(run: Run) -> None:
     for args in (("save", "Black", "--set", "corners=0"), ("rename", "Black", "Mine"), ("delete", "Black")):
-        assert "belongs to musicctl" in run("theme", *args, code=2)
+        assert "belongs to Tarab" in run("theme", *args, code=2)
     run("theme", "save", "Night", "--from", "Black")
     for args in (("save", "night", "--from", "Black"), ("save", "PAPER", "--from", "Black")):
         assert "already" in run("theme", *args, code=2)
@@ -341,7 +341,7 @@ def test_a_backup_brings_the_themes_back(run: Run, place: Path, tmp_path: Path) 
 
 @pytest.mark.parametrize("name", [it.name for it in ready()])
 def test_the_ready_made_themes_can_be_read(name: str) -> None:
-    """Those with the colours of others are corrected like any theme; those of musicctl need none."""
+    """Those with the colours of others are corrected like any theme; those of Tarab need none."""
     [it] = [it for it in ready() if it.name == name]
     changes = readable.corrected(it.values)
     assert readable.unreadable({**it.values, **changes}) == [] and (it.said.source or changes == {})
@@ -504,7 +504,7 @@ def test_the_guide_has_every_field_and_theme() -> None:
 
 
 def test_the_gui_knows_the_present_look_and_is_tested_with_all_themes(run: Run) -> None:
-    """After a change: `musicctl --json theme list` in an empty home, its `data` with an empty `folder`, `settings` and `stamp`."""
+    """After a change: `tarab --json theme list` in an empty home, its `data` with an empty `folder`, `settings` and `stamp`."""
     gui, found = Path(__file__).parent.parent / "gui", {**run("theme", "list"), "folder": ""}
     found["fonts"] |= {"settings": "", "stamp": ""}
     tested = json.loads((gui / "src" / "app" / "tests" / "themes.json").read_text(encoding="utf-8"))

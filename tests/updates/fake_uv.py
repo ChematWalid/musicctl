@@ -9,9 +9,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
-OF_A_CLONE = (
-    """while IFS='"' read -r _ version _; do echo "musicctl $version"; done < '{}/tarab/__init__.py'"""
-)
+OF_A_CLONE = """while IFS='"' read -r _ version _; do echo "tarab $version"; done < '{}/tarab/__init__.py'"""
 """It says what the code of the clone says, and like the real uv it notes where links lead to."""
 
 
@@ -20,7 +18,7 @@ def version_of(itself: str, editable: bool) -> str:
     if editable:
         code = Path(itself, "tarab/__init__.py").read_text(encoding="utf-8")
         return code.split('"')[-2]
-    found = re.search(r"musicctl-([0-9.]+)-py3", itself)
+    found = re.search(r"-([0-9.]+)-py3", itself)
     return found[1] if found else ""
 
 
@@ -30,20 +28,21 @@ def main(words: list[str]) -> None:
     if (HERE / "uv-fails").exists():
         sys.exit("No solution found")
     editable, version = words[-2] == "--editable", version_of(words[-1], words[-2] == "--editable")
-    made, links = Path(os.environ["UV_TOOL_DIR"], "musicctl"), Path(os.environ["UV_TOOL_BIN_DIR"])
+    package = "musicctl" if editable else words[-1].partition(" @ ")[0]
+    made, links = Path(os.environ["UV_TOOL_DIR"], package), Path(os.environ["UV_TOOL_BIN_DIR"])
     (made / "bin").mkdir(parents=True)
     links.mkdir()
     scripts = []
-    for name in ("musicctl", "musicctl-more"):
+    for name in ("tarab", "tarab-more"):
         program = made / "bin" / name
-        does = OF_A_CLONE.format(os.path.realpath(words[-1])) if editable else f"echo musicctl {version}"
+        does = OF_A_CLONE.format(os.path.realpath(words[-1])) if editable else f"echo tarab {version}"
         program.write_text(f"#!/bin/sh\n# {made}/bin/python\n{does}\n", encoding="utf-8")
         program.chmod(0o755)
         (links / name).symlink_to(program)
         scripts.append(f'{{ name = "{name}", install-path = "{links / name}" }}')
     source = f'editable = "{words[-1]}"' if editable else 'path = "/new.whl"'
     receipt = (
-        f'[tool]\nrequirements = [{{ name = "musicctl", {source} }}]\nentrypoints = [{", ".join(scripts)}]\n'
+        f'[tool]\nrequirements = [{{ name = "{package}", {source} }}]\nentrypoints = [{", ".join(scripts)}]\n'
     )
     (made / "uv-receipt.toml").write_text(receipt, encoding="utf-8")
 

@@ -1,4 +1,4 @@
-"""Installing the cliamp "Lyrics" visualizer plugin shipped with musicctl."""
+"""Installing the cliamp "Lyrics" visualizer plugin shipped with Tarab."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.programs import find_program
 
 WASM_SOURCE = Path(__file__).parent / "wasm" / "lyrics.wasm"
@@ -30,10 +30,10 @@ def _run_cliamp(*args: str) -> subprocess.CompletedProcess[str]:
 
 
 def require_cliamp() -> str:
-    """Path of cliamp. Raises `MusicctlError` when it is missing. The setup does not offer it, as only some systems have it."""
+    """Path of cliamp. Raises `TarabError` when it is missing. The setup does not offer it, as only some systems have it."""
     if found := find_program("cliamp"):
         return found
-    raise MusicctlError("cliamp is not installed. How to get it: https://github.com/bjarneo/cliamp")
+    raise TarabError("cliamp is not installed. How to get it: https://github.com/bjarneo/cliamp")
 
 
 def install_plugin() -> Path:
@@ -51,7 +51,7 @@ def install_plugin() -> Path:
     shutil.copyfile(source, target)
     proc = _run_cliamp("plugins", "trust", PLUGIN_NAME, "--yes")
     if proc.returncode != 0:
-        raise MusicctlError(
+        raise TarabError(
             f"Copied to {target}, but `cliamp plugins trust {PLUGIN_NAME}` failed: {proc.stderr.strip()}"
         )
     return target

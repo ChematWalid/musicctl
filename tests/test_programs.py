@@ -25,7 +25,7 @@ from tarab.download.probe import probe_audio
 from tarab.download.spotdl_env import find_spotdl, spotdl_python
 from tarab.download.tools import find_bin, find_ytdlp
 from tarab.download.ytdlp import download_via_ytdlp
-from tarab.errors import MusicctlError, UsageError
+from tarab.errors import TarabError, UsageError
 from tarab.health.binaries import BinariesCheck
 from tarab.platform import players, programs
 from tarab.platform.programs import SPOTDL_PROGRAMS, find_program
@@ -101,7 +101,7 @@ def install(folder: Path, name: str) -> Path:
 
 
 @pytest.mark.parametrize("name", ["mpv", "vlc", "yt-dlp", "ffmpeg", "ffprobe", "uv", "deno", "spotdl"])
-def test_a_program_that_comes_while_musicctl_runs_is_found(name: str) -> None:
+def test_a_program_that_comes_while_tarab_runs_is_found(name: str) -> None:
     """uv and pipx put it there; the PATH of a desktop session often lacks that folder."""
     assert find_program(name) is None
     program = install(Path.home() / ".local/bin", name)
@@ -113,10 +113,10 @@ def test_a_program_that_comes_while_musicctl_runs_is_found(name: str) -> None:
 def test_a_program_in_the_current_folder_is_not_started(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Such as in Downloads, where anybody may have put one. Neither do the programs that musicctl starts."""
+    """Such as in Downloads, where anybody may have put one. Neither do the programs that Tarab starts."""
     monkeypatch.chdir(install(tmp_path / "Downloads", "yt-dlp").parent)
     monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
-    with pytest.raises(MusicctlError, match="not installed"):
+    with pytest.raises(TarabError, match="not installed"):
         find_ytdlp()
     look = "import shutil; print(shutil.which('yt-dlp'))"
     seen = subprocess.run([sys.executable, "-c", look], check=True, capture_output=True, encoding="utf-8")
@@ -144,9 +144,9 @@ def test_the_programs_that_another_one_starts_are_found_by_that_one_too() -> Non
 
 
 def test_a_gui_that_the_menu_started_finds_what_is_there() -> None:
-    """Its musicctl has the short PATH of the desktop session."""
+    """Its Tarab has the short PATH of the desktop session."""
     install(Path.home() / ".local/bin", "spotdl")
-    command = [sys.executable, "-m", "musicctl", "--json", "setup"]
+    command = [sys.executable, "-m", "tarab", "--json", "setup"]
     environment = os.environ | {"PATH": str(Path.home() / "nothing")}
     done = subprocess.run(command, env=environment, check=True, capture_output=True, encoding="utf-8")
     programs = {it["name"]: it["found"] for it in json.loads(done.stdout)["data"]["programs"]}

@@ -1,4 +1,4 @@
-"""What can be typed at an argument now, for the shell completion: `musicctl completion values KIND -- WORDS`."""
+"""What can be typed at an argument now, for the shell completion: `tarab completion values KIND -- WORDS`."""
 
 from __future__ import annotations
 

@@ -30,6 +30,7 @@ jobs:
         run: |
           uv venv /tmp/try
           uv pip install --python /tmp/try dist/*.whl
+          /tmp/try/bin/tarab --version
           /tmp/try/bin/musicctl --version
       - name: Every file of the package is in the wheel, the example config and the cliamp plugin too
         run: |
@@ -53,6 +54,9 @@ jobs:
           pattern: "{linux,windows-installer}"
           merge-multiple: true
           path: dist
+      - name: Updates of 0.4.2 and older look for the installer under the former name
+        run: |
+          for setup in dist/tarab-*-windows-setup.exe; do cp "$setup" "${setup/tarab-/musicctl-}"; done
       - name: Checksums
         run: cd dist && sha256sum *.whl *.tar.gz *.exe | tee SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

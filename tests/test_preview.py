@@ -23,7 +23,7 @@ from tarab.core.jobs import Job, JobCancelled
 from tarab.core.models import PlaylistEntry
 from tarab.download import spotdl_env
 from tarab.download.providers import video_url
-from tarab.errors import MusicctlError, UsageError
+from tarab.errors import TarabError, UsageError
 from tarab.services import last_played, player_settings, queue, suggestions, watch
 from tarab.services.control import MpvControl, act, preview, status
 from tarab.services.control.preview import why
@@ -197,7 +197,7 @@ def test_a_preview_takes_no_other_options(sandbox: Path, words: list[str]) -> No
 
 def test_without_ytdlp_it_says_how_to_get_it(mix: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert run(mix, "play", "--background", "--url", ONE) == 1
-    assert "yt-dlp is not installed.\n  musicctl setup" in capsys.readouterr().err
+    assert "yt-dlp is not installed.\n  tarab setup" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -270,7 +270,7 @@ def test_a_damaged_file_is_ignored(cfg: MusicConfig) -> None:
         (cfg.state_dir / suggestions.LAST).write_text(text)
         (cfg.state_dir / suggestions.DISMISSED).write_text(text)
         assert suggestions.last(cfg.state_dir) == []
-    with pytest.raises(MusicctlError):
+    with pytest.raises(TarabError):
         suggestions.dismiss(cfg.state_dir, ["x"])
 
 

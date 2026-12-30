@@ -162,10 +162,10 @@ def why_not_again(known: Known, version: str) -> str:
     if tried is None or tried.version != version:
         return ""
     if tried.times > len(PAUSES):
-        return f"musicctl {version} was tried {tried.times} times: only `musicctl update` tries it again."
+        return f"Tarab {version} was tried {tried.times} times: only `tarab update` tries it again."
     waited = datetime.now(UTC) - datetime.fromisoformat(tried.last)
     if timedelta(0) <= waited < PAUSES[tried.times - 1]:
-        return f"musicctl {version} did not go in place, and is tried again later."
+        return f"Tarab {version} did not go in place, and is tried again later."
     return ""
 
 
@@ -176,7 +176,7 @@ def _by_hand(version: str) -> str:
 def not_started(version: str, why: str) -> str:
     """What the user is told when Windows does not let the installer start."""
     reason = " ".join(why.split()).rstrip(".")
-    return f"Windows did not start the installer of musicctl {version}: {reason}. {_by_hand(version)}"
+    return f"Windows did not start the installer of Tarab {version}: {reason}. {_by_hand(version)}"
 
 
 def failure(state_dir: Path, known: Known, installed: str) -> str:
@@ -190,8 +190,8 @@ def failure(state_dir: Path, known: Known, installed: str) -> str:
         logs = folder(state_dir) / version
         what_to_do = f"Try again, or get it yourself: {page(version)}"
         for_help = f"It ended with {ended}. What it did is in {logs}."
-        return f"The installer of musicctl {version} did not finish. {what_to_do}\n{for_help}"
+        return f"The installer of Tarab {version} did not finish. {what_to_do}\n{for_help}"
     if ended:
         return not_started(version, ended)
-    stopped = f"The update to musicctl {version} was stopped before it was done. {installed} is still here."
+    stopped = f"The update to Tarab {version} was stopped before it was done. {installed} is still here."
     return f"{stopped} {_by_hand(version)}" if SETUP else stopped

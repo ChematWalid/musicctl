@@ -106,7 +106,7 @@ def test_songs_that_were_on_the_device_before_stay(sandbox: Path) -> None:
     assert on_device(tracks) == ["Gamma - Three.mp3", "Only here.mp3"]
 
 
-def test_a_device_folder_of_an_older_musicctl_is_still_tidied(sandbox: Path) -> None:
+def test_a_device_folder_of_an_older_tarab_is_still_tidied(sandbox: Path) -> None:
     """It did not write down what it put there: that is what the library has too."""
     cfg, tracks = with_device(sandbox)
     tracks.mkdir(parents=True)
@@ -127,7 +127,7 @@ def test_a_song_that_left_the_library_leaves_the_device_too(sandbox: Path) -> No
     assert on_device(tracks) == ["Alpha - One.mp3"]
 
 
-@pytest.mark.parametrize("known", [True, False], ids=["noted", "linked by an older musicctl"])
+@pytest.mark.parametrize("known", [True, False], ids=["noted", "linked by an older Tarab"])
 def test_a_song_with_new_tags_goes_to_the_device_again(sandbox: Path, known: bool) -> None:
     """`tag edit` puts another file in the place of the song, so a hard link on the device keeps the old tags."""
     cfg, tracks = with_device(sandbox)

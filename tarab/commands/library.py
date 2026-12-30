@@ -1,4 +1,4 @@
-"""`musicctl library`: where the library is, and using, moving or filling it."""
+"""`tarab library`: where the library is, and using, moving or filling it."""
 
 from __future__ import annotations
 
@@ -124,11 +124,11 @@ def _show(ctx: Context) -> int:
         lines.append(
             f"Trash:     {count(trash['songs'], 'song')}, {gigabytes(trash['size'])}, in {trash['folder']}"
         )
-        lines.append("           `musicctl library empty-trash` deletes them for good")
+        lines.append("           `tarab library empty-trash` deletes them for good")
     if going := data["unfinished_move"]:
         lines.append(
-            f"A move to {going['folder']} has not ended: `musicctl library move {going['folder']}` goes on, "
-            "`musicctl library move --give-up` leaves everything as it is now."
+            f"A move to {going['folder']} has not ended: `tarab library move {going['folder']}` goes on, "
+            "`tarab library move --give-up` leaves everything as it is now."
         )
     ctx.out.emit(data, "\n".join(lines))
     return 0
@@ -203,7 +203,7 @@ def _move(ctx: Context) -> int:
     ]
     if done.left:
         lines.append(
-            f"Not from musicctl, or changed meanwhile, so {'it stays' if ctx.dry_run else 'still there'}:"
+            f"Not from Tarab, or changed meanwhile, so {'it stays' if ctx.dry_run else 'still there'}:"
         )
         lines += [f"  {path}" for path in done.left[:SHOWN]]
         lines += [f"  and {len(done.left) - SHOWN} more"] if len(done.left) > SHOWN else []

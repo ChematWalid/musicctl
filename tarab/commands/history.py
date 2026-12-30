@@ -1,4 +1,4 @@
-"""`musicctl history`: recent plays from any history provider, and importing those of Spotify."""
+"""`tarab history`: recent plays from any history provider, and importing those of Spotify."""
 
 from __future__ import annotations
 

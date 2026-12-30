@@ -57,7 +57,7 @@ def can_link(source: Path, folder: Path) -> bool:
 
 def no_symlinks() -> str:
     """Why this user cannot make symbolic links ("": it is possible)."""
-    with tempfile.TemporaryDirectory(prefix="musicctl-") as folder:
+    with tempfile.TemporaryDirectory(prefix="tarab-") as folder:
         try:
             os.symlink("song", Path(folder, "link"))
         except OSError:

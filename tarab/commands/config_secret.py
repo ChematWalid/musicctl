@@ -1,4 +1,4 @@
-"""`musicctl config secret`: which keys and passwords are set, and changing one, without ever showing it."""
+"""`tarab config secret`: which keys and passwords are set, and changing one, without ever showing it."""
 
 from __future__ import annotations
 

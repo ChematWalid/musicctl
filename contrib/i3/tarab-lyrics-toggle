@@ -6,7 +6,7 @@
 # another screen size: it gets its size and place again each time. A new window is first moved to the
 # scratchpad by the for_window rule, so it is shown once i3 has done that.
 set -euo pipefail
-CLASS="musicctl-lyrics"
+CLASS="tarab-lyrics"
 CRITERIA="[class=\"^${CLASS}$\"]"
 
 toggle() {
@@ -21,7 +21,7 @@ if xdotool search --class "^${CLASS}$" >/dev/null 2>&1; then
     exit 0
 fi
 
-setsid -f alacritty --class "${CLASS}" --title "Lyrics" -o font.size=13 -e musicctl lyrics live >/dev/null 2>&1
+setsid -f alacritty --class "${CLASS}" --title "Lyrics" -o font.size=13 -e tarab lyrics live >/dev/null 2>&1
 for _ in $(seq 1 50); do
     if xdotool search --class "^${CLASS}$" >/dev/null 2>&1 && toggle 2>/dev/null; then
         exit 0

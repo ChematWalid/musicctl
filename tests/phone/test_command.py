@@ -1,4 +1,4 @@
-"""`musicctl phone`, and the server as long as it runs."""
+"""`tarab phone`, and the server as long as it runs."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from tarab.cli import main
 from tarab.core import secrets
 from tarab.core.activity import ActivityLog
 from tarab.core.config import MusicConfig, load_config
-from tarab.errors import MusicctlError, NoTimersError, UsageError
+from tarab.errors import NoTimersError, TarabError, UsageError
 from tarab.phone import running, transport
 from tarab.platform import timers as system_timers
 from tarab.server.service import Service
@@ -79,7 +79,7 @@ def set_phone(cfg: MusicConfig, line: str) -> None:
     cfg.path.write_text(f"{cfg.path.read_text(encoding='utf-8')}{line}\n", encoding="utf-8")
 
 
-def pinged(cfg: MusicConfig, password: str, user: str = "musicctl") -> str:
+def pinged(cfg: MusicConfig, password: str, user: str = "tarab") -> str:
     """`ok`, or the message of the refusal."""
     connection = http.client.HTTPConnection("127.0.0.1", phone.settings(cfg).port, timeout=5)
     try:
@@ -134,7 +134,7 @@ def test_it_is_off_until_somebody_turns_it_on(run: Run, here: MusicConfig, syste
         "ok": None,
         "reach": "tailscale",
         "addresses": [f"http://127.0.0.1:{port}"],
-        "user": "musicctl",
+        "user": "tarab",
         "has_password": False,
         "last_seen": None,
         "apps": [
@@ -165,7 +165,7 @@ def test_a_new_password_is_shown_once_and_kept_nowhere_else(
 ) -> None:
     caplog.set_level(logging.DEBUG)
     first, second = (run("password")[1]["data"] for _ in range(2))
-    assert first["user"] == "musicctl" and first["password"] != second["password"]
+    assert first["user"] == "tarab" and first["password"] != second["password"]
     assert re.fullmatch(r"([a-z2-9]{5}-){4}[a-z2-9]{5}", second["password"])
     assert len(set(phone.LETTERS)) ** (phone.GROUPS * phone.GROUP) >= 2**100
     run("on")
@@ -216,7 +216,7 @@ def test_without_timers_it_says_why(run: Run, here: MusicConfig, monkeypatch: py
     assert said["data"]["why"] == "This needs systemd, which does not run here."
     code, said = run("on")
     assert (code != 0, said["ok"], said["data"]["possible"]) == (True, False, False)
-    assert "`musicctl phone serve`" in said["error"]["message"]
+    assert "`tarab phone serve`" in said["error"]["message"]
 
 
 @pytest.mark.parametrize("line", ['reach = "everywhere"', "port = 80", 'port = "x"', 'user = ""', "user = 5"])
@@ -236,7 +236,7 @@ def test_it_answers_and_notes_who_was_here(
         assert pinged(here, password) == "ok"
         assert phone.status(here)["last_seen"]["app"] == "Tempus"
         assert timers.runs(here, "phone")
-        with pytest.raises(MusicctlError):
+        with pytest.raises(TarabError):
             running.serve(here)
     assert not timers.runs(here, "phone")
 
@@ -255,7 +255,7 @@ def test_a_new_password_counts_for_a_phone_that_is_connected_too(
     here: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """It may be the lost one."""
-    asked = "/rest/ping?" + urlencode(proof("musicctl", phone.password(here)) | {"f": "json"})
+    asked = "/rest/ping?" + urlencode(proof("tarab", phone.password(here)) | {"f": "json"})
     with serving(here, monkeypatch) as begun:
         connection = http.client.HTTPConnection("127.0.0.1", phone.settings(here).port, timeout=5)
         connection.request("GET", asked)
@@ -287,7 +287,7 @@ def test_a_port_that_is_taken_is_said(here: MusicConfig) -> None:
     with socket.socket() as other:
         other.bind(("127.0.0.1", phone.settings(here).port))
         other.listen()
-        with pytest.raises(MusicctlError, match="choose another one"), running._server(here):
+        with pytest.raises(TarabError, match="choose another one"), running._server(here):
             pass
 
 
@@ -364,7 +364,7 @@ def test_the_command_answers_until_it_is_stopped(here: MusicConfig, monkeypatch:
     )
     try:
         until(lambda: timers.runs(here, "phone") and _listens(here))
-        monkeypatch.setattr(secrets, "SECRETS_PATH", home / ".config/musicctl/secrets.toml")
+        monkeypatch.setattr(secrets, "SECRETS_PATH", home / ".config/tarab/secrets.toml")
         made = secrets.saved_secret(phone.PASSWORD)
         assert made and pinged(here, made) == "ok"
     finally:

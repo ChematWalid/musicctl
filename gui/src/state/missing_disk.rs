@@ -9,7 +9,7 @@ use super::shared::Shared;
 use crate::args;
 
 const LOOK_AGAIN: Duration = Duration::from_secs(5);
-const BEGINS_ANEW: &str = "musicctl begins with an empty library here, and the next sync downloads the songs again. \
+const BEGINS_ANEW: &str = "Tarab begins with an empty library here, and the next sync downloads the songs again. \
     Nothing is changed on the disk that is not connected.";
 
 impl Model {

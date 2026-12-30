@@ -18,7 +18,7 @@ from tarab.core.merged import record_merged
 from tarab.core.models import TrackResult
 from tarab.core.stamps import FORMAT
 from tarab.core.store import PlaylistStore
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.history import Play
 from tarab.history.cliamp import CLIAMP
 from tarab.history.mpris import MPRIS
@@ -347,7 +347,7 @@ def test_the_table_of_cases(
 
 
 def _raises(*args: object) -> Any:
-    raise MusicctlError("it does not answer")
+    raise TarabError("it does not answer")
 
 
 @pytest.mark.parametrize(
@@ -463,7 +463,7 @@ def test_days_from_before_can_be_included(week: Week, capsys: pytest.CaptureFixt
     assert week.files == NEW
 
 
-def test_the_file_of_an_older_musicctl(week: Week, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_file_of_an_older_tarab(week: Week, capsys: pytest.CaptureFixture[str]) -> None:
     week.first()
     file = week.cfg.state_dir / daily_runs.FILENAME
     [row] = json.loads(file.read_text(encoding="utf-8"))["runs"]

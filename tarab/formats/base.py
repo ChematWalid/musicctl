@@ -53,7 +53,7 @@ class PlaylistFormat(Protocol):
     """Parses and renders one playlist file format.
 
     Attributes:
-        name: Registry name, used by `musicctl export --format`.
+        name: Registry name, used by `tarab export --format`.
         extensions: Lower-case suffixes recognised on import (first one is used on export).
         description: One-line description for help output.
     """
@@ -80,7 +80,7 @@ def told_if_odd(path: Path) -> Iterator[None]:
     try:
         yield
     except (AttributeError, TypeError, LookupError, csv.Error, json.JSONDecodeError, RecursionError) as exc:
-        raise UsageError(f"{path.name} is damaged, or no list of songs that musicctl can read.") from exc
+        raise UsageError(f"{path.name} is damaged, or no list of songs that Tarab can read.") from exc
 
 
 def format_for_path(path: Path) -> PlaylistFormat:

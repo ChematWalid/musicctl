@@ -1,5 +1,5 @@
 """
-Submitting local plays (cliamp, or those `musicctl watch` recorded) to scrobble targets.
+Submitting local plays (cliamp, or those `tarab watch` recorded) to scrobble targets.
 
 Each target keeps a cursor per source (`scrobble_state.json`: last submitted play). Plays
 after the cursor are submitted; the cursor only moves when a target accepts them, so failures
@@ -22,7 +22,7 @@ from typing import Protocol
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.reading import read_json_if_there
 from ..sinks.http import UnknownOutcomeError
 from . import mpris, phone
@@ -81,8 +81,8 @@ def load_cursors(cfg: MusicConfig) -> dict[str, datetime]:
     try:
         return {k: datetime.fromisoformat(v) for k, v in read_json_if_there(path, {}).items()}
     except (ValueError, TypeError, AttributeError) as exc:
-        raise MusicctlError(
-            f"musicctl cannot read which plays it has sent already: {path} is damaged ({exc}). Nothing is sent, "
+        raise TarabError(
+            f"Tarab cannot read which plays it has sent already: {path} is damaged ({exc}). Nothing is sent, "
             "as without this file all of them are sent again. A backup can have a good one."
         ) from exc
 
@@ -99,7 +99,7 @@ def targets(cfg: MusicConfig, names: list[str]) -> list[ScrobbleTarget]:
     for name in chosen:
         provider = HISTORY.get(name)
         if not hasattr(provider, "submit"):
-            raise MusicctlError(f"{name} does not accept scrobbles.")
+            raise TarabError(f"{name} does not accept scrobbles.")
         result.append(provider)  # type: ignore[arg-type]
     return result
 
@@ -111,7 +111,7 @@ def announce(cfg: MusicConfig, names: list[str], play: Play) -> None:
             continue
         try:
             target.now_playing(cfg, play)
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.info("Now playing was not sent to %s: %s", target.name, exc)
 
 
@@ -150,7 +150,7 @@ def _submit(
             accepted = target.submit(cfg, batch) if batch else 0
         except UnknownOutcomeError:
             raise
-        except MusicctlError:
+        except TarabError:
             del cursors[open_key]
             save_cursors(cfg, cursors)
             raise
@@ -187,7 +187,7 @@ def _scrobble(cfg: MusicConfig, names: list[str], source: str, dry_run: bool) ->
     cursors = load_cursors(cfg)
     chosen = targets(cfg, names)
     if not chosen:
-        raise MusicctlError(
+        raise TarabError(
             "No scrobble target configured: set [listenbrainz] user or [lastfm] user.", action="edit_settings"
         )
     seen = [cursors.get(_cursor_key(source, t.name)) for t in chosen]
@@ -205,7 +205,7 @@ def _scrobble(cfg: MusicConfig, names: list[str], source: str, dry_run: bool) ->
             try:
                 for accepted in _submit(cfg, target, key, pending, cursors):
                     result.submitted += accepted
-            except MusicctlError as exc:
+            except TarabError as exc:
                 result.error = str(exc)
                 log.warning(
                     "Scrobbling to %s failed (will retry next run): %s",

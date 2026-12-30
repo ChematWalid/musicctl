@@ -44,7 +44,7 @@ pub enum Step {
     Offline,
 }
 
-/// What `musicctl lyrics fix` says about the songs that it was given.
+/// What `tarab lyrics fix` says about the songs that it was given.
 #[derive(Deserialize)]
 struct Found {
     songs: Vec<Song>,

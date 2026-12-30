@@ -1,4 +1,4 @@
-"""`musicctl theme`: the looks of the GUI: choose one, make your own, and share them as files."""
+"""`tarab theme`: the looks of the GUI: choose one, make your own, and share them as files."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         action="store_true",
         help="use, save: draw what is hard to read a little lighter or darker",
     )
-    p.add_argument("--usual-fonts", action="store_true", help="use: go back to the fonts of musicctl too")
+    p.add_argument("--usual-fonts", action="store_true", help="use: go back to the fonts of Tarab too")
     p.add_argument("--was", default="", metavar="STAMP", help="save: only if the file is still this one")
     p.add_argument("--name", default="", help="import: the name that it gets; check: whether it is free")
     p.add_argument("-o", "--output", type=Path, help="export: file, folder, or '-' for stdout (default: .)")
@@ -115,7 +115,7 @@ def _list(ctx: Context) -> None:
     for theme in found["themes"]:
         on = "*" if theme["name"] == found["look"]["theme"] else " "
         about = f"cannot be used: {theme['problem']}" if theme["problem"] else theme["about"]
-        lines.append(f"{on} {theme['name']}{'' if theme['own'] else ' (of musicctl)'}  {about}".rstrip())
+        lines.append(f"{on} {theme['name']}{'' if theme['own'] else ' (of Tarab)'}  {about}".rstrip())
         if on == "*":
             lines.append(describe.told(find(ctx.cfg, theme["name"]), theme["keeps"]))
         elif theme["corrections"]:
@@ -179,7 +179,7 @@ def _rename(ctx: Context) -> None:
 def _delete(ctx: Context) -> None:
     theme = editing.delete(_place(ctx), ctx.args.theme)
     ctx.out.emit(
-        {"theme": theme.name}, f"Deleted the theme '{theme.name}'. `musicctl undo --theme` brings it back."
+        {"theme": theme.name}, f"Deleted the theme '{theme.name}'. `tarab undo --theme` brings it back."
     )
 
 
@@ -205,9 +205,9 @@ def _import(ctx: Context) -> None:
     file = Path(ctx.args.theme).expanduser()
     theme = editing.bring(_place(ctx), file, ctx.args.name)
     left_out = list(theme.said.unknown)
-    text = f"Imported the theme '{theme.name}'. `musicctl theme use \"{theme.name}\"` turns it on."
+    text = f"Imported the theme '{theme.name}'. `tarab theme use \"{theme.name}\"` turns it on."
     if left_out:
-        text += f"\nLeft out, as this musicctl does not know it: {', '.join(left_out)}"
+        text += f"\nLeft out, as this Tarab does not know it: {', '.join(left_out)}"
     data = {"theme": theme.name, "left_out": left_out, "about": describe.described(theme)}
     ctx.out.emit(data, _with_warning(ctx, text, theme))
 

@@ -1,5 +1,5 @@
 //! Long names, and names in other scripts, on every page and in a small window with large text: nothing is out of
-//! reach, whatever a song is called. `MUSICCTL_PICTURES=FOLDER cargo test odd_names` makes pictures.
+//! reach, whatever a song is called. `TARAB_PICTURES=FOLDER cargo test odd_names` makes pictures.
 
 use super::features::answer;
 use super::gallery::look_at_all;

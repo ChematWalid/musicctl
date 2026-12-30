@@ -1,4 +1,4 @@
-"""Writes a version into every file that has the version of musicctl, for a build of a "next" one that is only tried.
+"""Writes a version into every file that has the version of Tarab, for a build of a "next" one that is only tried.
 
 Usage: python set_version.py VERSION [FOLDER]
 """
@@ -14,7 +14,7 @@ PLACES = {
     "pyproject.toml": r'^version = "(.+)"$',
     "tarab/__init__.py": r'^__version__ = "(.+)"$',
     "gui/Cargo.toml": r'^version = "(.+)"$',
-    "gui/Cargo.lock": r'^name = "musicctl-gui"\nversion = "(.+)"$',
+    "gui/Cargo.lock": r'^name = "tarab-gui"\nversion = "(.+)"$',
     "uv.lock": r'^name = "musicctl"\nversion = "(.+)"$',
 }
 """Where it is in each file."""

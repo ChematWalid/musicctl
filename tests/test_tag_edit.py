@@ -18,7 +18,7 @@ from tarab.core.config import MusicConfig
 from tarab.core.liked import liked_files
 from tarab.core.models import TrackResult
 from tarab.core.tag_writing import open_tags, write_cover, write_gain
-from tarab.errors import FileInUseError, MusicctlError, UsageError
+from tarab.errors import FileInUseError, TarabError, UsageError
 from tarab.history.base import Play
 from tarab.history.stats import count_plays, played_files
 from tarab.ops.likes import change
@@ -103,7 +103,7 @@ def test_what_cannot_be_is_refused_before_anything_changes(
 
 
 FAILURES = {
-    "full": (OSError("No space left on device"), MusicctlError, "No space left"),
+    "full": (OSError("No space left on device"), TarabError, "No space left"),
     "in use": (FileInUseError("x cannot be changed"), FileInUseError, "is being played.*Stop it"),
     "interrupted": (KeyboardInterrupt(), KeyboardInterrupt, ""),
 }
@@ -203,7 +203,7 @@ def test_undo_does_not_overwrite_what_somebody_else_changed(cfg: MusicConfig) ->
     song = tone(cfg.tracks_dir / "Alpha - Song.mp3")
     edit(cfg, song.name, {"title": ["Mine"]})
     editing.write_fields(song, {"title": ["Theirs"]})
-    with pytest.raises(MusicctlError, match="changed since"):
+    with pytest.raises(TarabError, match="changed since"):
         undo_edit(cfg, song.name)
     assert read_values(song)["title"] == ["Theirs"]
 

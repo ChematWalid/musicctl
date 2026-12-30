@@ -14,7 +14,7 @@ def add_global_options(parser: argparse.ArgumentParser, suppress_defaults: bool)
 
     The subcommand copies use `argparse.SUPPRESS` defaults so they only set a value when
     the flag is actually given; otherwise they would overwrite what was parsed before
-    the subcommand (e.g. `musicctl -c other.toml add ...` silently using the default config).
+    the subcommand (e.g. `tarab -c other.toml add ...` silently using the default config).
     """
 
     def default(value: object) -> object:

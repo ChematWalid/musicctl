@@ -1,4 +1,4 @@
-"""The themes that there are: those of musicctl, and those of the user in `themes` beside the settings."""
+"""The themes that there are: those of Tarab, and those of the user in `themes` beside the settings."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
-from ..core.config import MusicConfig, resolve_config_path
+from ..core.config import USUAL_THEME, MusicConfig, resolve_config_path
 from ..core.naming import file_title
 from ..errors import UnknownNameError, UnreadableError, UnusableFileError, UsageError
 from ..platform.files import read_bytes
@@ -18,7 +18,7 @@ from .fields import Values
 from .file import ENDING, Said, parse, read, why_not, words
 
 READY = Path(__file__).parent / "ready"
-PRESENT = "musicctl"
+PRESENT = USUAL_THEME
 """The look that is on when nothing else is chosen. What a theme does not say is as in this one."""
 BRIGHTNESS = {"desktop": "As the desktop", "light": "Light", "dark": "Dark"}
 OF_THEME = "theme"
@@ -51,7 +51,7 @@ class Theme:
 
 @lru_cache(maxsize=1)
 def ready() -> tuple[Theme, ...]:
-    """The themes of musicctl, the present look first."""
+    """The themes of Tarab, the present look first."""
     files = sorted(READY.glob(f"*{ENDING}"), key=lambda path: (path.stem != PRESENT, path.stem.casefold()))
     return tuple(Theme(path.stem, False, path, parse(read_bytes(path))) for path in files)
 
@@ -76,14 +76,14 @@ def _own(path: Path) -> Theme:
     try:
         data = read(path.resolve())
         if any(theme.name.casefold() == path.stem.casefold() for theme in ready()):
-            raise ValueError("a theme of musicctl has this name, so the file needs another one")
+            raise ValueError("a theme of Tarab has this name, so the file needs another one")
         return Theme(path.stem, True, path, parse(data), stamp(data))
     except (ValueError, UnreadableError) as exc:
         return Theme(path.stem, True, path, Said({}), problem=why_not(exc))
 
 
 def themes(cfg: MusicConfig) -> list[Theme]:
-    """All, those of the user after those of musicctl."""
+    """All, those of the user after those of Tarab."""
     files = [path for path in folder(cfg).glob(f"*{ENDING}") if not path.name.startswith(".")]
     return [*ready(), *map(_own, sorted(files, key=lambda path: path.stem.casefold()))]
 

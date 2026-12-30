@@ -1,4 +1,4 @@
-"""`musicctl home`: what to put on now."""
+"""`tarab home`: what to put on now."""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
 ALLOW = "Songs you do not have yet, found by telling YouTube Music what you play and like: "
-ALLOW += "`musicctl config set recommend.suggestions true` allows it, `false` hides this."
-FIND = "`musicctl recommend --refresh-cache` finds some."
-MAKE = "Today's is not made yet: `musicctl recommend --daily` downloads it."
+ALLOW += "`tarab config set recommend.suggestions true` allows it, `false` hides this."
+FIND = "`tarab recommend --refresh-cache` finds some."
+MAKE = "Today's is not made yet: `tarab recommend --daily` downloads it."
 
 
 def _rows(section: Section, home: Home) -> list[dict[str, Any]]:
@@ -48,7 +48,7 @@ LINES: dict[Kind, Callable[[dict[str, Any]], str]] = {
 HINTS: dict[Kind, str] = {
     "recommendations": FIND,
     "days": MAKE,
-    "continue": "`musicctl play --resume` goes on.",
+    "continue": "`tarab play --resume` goes on.",
 }
 
 
@@ -83,9 +83,9 @@ def run(ctx: Context) -> int:
     plays = len(home.ctx.history(home.history))
     text = [_text(section, rows) for section, rows in found]
     if not home.songs:
-        text = ["There is no music yet. Add some: `musicctl library add FOLDER`, or `musicctl setup`."]
+        text = ["There is no music yet. Add some: `tarab library add FOLDER`, or `tarab setup`."]
     elif not plays:
-        text.append("No plays are recorded yet: `musicctl watch` notes what you listen to.")
+        text.append("No plays are recorded yet: `tarab watch` notes what you listen to.")
     hello = greeting(home.ctx.now.astimezone())
     facts = {"greeting": hello, "sections": shown, "songs": len(home.songs), "plays": plays}
     ctx.out.emit(facts, "\n\n".join([hello, *text]))

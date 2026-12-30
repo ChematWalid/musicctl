@@ -16,7 +16,7 @@ SPEC = (Path(__file__).parent.parent / "SPEC.md").read_text(encoding="utf-8")
 def _described(name: str) -> str:
     """The sections that have the command in their title or show how to call it."""
     sections = re.split(r"^(?=#### )", SPEC[SPEC.index("### Subcommands") :], flags=re.M)
-    called = re.compile(rf"(?:musicctl |`){re.escape(name)}\b")
+    called = re.compile(rf"(?:tarab |`){re.escape(name)}\b")
     return "\n".join(s for s in sections if called.search(s.partition("\n")[0]))
 
 

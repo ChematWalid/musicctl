@@ -11,7 +11,7 @@ from typing import Any
 from ...core.config import MusicConfig
 from ...download.reasons import reason
 from ...download.spotdl_env import run_json_helper
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...helpers import HELPERS_DIR
 from ...platform.reading import read_text
 from ...ui.plural import count
@@ -54,7 +54,7 @@ def expand_profiles(queries: list[str], failed: list[str]) -> list[str]:
             items = run_json_helper(
                 HELPERS_DIR / "spotify_profile_playlists.py", user_id, what=f"Listing playlists of {user_id}"
             )
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.error("%s", exc)
             failed.append(query)
             continue
@@ -90,7 +90,7 @@ def fetch_public(urls: list[str]) -> list[dict[str, Any]] | None:
         songs: list[dict[str, Any]] = run_json_helper(
             HELPERS_DIR / "spotify_playlist_tracks.py", json.dumps(urls), what="Fetching public playlists"
         )
-    except MusicctlError as exc:
+    except TarabError as exc:
         log.error("%s", exc)
         return None
     return songs
@@ -124,7 +124,7 @@ def tell_ended_login(cfg: MusicConfig, failed: list[str]) -> None:
         return
     try:
         refused = check_auth(cfg).get("refused")
-    except MusicctlError as exc:
+    except TarabError as exc:
         log.debug("The login could not be checked: %s", exc)
         return
     if refused:

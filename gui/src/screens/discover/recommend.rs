@@ -1,4 +1,4 @@
-//! Songs that musicctl suggests, and what they are based on.
+//! Songs that Tarab suggests, and what they are based on.
 
 use std::collections::BTreeSet;
 

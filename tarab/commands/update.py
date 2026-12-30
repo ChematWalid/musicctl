@@ -1,4 +1,4 @@
-"""`musicctl update`: whether there is a new version of musicctl itself, and putting it in place."""
+"""`tarab update`: whether there is a new version of Tarab itself, and putting it in place."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ ALLOWED = {
 }
 """The options of each action."""
 GOES_ON = (
-    "The installer puts musicctl {} in place now, which takes about a minute. `musicctl update check` says then "
+    "The installer puts Tarab {} in place now, which takes about a minute. `tarab update check` says then "
     "whether it worked."
 )
 
@@ -54,7 +54,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         "--if-idle",
         action="store_true",
         help="install: what the timer of `update.mode` auto runs: nothing while the GUI is open, music plays "
-        "or musicctl is busy",
+        "or Tarab is busy",
     )
     p.add_argument("--after", type=int, metavar="PID", help="install: wait until this process has ended")
     p.add_argument(
@@ -76,15 +76,15 @@ def describe(now: dict[str, Any], notes: bool = True) -> str:
     """The state for people."""
     lines = [f"The last update did not work: {now['failed']}"] if now["failed"] else []
     if not now["is_newer"]:
-        lines.append(f"musicctl {now['installed']} is the newest version.")
+        lines.append(f"Tarab {now['installed']} is the newest version.")
         if not now["checked"]:
-            lines[-1] = f"This is musicctl {now['installed']}. Nobody has looked for a newer version yet."
+            lines[-1] = f"This is Tarab {now['installed']}. Nobody has looked for a newer version yet."
         return "\n".join(lines)
     skipped = " (skipped)" if now["skipped"] else ""
-    lines.append(f"musicctl {now['newest']} is available{skipped}. This is {now['installed']}.")
+    lines.append(f"Tarab {now['newest']} is available{skipped}. This is {now['installed']}.")
     if notes and now["notes"]:
         lines += ["", now["notes"], ""]
-    lines += [now["url"], now["why_not"] or "`musicctl update` puts it in place."]
+    lines += [now["url"], now["why_not"] or "`tarab update` puts it in place."]
     return "\n".join(lines)
 
 
@@ -137,7 +137,7 @@ def _install(ctx: Context, known: Known) -> bool:
     done = installing.install(ctx.cfg, known, _progress(ctx), open_gui)
     version = known.release.version if known.release else ""
     ctx.out.result = version if done else f"the installer of {version} goes on"
-    text = f"musicctl {version} is in place." if done else GOES_ON.format(version)
+    text = f"Tarab {version} is in place." if done else GOES_ON.format(version)
     ctx.out.emit({"version": version, "done": done}, text)
     return not done
 
@@ -146,7 +146,7 @@ def _known_or_looked(ctx: Context) -> Known:
     """What `update get` got, also without a network; else the newest version."""
     known = memory.load(ctx.cfg.state_dir)
     if looking.is_new(known) and known.release:
-        names = present().files(known.release.version)
+        names = present().files(known.release)
         if files.are_here(ctx.cfg.state_dir, known.release, names):
             return known
     return _look(ctx)
@@ -204,7 +204,7 @@ def _now(ctx: Context) -> None:
     if not (ctx.args.yes or ctx.out.json_mode):
         ctx.out.emit(now, describe(now))
         confirm(
-            f"Put musicctl {now['newest']} in place? Songs, playlists, settings and logins stay as they are."
+            f"Put Tarab {now['newest']} in place? Songs, playlists, settings and logins stay as they are."
         )
     _install(ctx, known)
 
@@ -245,13 +245,13 @@ def run(ctx: Context) -> int:
 
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run. The timer mostly finds nothing to do, so its runs are not there."""
-    return "Update musicctl" if args.action in (NOW, "install") and not args.if_idle else ""
+    return "Update Tarab" if args.action in (NOW, "install") and not args.if_idle else ""
 
 
 COMMAND = register(
     CommandSpec(
         "update",
-        "Look for a new version of musicctl itself, and put it in place",
+        "Look for a new version of Tarab itself, and put it in place",
         configure,
         run,
         mutates=False,

@@ -49,7 +49,7 @@ mod tests {
     use crate::state::library::Kind;
 
     #[test]
-    fn a_playlist_takes_songs_of_others_unless_musicctl_fills_it() {
+    fn a_playlist_takes_songs_of_others_unless_tarab_fills_it() {
         let dragged = Dragged::new(Picked::all(Source::Playlist("Gym".into())));
         let list = |name: &str, kind| Playlist { name: name.into(), kind, ..Playlist::default() };
         assert_eq!(dragged.to(&list("Gym", Kind::Own)), None);

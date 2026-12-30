@@ -95,7 +95,7 @@ pub fn mebibytes(count: f64) -> u64 {
     (count * f64::from(1 << 20)) as u64
 }
 
-/// The size of files, as musicctl writes it: "1.5 GB".
+/// The size of files, as Tarab writes it: "1.5 GB".
 pub fn bytes(size: u64) -> String {
     let (size, mega) = (size as f64, f64::from(1 << 20));
     let giga = mega * 1024.0;

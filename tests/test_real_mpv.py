@@ -202,7 +202,7 @@ def test_resume_goes_on_at_the_same_song_and_second(
         assert run(mix, "play", "--resume", "--background", *more) == 2
 
 
-def test_mpv_keeps_its_place_without_musicctl(mix: Path, cfg: MusicConfig) -> None:
+def test_mpv_keeps_its_place_without_tarab(mix: Path, cfg: MusicConfig) -> None:
     """It ends as at a logout, and mpv seeks to a frame, not to a time. In the end it has played all."""
 
     def place() -> tuple[str | None, float]:
@@ -422,7 +422,7 @@ def test_the_queue_is_changed_while_music_plays(
     assert shown(cfg) == "One Two +One [+Four]" and status(cfg).has_next is False
 
 
-def test_music_of_musicctl_is_counted_once_with_or_without_the_plugin(
+def test_music_of_tarab_is_counted_once_with_or_without_the_plugin(
     mix: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The name on the bus is as the plugin mpv-mpris has it."""

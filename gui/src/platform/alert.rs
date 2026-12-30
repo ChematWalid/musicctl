@@ -2,7 +2,7 @@
 
 /// Tells `error` and returns when that is done.
 pub fn alert(error: &str) {
-    eprintln!("musicctl-gui: {error}");
+    eprintln!("tarab-gui: {error}");
     #[cfg(windows)]
     in_a_dialog(error);
 }
@@ -13,12 +13,12 @@ pub fn alert(error: &str) {
 #[cfg(windows)]
 fn in_a_dialog(error: &str) {
     let script = "Add-Type -AssemblyName System.Windows.Forms; \
-                  [void][System.Windows.Forms.MessageBox]::Show($env:MUSICCTL_ALERT, 'musicctl')";
+                  [void][System.Windows.Forms.MessageBox]::Show($env:TARAB_ALERT, 'Tarab')";
     let shown = super::programs::command("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", script])
-        .env("MUSICCTL_ALERT", error)
+        .env("TARAB_ALERT", error)
         .status();
     if let Err(why) = shown {
-        eprintln!("musicctl-gui: no dialog for that: {why}");
+        eprintln!("tarab-gui: no dialog for that: {why}");
     }
 }

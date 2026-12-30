@@ -257,7 +257,7 @@ def test_suggestions_and_daily_playlists_compare_the_length(
     entries, [refused] = localize(
         PlaylistStore(cfg), [song], False, ProgressTracker(1, enabled=False), nullcontext, playlist="Mix"
     )
-    assert not entries and "100 seconds longer" in caplog.text and "musicctl add" not in caplog.text
+    assert not entries and "100 seconds longer" in caplog.text and "tarab add" not in caplog.text
     assert (refused["song"], refused["playlist"]) == ("Juno Reed - Tide", "Mix") and refused["choices"]
 
 
@@ -357,9 +357,9 @@ def test_import_names_the_way_out(
     envelope = json.loads(capsys.readouterr().out)
     [failed] = envelope["data"]["imports"][0]["failed"]
     assert failed["song"] == "Juno Reed - Tide" and failed["choices"][0]["url"] == URL + LIVE["id"]
-    assert "musicctl add" not in envelope["meta"]["warnings"][0]
+    assert "tarab add" not in envelope["meta"]["warnings"][0]
     cli(cfg, "import", str(playlist), "--yt")
-    command = ["musicctl", "add", URL + LIVE["id"], "--artist=Juno Reed", "--title=Tide", "-p", "Party"]
+    command = ["tarab", "add", URL + LIVE["id"], "--artist=Juno Reed", "--title=Tide", "-p", "Party"]
     assert f"\n  {command_line(command)}\n" in capsys.readouterr().err
     assert (failed["artist"], failed["title"]) == ("Juno Reed", "Tide")
     found.set()
@@ -433,7 +433,7 @@ def test_sync_loses_no_song_silently(
         return findings
 
     names = ["--artist=Juno Reed, Mira Vale", "--title=Tide", "-p", "Mix"]
-    command = command_line(["musicctl", "add", URL + "spotdlvideo", *names])
+    command = command_line(["tarab", "add", URL + "spotdlvideo", *names])
     code, report, warnings = sync()
     [missing] = report["not_downloaded"]
     assert code == 1 and "seconds longer" in missing["why"] and missing["command"] == command

@@ -7,7 +7,7 @@ use crate::state::model::Model;
 use crate::state::shared::Undo;
 use crate::state::sorting::{Order, SortKey};
 
-/// Runs `task` in the next frame, as the answers of musicctl are.
+/// Runs `task` in the next frame, as the answers of Tarab are.
 pub fn run(harness: &mut Harness<Gui>, task: impl FnOnce(&mut Model, &mut cpui::Ui<'_>) + Send + 'static) {
     harness.app.shared.send(Box::new(task));
     harness.frame();
@@ -31,7 +31,7 @@ fn select(harness: &mut Harness<Gui>, rows: &[usize]) {
     harness.settle();
 }
 
-/// musicctl keeps no earlier version then, so Undo would take back what was changed before.
+/// Tarab keeps no earlier version then, so Undo would take back what was changed before.
 #[test]
 fn what_changed_nothing_cannot_be_undone() {
     let (client, mut harness) = start();

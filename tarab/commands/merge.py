@@ -1,4 +1,4 @@
-"""`musicctl merge`: add whole playlists into target playlists."""
+"""`tarab merge`: add whole playlists into target playlists."""
 
 from __future__ import annotations
 

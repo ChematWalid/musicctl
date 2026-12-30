@@ -11,7 +11,7 @@ use super::library::Playlist;
 use super::sorting::{Key, LETTERS, Order, times};
 use crate::text::{ago, count_plays, date, now};
 
-/// What playlists are compared by. In JSON as musicctl calls it.
+/// What playlists are compared by. In JSON as Tarab calls it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlaylistKey {
@@ -199,9 +199,9 @@ mod tests {
 
     use super::*;
 
-    /// Written by `tests/test_playlist_info.py`, which sorts the same playlists with musicctl.
+    /// Written by `tests/test_playlist_info.py`, which sorts the same playlists with Tarab.
     #[test]
-    fn the_order_is_that_of_musicctl() {
+    fn the_order_is_that_of_tarab() {
         let shared = include_str!("../../../tests/golden/playlists.json");
         let mut shared: Value = serde_json::from_str(shared).unwrap();
         let playlists: Vec<Playlist> = serde_json::from_value(shared["playlists"].take()).unwrap();

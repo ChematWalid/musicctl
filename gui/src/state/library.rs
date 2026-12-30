@@ -1,4 +1,4 @@
-//! Tracks and playlists as musicctl lists them.
+//! Tracks and playlists as Tarab lists them.
 
 use std::collections::{HashMap, HashSet};
 
@@ -15,7 +15,7 @@ use crate::args;
 /// Most results a search returns.
 pub const SEARCH_LIMIT: usize = 500;
 
-/// A playlist, with the numbers that musicctl counted.
+/// A playlist, with the numbers that Tarab counted.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Playlist {
@@ -53,7 +53,7 @@ impl Playlist {
     pub fn refusal(&self) -> Option<&'static str> {
         match self.kind {
             Kind::Smart => Some("Its rule fills this playlist"),
-            Kind::Daily => Some("musicctl fills this playlist"),
+            Kind::Daily => Some("Tarab fills this playlist"),
             Kind::Own | Kind::Followed => None,
         }
     }
@@ -73,7 +73,7 @@ pub enum Kind {
     Own,
     /// A rule.
     Smart,
-    /// musicctl, with recommendations for one day.
+    /// Tarab, with recommendations for one day.
     Daily,
     /// A sync, from a service.
     Followed,
@@ -234,7 +234,7 @@ pub fn plays(client: &dyn Client) -> Result<Plays, Problem> {
     Ok(tracks.into_iter().filter_map(|t| Some((t.file, (t.plays?, t.last_played)))).collect())
 }
 
-/// Tracks of `source` that pass `filter` (musicctl's filter language; may be empty).
+/// Tracks of `source` that pass `filter` (Tarab's filter language; may be empty).
 ///
 /// A blank (not empty) filter matches everything, and makes `list` without a name mean the library instead of
 /// the playlists. Only the plain list has the pins, and the entries whose file is gone.

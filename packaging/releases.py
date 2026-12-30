@@ -2,7 +2,7 @@
 
 Usage: python releases.py FOLDER VERSION PORT [--broken]
 
-FOLDER has the files of VERSION, and `MUSICCTL_RELEASES=http://127.0.0.1:PORT` makes musicctl ask here. The checksums
+FOLDER has the files of VERSION, and `TARAB_RELEASES=http://127.0.0.1:PORT` makes Tarab ask here. The checksums
 are those of the files. With `--broken` another file comes than the one that they belong to.
 """
 
@@ -22,11 +22,10 @@ REPOSITORY = "ChematWalid/musicctl"
 SUMS = "SHA256SUMS"
 NOTES = "## What is new\n\n- This version only exists to try an update.\n"
 PUBLISHED = "2027-01-10T08:00:00Z"
-FILES = (
-    "musicctl-{}-windows-setup.exe",
-    "musicctl-{}-py3-none-any.whl",
-    "musicctl-gui-{}-x86_64-linux.tar.gz",
-)
+NAMES = ("tarab", "musicctl")
+WHEELS = tuple(f"{name}-{{}}-py3-none-any.whl" for name in NAMES)
+ARCHIVES = tuple(f"{name}-gui-{{}}-x86_64-linux.tar.gz" for name in NAMES)
+FILES = (*(f"{name}-{{}}-windows-setup.exe" for name in NAMES), *WHEELS, *ARCHIVES)
 """The names of the files of a version. A release that is tried has those of its system only."""
 
 
@@ -44,7 +43,7 @@ class Release:
         paths = [self.folder / name.format(self.version) for name in FILES]
         found = {path.name: path.read_bytes() for path in paths if path.is_file()}
         if not found:
-            raise FileNotFoundError(f"{self.folder} has no file of musicctl {self.version}")
+            raise FileNotFoundError(f"{self.folder} has no file of Tarab {self.version}")
         sums = "".join(f"{sha256(data)}  {name}\n" for name, data in found.items())
         return found | {SUMS: sums.encode()}
 

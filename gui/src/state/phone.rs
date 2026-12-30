@@ -20,7 +20,7 @@ const LOOK_AGAIN: Duration = Duration::from_secs(30);
 /// Id of the dialog that shows a new password.
 pub const PASSWORD: &str = "phone-password";
 
-/// What `musicctl phone status` says.
+/// What `tarab phone status` says.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Status {
@@ -80,7 +80,7 @@ pub struct App {
     pub tried: Tried,
 }
 
-/// How far an app was tried with musicctl.
+/// How far an app was tried with Tarab.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Tried {

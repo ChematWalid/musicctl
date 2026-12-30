@@ -1,4 +1,4 @@
-"""`musicctl wrapped`: your year in music."""
+"""`tarab wrapped`: your year in music."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 
 from ..core.lock import library_lock
 from ..core.manifest import pin_tracks, set_pins
-from ..errors import MusicctlError, UsageError
+from ..errors import TarabError, UsageError
 from ..services.wrapped import CHAPTERS, wrapped
 from ..smart.context import EvalContext
 from ..smart.engine import songs, to_entries
@@ -56,7 +56,7 @@ def _save(ctx: Context, data: EvalContext, review: dict[str, Any]) -> dict[str, 
     )
     files = [row["file"] for row in top if row["file"]]
     if not files:
-        raise MusicctlError(f"The library has none of the songs played in {review['year']}.")
+        raise TarabError(f"The library has none of the songs played in {review['year']}.")
     store, state_dir = ctx.store, ctx.cfg.state_dir
     name = store.resolve(PLAYLIST.format(year=review["year"]))
     entries = to_entries(store, songs(files, data))

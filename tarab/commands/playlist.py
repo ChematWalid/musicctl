@@ -1,4 +1,4 @@
-"""`musicctl playlist`: create, rename, delete, pin or sort playlists, and move or drop tracks by position."""
+"""`tarab playlist`: create, rename, delete, pin or sort playlists, and move or drop tracks by position."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ USAGE = {
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `playlist`."""
     p.formatter_class = argparse.RawDescriptionHelpFormatter
-    p.epilog = "Actions:\n" + "\n".join(f"  musicctl playlist {u}" for u in USAGE.values())
+    p.epilog = "Actions:\n" + "\n".join(f"  tarab playlist {u}" for u in USAGE.values())
     p.add_argument("action", choices=list(USAGE))
     p.add_argument(
         "playlists",
@@ -58,7 +58,7 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
         or (to is not None) != (action == "move")
         or (args.reverse and action != "sort")
     ):
-        raise UsageError(f"Usage: musicctl playlist {USAGE[action]}")
+        raise UsageError(f"Usage: tarab playlist {USAGE[action]}")
     if action in ("move", "drop"):
         _positions(rest)
 
@@ -81,7 +81,7 @@ def run(ctx: Context) -> int:
         ctx.out.emit({"playlist": new, "from": old}, f"Renamed '{old}' to '{new}'.")
     elif action == "delete":
         names = playlists.delete(ctx.app, [name, *rest], ctx.dry_run)
-        text = "\n".join(f"Deleted '{n}'. To restore it: musicctl undo {command_line([n])}" for n in names)
+        text = "\n".join(f"Deleted '{n}'. To restore it: tarab undo {command_line([n])}" for n in names)
         ctx.out.emit({"deleted": names}, text)
     elif action in ("pin", "unpin"):
         names = playlists.keep_at_top(ctx.store, [name, *rest], action == "pin", ctx.dry_run)

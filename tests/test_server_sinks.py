@@ -13,7 +13,7 @@ from tarab.app import open_app
 from tarab.cli import main
 from tarab.core.config import MusicConfig, load_config
 from tarab.core.models import PlaylistEntry, TrackResult
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.ops.edit import add_track
 from tarab.sinks.base import SINKS
 from tarab.sinks.http import get_bytes, request_json
@@ -40,7 +40,7 @@ def test_subsonic_creates_playlist_with_matched_songs(
 ) -> None:
     """The login has a token, never the password."""
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
+    monkeypatch.setenv("TARAB_SUBSONIC_PASSWORD", "pw")
     cfg = setup_playlist(sandbox, f'\n[sinks.subsonic]\nurl = "{url}"\nuser = "me"\n')
     server.routes[("GET", "/rest/getPlaylists")] = ok(playlists={"playlist": []})
     server.routes[("GET", "/rest/search3")] = ok(
@@ -67,7 +67,7 @@ def test_subsonic_updates_existing_playlist_and_reports_missing(
 ) -> None:
     """Beta is missing on the server."""
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
+    monkeypatch.setenv("TARAB_SUBSONIC_PASSWORD", "pw")
     cfg = setup_playlist(sandbox, f'\n[sinks.subsonic]\nurl = "{url}"\nuser = "me"\n')
     server.routes[("GET", "/rest/getPlaylists")] = ok(playlists={"playlist": [{"id": "p9", "name": "Mix"}]})
     server.routes[("GET", "/rest/search3")] = ok(
@@ -84,7 +84,7 @@ def test_subsonic_updates_existing_playlist_and_reports_missing(
 )
 def test_a_wrong_address_shows_no_login(url: str) -> None:
     for ask in (partial(request_json, "GET"), partial(get_bytes, headers={})):
-        with pytest.raises(MusicctlError, match=r"music\.example") as failed:
+        with pytest.raises(TarabError, match=r"music\.example") as failed:
             ask(f"{url}/rest/ping?u=me&t=hunter2&s=hunter2")
         assert "hunter2" not in str(failed.value)
 
@@ -93,7 +93,7 @@ def test_subsonic_api_error_is_reported_not_raised(
     sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "wrong")
+    monkeypatch.setenv("TARAB_SUBSONIC_PASSWORD", "wrong")
     cfg = setup_playlist(sandbox, f'\n[sinks.subsonic]\nurl = "{url}"\nuser = "me"\n')
     server.routes[("GET", "/rest/getPlaylists")] = {
         "subsonic-response": {"status": "failed", "error": {"message": "Wrong username or password"}}
@@ -127,7 +127,7 @@ def test_jellyfin_creates_missing_playlist(
     sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_JELLYFIN_TOKEN", "tok")
+    monkeypatch.setenv("TARAB_JELLYFIN_TOKEN", "tok")
     cfg = setup_playlist(sandbox, f'\n[sinks.jellyfin]\nurl = "{url}"\nuser_id = "u1"\n')
     server.routes[("GET", "/Items")] = jellyfin_items([])
     assert SINKS.get("jellyfin").refresh(cfg, ["Mix"], dry_run=False) is True
@@ -139,7 +139,7 @@ def test_jellyfin_replaces_items_of_existing_playlist(
     sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_JELLYFIN_TOKEN", "tok")
+    monkeypatch.setenv("TARAB_JELLYFIN_TOKEN", "tok")
     cfg = setup_playlist(sandbox, f'\n[sinks.jellyfin]\nurl = "{url}"\nuser_id = "u1"\n')
     server.routes[("GET", "/Items")] = jellyfin_items([{"Id": "p1", "Name": "Mix"}])
     server.routes[("GET", "/Playlists/p1/Items")] = {
@@ -178,7 +178,7 @@ def test_a_playlist_that_is_only_on_the_server_is_not_emptied(
 ) -> None:
     """The name may be a typing mistake. The import finds none of its songs, so it makes no playlist."""
     server, url = fake
-    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
+    monkeypatch.setenv("TARAB_SUBSONIC_PASSWORD", "pw")
     monkeypatch.chdir(sandbox)
     cfg = setup_playlist(sandbox, f'\n[sinks.subsonic]\nenabled = true\nurl = "{url}"\nuser = "me"\n')
     (sandbox / "Radio.m3u8").write_text("#EXTM3U\nnowhere.mp3\n")

@@ -1,4 +1,4 @@
-"""A musicctl that runs from a clone of the repository: it is only ever moved forward, on `main`."""
+"""A Tarab that runs from a clone of the repository: it is only ever moved forward, on `main`."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .. import __version__
-from ..errors import MusicctlError
+from ..errors import TarabError
 from . import forward, swap, with_uv
 from .forward import Step, git
 
@@ -18,7 +18,7 @@ THERE = f"refs/remotes/{REMOTE}/{BRANCH}"
 def _folder() -> Path:
     if clone := with_uv.receipt().clone:
         return clone
-    raise MusicctlError("This musicctl does not run from a clone. Nothing was changed.")
+    raise TarabError("This Tarab does not run from a clone. Nothing was changed.")
 
 
 def _git(*words: str) -> str:
@@ -61,20 +61,18 @@ def _fetch(version: str) -> str:
     )
     commit = _git("rev-parse", "--verify", f"{tag}^{{commit}}")
     if not _is_part("HEAD", commit):
-        raise MusicctlError(
-            f"{_folder()} has commits that musicctl {version} does not have. Nothing was changed."
-        )
+        raise TarabError(f"{_folder()} has commits that Tarab {version} does not have. Nothing was changed.")
     return commit
 
 
 def prepare(folder: Path, version: str) -> None:
     """
-    Try all of the new version while the clone is still at the old one. Raises `MusicctlError`.
+    Try all of the new version while the clone is still at the old one. Raises `TarabError`.
 
     The environment is made from a copy of the code, and then written for the clone.
     """
     if why := problem():
-        raise MusicctlError(why)
+        raise TarabError(why)
     before, commit = _git("rev-parse", "HEAD"), _fetch(version)
     source, packed = swap.source(), swap.stage() / "source.tar"
     with swap.new_stage():
@@ -88,12 +86,12 @@ def prepare(folder: Path, version: str) -> None:
 
 def put(folder: Path, version: str, open_gui: Sequence[str]) -> str:
     """
-    The environment and the GUI take their places, and then the clone goes forward. Raises `MusicctlError`.
+    The environment and the GUI take their places, and then the clone goes forward. Raises `TarabError`.
 
     The command has to start before that, still as the old version, and after it.
     """
     if why := problem():
-        raise MusicctlError(why)
+        raise TarabError(why)
     after = _git("rev-parse", "--verify", f"refs/tags/v{version}^{{commit}}")
     step = Step(str(_folder()), _git("rev-parse", "HEAD"), after)
     forward.refuse_what_is_in_the_way(step, swap.source())

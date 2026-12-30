@@ -50,12 +50,12 @@ class Root(ServiceInterface):
     @dbus_property(READ, "Identity")
     def identity(self) -> DBusStr:
         """The name for people."""
-        return "musicctl"
+        return "Tarab"
 
     @dbus_property(READ, "DesktopEntry")
     def desktop_entry(self) -> DBusStr:
-        """`gui/assets/musicctl-gui.desktop`, for its icon."""
-        return "musicctl-gui"
+        """`gui/assets/tarab-gui.desktop`, for its icon."""
+        return "tarab-gui"
 
     @dbus_property(READ, "SupportedUriSchemes")
     def supported_uri_schemes(self) -> DBusStrings:

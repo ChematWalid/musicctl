@@ -17,7 +17,7 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
 from ..core.rewriting import rewriting
 from ..core.tag_writing import write_fields
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..ops.library.folders import files_in
 from ..platform.reading import read_json_if_there
 from ..smart.tags import read_tags
@@ -144,7 +144,7 @@ def lookup(
     First non-empty answer among providers, respecting each provider's rate limit.
 
     Raises:
-        MusicctlError: If nothing was found but a provider could not be reached.
+        TarabError: If nothing was found but a provider could not be reached.
     """
     unreachable: list[str] = []
     for provider in providers:
@@ -153,7 +153,7 @@ def lookup(
             time.sleep(wait)
         try:
             genres = provider.artist_genres(cfg, artist)
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("%s lookup failed for %s: %s", provider.name, artist, exc)
             unreachable.append(provider.name)
             genres = []
@@ -161,7 +161,7 @@ def lookup(
         if genres:
             return genres
     if unreachable:
-        raise MusicctlError(f"{', '.join(unreachable)} unavailable for {artist}; will retry next run")
+        raise TarabError(f"{', '.join(unreachable)} unavailable for {artist}; will retry next run")
     return []
 
 
@@ -190,7 +190,7 @@ class _Lookups:
         self.count += 1
         try:
             genres = lookup(self.cfg, pending, artist, self.last_call)
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("%s", exc)
             self.unavailable.add(artist)
             return None
@@ -212,7 +212,7 @@ def _tag(
                     write_fields(copy, {"genre": genres})
         except LibraryBusyError:
             raise
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("%s", exc)
             report.failed += 1
             return

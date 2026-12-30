@@ -14,7 +14,7 @@ MAX_BYTES = 5 * 1024 * 1024
 
 @contextmanager
 def sync_log(state_dir: Path) -> Iterator[None]:
-    """Also write the messages of the `musicctl` logger, from DEBUG up, to a rotating file."""
+    """Also write the messages of the `tarab` logger, from DEBUG up, to a rotating file."""
     state_dir.mkdir(parents=True, exist_ok=True)
     handler = RotatingFileHandler(
         state_dir / LOG_FILENAME, maxBytes=MAX_BYTES, backupCount=1, encoding="utf-8"

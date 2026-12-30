@@ -37,12 +37,12 @@ def can_pick_tracks() -> bool:
 
 
 def pick_tracks(tracks: list[Candidate], config: Path | None) -> list[Candidate]:
-    """Let the user choose library tracks (Tab selects several) next to a `musicctl show` preview."""
+    """Let the user choose library tracks (Tab selects several) next to a `tarab show` preview."""
     if not tracks or not can_pick_tracks():
         return []
     lines = [f"{i}\t{t.filename}\t{' '.join(t.label.split())}" for i, t in enumerate(tracks)]
-    musicctl = [*own_command(), *(["-c", str(config)] if config else [])]
-    preview = f"{command_line(musicctl)} show -- {{2}}"
+    Tarab = [*own_command(), *(["-c", str(config)] if config else [])]
+    preview = f"{command_line(Tarab)} show -- {{2}}"
     cmd = [
         find_bin("fzf"),
         "--multi",

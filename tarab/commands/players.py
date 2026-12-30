@@ -1,4 +1,4 @@
-"""`musicctl players`: list player sinks, or push every playlist to them."""
+"""`tarab players`: list player sinks, or push every playlist to them."""
 
 from __future__ import annotations
 

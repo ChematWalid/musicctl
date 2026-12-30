@@ -1,4 +1,4 @@
-"""A made-up GitHub, and a computer with a musicctl that is older than what it has."""
+"""A made-up GitHub, and a computer with a Tarab that is older than what it has."""
 
 from __future__ import annotations
 
@@ -26,16 +26,16 @@ def no_gui_is_open(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def github(monkeypatch: pytest.MonkeyPatch) -> Iterator[GitHub]:
-    """Where musicctl asks for releases."""
+    """Where Tarab asks for releases."""
     made = GitHub()
     with serving(made) as address:
-        monkeypatch.setenv("MUSICCTL_RELEASES", address)
+        monkeypatch.setenv("TARAB_RELEASES", address)
         yield made
 
 
 @pytest.fixture
 def computer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: GitHub) -> Computer:
-    """musicctl and the GUI are `old`, from a release, with uv."""
+    """Tarab and the GUI are `old`, from a release, with uv."""
     if sys.platform == "win32":
         pytest.skip("Windows has an installer")
     made = Computer(tmp_path)
@@ -46,7 +46,7 @@ def computer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: GitHub) ->
 
 @pytest.fixture
 def update(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> Ask:
-    """Runs `musicctl update` with these words, and returns its envelope."""
+    """Runs `tarab update` with these words, and returns its envelope."""
 
     def ask(*words: str) -> dict[str, Any]:
         capsys.readouterr()

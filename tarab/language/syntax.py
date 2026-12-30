@@ -1,5 +1,5 @@
 """
-Syntax tree of the musicctl language. Plain data: no argparse, no registries, no library.
+Syntax tree of the Tarab language. Plain data: no argparse, no registries, no library.
 
 Positions are offsets into `Source.text`. They are ignored when trees are compared, so two texts
 with the same meaning give equal trees.

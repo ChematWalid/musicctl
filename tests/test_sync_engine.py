@@ -12,7 +12,7 @@ from tarab.app import open_app
 from tarab.core.config import MusicConfig
 from tarab.core.manifest import pin_track
 from tarab.core.models import TrackResult
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.ops.edit import add_track
 from tarab.sources.base import FetchRequest, RemoteTrack
 from tarab.sync import grouping
@@ -173,7 +173,7 @@ def test_a_sync_stops_when_a_disk_is_gone(cfg: MusicConfig, sandbox: Path, gone:
     (sandbox / gone).rename(sandbox / "away")
     before = sorted(sandbox.rglob("*"))
     source = FakeSource([remote("One", "Alpha", "Mix", 1), remote("New", "Zeta", "Mix", 2)])
-    with pytest.raises(MusicctlError, match="Connect its disk first"):
+    with pytest.raises(TarabError, match="Connect its disk first"):
         run(cfg, source, prune_orphans=True, dry_run=dry_run)
     assert source.downloaded == [] and sorted(sandbox.rglob("*")) == before
 

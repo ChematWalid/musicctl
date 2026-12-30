@@ -1,4 +1,4 @@
-//! The artists and albums of the library, as `musicctl artists`, `albums`, `artist` and `album` tell them.
+//! The artists and albums of the library, as `tarab artists`, `albums`, `artist` and `album` tell them.
 
 use cpui::Ui;
 use serde::Deserialize;
@@ -78,7 +78,7 @@ pub fn page(client: &dyn Client, source: &Source) -> Result<Option<(About, Vec<T
     Ok(Some((about, songs)))
 }
 
-/// An order of a list, and what musicctl calls it.
+/// An order of a list, and what Tarab calls it.
 pub type Order = (&'static str, &'static str);
 
 pub const ARTIST_ORDERS: &[Order] = &[

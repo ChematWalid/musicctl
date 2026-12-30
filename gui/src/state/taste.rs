@@ -26,7 +26,7 @@ impl Taste {
         self.genres.is_empty() && self.artists.is_empty()
     }
 
-    /// The options of `musicctl setup` for it. One without a name empties the list.
+    /// The options of `tarab setup` for it. One without a name empties the list.
     fn options(&self) -> Vec<String> {
         let each = |option: &str, names: &[String]| match names {
             [] => vec![option.to_owned()],
@@ -56,7 +56,7 @@ pub fn toggle(names: &mut Vec<String>, name: String) {
 /// What is chosen and typed on the page about it.
 #[derive(Default)]
 pub struct Liking {
-    /// What is shown until musicctl has saved it.
+    /// What is shown until Tarab has saved it.
     wanted: Option<Taste>,
     saving: bool,
     /// The name of an artist.
@@ -66,7 +66,7 @@ pub struct Liking {
 }
 
 impl Liking {
-    /// What is chosen now, when musicctl knows `saved`.
+    /// What is chosen now, when Tarab knows `saved`.
     pub fn now(&self, saved: &Taste) -> Taste {
         self.wanted.as_ref().unwrap_or(saved).clone()
     }

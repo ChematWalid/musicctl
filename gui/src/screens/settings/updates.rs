@@ -1,4 +1,4 @@
-//! The version of musicctl, and the way to a newer one.
+//! The version of Tarab, and the way to a newer one.
 
 use cpui::Ui;
 

@@ -116,13 +116,13 @@ fn a_run_tells_all_that_is_known_about_it() {
     harness.settle();
     harness.click(Role::MenuItem, "Show details");
     harness.settle();
-    for text in ["musicctl sync spotify", "Timer", "Failed"] {
+    for text in ["tarab sync spotify", "Timer", "Failed"] {
         assert!(shows(&harness, text), "{text}");
     }
     picture(&harness, "run-details");
     harness.click(Role::Button, "Close");
     harness.settle();
-    assert!(!shows(&harness, "musicctl sync spotify"));
+    assert!(!shows(&harness, "tarab sync spotify"));
 }
 
 /// Drags what is at `from` to the playlist "Other", and returns the command.

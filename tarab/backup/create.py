@@ -157,7 +157,7 @@ def _write_archive(tmp: Path, texts: dict[str, str], files: dict[str, Path], pro
             zf.write(path, name, zipfile.ZIP_STORED if stored else None)
             listing[name] = {"size": zf.getinfo(name).file_size, "mtime": mtime}
             progress(done, len(files), path.name)
-        about = {"format": FORMAT, "musicctl": __version__, "created": datetime.now(UTC).isoformat()}
+        about = {"format": FORMAT, "tarab": __version__, "created": datetime.now(UTC).isoformat()}
         zf.writestr(MANIFEST, json.dumps({**about, "files": listing}, ensure_ascii=False, indent=1))
 
 

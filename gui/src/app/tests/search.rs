@@ -20,7 +20,7 @@ fn groups() -> Value {
     ])
 }
 
-/// Musicctl answers `line` with nothing found.
+/// Tarab answers `line` with nothing found.
 fn finds_nothing(client: &Fake, line: &str) {
     let nothing = json!({"ok": false, "data": null, "meta": {"warnings": ["No results."]},
         "error": {"type": "ExitCode", "message": "", "exit_code": 1}});

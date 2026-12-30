@@ -3,9 +3,9 @@
 Goes the ways of the page "Programs" of the installer: a winget that fails, Cancel in between, a repair, a silent
 installation. With -Winget the real one is then taken away: all four are installed without it, and a song plays.
 .DESCRIPTION
-Only for a machine that has winget, but no musicctl and none of the programs: CI.
+Only for a machine that has winget, but no Tarab and none of the programs: CI.
 .EXAMPLE
-try-programs.ps1 -Setup musicctl-VERSION-windows-setup.exe -LargeText large-text/setup.exe
+try-programs.ps1 -Setup tarab-VERSION-windows-setup.exe -LargeText large-text/setup.exe
 #>
 param(
     [Parameter(Mandatory)] [string]$Setup,
@@ -37,7 +37,7 @@ public static class ScreenReader {
 }
 "@
 $IsGrey, $IsTicked = 0x1, 0x10
-$app = "$env:LOCALAPPDATA\Programs\musicctl"
+$app = "$env:LOCALAPPDATA\Programs\Tarab"
 $programs = "mpv", "yt-dlp", "spotdl", "ffmpeg"
 $MinutesForAll = 15
 
@@ -47,7 +47,7 @@ function Assert([bool]$Holds, [string]$What) {
 }
 function Get-States {
     $states = @{}
-    & "$app\musicctl.exe" setup --programs | ForEach-Object { $name, $state, $text = $_ -split "`t"; $states[$name] = $state }
+    & "$app\tarab.exe" setup --programs | ForEach-Object { $name, $state, $text = $_ -split "`t"; $states[$name] = $state }
     $states
 }
 function Get-Things {
@@ -84,14 +84,14 @@ function Open-ProgramsPage([string]$Program) {
     [void](Start-Process $Program)
     Join-Window "*setup*.tmp"
     if (-not $script:isRepair) { Wait-Shown "Select Destination Location"; Send-Key "{ENTER}" }
-    Wait-Shown $(if ($script:isRepair) { "Repair musicctl" } else { "Ready to Install" })
+    Wait-Shown $(if ($script:isRepair) { "Repair Tarab" } else { "Ready to Install" })
     Send-Key "{ENTER}"
-    [void](Wait-For "the page" { (Test-Said "What musicctl works with") -and (Get-Lines) })
+    [void](Wait-For "the page" { (Test-Said "What Tarab works with") -and (Get-Lines) })
     Get-Lines | Out-String | Write-Host
 }
 function Close-Setup {
-    Wait-Shown "musicctl $version is installed"
-    Invoke-Click "Open musicctl"
+    Wait-Shown "Tarab $version is installed"
+    Invoke-Click "Open Tarab"
     Send-Key "{ENTER}"
     [void](Wait-For "the end of the setup" { $script:window.HasExited })
 }
@@ -111,13 +111,13 @@ function Remove-Winget {
 }
 function Open-Guide {
     <# .SYNOPSIS
-    The first start after the installer, which has run musicctl already. #>
-    Open-Window "$app\musicctl-gui.exe"
-    Wait-Shown "Welcome to musicctl"
+    The first start after the installer, which has run Tarab already. #>
+    Open-Window "$app\tarab-gui.exe"
+    Wait-Shown "Welcome to Tarab"
 }
-function Stop-Musicctl {
-    Get-Process "musicctl*" | Where-Object Path -like "$app\*" | Stop-Process -Force
-    [void](Wait-For "the end of musicctl" { -not (Get-Process "musicctl*" | Where-Object Path -like "$app\*") })
+function Stop-Tarab {
+    Get-Process "Tarab*" | Where-Object Path -like "$app\*" | Stop-Process -Force
+    [void](Wait-For "the end of Tarab" { -not (Get-Process "Tarab*" | Where-Object Path -like "$app\*") })
 }
 
 function Install-All {
@@ -127,7 +127,7 @@ function Install-All {
     Start-Sleep 5
     Save-Picture "programs-7-installing"
     $script:PatienceSeconds = 60 * $MinutesForAll
-    [void](Wait-For "all programs" { (Test-Said "musicctl $version is installed") -or (Test-Said "Not everything was installed") })
+    [void](Wait-For "all programs" { (Test-Said "Tarab $version is installed") -or (Test-Said "Not everything was installed") })
     $script:PatienceSeconds = 90
     Save-Picture "programs-8-installed"
     Close-Setup
@@ -139,28 +139,28 @@ function Install-All {
     Invoke-Click "Next"
     Wait-Shown "Do you have songs already?"
     Invoke-Click "Next"
-    Wait-Shown "What musicctl needs"
+    Wait-Shown "What Tarab needs"
     Save-Picture "programs-9-guide"
-    Stop-Musicctl
+    Stop-Tarab
 
     [void](New-Item -ItemType Directory -Force "$env:APPDATA\mpv")
     Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
     $env:PATH = "$([Environment]::GetEnvironmentVariable('Path', 'User'));$([Environment]::GetEnvironmentVariable('Path', 'Machine'))"
-    foreach ($name in "mpv", "ffmpeg") { $env:PATH += ";$env:LOCALAPPDATA\musicctl\programs\$name" }
+    foreach ($name in "mpv", "ffmpeg") { $env:PATH += ";$env:LOCALAPPDATA\tarab\programs\$name" }
     $songs = "$env:RUNNER_TEMP\songs"
     [void](New-Item -ItemType Directory -Force $songs)
     ffmpeg -v error -f lavfi -i "sine=duration=60" -metadata "title=Lanterns" -metadata "artist=Mira Vale" "$songs\Lanterns.mp3"
-    musicctl setup --folder "$env:RUNNER_TEMP\library" --add $songs
-    musicctl query "library | play --background"
-    [void](Wait-For "a song" { (musicctl --json player | ConvertFrom-Json).data.state -eq "playing" })
+    tarab setup --folder "$env:RUNNER_TEMP\library" --add $songs
+    tarab query "library | play --background"
+    [void](Wait-For "a song" { (tarab --json player | ConvertFrom-Json).data.state -eq "playing" })
     "ok: a song plays"
-    musicctl player stop
+    tarab player stop
 
     [void](Start-Process $Setup)
     Join-Window "*setup*.tmp"
-    Wait-Shown "Repair musicctl"
+    Wait-Shown "Repair Tarab"
     Send-Key "{ENTER}"
-    [void](Wait-For "the end" { Test-Said "musicctl $version is installed" })
+    [void](Wait-For "the end" { Test-Said "Tarab $version is installed" })
     "ok: with all of them there, the page is left out"
     Close-Setup
 }
@@ -170,7 +170,7 @@ trap {
     try { Get-Lines | Out-String | Write-Host } catch { Write-Host "The lines cannot be read: $_" }
     break
 }
-$version = (Split-Path $Setup -Leaf) -replace "^musicctl-(.+)-windows-setup.exe$", '$1'
+$version = (Split-Path $Setup -Leaf) -replace "^tarab-(.+)-windows-setup.exe$", '$1'
 $realPath = $env:PATH
 $isRepair = $false
 foreach ($name in $programs) { Assert (-not (Get-Command $name -ErrorAction SilentlyContinue)) "$name is not here" }
@@ -187,9 +187,9 @@ Save-Picture "programs-2-failed-large-text"
 Assert ((Get-Line "mpv").Text -like "*There is no internet.*") "the page says why"
 Send-Key "{ENTER}"
 Close-Setup
-Assert ((Get-States)["mpv"] -eq "needed") "musicctl is installed and says that mpv is missing"
+Assert ((Get-States)["mpv"] -eq "needed") "Tarab is installed and says that mpv is missing"
 Open-Guide
-Stop-Musicctl
+Stop-Tarab
 
 $isRepair = $true
 Set-FailingWinget 8
@@ -229,4 +229,4 @@ Assert ($run.ExitCode -eq 0) "a program that nobody knows does not make a silent
 Assert ([bool](Select-String "invalid choice: 'no-such-program'" "$PWD\programs-silent.log")) "the log says why"
 $run = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
 Assert ($run.ExitCode -eq 0) "it is uninstalled"
-if ($Winget) { Assert ([bool](Get-Command mpv, yt-dlp -ErrorAction SilentlyContinue)) "the programs stay when musicctl goes" }
+if ($Winget) { Assert ([bool](Get-Command mpv, yt-dlp -ErrorAction SilentlyContinue)) "the programs stay when Tarab goes" }

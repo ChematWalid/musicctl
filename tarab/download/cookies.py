@@ -6,7 +6,7 @@ import shlex
 from pathlib import Path
 
 from ..core.config import MusicConfig
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.programs import UNREADABLE_BROWSERS
 
 BROWSERS = ("firefox", "chrome", "chromium", "brave", "edge", "opera", "vivaldi")
@@ -21,12 +21,12 @@ def _chosen(cfg: MusicConfig) -> tuple[str, str] | None:
         return None
     browser = chosen.partition(":")[0].partition("+")[0]
     if browser in UNREADABLE_BROWSERS:
-        raise MusicctlError(f"{browser.title()} cannot be used: {UNREADABLE}.", action="edit_settings")
+        raise TarabError(f"{browser.title()} cannot be used: {UNREADABLE}.", action="edit_settings")
     if browser in BROWSERS:
         return "cookies-from-browser", chosen
     file = Path(chosen).expanduser()
     if not file.is_file():
-        raise MusicctlError("The file with your login for YouTube is not there.", action="edit_settings")
+        raise TarabError("The file with your login for YouTube is not there.", action="edit_settings")
     return "cookies", str(file)
 
 

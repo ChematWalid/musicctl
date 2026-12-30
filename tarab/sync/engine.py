@@ -24,7 +24,7 @@ from ..core.merged import merged_files
 from ..core.models import PlaylistEntry
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..ops.library.folders import refuse_missing
 from ..platform.files import remove
 from ..services.daily_runs import never_pruned
@@ -101,7 +101,7 @@ class SyncEngine:
 
     def run(self, request: FetchRequest, options: SyncOptions) -> SyncReport:
         """
-        Perform the sync and return its report. Raises `MusicctlError` when the disk of the library is gone.
+        Perform the sync and return its report. Raises `TarabError` when the disk of the library is gone.
 
         It has the turn to download from the start: no two syncs run at once, and nobody else has a song that is
         downloaded and not in a playlist yet.
@@ -112,7 +112,7 @@ class SyncEngine:
         report = SyncReport(source=self.source.name)
         self._at_start = self._names()
         index = load_index(self.cfg.state_dir)
-        with tempfile.TemporaryDirectory(prefix="musicctl-sync-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="tarab-sync-") as tmp:
             workdir = Path(tmp)
             fetched = self.source.fetch(self.cfg, request, workdir)
             if not fetched:
@@ -269,7 +269,7 @@ class SyncEngine:
         """
         try:
             spared = never_pruned(self.cfg.state_dir, self.store.exists)
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("No song is deleted, since any may be of a daily playlist. %s", exc)
             return
         used = used_files(self.store, self._after) | spared | (self._names() - self._at_start)

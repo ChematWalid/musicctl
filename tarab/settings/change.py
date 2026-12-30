@@ -1,4 +1,4 @@
-"""Reading what `musicctl config set` was given."""
+"""Reading what `tarab config set` was given."""
 
 from __future__ import annotations
 

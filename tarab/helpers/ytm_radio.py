@@ -51,7 +51,7 @@ def seconds(track):
 
 
 def to_item(track, seed):
-    """The fields musicctl needs, or None for unavailable tracks. Rather the song than a video of it."""
+    """The fields Tarab needs, or None for unavailable tracks. Rather the song than a video of it."""
     other = track.get("counterpart") or {}
     if other.get("videoType") == "MUSIC_VIDEO_TYPE_ATV":
         track = other

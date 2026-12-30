@@ -1,4 +1,4 @@
-"""`musicctl import` / `musicctl export` end to end on the sandbox library (no network)."""
+"""`tarab import` / `tarab export` end to end on the sandbox library (no network)."""
 
 from __future__ import annotations
 

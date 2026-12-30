@@ -32,7 +32,7 @@ pub struct Choice {
 }
 
 impl Choice {
-    /// It can be listened to like a song that musicctl suggests.
+    /// It can be listened to like a song that Tarab suggests.
     pub fn suggestion(&self) -> Suggestion {
         let Choice { title, channel, url, cover, .. } = self.clone();
         Suggestion { artist: channel, title, url, cover, ..Suggestion::default() }

@@ -22,7 +22,7 @@ from ..core.lock import library_lock
 from ..core.naming import fold
 from ..core.progress import StepProgress, no_progress
 from ..download.tools import find_bin
-from ..errors import MusicctlError, SettingError
+from ..errors import SettingError, TarabError
 from ..platform.files import read_bytes
 from ..platform.processes import low_priority
 from ..platform.programs import find_program
@@ -99,7 +99,7 @@ class Whisper:
         is no `--suppress-nst`, which turns "(buzzing)" over noise into invented words. whisper.cpp may cut a
         multi-byte character in two.
         """
-        with TemporaryDirectory(prefix="musicctl-") as tmp:
+        with TemporaryDirectory(prefix="tarab-") as tmp:
             wav, out = Path(tmp, "audio.wav"), Path(tmp, "out")
             to_wav = ["-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le"]
             _run_quietly([self.ffmpeg, "-nostdin", "-v", "error", "-i", str(path), *to_wav, str(wav)])
@@ -109,7 +109,7 @@ class Whisper:
             options = ["-l", self.language, "-t", str(threads), "-mc", "0", "-np", "-oj"]
             errors = _run_quietly([self.cli, *files, *options])
             if not result.is_file():
-                raise MusicctlError(f"whisper-cli wrote no result: {errors}")
+                raise TarabError(f"whisper-cli wrote no result: {errors}")
             data = json.loads(read_bytes(result).decode("utf-8", errors="replace"), strict=False)
         if not data["model"]["multilingual"] and self.language not in ("en", "english"):
             raise SettingError(
@@ -130,7 +130,7 @@ def _run_quietly(cmd: list[str]) -> str:
     if proc.returncode != 0:
         lines = [line for line in errors.splitlines() if "error" in line.lower()] or errors.splitlines()[-1:]
         why = _PART_OF_FFMPEG.sub("", " ".join(lines[:1]))
-        raise MusicctlError(f"{Path(cmd[0]).name} failed ({proc.returncode}): {why}")
+        raise TarabError(f"{Path(cmd[0]).name} failed ({proc.returncode}): {why}")
     return errors
 
 
@@ -206,6 +206,6 @@ def transcribe_all(
                     continue
                 atomic_write_text(sidecar(path), f"{MACHINE_TAG}\n{render(lines)}")
             report.written.append(path.name)
-        except (MusicctlError, OSError, ValueError, KeyError, TypeError) as exc:
+        except (TarabError, OSError, ValueError, KeyError, TypeError) as exc:
             log.warning("Transcribing %s failed: %s", path.name, exc)
             report.failed[path.name] = str(exc)

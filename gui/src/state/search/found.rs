@@ -64,7 +64,7 @@ pub struct Named {
     pub file: String,
 }
 
-/// Asks musicctl what `question` finds.
+/// Asks Tarab what `question` finds.
 pub fn find(client: &dyn Client, question: &Question) -> Result<Found, Problem> {
     #[derive(Deserialize)]
     struct Row {
@@ -97,7 +97,7 @@ pub fn find(client: &dyn Client, question: &Question) -> Result<Found, Problem> 
 }
 
 fn read<T: serde::de::DeserializeOwned>(items: serde_json::Value) -> Result<T, String> {
-    serde_json::from_value(items).map_err(|error| format!("musicctl answered something unexpected: {error}"))
+    serde_json::from_value(items).map_err(|error| format!("Tarab answered something unexpected: {error}"))
 }
 
 impl Found {

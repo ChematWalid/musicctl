@@ -54,7 +54,7 @@ class Playback:
 
 
 def watched_players(cfg: MusicConfig) -> list[str]:
-    """`[watch] players`, by default those `musicctl play` knows (not browsers: they also play videos)."""
+    """`[watch] players`, by default those `tarab play` knows (not browsers: they also play videos)."""
     names = cfg.section("watch").get("players", list(PLAYERS))
     if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
         raise SettingError("watch.players", "must be a list of player names")
@@ -87,7 +87,7 @@ def read_players(names: list[str], tracks_dir: Path) -> dict[int, Playback]:
     Process id -> playback of every running player in `names`.
 
     Raises:
-        MusicctlError: If the session bus cannot be read.
+        TarabError: If the session bus cannot be read.
     """
     found: dict[int, Playback] = {}
     for player in bus_players(names):

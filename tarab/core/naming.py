@@ -13,7 +13,7 @@ AUDIO_EXTENSIONS = frozenset({".mp3", ".opus", ".flac", ".m4a", ".ogg", ".wav"})
 ARTIST_BYTES, TITLE_BYTES = 80, 140
 """The most in the name of a file. File systems allow 255 for all of it, with a number and the endings."""
 KEPT_KEYS = 1 << 15
-"""How many texts the comparisons remember: `musicctl serve` compares the same library again and again."""
+"""How many texts the comparisons remember: `tarab serve` compares the same library again and again."""
 _UNSAFE_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _NOISE = re.compile(
     r"\s*[\(\[](official|audio|lyrics?|video|hq|hd|(\d{4}\s+)?remaster(ed)?|feat\.?|ft\.?|featuring|(19|20)\d\d(?=[\)\]]))\b[^\)\]]*[\)\]]"

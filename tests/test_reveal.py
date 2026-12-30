@@ -1,4 +1,4 @@
-"""`musicctl reveal`: a song in the file manager of the desktop."""
+"""`tarab reveal`: a song in the file manager of the desktop."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import pytest
 
 from tarab.commands import reveal as command
 from tarab.core.config import MusicConfig
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tests.conftest import on_linux
 from tests.test_playlist_command import A, call
 
@@ -73,7 +73,7 @@ def test_no_way_to_open_it_is_an_error(monkeypatch: pytest.MonkeyPatch, asked: l
         raise FileNotFoundError("xdg-open")
 
     monkeypatch.setattr(subprocess, "run", run)
-    with pytest.raises(MusicctlError, match="Cannot open the folder"):
+    with pytest.raises(TarabError, match="Cannot open the folder"):
         file_manager.reveal(Path("/music/a.mp3"))
 
 
@@ -88,5 +88,5 @@ def test_the_explorer_selects_the_file(cfg: MusicConfig, capsys: pytest.CaptureF
 def test_the_explorer_does_not_know_a_file_that_is_gone(tmp_path: Path) -> None:
     from tarab.platform.file_manager import reveal
 
-    with pytest.raises(MusicctlError, match="Cannot open the folder"):
+    with pytest.raises(TarabError, match="Cannot open the folder"):
         reveal(tmp_path / "gone" / "a.mp3")

@@ -211,7 +211,7 @@ fn failures_are_counted_grouped_and_done_again() {
     assert_eq!(harness.app.page, Page::Settings);
 }
 
-/// Seconds since 1970 as musicctl writes them, for times of today.
+/// Seconds since 1970 as Tarab writes them, for times of today.
 fn iso(time: f64) -> String {
     let days = (time / 86_400.0).floor();
     let (mut year, mut day) = (1970, days as i64);
@@ -487,7 +487,7 @@ fn a_login_is_told_in_numbered_steps() {
 fn an_error_about_a_login_leads_to_the_accounts() {
     let (client, mut harness) = start();
     answer(&client, "auth status", json!([account("ytmusic", "disconnected", Value::Null, Value::Null)]));
-    let refused = json!({"ok": false, "data": null, "meta": {"warnings": []}, "error": {"type": "MusicctlError",
+    let refused = json!({"ok": false, "data": null, "meta": {"warnings": []}, "error": {"type": "TarabError",
         "message": "You are not logged in.", "exit_code": 1, "action": "login_ytmusic"}});
     client.answers.lock().unwrap().insert(0, ("rename".into(), refused));
     harness.app.shared.send(Box::new(|model, ui| model.shared.act(ui, vec!["rename".into()], "Renamed")));

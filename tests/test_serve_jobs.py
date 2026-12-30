@@ -1,4 +1,4 @@
-"""`musicctl serve`: jobs with progress and cancel, the event stream, and shutdown."""
+"""`tarab serve`: jobs with progress and cancel, the event stream, and shutdown."""
 
 from __future__ import annotations
 

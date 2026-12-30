@@ -1,4 +1,4 @@
-//! Slots for what is read from musicctl: empty, loading, read, or why it failed.
+//! Slots for what is read from Tarab: empty, loading, read, or why it failed.
 
 use serde::de::DeserializeOwned;
 
@@ -6,7 +6,7 @@ use super::envelope::{Envelope, read};
 use super::problem::{Action, Problem};
 use super::remedy::remedy;
 
-/// Something read from musicctl.
+/// Something read from Tarab.
 pub struct Loaded<T> {
     pub value: Option<T>,
     pub error: Option<Problem>,
@@ -156,7 +156,7 @@ mod tests {
 
     #[test]
     fn what_the_error_leads_to_is_offered_once() {
-        let text = r#"{"ok": false, "data": null, "error": {"type": "MusicctlError", "message": "No song.",
+        let text = r#"{"ok": false, "data": null, "error": {"type": "TarabError", "message": "No song.",
             "exit_code": 1, "action": "add_songs"},
             "meta": {"warnings": ["No song."], "actions": ["add_songs", "install_programs"]}}"#;
         let failed = answer::<Vec<u8>>(Ok(serde_json::from_str(text).unwrap()));

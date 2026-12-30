@@ -203,7 +203,7 @@ def test_the_artist_of_an_album_stays_with_the_list() -> None:
     assert last_played.source_of({"kind": "album", "name": "Harbour"}) == Source("album", "Harbour")
 
 
-def test_a_list_that_an_older_musicctl_saved_has_its_source() -> None:
+def test_a_list_that_an_older_tarab_saved_has_its_source() -> None:
     assert last_played.source_of("Mix") == Source("playlist", "Mix")
     assert last_played.source_of("") is last_played.source_of({"kind": "radio", "name": "x"}) is None
 

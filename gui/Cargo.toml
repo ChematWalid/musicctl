@@ -1,7 +1,7 @@
 [package]
-name = "musicctl-gui"
+name = "tarab-gui"
 version = "0.4.2"
-description = "Desktop GUI for musicctl"
+description = "Desktop GUI for Tarab"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"

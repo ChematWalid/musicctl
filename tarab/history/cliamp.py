@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..core.config import MusicConfig
-from ..errors import MusicctlError, UnreadableError
+from ..errors import TarabError, UnreadableError
 from ..platform.programs import find_program
 from . import journal
 from .base import HISTORY, Play
@@ -70,12 +70,12 @@ class CliampHistory:
     def _listed(self) -> list[Play]:
         try:
             return self.listed()
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("%s", exc)
             return []
 
     def listed(self) -> list[Play]:
-        """What cliamp itself still has. Raises `MusicctlError` when it does not tell."""
+        """What cliamp itself still has. Raises `TarabError` when it does not tell."""
         cliamp_bin = find_program("cliamp")
         if not cliamp_bin:
             return []
@@ -88,13 +88,13 @@ class CliampHistory:
                 timeout=ANSWER_SECONDS,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            raise MusicctlError(f"cliamp history failed: {exc}") from exc
+            raise TarabError(f"cliamp history failed: {exc}") from exc
         if proc.returncode != 0:
-            raise MusicctlError(f"cliamp history failed: {proc.stderr.strip()}")
+            raise TarabError(f"cliamp history failed: {proc.stderr.strip()}")
         try:
             raw = json.loads(proc.stdout.strip() or "[]")
         except json.JSONDecodeError as exc:
-            raise MusicctlError(f"cliamp history returned invalid JSON: {exc}") from exc
+            raise TarabError(f"cliamp history returned invalid JSON: {exc}") from exc
         entries = [e for e in raw or [] if isinstance(e, dict) and e.get("played_at")]
         return [play for entry in entries if (play := _to_play(entry))]
 

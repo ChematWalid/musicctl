@@ -1,4 +1,4 @@
-"""`musicctl library show`, `use` and `add`: which folders are taken, and what happens to the files in them."""
+"""`tarab library show`, `use` and `add`: which folders are taken, and what happens to the files in them."""
 
 from __future__ import annotations
 

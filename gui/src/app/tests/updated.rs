@@ -15,9 +15,9 @@ use crate::nav::Page;
 use crate::state::client::Client;
 use crate::state::news::{NEWS, VERSION};
 
-const TITLE: &str = "What is new in musicctl";
+const TITLE: &str = "What is new in Tarab";
 
-/// What musicctl says about the version that runs, with these `changes`.
+/// What Tarab says about the version that runs, with these `changes`.
 fn own(changes: &Value) -> Value {
     let mut all =
         json!({"installed": VERSION, "newest": VERSION, "is_newer": false, "ready": false, "looked": false});
@@ -42,7 +42,7 @@ pub fn first_start(
 
 /// The state of the GUI that was here before, in a folder of its own.
 fn left(name: &str, state: &Value) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("musicctl-gui-updated-{}-{name}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("tarab-gui-updated-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("window.json"), state.to_string()).unwrap();
     folder.join("window.json")
@@ -61,7 +61,7 @@ fn after_an_update_the_gui_is_where_it_was_and_shows_once_what_is_new() {
         until(&mut harness, TITLE);
         harness.settle();
         assert_eq!(harness.app.page, Page::Stats);
-        assert!(shows(&harness, &format!("Updated to musicctl {VERSION}")), "{before}");
+        assert!(shows(&harness, &format!("Updated to Tarab {VERSION}")), "{before}");
         assert!(harness.find(Role::Heading, "Themes").is_some());
         assert_eq!(
             harness.focused().and_then(|it| it.name().map(str::to_owned)).as_deref(),
@@ -110,7 +110,7 @@ fn without_notes_a_message_has_it_in_one_line() {
     for (mode, now) in [("ask", Value::Null), ("off", own(&json!({"looked": true})))] {
         let (path, _, mut harness) = first_start("short", &json!({}), old(mode), now);
         until(&mut harness, NEWS.1);
-        assert!(shows(&harness, &format!("Updated to musicctl {VERSION}")), "{mode}");
+        assert!(shows(&harness, &format!("Updated to Tarab {VERSION}")), "{mode}");
         assert!(harness.find(Role::Button, "What is new").is_some(), "{mode}");
         assert!(!is_open(&harness), "{mode}");
         assert!(harness.app.model.updates.now.error.is_none(), "{mode}");
@@ -143,7 +143,7 @@ fn a_new_user_is_told_of_no_update() {
 /// The installer ends the GUI, and the music goes on.
 #[test]
 fn a_gui_that_was_ended_has_noted_whose_music_plays() {
-    let folder = std::env::temp_dir().join(format!("musicctl-gui-ended-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("tarab-gui-ended-{}", std::process::id()));
     let path = folder.join("window.json");
     let client = Arc::new(Fake::default());
     let mut harness = Harness::new(super::Gui::new(client.clone(), Window::load(Some(path.clone()))));

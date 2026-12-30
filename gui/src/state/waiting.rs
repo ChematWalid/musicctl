@@ -19,13 +19,13 @@ pub enum Came {
     Installed,
     /// The user does not want it now.
     NotNow,
-    /// musicctl cannot install it here.
+    /// Tarab cannot install it here.
     Impossible,
 }
 
 type GoOn = Box<dyn FnOnce(&mut Model, &mut Ui<'_>, Came) + Send>;
 
-/// How a program can be installed, as `musicctl setup --programs` tells it.
+/// How a program can be installed, as `tarab setup --programs` tells it.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Offer {
@@ -102,7 +102,7 @@ impl Shared {
 
     /// Runs a short command for what the user calls `title`; `then` gets its result, once the program that it
     /// needs is there.
-    pub fn ask_musicctl(
+    pub fn ask_tarab(
         &self,
         ui: &Ui<'_>,
         title: String,

@@ -1,7 +1,7 @@
 """
-`musicctl completion zsh|bash|tcsh`: print a shell completion script.
+`tarab completion zsh|bash|tcsh`: print a shell completion script.
 
-The script knows the commands and flags. For everything else it asks `musicctl completion values KIND`, so that it
+The script knows the commands and flags. For everything else it asks `tarab completion values KIND`, so that it
 offers what there is now: see `completion_values`. Which kind fits is said here, by argument name, so that new
 commands get theirs for free.
 """
@@ -15,6 +15,7 @@ import shtab
 
 from ..errors import UsageError
 from ..language.expr import FIELDS, OPTION
+from ..platform.former import NAME as FORMER
 from .base import CommandSpec, Context, register
 from .completion_values import KINDS, field_kind, values
 
@@ -99,9 +100,9 @@ FILES = ("files", "file", "output", "config", "headers_file")
 FOLDERS = ("folder", "look", "add")
 
 ZSH_PREAMBLE = """
-_musicctl_values() {
+_tarab_values() {
   local expl; local -a found open
-  found=("${(@f)$(musicctl completion values "$1" -- "${(@Q)words[1,CURRENT]}" 2>/dev/null)}")
+  found=("${(@f)$(tarab completion values "$1" -- "${(@Q)words[1,CURRENT]}" 2>/dev/null)}")
   open=("${(@M)found:#*[:=<>]}")
   found=("${(@)found:#(|*[:=<>])}")
   [[ $1 == (filter|program) ]] && set -- "$1" -U
@@ -116,29 +117,29 @@ What ends with a sign goes on, so no blank comes after it. For a theme to import
 In a filter, quotes can come before what was typed (`genre:D`, `genre:"Dream Pop"`): with `-U` zsh takes what fits
 from tarab instead of comparing again.
 """
-ZSH_KIND = "_musicctl_{0}() {{ _musicctl_values {0} }}\n"
+ZSH_KIND = "_tarab_{0}() {{ _tarab_values {0} }}\n"
 ZSH_THEMES = """
-_musicctl_themes() {
-  if [[ ${words[(r)import]} == import ]]; then _files; else _musicctl_values themes; fi
+_tarab_themes() {
+  if [[ ${words[(r)import]} == import ]]; then _files; else _tarab_values themes; fi
 }
 """
 
 BASH_PREAMBLE = """
-_musicctl_values() {
+_tarab_values() {
   local typed=${2//\\\\/} line
   while IFS= read -r line; do
     line=${line%$'\\r'}
     [[ $line == "$typed"* ]] && printf '%q\\n' "$line"
-  done < <(musicctl completion values "$1" -- "${COMP_WORDS[@]:0:COMP_CWORD+1}" 2>/dev/null)
+  done < <(tarab completion values "$1" -- "${COMP_WORDS[@]:0:COMP_CWORD+1}" 2>/dev/null)
 }
 """
 """`compgen -W` would run what is between `$(` and `)` in the name of a song."""
-BASH_KIND = '_musicctl_{0}() {{ _musicctl_values {0} "$1"; }}\n'
+BASH_KIND = '_tarab_{0}() {{ _tarab_values {0} "$1"; }}\n'
 BASH_THEMES = """
-_musicctl_themes() {
+_tarab_themes() {
   case " ${COMP_WORDS[*]} " in
     *" import "*) compgen -f -- "$1" ;;
-    *) _musicctl_values themes "$1" ;;
+    *) _tarab_values themes "$1" ;;
   esac
 }
 """
@@ -186,7 +187,7 @@ def attach_completers(parser: argparse.ArgumentParser) -> None:
                 if arg.choices or arg.nargs == 0:
                     continue
                 if kind := kind_of(command, arg.dest):
-                    arg.complete = {shell: f"_musicctl_{kind}" for shell in ("zsh", "bash")}
+                    arg.complete = {shell: f"_tarab_{kind}" for shell in ("zsh", "bash")}
                 elif arg.dest in FILES:
                     arg.complete = shtab.FILE
                 elif arg.dest in FOLDERS:
@@ -205,22 +206,28 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--install",
         action="store_true",
-        help="zsh: write to ~/.zsh/completions/_musicctl (bash: ~/.local/share/bash-completion/completions/musicctl)",
+        help="zsh: write to ~/.zsh/completions/_tarab (bash: ~/.local/share/bash-completion/completions/tarab)",
     )
 
 
+FORMER_COMMAND = {
+    "zsh": f'\n_shtab_{FORMER}() {{ _shtab_tarab "$@" }}\n',
+    "bash": f"\ncomplete -o bashdefault -F _shtab_tarab {FORMER}\n",
+}
+"""For the second command, also where the completion was installed when it was the only one."""
+
 INSTALL_PATHS = {
-    "zsh": Path("~/.zsh/completions/_musicctl"),
-    "bash": Path("~/.local/share/bash-completion/completions/musicctl"),
+    "zsh": Path("~/.zsh/completions/_tarab"),
+    "bash": Path("~/.local/share/bash-completion/completions/tarab"),
 }
 LOADERS = {
-    "zsh": """#compdef musicctl
-eval "$(musicctl completion zsh)"
-(( $+functions[_shtab_musicctl] )) && compdef _shtab_musicctl musicctl && _shtab_musicctl "$@"
+    "zsh": f"""#compdef tarab {FORMER}
+eval "$(tarab completion zsh)"
+(( $+functions[_shtab_tarab] )) && compdef _shtab_tarab tarab {FORMER} && _shtab_tarab "$@"
 """,
-    "bash": 'eval "$(musicctl completion bash)"\n',
+    "bash": 'eval "$(tarab completion bash)"\n',
 }
-"""What is installed: it asks musicctl for the script once in each shell, so an update brings the new one."""
+"""What is installed: it asks Tarab for the script once in each shell, so an update brings the new one."""
 
 
 def script(shell: str) -> str:
@@ -233,7 +240,8 @@ def script(shell: str) -> str:
 
     parser = build_parser()
     attach_completers(parser)
-    return shtab.complete(parser, shell=shell, preamble="" if shell == "tcsh" else _preamble(shell))
+    text = shtab.complete(parser, shell=shell, preamble="" if shell == "tcsh" else _preamble(shell))
+    return text + FORMER_COMMAND.get(shell, "")
 
 
 def _values(ctx: Context) -> int:

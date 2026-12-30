@@ -19,11 +19,11 @@ use crate::fonts::Fonts;
 use crate::nav::Command;
 use crate::text::{RESTART, RESTARTS};
 
-/// The start waits as long as this for musicctl, and goes on with the fonts that it knows.
+/// The start waits as long as this for Tarab, and goes on with the fonts that it knows.
 const PATIENCE: Duration = Duration::from_secs(5);
 
 /// The fonts that the settings say now. `known` is what they said when the GUI was last open: only if they were
-/// changed since then is musicctl asked, as that takes a moment.
+/// changed since then is Tarab asked, as that takes a moment.
 pub fn at_start(client: &Arc<dyn Client>, known: &Fonts, other_settings: bool) -> Fonts {
     if known.is_current() && !other_settings {
         return known.clone();
@@ -31,7 +31,7 @@ pub fn at_start(client: &Arc<dyn Client>, known: &Fonts, other_settings: bool) -
     asked(client, PATIENCE).unwrap_or_else(|| known.clone())
 }
 
-/// What musicctl answers within `patience`.
+/// What Tarab answers within `patience`.
 pub fn asked(client: &Arc<dyn Client>, patience: Duration) -> Option<Fonts> {
     let (tell, answer) = channel();
     let client = client.clone();

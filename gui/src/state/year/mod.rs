@@ -1,4 +1,4 @@
-//! The year in music: the chapters that `musicctl wrapped` tells, and which one is open.
+//! The year in music: the chapters that `tarab wrapped` tells, and which one is open.
 
 pub mod parts;
 
@@ -44,7 +44,7 @@ pub struct Chapter {
     pub files: Vec<String>,
     /// What is estimated or not known.
     pub note: String,
-    /// What there is besides the headline: nothing for a chapter of a newer musicctl.
+    /// What there is besides the headline: nothing for a chapter of a newer Tarab.
     pub parts: Vec<Part>,
 }
 

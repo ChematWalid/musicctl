@@ -115,8 +115,11 @@ fn songs_that_youtube_does_not_show_yet_are_not_called_missing() {
 #[test]
 fn a_push_that_fails_says_why() {
     let (client, mut harness) = start();
-    client.answers.lock().unwrap().push(("push".into(), json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "MusicctlError", "message": "Nothing was changed: too many songs", "exit_code": 1}})));
+    client.answers.lock().unwrap().push((
+        "push".into(),
+        json!({"ok": false, "data": null, "meta": {"warnings": []},
+        "error": {"type": "TarabError", "message": "Nothing was changed: too many songs", "exit_code": 1}}),
+    ));
     ask(&mut harness);
     harness.click(Role::Button, "Push");
     until(&mut harness, "Nothing was changed: too many songs");

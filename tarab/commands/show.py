@@ -1,4 +1,4 @@
-"""`musicctl show TRACK`: tags, plays, playlists and the first lyrics of one track."""
+"""`tarab show TRACK`: tags, plays, playlists and the first lyrics of one track."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from ..errors import MusicctlError, UsageError
+from ..errors import TarabError, UsageError
 from ..lyrics.files import read, read_words
 from ..query.base import Run
 from ..query.sources import library
@@ -42,7 +42,7 @@ def _editable(path: Path) -> Values | None:
     """What `tag edit` can change, as it is in the file; None if its tags cannot be changed."""
     try:
         return read_values(path)
-    except MusicctlError:
+    except TarabError:
         return None
 
 

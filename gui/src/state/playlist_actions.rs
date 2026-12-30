@@ -65,7 +65,7 @@ impl Model {
         ui.open_dialog(IMPORT);
     }
 
-    /// Files from the file manager: themes and playlists are imported, others copied into the library, if musicctl
+    /// Files from the file manager: themes and playlists are imported, others copied into the library, if Tarab
     /// knows them. Asks before the last two.
     pub fn add_files(&mut self, ui: &mut Ui<'_>, files: Vec<PathBuf>) {
         let (themes, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| is_theme(file));

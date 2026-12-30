@@ -70,7 +70,7 @@ pub fn run_menu(group: &Group<'_>) -> Menu<ItemEvent> {
     menu.item("Run again", ItemEvent::Again).icon(IconName::Refresh).when(again);
     let command = run.entry.map(|entry| entry.command.clone()).filter(|command| !command.is_empty());
     let known = command.is_some();
-    let command = format!("musicctl {}", command.unwrap_or_default());
+    let command = format!("tarab {}", command.unwrap_or_default());
     menu.item("Copy command", ItemEvent::Copy(command)).icon(IconName::Copy).when(known);
     let message = run.error().map(str::to_owned).or(run.entry.and_then(|entry| entry.summary.clone()));
     let said = message.is_some();

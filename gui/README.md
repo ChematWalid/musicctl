@@ -1,31 +1,31 @@
-# musicctl-gui
+# tarab-gui
 
-A native desktop window for musicctl, for Linux and Windows. `musicctl` does all the work: the GUI asks its
-server (`musicctl serve`) and shows the answers.
+A native desktop window for Tarab, for Linux and Windows. `tarab` does all the work: the GUI asks its
+server (`tarab serve`) and shows the answers.
 
 ## Install a release
 
-On Windows the installer has the window and `musicctl`: [docs/WINDOWS.md](../docs/WINDOWS.md).
+On Windows the installer has the window and `tarab`: [docs/WINDOWS.md](../docs/WINDOWS.md).
 
-On Linux, download `musicctl-gui-*-linux.tar.gz` from the [releases](https://github.com/ChematWalid/musicctl/releases)
+On Linux, download `tarab-gui-*-linux.tar.gz` from the [releases](https://github.com/ChematWalid/musicctl/releases)
 (x86-64, glibc 2.28 or later), unpack it and run `./install.sh` inside. It needs no Rust. Install
-`musicctl` itself too (see the main README).
+`tarab` itself too (see the main README).
 
-To update, `musicctl update` does all of it. By hand, do the same with the new release: `./install.sh` says which version it replaces, and
-`uv tool install --force ./musicctl-*.whl` replaces `musicctl`, which has to be of the same version. A GUI that is open is not disturbed; close
-it and open it again. `./install.sh --older` goes back to an older version. `musicctl-gui --version` says which one you
+To update, `tarab update` does all of it. By hand, do the same with the new release: `./install.sh` says which version it replaces, and
+`uv tool install --force ./musicctl-*.whl` replaces `tarab`, which has to be of the same version. A GUI that is open is not disturbed; close
+it and open it again. `./install.sh --older` goes back to an older version. `tarab-gui --version` says which one you
 have. On Windows the new installer does all of it.
 
 ## Build and run
 
-You need Rust 1.89 or later (`rustup`), and a working `musicctl` (see the main README).
+You need Rust 1.89 or later (`rustup`), and a working `tarab` (see the main README).
 
 ```sh
 cd gui
 cargo build --release --locked
-./target/release/musicctl-gui                   # uses `musicctl` from PATH and its config
-./target/release/musicctl-gui -c other.toml     # another musicctl config
-MUSICCTL=/path/to/musicctl ./target/release/musicctl-gui
+./target/release/tarab-gui                   # uses `tarab` from PATH and its config
+./target/release/tarab-gui -c other.toml     # another Tarab config
+TARAB=/path/to/tarab ./target/release/tarab-gui
 ```
 
 `./install.sh` installs it and adds it to your application menu (rofi, GNOME, KDE...), with its icon.
@@ -37,13 +37,13 @@ already, and ends at once without it: `libxkbcommon-x11-0` on Debian and Ubuntu,
 
 ## Use
 
-The covers come from your files (`musicctl cover`); a song without one gets a plain sleeve of its
+The covers come from your files (`tarab cover`); a song without one gets a plain sleeve of its
 own. The window takes its accent from the cover that plays, adjusted until text is readable.
 
 - **Sidebar**: Ctrl+B or the button at its top makes it a rail of icons and covers, with the names as tooltips, and
   wide again. Drag its right edge to make it wider or narrower (far to the left it becomes the rail; a double click
   gives it its usual width). In a window narrower than 1000 px it is a rail, and opens over the page. It has the pages, and below them up to ten playlists: those you pinned (right-click, “Pin to the top”, or
-  `musicctl playlist pin Gym`), then those played last, then by name. “All playlists” at their end opens the
+  `tarab playlist pin Gym`), then those played last, then by name. “All playlists” at their end opens the
   page with the rest, where the liked songs always come first. What is not needed every day is in **Tools**, which opens and closes with a click or the arrow keys, and
   shows the number of running jobs and a red dot when something failed since you last looked under Activity → Failed.
 - **Home**: the page that the window opens on. It shows the list to go on with, at the song and second where it
@@ -52,7 +52,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   the song and then the rest of its row. Tab goes from row to row, the arrows from card to card. **Recommended
   songs** ask first: to find them, the names of songs that you play, and the genres and artists that you like, go to YouTube Music, about once a day; you can
   change that in Settings → Recommendations. Without a network the last ones stay, with their date. In a terminal:
-  `musicctl home`, and `musicctl query 'home on_repeat | play'`.
+  `tarab home`, and `tarab query 'home on_repeat | play'`.
 - **Player bar** (always there): the song (a click opens **Now playing**) and the list it comes from (a click on “from …” opens it), shuffle, previous, play or pause,
   next, repeat, position, **Up next**, mute and volume. A click on shuffle or repeat goes to its next mode, a
   right click shows all of them; a dot below the icon says that it is on, and a “1” that this song repeats.
@@ -60,7 +60,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   The mouse wheel over the volume changes it by 5. A right click on the bar has **Stop**. When nothing plays it shows the last song: Play goes on where it stopped.
   The media keys of the keyboard work too, also while the music plays on without the window ([which player gets them](../README.md#media-keys)).
 - **What plays** has a glow and moving bars on its cover in the sidebar and among the playlists, and “Pause” instead
-  of “Play” at the top of its list, also when `musicctl play` started it in a terminal. Previews and music of other
+  of “Play” at the top of its list, also when `tarab play` started it in a terminal. Previews and music of other
   programs mark nothing.
 - **Library and playlists**: click selects, Ctrl+click, Shift+click and Ctrl+A select more,
   double-click, Enter, or the play button on the cover plays from there on through the list, right-click
@@ -77,12 +77,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   come first, today's larger; while there is none, it can be made there. “New smart playlist” and “Smart playlists” lead to the
   playlists that fill themselves. Double-click or Enter opens one, its play button or its menu plays it, a right
   click or “…” has its menu, the arrows go from card to card. In a terminal:
-  `musicctl list --playlists --sort last_played --kind smart`.
+  `tarab list --playlists --sort last_played --kind smart`.
 - **Artists and albums**: a click on the name of an artist or album, wherever it is, opens its page: an artist
   has the albums and the most played songs above all songs (a low window has the albums in a menu).
   The menu of a song has “Go to artist” and “Go to album”. The play button on a cover plays it. The library
   shows its songs, artists or albums. “Back” (Alt+←, or the button of the mouse) leads to the place before, with
-  its filter, selection and position. In a terminal: `musicctl artist NAME`, `album NAME`, `artists`, `albums`.
+  its filter, selection and position. In a terminal: `tarab artist NAME`, `album NAME`, `artists`, `albums`.
 - **Covers and names** always do something if there is something to play or a page: the cover of a song plays it, that
   of a playlist or album opens it, and the name of an artist, album or playlist is a link. On **Now playing** the cover
   and the title open the album (without one, the list that plays), and a click on **Next** plays that song now. What
@@ -91,38 +91,38 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   menu; it is the same one wherever the thing is shown. Shift+F10 opens it for the row that has the keyboard, and the
   arrows, Enter and Escape work in it. A right click on a row that is not selected selects it. Whatever is in a menu
   is also a button or a command. The menu of a smart playlist has “Update now”, “Edit rule…” and “Delete rule…”, that of a
-  run under Activity “Show details”, and that of the heading of the playlists “Sort by”. “Show in folder” is `musicctl reveal FILE`.
+  run under Activity “Show details”, and that of the heading of the playlists “Sort by”. “Show in folder” is `tarab reveal FILE`.
 - **Dragging**: drag a song from any list, search result, card or statistic, or all that are selected, onto a playlist in the sidebar, onto the “+” above them for a new
   playlist, or onto “Up next” in the player bar. Hold them over the narrow sidebar to open it, or over “Playlists” to
   open that page and drop them there. The song stays where it is, one that is there already is not added twice, Undo
   takes it back and Escape cancels. Drop files from the file manager on the window to import playlists or to copy
-  songs into the library (`musicctl import FILE`); it asks first. “Add to” in the menu does the same without dragging.
+  songs into the library (`tarab import FILE`); it asks first. “Add to” in the menu does the same without dragging.
 - **Likes**: the heart of a song (player bar, Now playing, lists, details, menu) puts it into the playlist of liked
   songs or takes it out; `L` does that for the song that plays. On a preview it downloads the song too. In a
-  terminal: `musicctl like`, `unlike`, `liked`; which playlist it is: `[library] liked`.
+  terminal: `tarab like`, `unlike`, `liked`; which playlist it is: `[library] liked`.
 - **Sorting**: click the name of a column (again: the other way round; a third time: the list's own
   order) or use “Sort”, which has all orders. It is only a view, kept for each list, and the songs play
   in it; “Save this order” in “More” makes it that of the playlist. Songs move only in “Own order”.
-  In a terminal: `musicctl list Liked --sort artist`, `musicctl playlist sort Liked artist`.
+  In a terminal: `tarab list Liked --sort artist`, `tarab playlist sort Liked artist`.
 - **Details** (tags and lyrics) of the selected song open and close with their button or `I`. **Edit tags…** there and in the menu
-  of a song changes title, artist, album, year and genre in its file (`musicctl tag edit FILE`); Undo takes it back.
+  of a song changes title, artist, album, year and genre in its file (`tarab tag edit FILE`); Undo takes it back.
 - **Search** (Ctrl+F or `/`) finds songs, artists, albums and playlists by name, and lyrics, while you type: a few of
   each, the best first, and “Show all”. Typing mistakes are forgiven (`ketle` finds *kettle*), as are accents and
   the ways to write Arabic letters. Names lead to their pages, and Back to the results.
   Enter plays the best result, Down goes into the list, Escape clears the words and
   then leaves. From an open playlist it looks there first; “Everywhere” is beside the field. When nothing is found,
   the page has what to do next, such as looking for the song on YouTube Music. In a terminal:
-  `musicctl search --group ketle`, `musicctl search --in Gym ketle`.
+  `tarab search --group ketle`, `tarab search --in Gym ketle`.
 - **Filter** narrows the list or the results by genre, year, plays, when a song was added, and whether it is in no
   playlist, or by your own words (`genre:rap plays>3`, then Enter). A line above the songs says how many it hides;
-  “Clear” ends it, and so does opening another list. In a terminal: `musicctl list --where 'genre:rap plays>3'`.
+  “Clear” ends it, and so does opening another list. In a terminal: `tarab list --where 'genre:rap plays>3'`.
 - **Now playing**: the cover, the next song, and beside them the lyrics or **Up next**: the list of the
   player (mpv), also when it was started in a terminal. Double-click or Enter plays a song of it now; drag it by its
   handle, or Alt+U and Alt+D, to move it; Delete or the cross takes it out. The lyrics follow the song, word by word when their times are known.
   Scroll to read elsewhere: they come back after 5 s, or at once with **Follow the song**.
 - **Fetch lyrics**: in the menu of one or several songs, and as a button on Now playing and in the details of a song
   that has none, or none with times. What is found shows at once, also for the song that plays. If nobody has them,
-  **Write them down by listening** does that, once whisper is set up. In a terminal: `musicctl lyrics fix SONG...`.
+  **Write them down by listening** does that, once whisper is set up. In a terminal: `tarab lyrics fix SONG...`.
 - **Discover**: songs you do not have, from what you play and like, playlists, an artist, a genre or a tag; the last
   ones are there at once. The first button of a song streams it (**Preview**) without saving it: your music waits,
   paused, and is in the player bar again when you stop the preview. Next and previous go through the suggestions.
@@ -135,7 +135,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   When no result of the search is surely the song, nothing is downloaded: the closest ones are listed there, each with
   its cover and what is different, to listen to, to add to the same playlist or to open in the browser. So are the
   songs that an import did not find. The page Activity has the same list at the run that asked for them.
-- **Query**: any `musicctl query` program. Examples that only show something run with a click. The screen lists the steps and fields, and marks where a
+- **Query**: any `tarab query` program. Examples that only show something run with a click. The screen lists the steps and fields, and marks where a
   query is wrong. **Play** and **Save as playlist** take the result, or the songs selected in it; a
   query that changed something is not run again for that.
 - **Smart playlists** (the button on the page Playlists): make one from a ready rule or from scratch, with the songs it finds shown
@@ -152,7 +152,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Statistics**: what you play most, and what the library is made of. Every cover plays; artists, albums, genres and
   decades open their songs.
 - **Your year** (a button in Statistics, and a card on Home in December and January): the year in chapters, as
-  `musicctl wrapped` tells it. One fills the page, in the colours of its cover. ← and →, the dots and the buttons go
+  `tarab wrapped` tells it. One fills the page, in the colours of its cover. ← and →, the dots and the buttons go
   through them, and so does Space while nothing is in the player; no chapter moves on by itself. Another year can be
   chosen. The top songs can be played (the most played of all time first) or saved as the playlist “Top Songs 2026”,
   and a chapter as a PNG picture. The last page adds plays of earlier years from the file that Spotify sends.
@@ -162,7 +162,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   lists what it would download, add, remove or delete, and changes nothing. A playlist that is new on YouTube Music
   is private, unless you choose otherwise. “Preview” in the question before a push also lists which videos are
   corrected. “Details” after it, or **Show the last push** here, has for each playlist how many songs were pushed and
-  corrected, which were left out and why, and whether YouTube shows them yet. In a terminal: `musicctl -n sync`, `musicctl push ytmusic Liked --privacy UNLISTED`.
+  corrected, which were left out and why, and whether YouTube shows them yet. In a terminal: `tarab -n sync`, `tarab push ytmusic Liked --privacy UNLISTED`.
 - **Settings, Appearance**: the themes as cards, each with a small picture of itself. Filter them (light, dark, pink, colourful,
   yours) or type a word; a click turns one on, and the menu on a card has its sides, a copy, a file to export, and for
   your own also change, rename and delete. The arrows go from card to card. Every change can be undone. What a theme makes
@@ -173,15 +173,15 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   are installed; a line below shows how it looks. The GUI has it from its next start on: **Restart now** does that, and the music goes on.
 - **Settings**: groups at the left, or a choice of them where a small window has no room, and a field that finds a
   setting by words, also by those that people use for it. A result opens the group at the setting. The groups come from
-  `musicctl config options`; the guide [lists them](../docs/GUIDE.md#the-settings). There are: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
+  `tarab config options`; the guide [lists them](../docs/GUIDE.md#the-settings). There are: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
   on which days, from what, and whether their songs go again), “Count what I listen to”
   (a service of systemd that notes what players play, also while the GUI is closed; in a terminal:
-  `musicctl timer enable watch`; where no systemd runs it is not offered, and the playlist of each day is made while
-  the GUI is open), every other setting of musicctl, and the accounts: whether each login still works, whose it is, log in and log out, and the keys
+  `tarab timer enable watch`; where no systemd runs it is not offered, and the playlist of each day is made while
+  the GUI is open), every other setting of Tarab, and the accounts: whether each login still works, whose it is, log in and log out, and the keys
   and passwords of services: whether each is set, set another one, or remove it. A value is never shown again.
-  The group **Phone** turns on that a music app on the phone plays from this computer (`musicctl phone on|off|status`), says
+  The group **Phone** turns on that a music app on the phone plays from this computer (`tarab phone on|off|status`), says
   what to type into the app, makes a password (shown once), and says which app was here last.
-  The group **Updates** says which version this is and whether there is a newer one (`musicctl update`). A newer one is
+  The group **Updates** says which version this is and whether there is a newer one (`tarab update`). A newer one is
   told by a message, once a day. “See” asks, with **Update now**, **Later** and
   **Skip this version**; “What is new” there unfolds the notes.
   “Update now” downloads it, closes the GUI, and opens it again as the new version; music that plays goes on. While a
@@ -190,7 +190,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   and says why. After an update the GUI shows once what is new in it; “What is new in this version” in this group shows it again.
 - **Activity** (songs that a run could not download are one line that opens the list with their results; only what
   failed is red):
-  what musicctl did and does now, from the GUI, terminals and timers, with the cover
+  what Tarab did and does now, from the GUI, terminals and timers, with the cover
   of the playlist or song it was about. “Try again” does the same once more, also for a list of songs. Work of this
   window also has its progress, results and log; the sidebar shows what runs, and cancels it.
 
@@ -230,15 +230,15 @@ The window follows the light or dark setting of the desktop, and nothing moves i
 (`gsettings set org.gnome.desktop.interface enable-animations false`). Before closing ends running work, it asks. While music
 plays that it started, it asks whether to stop it or keep it playing; a window opened later takes that
 music over. The next start shows the same page, list and sidebar, in the same size
-(`~/.local/state/musicctl-gui/window.json`; deleting it only resets the window). Nothing plays by itself.
-It uses the `musicctl serve` that already runs for the same config, if there is
+(`~/.local/state/tarab-gui/window.json`; deleting it only resets the window). Nothing plays by itself.
+It uses the `tarab serve` that already runs for the same config, if there is
 one, and leaves that running.
 
 ## Missing
 
 - The Menu key of the keyboard (beside the right Ctrl): CPUI, up to 0.4.3, does not pass it on. Use Shift+F10.
 - Players that need a terminal: use mpv, VLC or Audacious, not cliamp.
-- `musicctl browse` (fzf), shell completion, and the lyrics view of the terminal: use a terminal.
+- `tarab browse` (fzf), shell completion, and the lyrics view of the terminal: use a terminal.
 - Cancelling work that another place started: cancel it there.
 - Playing a selection of thousands of songs: the command line gets too long and an error says so.
   Playing a whole playlist or the unfiltered library has no limit.
@@ -261,15 +261,15 @@ pictures are kept with each run (`linux-gui-pictures`, `windows-gui-pictures`).
 | `src/app/` | the window: its layout, dialogs and colour, and what its commands do |
 | `src/screens/` | one module per screen: arranges components, turns what they return into actions |
 | `src/components/` | reusable pieces: get what they show as arguments, return what the user did |
-| `src/state/` | data, and everything that calls musicctl |
+| `src/state/` | data, and everything that calls Tarab |
 | `src/nav.rs` | the pages and how they are grouped in the sidebar (`NAV`), and the commands with their keys: names that all of the above use |
 | `src/colour.rs` | perceptual colours: contrast, and the accent of a cover |
-| `src/look.rs` | what a theme says, as musicctl gives it |
+| `src/look.rs` | what a theme says, as Tarab gives it |
 | `src/fonts.rs` | which fonts are chosen, which the GUI started with, and why one is not on |
 | `src/theme.rs` | makes the colours and sizes of CPUI from that, and has names for all distances and widths |
 | `src/text.rs` | times, counts and keys as people read them |
 
-A component never calls musicctl and does not know `Shared` or `Client`. It returns an event:
+A component never calls Tarab and does not know `Shared` or `Client`. It returns an event:
 
 ```rust
 match bar.show(ui) {
@@ -279,29 +279,29 @@ match bar.show(ui) {
 }
 ```
 
-In `src/state/`, `model.rs` is all that the window knows: what was read from musicctl, and what a
+In `src/state/`, `model.rs` is all that the window knows: what was read from Tarab, and what a
 finished call may change. A call gets the `Model` back, never a screen, so a screen keeps only what is
 typed and chosen in it (its tab, a form) and is given the parts of the model that it shows. `events.rs`
-is where the events of musicctl go.
+is where the events of Tarab go.
 
 On Windows the GUI has no bar of the system (`platform/title_bar.rs` decides it, `Shared::own_bar` tells it). The three
 buttons are then at the top right, and pages and the sidebar begin `Shared::top()` lower. A page that draws up to its
 edges adds that itself. `app/tests/own_bar.rs` has the bar on Linux too, and fails when something on a page is under the
 buttons.
 
-`client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one over `musicctl
+`client.rs` is the `Client` trait, the only way to Tarab, and `server/` the one over `tarab
 serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read,
-`reading.rs` how far musicctl is with the files of the library, `changes.rs` runs changes with undo, `changing.rs` the one that runs now and how it is cancelled, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
+`reading.rs` how far Tarab is with the files of the library, `changes.rs` runs changes with undo, `changing.rs` the one that runs now and how it is cancelled, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
 the log of every place (by day, repeated runs as one, what can be done again; a job knows its entry by the id that
 `start` returns), `questions.rs` the
 dialogs, `message.rs` short messages (`components/messages.rs` draws them), `notice.rs` those of which one shows at a time, `suggestions.rs` songs to try and what is done with each, `daily.rs`
 the playlist of each day and its timer, `home.rs` the rows of Home: how one looks depends on its `kind`, not on its
 name, so a new row in `tarab/services/home.py` needs no change here. `browse/` is the list on the screen: what is selected, playing
 it, editing it, and the order kept for each list. `sorting.rs` has the table of orders; the test there
-reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
+reads `tests/golden/sorting.json`, which Tarab writes, so both sort alike
 (`UPDATE_GOLDEN=1 uv run pytest tests/test_sorting.py`). The columns of a list are a table too:
 `components/track_columns.rs`. `overview.rs` is the page of all playlists; `playlist_order.rs` has its orders and
-`tests/golden/playlists.json` holds them to those of musicctl. Every number on it is counted by musicctl
+`tests/golden/playlists.json` holds them to those of Tarab. Every number on it is counted by Tarab
 (`tarab/core/playlist_info.py`). `updates/` is what
 the GUI knows of newer versions; `app/updates.rs` closes the GUI for one, and `components/notes.rs` draws the Markdown of
 a release. `window.rs` is what the window remembers: a new choice is one more field
@@ -323,20 +323,20 @@ tooltips and the help read. `dragging.rs` holds the songs on the pointer, and `c
 `components/card.rs` is what all cards share (keys, buttons on the cover, menu), and `shelf.rs` a row of them that
 scrolls sideways.
 
-The guide is the table `STEPS` in `screens/setup.rs`: for another question, add a line. What `musicctl setup` and
-`musicctl library` say is in `state/setup.rs`.
+The guide is the table `STEPS` in `screens/setup.rs`: for another question, add a line. What `tarab setup` and
+`tarab library` say is in `state/setup.rs`.
 
 A new page is an entry in `Page` and in one of the tables of `nav.rs`, and its place in `app/layout.rs`.
 
-Library logic belongs in musicctl, not here. Tests use a fake `Client` and CPUI's test harness.
+Library logic belongs in Tarab, not here. Tests use a fake `Client` and CPUI's test harness.
 
 The font is [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License 1.1,
 `assets/fonts/OFL.txt`), cut down to Latin letters and renamed. Other scripts use the desktop's fonts.
 A font of the user comes before these. CPUI takes fonts only at the start, so `state/fonts/` finds out what is chosen before the
-window opens (it asks musicctl only when the settings were changed since the last time) and draws the sample of another font
+window opens (it asks Tarab only when the settings were changed since the last time) and draws the sample of another font
 beside the window. Any font has to fit: give what has words in it a width with `theme::grown`, which knows the text size and how wide the font is,
 or let it take the room it needs in a `flow`. `app/tests/fonts.rs` goes through all pages with a wide font.
-`MUSICCTL_PICTURES=FOLDER MUSICCTL_FONTS="DejaVu Sans,Noto Serif" cargo test in_these_fonts` makes pictures of them.
+`TARAB_PICTURES=FOLDER TARAB_FONTS="DejaVu Sans,Noto Serif" cargo test in_these_fonts` makes pictures of them.
 
 The toolkit is [CPUI](https://github.com/DEEIX-AI/cpui) (Apache-2.0), pinned to 0.4.0. It is young,
 and its 0.x minor versions may break the API: read its changelog before upgrading.

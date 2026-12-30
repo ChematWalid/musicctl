@@ -11,7 +11,7 @@ from contextvars import ContextVar
 from datetime import datetime, timedelta
 
 from ..core.jobs import check_cancelled
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..ui.plural import count
 
 log = logging.getLogger("tarab")
@@ -27,7 +27,7 @@ _REFUSES = re.compile(
 )
 
 
-class YouTubeRefusesError(MusicctlError):
+class YouTubeRefusesError(TarabError):
     """YouTube sends nothing to this computer for now, which says nothing about the song."""
 
     action = "edit_settings"

@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-The part of try.ps1 in which musicctl updates itself, from the GUI: first a broken file comes, then a setup that fails,
+The part of try.ps1 in which Tarab updates itself, from the GUI: first a broken file comes, then a setup that fails,
 and at last the right one. releases.py stands in for GitHub.
 .DESCRIPTION
 try.ps1 loads it before it opens a GUI, because each GUI has to know the stand-in from its start.
 #>
 $Port = 48460
 $Newer = "99.0.0"
-$env:MUSICCTL_RELEASES = "http://127.0.0.1:$Port"
+$env:TARAB_RELEASES = "http://127.0.0.1:$Port"
 $Tour = Get-Content -Raw -Encoding UTF8 $PSScriptRoot/../../gui/click-through/update.json | ConvertFrom-Json
 
 function Start-Releases([switch]$Broken) {
@@ -23,7 +23,7 @@ function Start-Releases([switch]$Broken) {
     try {
         [void](Wait-For "the stand-in for GitHub" {
             if ($run.HasExited) { throw "The stand-in for GitHub ended with $($run.ExitCode)" }
-            try { Invoke-RestMethod "$env:MUSICCTL_RELEASES/repos/ChematWalid/musicctl/releases/latest" -UseBasicParsing } catch { $why.Last = "$_"; $false }
+            try { Invoke-RestMethod "$env:TARAB_RELEASES/repos/ChematWalid/musicctl/releases/latest" -UseBasicParsing } catch { $why.Last = "$_"; $false }
         })
     } catch {
         Write-Host "Asked it: $($why.Last)"
@@ -91,7 +91,7 @@ function Invoke-Update {
     try {
         Invoke-Steps $Tour.update
         [void](Wait-For "the end of the GUI" { $before.HasExited })
-        Join-Window "musicctl-gui"
+        Join-Window "tarab-gui"
     } finally {
         Get-ChildItem "$remembered\update" -Recurse -Filter *.log -ErrorAction SilentlyContinue |
             ForEach-Object { Copy-Item $_.FullName "update-$(Get-Date -Format HHmmss).log" }
@@ -101,15 +101,15 @@ function Invoke-Update {
 function Assert-Works([string]$Version, [string]$After) {
     <# .SYNOPSIS
     The files are those of $Version, whatever Windows lists. #>
-    $command = & "$app\musicctl.exe" --version
+    $command = & "$app\tarab.exe" --version
     Assert ("$command".EndsWith(" $Version")) "the command is $Version after $After"
-    Assert ((Get-Item "$app\musicctl-gui.exe").VersionInfo.ProductVersion -like "$Version*") "the GUI is $Version after $After"
+    Assert ((Get-Item "$app\tarab-gui.exe").VersionInfo.ProductVersion -like "$Version*") "the GUI is $Version after $After"
 }
 
 function Assert-Installed([string]$Version, [string]$After) {
     Assert-Works $Version $After
     Assert ((Get-Version) -eq $Version) "Windows lists $Version after $After"
-    Assert (@(Get-Process musicctl-gui).Count -eq 1) "one GUI is open after $After"
+    Assert (@(Get-Process tarab-gui).Count -eq 1) "one GUI is open after $After"
     Assert (@(Get-ChildItem $app -Filter "old-version*").Count -eq 0) "nothing of another version is left after $After"
     Assert ((Get-Process mpv).Id -eq $player) "the music went on during $After"
     Assert-Kept $After

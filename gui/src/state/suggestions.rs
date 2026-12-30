@@ -1,4 +1,4 @@
-//! Songs that musicctl suggests, and what is done with each of them.
+//! Songs that Tarab suggests, and what is done with each of them.
 
 mod previews;
 

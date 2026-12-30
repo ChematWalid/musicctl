@@ -1,5 +1,5 @@
 """
-The queue is the playlist of the mpv that musicctl started: read it, add to it, change it.
+The queue is the playlist of the mpv that Tarab started: read it, add to it, change it.
 
 A change is worked out in `place.py`; `_apply` then moves, loads and removes entries so that the song
 that plays never stops.
@@ -18,7 +18,7 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
 from ..core.models import PlaylistEntry
-from ..errors import MusicctlError, UsageError
+from ..errors import TarabError, UsageError
 from ..platform import files
 from ..platform.reading import read_text
 from . import last_played, place
@@ -51,19 +51,19 @@ class Listing:
 
 
 def _mpv(cfg: MusicConfig) -> MpvControl | None:
-    """The mpv with the queue (None: nothing plays). Raises `MusicctlError` for another player."""
+    """The mpv with the queue (None: nothing plays). Raises `TarabError` for another player."""
     started = [p for p in started_players(cfg) if not p.preview]
     if mpv := next((p for p in started if p.player == "mpv"), None):
         return MpvControl(cfg, mpv)
     if started or ((found := find(cfg)) and found[1].state != "stopped" and not found[1].preview):
-        raise MusicctlError("The queue needs mpv.", action=way_to_mpv())
+        raise TarabError("The queue needs mpv.", action=way_to_mpv())
     return None
 
 
 def _needed(cfg: MusicConfig) -> MpvControl:
     control = _mpv(cfg)
     if control is None:
-        raise MusicctlError("Nothing is playing.")
+        raise TarabError("Nothing is playing.")
     return control
 
 
@@ -74,7 +74,7 @@ def _read(control: MpvControl) -> Place:
         Song(int(e["id"]), e["filename"], e.get("title") or Path(e["filename"]).stem) for e in entries
     )
     if not songs:
-        raise MusicctlError("Nothing is playing.")
+        raise TarabError("Nothing is playing.")
     position = next((i for i, e in enumerate(entries, 1) if e.get("current")), 1)
     return Place(songs, position, **last_played.modes_of(data))
 
@@ -159,15 +159,15 @@ def read(cfg: MusicConfig) -> Listing | None:
 
 
 def files_in_players(cfg: MusicConfig) -> set[str]:
-    """The files that play or wait in a player. Raises `MusicctlError` when one runs that does not tell its list."""
+    """The files that play or wait in a player. Raises `TarabError` when one runs that does not tell its list."""
     started, found = started_players(cfg), set()
     for player in started:
         if player.player != "mpv":
-            raise MusicctlError(f"{player.player} does not tell what waits in it.")
+            raise TarabError(f"{player.player} does not tell what waits in it.")
         found |= {song.file for song in _read(MpvControl(cfg, player)).songs}
     for control in on_bus(cfg, "", started):
         if control.status().state != "stopped":
-            raise MusicctlError(f"{control.name} does not tell what waits in it.")
+            raise TarabError(f"{control.name} does not tell what waits in it.")
     return found
 
 
@@ -199,7 +199,7 @@ def rename_source(cfg: MusicConfig, old: Source, new: Source) -> None:
         try:
             if control.status().source == old:
                 control.ask(("set_property", f"{DATA}/source", asdict(new)))
-        except MusicctlError as exc:
+        except TarabError as exc:
             log.warning("What plays keeps the name “%s”: %s", old.name, exc)
 
 
@@ -242,12 +242,12 @@ def clear(cfg: MusicConfig) -> Status:
 
 
 def undo(cfg: MusicConfig) -> Status:
-    """Take the last change back (again: do it again). Raises `MusicctlError` if there is none."""
+    """Take the last change back (again: do it again). Raises `TarabError` if there is none."""
     control = _needed(cfg)
     try:
         before = last_played.loads(read_text(control.started.folder / UNDO))
     except FileNotFoundError:
-        raise MusicctlError("There is no change of the queue to undo.") from None
+        raise TarabError("There is no change of the queue to undo.") from None
     _change(control, lambda now: place.restored(now, before))
     return control.status()
 

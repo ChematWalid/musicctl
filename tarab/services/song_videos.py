@@ -67,7 +67,7 @@ def find_videos(
     The video of each of `entries`; `state` is only read.
 
     Raises:
-        MusicctlError: If the search does not work: then nothing is known, which is not the same as no match.
+        TarabError: If the search does not work: then nothing is known, which is not the same as no match.
     """
     songs = {entry.filename: entry for entry in entries}
     addresses, synced = VideoAddresses(cfg.state_dir), synced_video_ids(cfg)
@@ -126,7 +126,7 @@ def _search(songs: Sequence[Recording], progress: StepProgress | None) -> list[l
     if not songs:
         return []
     texts = [f"{', '.join(song.artists)} {song.title}".strip() for song in songs]
-    with tempfile.TemporaryDirectory(prefix="musicctl-search-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="tarab-search-") as tmp:
         file = Path(tmp) / "searches.json"
         file.write_text(json.dumps(texts), encoding="utf-8")
         answer: list[list[dict[str, Any]]] = run_json_helper(

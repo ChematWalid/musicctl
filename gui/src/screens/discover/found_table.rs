@@ -1,4 +1,4 @@
-//! The songs that musicctl suggests, and the button that adds them.
+//! The songs that Tarab suggests, and the button that adds them.
 
 use std::collections::BTreeSet;
 

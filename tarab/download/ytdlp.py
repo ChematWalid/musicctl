@@ -17,7 +17,7 @@ from ..core.models import TrackResult
 from ..core.naming import ARTIST_BYTES, TITLE_BYTES, file_stem
 from ..core.rewriting import rewriting
 from ..core.tag_writing import write_fields
-from ..errors import DownloadError, MusicctlError
+from ..errors import DownloadError, TarabError
 from ..platform.files import replace
 from ..smart.tags import read_tags
 from . import cookies
@@ -155,7 +155,7 @@ def _name(cfg: MusicConfig, path: Path, artist: str, title: str, is_known: bool)
             artist, title = clean_song(tags.artist, tags.title, by_title)
         with rewriting(path, cfg.playlists_dir) as copy:
             write_fields(copy, {"artist": [artist] if artist else [], "title": [title] if title else []})
-    except MusicctlError as exc:
+    except TarabError as exc:
         log.debug("%s keeps the tags of its video: %s", path.name, exc)
     own = path.with_name(f"{file_stem(artist, title)}{path.suffix}")
     if not is_cut or (cfg.tracks_dir / own.name).exists():

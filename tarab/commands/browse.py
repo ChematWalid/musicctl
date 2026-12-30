@@ -1,4 +1,4 @@
-"""`musicctl browse`: pick tracks with fzf and print them (pipe into `add`, `remove`...) or play them."""
+"""`tarab browse`: pick tracks with fzf and print them (pipe into `add`, `remove`...) or play them."""
 
 from __future__ import annotations
 

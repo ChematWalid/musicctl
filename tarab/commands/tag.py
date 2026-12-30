@@ -1,4 +1,4 @@
-"""`musicctl tag`: genres, clean names, missing album/year, cover art, ReplayGain, and the tags of one song."""
+"""`tarab tag`: genres, clean names, missing album/year, cover art, ReplayGain, and the tags of one song."""
 
 from __future__ import annotations
 

@@ -6,7 +6,7 @@ import errno
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from ..errors import FullDiskError, MusicctlError
+from ..errors import FullDiskError, TarabError
 
 FULL = (errno.ENOSPC, errno.EDQUOT)
 
@@ -25,7 +25,7 @@ def full_disk_told() -> Iterator[None]:
     """
     try:
         yield
-    except MusicctlError as exc:
+    except TarabError as exc:
         if _is_full(exc.__cause__) and not exc.action:
             exc.action = "full_disk"
         raise

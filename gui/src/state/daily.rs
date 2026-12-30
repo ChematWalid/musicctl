@@ -70,7 +70,7 @@ pub struct Timer {
     pub enabled: bool,
     /// The time of day that was chosen, `07:30`.
     pub at: Option<String>,
-    /// Whether the system here has timers. An older musicctl does not say it.
+    /// Whether the system here has timers. An older Tarab does not say it.
     #[serde(default = "possible")]
     possible: bool,
 }

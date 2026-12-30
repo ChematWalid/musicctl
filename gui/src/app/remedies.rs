@@ -69,7 +69,7 @@ impl Gui {
         }
     }
 
-    /// What helps when a folder of the library is not there, or a file of musicctl is damaged.
+    /// What helps when a folder of the library is not there, or a file of Tarab is damaged.
     fn follow_library(&mut self, ui: &mut Ui<'_>) {
         if ui.action(Command::Folders) {
             self.model.setup.folders.reload();

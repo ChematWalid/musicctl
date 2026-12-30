@@ -59,7 +59,7 @@ def playlists() -> list[PlaylistInfo]:
     ]
 
 
-def test_the_window_sorts_playlists_like_musicctl() -> None:
+def test_the_window_sorts_playlists_like_tarab() -> None:
     """The file is read by the tests of the window too. `UPDATE_GOLDEN=1` writes it."""
     orders = {}
     for key in PLAYLIST_SORTERS:

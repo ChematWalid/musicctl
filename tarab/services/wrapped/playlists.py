@@ -9,7 +9,7 @@ from .base import TOP, Chapter, Listen, Review, cover_of, files_of, ranked, tall
 
 
 def _playlist(listen: Listen) -> list[str]:
-    """One that a newer musicctl wrote is not understood."""
+    """One that a newer Tarab wrote is not understood."""
     if not listen.source:
         return []
     try:

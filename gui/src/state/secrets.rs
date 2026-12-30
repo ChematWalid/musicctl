@@ -13,7 +13,7 @@ use super::shared::Shared;
 /// The dialog that takes one.
 pub const SECRET: &str = "secret";
 
-/// A key or password that musicctl can use, without its value.
+/// A key or password that Tarab can use, without its value.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Secret {

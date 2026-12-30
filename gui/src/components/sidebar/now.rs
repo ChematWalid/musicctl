@@ -1,4 +1,4 @@
-//! What comes and goes by itself: the work that runs, and that musicctl does not answer. It is in the sidebar,
+//! What comes and goes by itself: the work that runs, and that Tarab does not answer. It is in the sidebar,
 //! between the playlists, which scroll, and what is below them. Where there is no room, it is two signs in a line
 //! that is always there: nothing moves for it.
 
@@ -19,7 +19,7 @@ const CALL_OFF: &str = "Cancel the change";
 /// What there is to say now.
 #[derive(Clone, Copy, Default)]
 pub struct Now<'a> {
-    /// Why musicctl does not answer.
+    /// Why Tarab does not answer.
     pub offline: Option<&'a str>,
     /// The work that started first, and how many more there are.
     pub job: Option<(&'a Job, usize)>,
@@ -52,7 +52,7 @@ impl<'a> Now<'a> {
     /// Each as an icon, with the rest as its tooltip.
     pub fn signs(&self, ui: &mut Ui<'_>) -> Option<NowEvent> {
         if let Some(why) = self.offline {
-            let name = "No connection to musicctl";
+            let name = "No connection to Tarab";
             let sign = ui.button(name).icon(IconName::Warning).icon_only().ghost().small();
             sign.tooltip(format_args!("{name}: {why}"));
         }

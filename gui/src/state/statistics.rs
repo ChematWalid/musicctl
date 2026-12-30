@@ -1,4 +1,4 @@
-//! What was played and what is in the library, as `musicctl stats` and `history` count it.
+//! What was played and what is in the library, as `tarab stats` and `history` count it.
 
 use cpui::Ui;
 use serde::Deserialize;

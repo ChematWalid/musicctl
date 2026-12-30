@@ -1,4 +1,4 @@
-"""`musicctl timer`: let the system run musicctl regularly, or all the time."""
+"""`tarab timer`: let the system run Tarab regularly, or all the time."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from dataclasses import asdict
 from datetime import datetime
 
 from ..core.config import MusicConfig
-from ..errors import MusicctlError, NoTimersError, UsageError
+from ..errors import NoTimersError, TarabError, UsageError
 from ..services.timers import TIMERS, TimerStatus, disable, enable, status, where_to_look
 from ..updates.mode import SETTING
 from ..updates.mode import TIMER as BY_SETTING
@@ -95,12 +95,12 @@ def _disable_all(ctx: Context) -> int:
     for name in TIMERS:
         try:
             found.append(change(ctx.cfg, name))
-        except MusicctlError as exc:
+        except TarabError as exc:
             refused.append(exc)
     ctx.out.emit([asdict(now) for now in found], "\n".join(describe(ctx.cfg, now) for now in found))
     if refused:
         told = dict.fromkeys(map(str, refused))
-        raise refused[0] if len(told) == 1 else MusicctlError("\n".join(told))
+        raise refused[0] if len(told) == 1 else TarabError("\n".join(told))
     return 0
 
 
@@ -115,7 +115,7 @@ def title(args: argparse.Namespace) -> str:
 COMMAND = register(
     CommandSpec(
         "timer",
-        "Let the system run musicctl: daily recommendations, counting what you play",
+        "Let the system run Tarab: daily recommendations, counting what you play",
         configure,
         run,
         mutates=False,

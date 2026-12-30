@@ -1,6 +1,6 @@
--- musicctl lyrics: a cliamp visualizer showing synced lyrics, word by word.
+-- tarab lyrics: a cliamp visualizer showing synced lyrics, word by word.
 --
--- Reads "<track>.words.lrc" (word timing, written by `musicctl lyrics fix`) or falls back
+-- Reads "<track>.words.lrc" (word timing, written by `tarab lyrics fix`) or falls back
 -- to "<track>.lrc" with word timing estimated by syllables. Press `v` in cliamp until
 -- "Lyrics" appears (`V` for fullscreen). Optional config:
 --   [plugins.lyrics]
@@ -22,14 +22,14 @@
 -- FORMS has { isolated, final, initial, medial } of a letter; without the last two it joins only to the
 -- right, and a hamza never joins. LAM_ALEF has { isolated, final }. The Arabic comma and number separators
 -- count as punctuation; punctuation and digits continue the run they are in. Vowel marks are dropped, as
--- musicctl's Python side does: in a reversed line they would attach to the wrong letter. As in
+-- Tarab's Python side does: in a reversed line they would attach to the wrong letter. As in
 -- arabic_reshaper, "الله" at the end of a word becomes one ligature.
 
 local p = plugin.register({
     name = "lyrics",
     type = "visualizer",
     version = "1.0.0",
-    description = "Synced lyrics, word by word (musicctl)",
+    description = "Synced lyrics, word by word (Tarab)",
 })
 
 local ESC = string.char(27)
@@ -444,7 +444,7 @@ function p:render(bands, frame, rows, cols)
     local out = {}
     if #state.lines == 0 then
         for r = 1, rows do out[r] = "" end
-        out[math.max(1, math.floor(rows / 2))] = centered("No synced lyrics — run: musicctl lyrics fix", cols, color("dim"))
+        out[math.max(1, math.floor(rows / 2))] = centered("No synced lyrics — run: tarab lyrics fix", cols, color("dim"))
         return table.concat(out, "\n")
     end
     local ms = math.floor(cliamp.player.position() * 1000) + (tonumber(p:config("offset")) or 0)

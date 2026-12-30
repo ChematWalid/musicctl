@@ -19,7 +19,7 @@ from tarab.core.favourites import set_favourites
 from tarab.core.fsutil import atomic_write_text
 from tarab.core.manifest import pin_track
 from tarab.core.merged import record_merged
-from tarab.errors import MusicctlError, UnreadableError
+from tarab.errors import TarabError, UnreadableError
 from tarab.history import journal, lastfm, scrobble
 from tarab.history.base import Play
 from tarab.lyrics.cache import MissCache
@@ -124,7 +124,7 @@ def test_an_unreadable_file_is_not_overwritten(
     told = None
     try:
         STORES[name](cfg)
-    except MusicctlError as exc:
+    except TarabError as exc:
         told = exc
     assert kept(path) == SAVED
     warns = (player_settings.FILENAME, last_played.FILENAME)
@@ -142,7 +142,7 @@ def test_a_damaged_file_starts_anew_or_is_refused(
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(damage)
     if name in REFUSED and not (name.endswith(".m3u8") and damage.isascii()):
-        with pytest.raises((MusicctlError, ValueError)):
+        with pytest.raises((TarabError, ValueError)):
             STORES[name](cfg)
         assert path.read_bytes() == damage
         return

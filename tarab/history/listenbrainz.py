@@ -15,7 +15,7 @@ from urllib.error import HTTPError
 
 from ..core.config import MusicConfig
 from ..core.secrets import get_secret, require_secret
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..sinks.http import build_url, request_json
 from .base import HISTORY, Play
 
@@ -35,15 +35,13 @@ def _ask(method: str, url: str, headers: dict[str, str], body: Any = None) -> An
     """`request_json`, which says it when the token is refused."""
     try:
         return request_json(method, url, headers, body)
-    except MusicctlError as exc:
+    except TarabError as exc:
         if isinstance(exc.__cause__, HTTPError) and exc.__cause__.code == HTTPStatus.UNAUTHORIZED:
-            raise MusicctlError(
-                f"ListenBrainz does not accept your token. {exc}", action="set_secret"
-            ) from exc
+            raise TarabError(f"ListenBrainz does not accept your token. {exc}", action="set_secret") from exc
         raise
 
 
-def _is_refused(exc: MusicctlError) -> bool:
+def _is_refused(exc: TarabError) -> bool:
     return isinstance(exc.__cause__, HTTPError) and exc.__cause__.code == HTTPStatus.BAD_REQUEST
 
 
@@ -65,7 +63,7 @@ class ListenBrainz:
         """Listens after `since`, paging backwards from now; oldest first."""
         user = cfg.section("listenbrainz").get("user")
         if not user:
-            raise MusicctlError("Your ListenBrainz user name is not set.", action="edit_settings")
+            raise TarabError("Your ListenBrainz user name is not set.", action="edit_settings")
         plays: list[Play] = []
         max_ts: int | None = None
         while True:
@@ -99,7 +97,7 @@ class ListenBrainz:
             "additional_info": {
                 **length,
                 "media_player": play.player,
-                "submission_client": "musicctl",
+                "submission_client": "tarab",
             },
         }
 
@@ -126,7 +124,7 @@ class ListenBrainz:
         try:
             self._post_listens(cfg, batch)
             return len(batch)
-        except MusicctlError as exc:
+        except TarabError as exc:
             if not _is_refused(exc) or len(batch) == 1:
                 raise
             refused = [play for play in batch if not self._is_taken(cfg, play)]
@@ -139,7 +137,7 @@ class ListenBrainz:
     def _is_taken(self, cfg: MusicConfig, play: Play) -> bool:
         try:
             self._post_listens(cfg, [play])
-        except MusicctlError as exc:
+        except TarabError as exc:
             if not _is_refused(exc):
                 raise
             return False

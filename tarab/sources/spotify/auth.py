@@ -12,7 +12,7 @@ from ...core import jobs
 from ...core.config import MusicConfig
 from ...download.reasons import reason
 from ...download.spotdl_env import spotdl_python
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...helpers import HELPERS_DIR
 from .spotdl_cli import credentials, run_spotdl
 
@@ -22,7 +22,7 @@ log = logging.getLogger("tarab")
 def run_auth(spotdl_bin: str, cfg: MusicConfig) -> int:
     """Launch spotDL's login flow; the token is cached by spotDL. Returns spotDL's exit code."""
     client_id, _secret = credentials(cfg)
-    with tempfile.TemporaryDirectory(prefix="musicctl-auth-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="tarab-auth-") as tmp:
         args = ["save", "saved", "--save-file", str(Path(tmp) / "auth_test.spotdl"), "--user-auth"]
         if client_id:
             args += ["--client-id", client_id]
@@ -43,7 +43,7 @@ def start_auth(cfg: MusicConfig) -> str:
 def finish_auth(cfg: MusicConfig, reply: str) -> None:
     """Step 2: `reply` is the address the browser was sent to after approving; saves spotDL's token."""
     if "code=" not in reply:
-        raise MusicctlError("Expected the whole address the browser was sent to; it contains `code=`.")
+        raise TarabError("Expected the whole address the browser was sent to; it contains `code=`.")
     _helper(cfg, reply=reply)
 
 
@@ -66,5 +66,5 @@ def _helper(cfg: MusicConfig, **request: Any) -> Any:
     cmd = [spotdl_python(), str(HELPERS_DIR / "spotify_auth.py")]
     proc = jobs.run(cmd, input=json.dumps(given), capture_output=True)
     if proc.returncode != 0:
-        raise MusicctlError(f"Spotify login failed: {reason(proc.stderr)}", action="login_spotify")
+        raise TarabError(f"Spotify login failed: {reason(proc.stderr)}", action="login_spotify")
     return json.loads(proc.stdout)

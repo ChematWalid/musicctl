@@ -181,7 +181,7 @@ def test_completion_scripts_mention_commands(capsys: pytest.CaptureFixture[str])
     for shell in ("zsh", "bash"):
         assert main(["completion", shell]) == 0
         script = capsys.readouterr().out
-        assert "musicctl" in script and "smart" in script and "doctor" in script
+        assert "tarab" in script and "smart" in script and "doctor" in script
 
 
 def test_completion_completes_live_values(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -190,8 +190,8 @@ def test_completion_completes_live_values(sandbox: Path, capsys: pytest.CaptureF
     capsys.readouterr()
     assert main(["completion", "zsh"]) == 0
     script = capsys.readouterr().out
-    assert ":First playlist:_musicctl_playlists" in script
-    assert ":_musicctl_sinks" in script
+    assert ":First playlist:_tarab_playlists" in script
+    assert ":_tarab_sinks" in script
     assert main(["completion", "values", "sinks"]) == 0
     assert "termusic" in capsys.readouterr().out.split()
     assert "(cliamp all imported lastfm listenbrainz mpris phone)" in script
@@ -204,31 +204,31 @@ BASH = GIT_BASH or shutil.which("bash") or "bash"
 
 
 def test_completion_completes_the_modes_of_the_player(capsys: pytest.CaptureFixture[str]) -> None:
-    """The script is too long for `-c`. It asks the musicctl of these tests, as there is none in the PATH."""
-    asks = f'musicctl() {{ "{Path(sys.executable).as_posix()}" -m musicctl "$@"; }}'
+    """The script is too long for `-c`. It asks the Tarab of these tests, as there is none in the PATH."""
+    asks = f'tarab() {{ "{Path(sys.executable).as_posix()}" -m tarab "$@"; }}'
     assert main(["completion", "bash"]) == 0
     script = capsys.readouterr().out
     for line, begun, wanted in [
-        ("musicctl player shuffle s", "s", "smart"),
-        ("musicctl player repeat o", "o", "off one"),
-        ("musicctl player mute t", "t", "toggle"),
-        ("musicctl player queue m", "m", "move"),
-        ("musicctl player seek 1", "1", ""),
+        ("tarab player shuffle s", "s", "smart"),
+        ("tarab player repeat o", "o", "off one"),
+        ("tarab player mute t", "t", "toggle"),
+        ("tarab player queue m", "m", "move"),
+        ("tarab player seek 1", "1", ""),
     ]:
-        call = f"{script}\n{asks}\nCOMP_WORDS=({line}); COMP_CWORD=3; _musicctl_player_values {begun}"
+        call = f"{script}\n{asks}\nCOMP_WORDS=({line}); COMP_CWORD=3; _tarab_player_values {begun}"
         done = subprocess.run([BASH], input=call.encode(), capture_output=True, check=False)
         assert " ".join(done.stdout.decode().split()) == wanted, done.stderr
     assert main(["completion", "zsh"]) == 0
-    assert ":_musicctl_player_values" in capsys.readouterr().out
+    assert ":_tarab_player_values" in capsys.readouterr().out
 
 
 def test_completion_install_writes_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from tarab.commands import completion
 
-    target = tmp_path / "comp" / "_musicctl"
+    target = tmp_path / "comp" / "_tarab"
     monkeypatch.setitem(completion.INSTALL_PATHS, "zsh", target)
     assert main(["completion", "zsh", "--install"]) == 0
-    assert target.read_text().startswith("#compdef musicctl")
+    assert target.read_text().startswith("#compdef tarab")
 
 
 @pytest.mark.parametrize("table", ["paths", "download", "sync"])
@@ -250,7 +250,7 @@ def test_an_empty_folder_setting_is_the_default_and_not_the_working_directory() 
         default.playlists_dir,
         default.state_dir,
     )
-    assert default.tracks_dir == Path("~/Music/musicctl/Tracks").expanduser().resolve()
+    assert default.tracks_dir == Path("~/Music/Tarab/Tracks").expanduser().resolve()
 
 
 def test_a_snapshot_that_could_not_be_written_is_none(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:

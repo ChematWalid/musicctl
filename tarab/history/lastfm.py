@@ -3,7 +3,7 @@ Last.fm: read recent tracks and scrobble.
 
 Config: `[lastfm] user = "name"`; secrets `lastfm.api_key` and `lastfm.api_secret`
 (https://www.last.fm/api/account/create). Scrobbling also needs a session key from
-`musicctl auth lastfm` (two steps: open the printed URL, then `--finish`).
+`tarab auth lastfm` (two steps: open the printed URL, then `--finish`).
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from urllib.error import HTTPError
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.secrets import require_secret
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.reading import read_json_if_there
 from ..sinks.http import build_url, request_json
 from .base import HISTORY, Play
@@ -37,7 +37,7 @@ REFUSED = (4, ENDED, 14, 15)
 """API errors that a new login solves."""
 
 
-class LastFMError(MusicctlError):
+class LastFMError(TarabError):
     """An error the API answered with; `code` is Last.fm's own number."""
 
     def __init__(self, method: str | None, answer: dict[str, Any]) -> None:
@@ -85,7 +85,7 @@ def call(params: dict[str, str], method: str = "GET", signed: bool = False) -> d
             data = request_json("POST", API, form=params)
         else:
             data = request_json("GET", build_url(API, "", list(params.items())))
-    except MusicctlError as exc:
+    except TarabError as exc:
         data = _answer(exc)
         if "error" not in data:
             raise
@@ -94,7 +94,7 @@ def call(params: dict[str, str], method: str = "GET", signed: bool = False) -> d
     return data or {}
 
 
-def _answer(exc: MusicctlError) -> dict[str, Any]:
+def _answer(exc: TarabError) -> dict[str, Any]:
     """The JSON object that came with a failed request ({} when there is none)."""
     if not isinstance(exc.__cause__, HTTPError):
         return {}
@@ -123,9 +123,7 @@ def finish_auth(cfg: MusicConfig) -> str:
     path = session_path(cfg)
     pending = _stored(cfg).get("pending_token")
     if not pending:
-        raise MusicctlError(
-            "No login was started: approve access in the browser first.", action="login_lastfm"
-        )
+        raise TarabError("No login was started: approve access in the browser first.", action="login_lastfm")
     session = call({"method": "auth.getSession", "token": str(pending)}, signed=True)["session"]
     atomic_write_text(path, json.dumps({"key": session["key"], "name": session["name"]}), 0o600)
     return str(session["name"])
@@ -145,7 +143,7 @@ class LastFM:
         """Scrobbles after `since`, oldest first (skips the 'now playing' entry)."""
         user = cfg.section("lastfm").get("user")
         if not user:
-            raise MusicctlError("Your Last.fm user name is not set.", action="edit_settings")
+            raise TarabError("Your Last.fm user name is not set.", action="edit_settings")
         plays: list[Play] = []
         page, total_pages = 1, 1
         while page <= total_pages:
@@ -177,7 +175,7 @@ class LastFM:
     def _session_key(self, cfg: MusicConfig) -> str:
         key = _stored(cfg).get("key")
         if not key:
-            raise MusicctlError("You are not logged in to Last.fm.", action="login_lastfm")
+            raise TarabError("You are not logged in to Last.fm.", action="login_lastfm")
         return str(key)
 
     def now_playing(self, cfg: MusicConfig, play: Play) -> None:

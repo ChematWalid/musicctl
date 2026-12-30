@@ -48,7 +48,7 @@ impl Address {
         let body = body.unwrap_or_default();
         let message = format!(
             "{request} HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {}\r\n\
-             X-Musicctl-Client: gui\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+             X-Tarab-Client: gui\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             self.token,
             body.len()
         );
@@ -96,7 +96,7 @@ impl Address {
             return Err(Lost::Unanswered("the connection closed".into()));
         }
         let Ok(mut answer) = serde_json::from_slice::<Value>(&body) else {
-            return Ok(Err(format!("Unexpected answer from musicctl (HTTP {status})")));
+            return Ok(Err(format!("Unexpected answer from Tarab (HTTP {status})")));
         };
         for error in [&answer["error"]["message"], &answer["error"]] {
             if let Some(message) = error.as_str() {

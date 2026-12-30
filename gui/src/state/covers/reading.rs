@@ -68,7 +68,7 @@ impl Shared {
 
     /// Asks where the covers of songs are.
     ///
-    /// When they cannot be read it is as if there were none, until the library changes or musicctl is back.
+    /// When they cannot be read it is as if there were none, until the library changes or Tarab is back.
     fn ask_for_files(&mut self, ui: &Ui<'_>) {
         let covers = &mut self.covers;
         let library = covers.library;
@@ -90,7 +90,7 @@ impl Shared {
                 let mut found: HashMap<_, _> = match answer {
                     Ok(rows) => rows.into_iter().map(|row| (row.file, row.cover)).collect(),
                     Err(why) => {
-                        eprintln!("musicctl-gui: no covers: {why}");
+                        eprintln!("tarab-gui: no covers: {why}");
                         HashMap::new()
                     }
                 };
@@ -111,7 +111,7 @@ impl Shared {
         covers.naming = true;
         self.call(ui, Labels::read, move |model, _, labels| {
             let value = labels.unwrap_or_else(|why| {
-                eprintln!("musicctl-gui: no covers by name: {why}");
+                eprintln!("tarab-gui: no covers by name: {why}");
                 Labels::default()
             });
             model.shared.covers.naming = false;

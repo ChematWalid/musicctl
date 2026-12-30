@@ -8,12 +8,12 @@ fn main() {
 
 #[cfg(windows)]
 fn describe() {
-    let icon = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("musicctl.ico");
+    let icon = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("tarab.ico");
     std::fs::write(&icon, as_ico(&std::fs::read("assets/icon.png").unwrap())).unwrap();
     winresource::WindowsResource::new()
         .set_icon(icon.to_str().unwrap())
-        .set("ProductName", "musicctl")
-        .set("FileDescription", "musicctl")
+        .set("ProductName", "Tarab")
+        .set("FileDescription", "Tarab")
         .compile()
         .unwrap();
 }

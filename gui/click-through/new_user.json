@@ -2,14 +2,14 @@
   {
     "part": "The guide, without a song, closed in the middle",
     "steps": [
-      ["shows", "Welcome to musicctl"],
+      ["shows", "Welcome to Tarab"],
       ["click", "Set up"],
       ["click", "Use this folder"],
       ["shows", "Your songs are in*"],
       ["click", "Next"],
       ["shows", "Do you have songs already?"],
       ["click", "Next"],
-      ["shows", "What musicctl needs"],
+      ["shows", "What Tarab needs"],
       ["click", "Next"],
       ["shows", "Your playlists"],
       ["click", "Next"],

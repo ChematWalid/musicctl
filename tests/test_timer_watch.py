@@ -1,4 +1,4 @@
-"""`musicctl timer ... watch`: counting what is played all the time, by a service of systemd."""
+"""`tarab timer ... watch`: counting what is played all the time, by a service of systemd."""
 
 from __future__ import annotations
 
@@ -15,14 +15,14 @@ import pytest
 from tarab.cli import main
 from tarab.core.config import MusicConfig
 from tarab.core.lock import library_lock, lock_holder
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.platform import timers as system
 from tarab.platform.task import TaskState
 from tarab.services import timers
 from tarab.services import watch as watching
 from tests.conftest import TIMERS, executable
 
-UNIT = "musicctl-watch.service"
+UNIT = "tarab-watch.service"
 SYSTEMCTL = """#!{python}
 import pathlib, sys
 folder = pathlib.Path("{folder}")
@@ -95,7 +95,7 @@ def test_a_unit_of_the_user_is_never_changed_but_runs_the_command_of_the_setting
     mine = units()
     assert timer(cfg, capsys, "enable")["own"]
     added = units()
-    assert f'"-c" "{cfg.path}" watch --wait\n' in added.pop(f"{UNIT}.d/musicctl.conf") and added == mine
+    assert f'"-c" "{cfg.path}" watch --wait\n' in added.pop(f"{UNIT}.d/tarab.conf") and added == mine
     assert not timer(cfg, capsys, "disable")["enabled"] and units() == mine
 
 
@@ -164,7 +164,7 @@ def test_all_are_turned_off_at_once(
     assert off == [known.unit for known in timers.TIMERS.values()]
     assert [it["name"] for it in json.loads(capsys.readouterr().out)["data"]] == list(timers.TIMERS)
     assert main(["-c", str(cfg.path), "timer", "enable", "all"]) == 2
-    installer = Path(__file__).parent.parent / "packaging" / "windows" / "musicctl.iss"
+    installer = Path(__file__).parent.parent / "packaging" / "windows" / "tarab.iss"
     assert re.findall(r"timer disable (\w+)", installer.read_text(encoding="utf-8")) == ["all"]
 
 
@@ -176,7 +176,7 @@ def test_one_that_is_refused_keeps_no_other_on(
     def disable(task: Any) -> None:
         if not off:
             off.append("refused")
-            raise MusicctlError("systemd refused: the first")
+            raise TarabError("systemd refused: the first")
         off.append(task.name)
 
     monkeypatch.setattr(system, "disable", disable)
@@ -192,7 +192,7 @@ def test_one_that_is_refused_keeps_no_other_on(
 def test_all_can_be_turned_off_with_broken_settings(
     cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch, words: tuple[str, ...]
 ) -> None:
-    """The one that uninstalls musicctl on Windows may find them so."""
+    """The one that uninstalls Tarab on Windows may find them so."""
     off = []
     monkeypatch.setattr(system, "disable", lambda task: off.append(task.name))
     monkeypatch.setattr(system, "state", lambda task: TaskState(enabled=False, own=False))

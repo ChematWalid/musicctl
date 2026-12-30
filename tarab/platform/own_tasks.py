@@ -5,9 +5,12 @@ from __future__ import annotations
 import base64
 from xml.etree import ElementTree
 
+from .former import NAME as FORMER
+
 SPACE = "http://schemas.microsoft.com/windows/2004/02/mit/task"
-KEPT = "musicctl keeps the task as it was: "
+KEPT = "Tarab keeps the task as it was: "
 """In the data of a task, where Windows does not look; its XML in base64 follows."""
+KEPT_BEFORE = f"{FORMER} keeps the task as it was: "
 
 
 def _tag(name: str) -> str:
@@ -62,9 +65,9 @@ def _set_time(triggers: ElementTree.Element, at: str) -> None:
 
 
 def before(xml: str) -> str:
-    """The task as the user made it ("" if musicctl did not change it), in ASCII."""
+    """The task as the user made it ("" if Tarab did not change it), in ASCII."""
     data = _parsed(xml).findtext(_tag("Data")) or ""
-    if not data.startswith(KEPT):
+    if not data.startswith((KEPT, KEPT_BEFORE)):
         return ""
-    kept = base64.b64decode(data.removeprefix(KEPT)).decode()
+    kept = base64.b64decode(data.removeprefix(KEPT).removeprefix(KEPT_BEFORE)).decode()
     return _without_declaration(kept).encode("ascii", "xmlcharrefreplace").decode()

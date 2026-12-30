@@ -1,4 +1,4 @@
-"""Which files in the device folder are musicctl's own, and what they were made from: `<state_dir>/device/`."""
+"""Which files in the device folder are Tarab's own, and what they were made from: `<state_dir>/device/`."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ class ConvertedFiles:
 
 
 class CopiedFiles:
-    """`copied.json`: the original files that musicctl put on the device -> when the song was changed, and its size."""
+    """`copied.json`: the original files that Tarab put on the device -> when the song was changed, and its size."""
 
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "device" / "copied.json"

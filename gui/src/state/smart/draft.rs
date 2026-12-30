@@ -22,7 +22,7 @@ pub struct Draft {
     pub is_new: bool,
     /// Why it could not be saved.
     pub error: Option<Problem>,
-    /// A name that was typed, and what musicctl makes of it.
+    /// A name that was typed, and what Tarab makes of it.
     pub stored: Option<(String, String)>,
     pub preview: Loaded<Preview>,
     /// The rule of the last frame and the one previewed, as JSON.

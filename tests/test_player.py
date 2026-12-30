@@ -1,4 +1,4 @@
-"""`musicctl player` and background playback, with a fake mpv (real socket) and a fake busctl."""
+"""`tarab player` and background playback, with a fake mpv (real socket) and a fake busctl."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import pytest
 
 from tarab.cli import main
 from tarab.core.config import MusicConfig
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.formats.m3u import M3U
 from tarab.server import Service
 from tarab.services import control, player_settings, queue
@@ -321,21 +321,21 @@ def test_a_player_that_does_not_start_is_an_error(
     players: Path, sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Without the bus nobody could control it."""
-    with pytest.raises(MusicctlError, match=r"^mpv did not start playing: Could not open audio device$"):
+    with pytest.raises(TarabError, match=r"^mpv did not start playing: Could not open audio device$"):
         play_in_background(cfg, "mpv", "/Broken.mp3\n")
     script(
         players / "mpv",
         "#!/bin/sh\nexec sleep 30\n" if sys.platform == "win32" else "#!/bin/sh\nexec /bin/sleep 30\n",
     )
     monkeypatch.setattr(control.start, "START_SECONDS", 0.3)
-    with pytest.raises(MusicctlError, match="did not start playing"):
+    with pytest.raises(TarabError, match="did not start playing"):
         play_in_background(cfg, "mpv", "/a.mp3\n")
     assert started_players(cfg) == []
     for file in players.glob("mpv*"):
         file.unlink()
     assert run(sandbox, "play", "Mix", "--background", "--player", "mpv") == 2
     script(players / "vlc", "#!/bin/sh\nexit 0\n")
-    with pytest.raises(MusicctlError, match=r"busctl|in the background here"):
+    with pytest.raises(TarabError, match=r"busctl|in the background here"):
         play_in_background(cfg, "vlc", "/a.mp3\n")
 
 
@@ -361,11 +361,11 @@ def test_foreign_players_are_controlled_over_mpris_and_never_killed(players: Pat
     assert act(cfg, "volume", 80).volume == 80
     with pytest.raises(LastTrackError):
         act(cfg, "next", name="vlc")
-    with pytest.raises(MusicctlError, match="radio has no volume control"):
+    with pytest.raises(TarabError, match="radio has no volume control"):
         act(cfg, "volume", 10, name="radio")
-    with pytest.raises(MusicctlError, match="radio cannot seek"):
+    with pytest.raises(TarabError, match="radio cannot seek"):
         act(cfg, "seek", 10, name="radio")
-    with pytest.raises(MusicctlError, match="cliamp is not running"):
+    with pytest.raises(TarabError, match="cliamp is not running"):
         act(cfg, "pause", name="cliamp")
     assert act(cfg, "stop", name="vlc").state == "stopped"
     assert [(c[0], c[1]) for c in calls()] == [(":1.2", m) for m in ("Pause", "SetPosition", "Set", "Stop")]
@@ -404,10 +404,10 @@ def test_modes_of_foreign_players(players: Path, cfg: MusicConfig) -> None:
         ("repeat", "all", "radio", "radio cannot repeat"),
         ("repeat", "all", "cliamp", "cliamp is not running"),
     ]:
-        with pytest.raises(MusicctlError, match=why):
+        with pytest.raises(TarabError, match=why):
             set_mode(cfg, mode, value, draw, name)
     assert player_settings.load(cfg.state_dir).repeat is None
-    with pytest.raises(MusicctlError, match="The queue needs mpv"):
+    with pytest.raises(TarabError, match="The queue needs mpv"):
         queue.read(cfg)
 
 
@@ -415,7 +415,7 @@ def test_modes_are_kept_for_later_when_nothing_plays(cfg: MusicConfig) -> None:
     draw = drawer(lambda: pytest.fail("not asked"))
     assert set_mode(cfg, "shuffle", "", draw) == Status(shuffle="on", shuffle_modes=SHUFFLES, repeat="off")
     assert set_mode(cfg, "repeat", "one", draw) == Status(shuffle="on", shuffle_modes=SHUFFLES, repeat="one")
-    with pytest.raises(MusicctlError, match="No player"):
+    with pytest.raises(TarabError, match="No player"):
         set_mode(cfg, "mute", "on", draw)
 
 
@@ -496,7 +496,7 @@ def test_a_player_that_ignores_a_command_is_an_error(
     """The stand-in does not know `PlayPause`."""
     bus(players, vlc="Playing")
     monkeypatch.setattr(control.actions, "REACT_SECONDS", 0.1)
-    with pytest.raises(MusicctlError, match="vlc did not react to toggle"):
+    with pytest.raises(TarabError, match="vlc did not react to toggle"):
         act(cfg, "toggle")
 
 

@@ -1,4 +1,4 @@
-//! The setup and the folders of the library, as `musicctl setup` and `musicctl library` tell them.
+//! The setup and the folders of the library, as `tarab setup` and `tarab library` tell them.
 
 use cpui::Ui;
 use serde::Deserialize;
@@ -80,7 +80,7 @@ pub struct Program {
     pub purpose: String,
     /// The commands for this computer, one after the other.
     pub steps: Vec<String>,
-    /// Whether musicctl can carry them out itself.
+    /// Whether Tarab can carry them out itself.
     pub installs: bool,
     /// The command that updates it: empty when that is not known, `None` when it need not be offered.
     pub update: Option<String>,

@@ -131,7 +131,7 @@ def test_songs_of_the_day_that_the_library_had_before_are_in_the_list(
     assert songs(week, DAY) == listed
 
 
-def test_a_batch_of_an_older_musicctl_gives_its_songs(gone: Week, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_batch_of_an_older_tarab_gives_its_songs(gone: Week, capsys: pytest.CaptureFixture[str]) -> None:
     [batch] = trash.batches(gone.cfg.state_dir)
     path = batch.folder / trash.CONTENTS
     told = json.loads(path.read_text(encoding="utf-8"))
@@ -143,7 +143,7 @@ def test_a_batch_of_an_older_musicctl_gives_its_songs(gone: Week, capsys: pytest
     assert data["playlist"] == f"Recommendations {batch.at.astimezone().date()}"
 
 
-def test_a_row_of_an_older_musicctl_has_no_way_back(gone: Week, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_row_of_an_older_tarab_has_no_way_back(gone: Week, capsys: pytest.CaptureFixture[str]) -> None:
     log = gone.cfg.state_dir / FILENAME
     [row] = rows(gone, capsys)
     log.write_text(
@@ -272,4 +272,4 @@ def test_the_event_has_the_state_too(gone: Week, capsys: pytest.CaptureFixture[s
 def test_the_line_in_the_terminal_names_the_batch(gone: Week, capsys: pytest.CaptureFixture[str]) -> None:
     [row] = rows(gone, capsys)
     assert run(gone.sandbox, "activity") == 0
-    assert f"musicctl undo --batch {row['batch']}" in capsys.readouterr().out
+    assert f"tarab undo --batch {row['batch']}" in capsys.readouterr().out

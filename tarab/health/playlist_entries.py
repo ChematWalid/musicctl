@@ -37,7 +37,7 @@ class PlaylistEntriesCheck:
         return findings
 
     def fix(self, app: App, findings: list[Finding]) -> int:
-        """Drop entries whose file is gone (the change can be reverted with `musicctl undo`)."""
+        """Drop entries whose file is gone (the change can be reverted with `tarab undo`)."""
         fixed = 0
         for finding in findings:
             entries = app.store.load(finding.subject)

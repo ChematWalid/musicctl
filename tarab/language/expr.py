@@ -179,7 +179,7 @@ def add_field_options(p: argparse.ArgumentParser) -> None:
                 metavar="VALUE",
                 help=argparse.SUPPRESS,
             )
-    p.epilog = "Filter fields are options too, e.g. --genre pop --plays 0 (all fields: musicctl query)."
+    p.epilog = "Filter fields are options too, e.g. --genre pop --plays 0 (all fields: tarab query)."
     find = p._get_option_tuples
     p._get_option_tuples = lambda option_string: [  # type: ignore[method-assign]
         found for found in find(option_string) if not found[0].dest.startswith(OPTION)

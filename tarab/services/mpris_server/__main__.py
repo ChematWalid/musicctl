@@ -14,7 +14,7 @@ from dbus_fast import DBusFastError, Message, NameFlag
 from dbus_fast.aio import MessageBus
 
 from ...core.config import MusicConfig, load_config
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...platform.media import BUS_PREFIX, OBJECT, OWN_NAME, session_bus
 from ..control import MpvControl
 from ..player import Started, started_players
@@ -102,7 +102,7 @@ def main() -> int:
         cfg = load_config(Path(config) if config else None, must_exist=False)
         if started := _started(cfg, Path(folder)):
             asyncio.run(serve(cfg, started))
-    except (MusicctlError, DBusFastError, OSError, EOFError, ValueError) as exc:
+    except (TarabError, DBusFastError, OSError, EOFError, ValueError) as exc:
         log.error("Media keys do not reach the player: %s", exc)
         return 1
     return 0

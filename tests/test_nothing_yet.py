@@ -14,9 +14,9 @@ from tarab.core.config import MusicConfig
 @pytest.mark.parametrize(
     ("command", "said", "next_step"),
     [
-        ("albums", "There is no music yet.", "musicctl library add FOLDER"),
-        ("artists", "There is no music yet.", "musicctl library add FOLDER"),
-        ("list", "There are no playlists yet.", "musicctl add URL -p PLAYLIST"),
+        ("albums", "There is no music yet.", "tarab library add FOLDER"),
+        ("artists", "There is no music yet.", "tarab library add FOLDER"),
+        ("list", "There are no playlists yet.", "tarab add URL -p PLAYLIST"),
     ],
 )
 def test_an_empty_list_leads_on(

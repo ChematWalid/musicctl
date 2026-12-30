@@ -1,4 +1,4 @@
-"""Reading files that somebody may be replacing. All of musicctl reads through this or `files.read_bytes`."""
+"""Reading files that somebody may be replacing. All of Tarab reads through this or `files.read_bytes`."""
 
 from __future__ import annotations
 

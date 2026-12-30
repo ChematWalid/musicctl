@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from tarab.core.config import MusicConfig
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.history import HISTORY
 from tarab.history.base import Play
 from tarab.history.scrobble import load_cursors, scrobble
@@ -87,7 +87,7 @@ def status(code: int) -> bytes:
     ],
 )
 def test_only_what_does_no_harm_twice_is_repeated(method: str, answer: bytes, times: int) -> None:
-    with server_that_answers(answer) as (url, requests), pytest.raises(MusicctlError):
+    with server_that_answers(answer) as (url, requests), pytest.raises(TarabError):
         http.request_json(method, url + "/x", body={"a": 1} if method == "POST" else None)
     assert len(requests) == times
 
@@ -96,7 +96,7 @@ def test_only_what_does_no_harm_twice_is_repeated(method: str, answer: bytes, ti
     ("answer", "unknown"), [(b"", True), (status(502), True), (status(503), False), (status(400), False)]
 )
 def test_it_is_said_whether_it_may_have_worked(answer: bytes, unknown: bool) -> None:
-    with server_that_answers(answer) as (url, _), pytest.raises(MusicctlError) as caught:
+    with server_that_answers(answer) as (url, _), pytest.raises(TarabError) as caught:
         http.request_json("POST", url + "/x", body={})
     assert isinstance(caught.value, http.UnknownOutcomeError) == unknown
 
@@ -106,7 +106,7 @@ def test_what_reached_nobody_is_tried_again(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr("tarab.sinks.http.time.sleep", waited.append)
     with socket.create_server(("127.0.0.1", 0)) as server:
         port = server.getsockname()[1]
-    with pytest.raises(MusicctlError) as caught:
+    with pytest.raises(TarabError) as caught:
         http.request_json("POST", f"http://127.0.0.1:{port}/x", body={})
     assert len(waited) == http.MAX_ATTEMPTS - 1
     assert not isinstance(caught.value, http.UnknownOutcomeError)
@@ -115,7 +115,7 @@ def test_what_reached_nobody_is_tried_again(monkeypatch: pytest.MonkeyPatch) -> 
 @pytest.mark.parametrize(("playlist_id", "times"), [("", 1), ("p1", http.MAX_ATTEMPTS)])
 def test_a_playlist_on_a_server_is_not_made_twice(playlist_id: str, times: int) -> None:
     """To replace one twice does no harm. Subsonic changes with GET."""
-    with server_that_answers(b"") as (url, requests), pytest.raises(MusicctlError):
+    with server_that_answers(b"") as (url, requests), pytest.raises(TarabError):
         SubsonicClient(url, "me", "x").replace_playlist("Mix", playlist_id, ["s1"])
     assert len(requests) == times
 
@@ -208,7 +208,7 @@ def test_the_plays_wait_while_it_cannot_be_asked(
     service.takes_before_silence = None
 
     def refuse(*_: object) -> list[Play]:
-        raise MusicctlError("not now")
+        raise TarabError("not now")
 
     with monkeypatch.context() as patch:
         patch.setattr(service, "plays", refuse)

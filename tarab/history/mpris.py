@@ -1,4 +1,4 @@
-"""Plays recorded by `musicctl watch` from the players on the bus: `plays.jsonl` and `plays-details.jsonl`."""
+"""Plays recorded by `tarab watch` from the players on the bus: `plays.jsonl` and `plays-details.jsonl`."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .base import HISTORY, Play
 
 NAME = "mpris"
 JOURNAL_FIELDS = ("played_at", "artist", "title", "path", "duration", "player", "logged_at")
-"""All that an older musicctl accepts in a line, and each of them has to be there."""
+"""All that an older Tarab accepts in a line, and each of them has to be there."""
 
 
 def journal_path(cfg: MusicConfig) -> Path:
@@ -25,7 +25,7 @@ def _key(play: Play) -> tuple[datetime, str, str, str]:
 
 
 class MprisHistory:
-    """Local history recorded by `musicctl watch`."""
+    """Local history recorded by `tarab watch`."""
 
     name = NAME
     local = True

@@ -264,7 +264,7 @@ def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path
     """`-n` applies to every request."""
     state = sandbox / "state" / "serve.json"
     proc = subprocess.Popen(
-        [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "-n", "serve", "--port", "0"],
+        [sys.executable, "-m", "tarab", "-c", str(sandbox / "config.toml"), "-n", "serve", "--port", "0"],
         stderr=subprocess.PIPE,
         text=True,
     )
@@ -291,7 +291,7 @@ def test_a_new_user_without_a_config_file_gets_a_server(tmp_path: Path) -> None:
     """The window starts it before the guide has made the file."""
     homes = dict.fromkeys(("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"), str(tmp_path))
     env = {name: value for name, value in os.environ.items() if not name.startswith("XDG_")} | homes
-    command = [sys.executable, "-m", "musicctl", "serve", "--port", "0", "--with-stdin"]
+    command = [sys.executable, "-m", "tarab", "serve", "--port", "0", "--with-stdin"]
     done = subprocess.run(command, env=env, input=b"", capture_output=True, timeout=60, check=False)
     assert done.returncode == 0, done.stderr
 
@@ -302,7 +302,7 @@ def test_the_server_can_be_reached_while_the_library_is_read(sandbox: Path) -> N
     state, song = sandbox / "state" / "serve.json", sandbox / "Tracks" / "Slow - Disk.mp3"
     os.mkfifo(song)
     proc = subprocess.Popen(
-        [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"],
+        [sys.executable, "-m", "tarab", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"],
         stderr=subprocess.PIPE,
         text=True,
     )
@@ -330,8 +330,8 @@ def test_a_client_can_find_the_server_of_a_config(sandbox: Path) -> None:
 
 @contextmanager
 def started(sandbox: Path) -> Iterator[subprocess.Popen[bytes]]:
-    """`musicctl serve --with-stdin` once it can be reached; its input is a pipe from here."""
-    line = [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"]
+    """`tarab serve --with-stdin` once it can be reached; its input is a pipe from here."""
+    line = [sys.executable, "-m", "tarab", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"]
     with subprocess.Popen([*line, "--with-stdin"], stdin=subprocess.PIPE) as proc:
         try:
             wait_for((sandbox / "state" / "serve.json").is_file, alive=lambda: proc.poll() is None)
@@ -351,7 +351,7 @@ def test_the_server_ends_with_the_program_that_started_it(sandbox: Path) -> None
 def test_the_server_ends_when_its_starter_is_killed(sandbox: Path) -> None:
     """Nobody closes the pipe then but the system."""
     state = sandbox / "state" / "serve.json"
-    line = [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"]
+    line = [sys.executable, "-m", "tarab", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"]
     script = "import subprocess, sys; subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE).wait()"
     starter = subprocess.Popen([sys.executable, "-c", script, *line, "--with-stdin"])
     wait_for(state.is_file, alive=lambda: starter.poll() is None)

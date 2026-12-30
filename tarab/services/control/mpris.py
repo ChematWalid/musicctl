@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ...core.config import MusicConfig
-from ...errors import MusicctlError
+from ...errors import TarabError
 from ...platform.media import BUS_ERRORS, BusPlayer
 from .. import last_played
 from ..mpris import read_track
@@ -19,7 +19,7 @@ from ..player_settings import Repeat
 from .state import State, Status, status_of
 
 PLAIN_SHUFFLES: tuple[Shuffle, ...] = ("off", "on")
-"""The smart order is musicctl's own."""
+"""The smart order is Tarab's own."""
 LOOPS: dict[str, Repeat] = {"None": "off", "Playlist": "all", "Track": "one"}
 """MPRIS's names."""
 
@@ -39,7 +39,7 @@ class MprisControl:
 
     @property
     def pid(self) -> int:
-        """Its process, or the one musicctl started it with."""
+        """Its process, or the one Tarab started it with."""
         return self.started.pid if self.started else self.bus.pid
 
     def status(self) -> Status:
@@ -71,7 +71,7 @@ class MprisControl:
                 source=last_played.source(self.cfg.state_dir) if self.started else None,
             )
         except BUS_ERRORS as exc:
-            raise MusicctlError(f"{self.name} did not answer: {exc}") from exc
+            raise TarabError(f"{self.name} did not answer: {exc}") from exc
 
     def send(self, action: str, value: float) -> None:
         """Ask for `action`."""
@@ -83,12 +83,12 @@ class MprisControl:
             if action == "seek":
                 track_id = read_track(props).track_id
                 if not track_id:
-                    raise MusicctlError(f"{self.name} cannot seek in this song.")
+                    raise TarabError(f"{self.name} cannot seek in this song.")
                 self.bus.call("SetPosition", "ox", track_id, str(int(value * 1_000_000)))
                 return
             self.bus.call({"resume": "Play", "toggle": "PlayPause"}.get(action, action.title()))
         except BUS_ERRORS as exc:
-            raise MusicctlError(f"{self.name} did not accept {action}: {exc}") from exc
+            raise TarabError(f"{self.name} did not accept {action}: {exc}") from exc
 
     def set_mode(self, mode: str, value: str) -> None:
         """Set `mode` to `value`."""
@@ -99,6 +99,6 @@ class MprisControl:
                 self.bus.set_property("Shuffle", "b", "true" if value == "on" else "false")
             else:
                 what = "Smart shuffle" if mode == "shuffle" else "Mute"
-                raise MusicctlError(f"{what} needs mpv.", action=way_to_mpv())
+                raise TarabError(f"{what} needs mpv.", action=way_to_mpv())
         except BUS_ERRORS as exc:
-            raise MusicctlError(f"{self.name} cannot do this: {exc}") from exc
+            raise TarabError(f"{self.name} cannot do this: {exc}") from exc

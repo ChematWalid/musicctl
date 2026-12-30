@@ -15,7 +15,7 @@ fn tell_left_out(ui: &mut Ui<'_>, data: &Value) {
         data["themes_not_used"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     if !themes.is_empty() {
         let text =
-            format!("{}. They are still in the backup: a newer musicctl may read them.", themes.join("; "));
+            format!("{}. They are still in the backup: a newer Tarab may read them.", themes.join("; "));
         message(ui, "Some themes were not restored").warning().description(text).persistent();
     }
 }

@@ -6,7 +6,7 @@ import logging
 import subprocess
 from pathlib import Path
 
-from ...errors import MusicctlError
+from ...errors import TarabError
 from .media import BUS_ERRORS, busctl
 
 log = logging.getLogger("tarab")
@@ -26,7 +26,7 @@ def reveal(file: Path) -> bool:
         Whether it is selected.
 
     Raises:
-        MusicctlError: Neither the file manager nor `xdg-open` could be asked.
+        TarabError: Neither the file manager nor `xdg-open` could be asked.
     """
     try:
         busctl("call", NAME, OBJECT, NAME, "ShowItems", "ass", "1", file.as_uri(), "")
@@ -39,5 +39,5 @@ def reveal(file: Path) -> bool:
     except subprocess.TimeoutExpired:
         pass
     except (OSError, subprocess.CalledProcessError) as exc:
-        raise MusicctlError(f"Cannot open the folder {file.parent}: {exc}") from exc
+        raise TarabError(f"Cannot open the folder {file.parent}: {exc}") from exc
     return False

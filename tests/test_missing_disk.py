@@ -12,7 +12,7 @@ import pytest
 from tarab.cli import main
 from tarab.commands.base import commands_by_name
 from tarab.core.config import load_config
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.ops.library.folders import refuse_missing
 
 type Run = Callable[..., tuple[int, str, str]]
@@ -146,7 +146,7 @@ def test_a_folder_chosen_for_the_playlists_alone_is_not_made_anew(used: Path) ->
     del only["tracks_dir"]
     (used / "Playlists").rename(used / "away")
     changed = replace(cfg, raw={**cfg.raw, "paths": only})
-    with pytest.raises(MusicctlError, match="playlists is not there"):
+    with pytest.raises(TarabError, match="playlists is not there"):
         refuse_missing(changed)
 
 

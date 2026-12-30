@@ -1,4 +1,4 @@
-"""`musicctl auth`: log in to and out of Spotify, YouTube Music (browser headers) or Last.fm."""
+"""`tarab auth`: log in to and out of Spotify, YouTube Music (browser headers) or Last.fm."""
 
 from __future__ import annotations
 
@@ -21,13 +21,13 @@ from .base import CommandSpec, Context, register
 YTMUSIC_STEPS = (
     "Open https://music.youtube.com in a browser where you are logged in. In the developer tools (F12), "
     "tab Network, click a POST request named 'browse' and copy its request headers. "
-    "Then give the copied text to `musicctl auth ytmusic --finish`."
+    "Then give the copied text to `tarab auth ytmusic --finish`."
 )
 SPOTIFY_STEPS = (
     "Open the URL and approve access. The browser then shows an error page, because nothing answers at "
-    "http://127.0.0.1:9900/. Give the whole address of that page to `musicctl auth spotify --finish`."
+    "http://127.0.0.1:9900/. Give the whole address of that page to `tarab auth spotify --finish`."
 )
-LASTFM_STEPS = "Open the URL, approve access, then run `musicctl auth lastfm --finish`."
+LASTFM_STEPS = "Open the URL, approve access, then run `tarab auth lastfm --finish`."
 
 
 class _Finish(argparse.Action):

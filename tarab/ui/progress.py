@@ -1,4 +1,4 @@
-"""Terminal progress bar and ETA helpers for musicctl."""
+"""Terminal progress bar and ETA helpers for Tarab."""
 
 from __future__ import annotations
 

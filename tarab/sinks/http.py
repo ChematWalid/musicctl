@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-from ..errors import MusicctlError
+from ..errors import TarabError
 
 TIMEOUT_SECONDS = 30
 
@@ -26,7 +26,7 @@ def build_url(base: str, path: str, params: list[tuple[str, str]] | None = None)
 
 
 def _shown(url: str) -> str:
-    """`url` as it may be printed and logged: what follows the question mark can be a login. Raises `MusicctlError`."""
+    """`url` as it may be printed and logged: what follows the question mark can be a login. Raises `TarabError`."""
     safe = url.split("?", 1)[0]
     try:
         parts = urllib.parse.urlsplit(url)
@@ -35,9 +35,7 @@ def _shown(url: str) -> str:
         usable = False
     if not usable or not url.isascii() or not url.isprintable() or " " in url:
         place = safe.rpartition("@")[2]
-        raise MusicctlError(
-            f"This is not a web address that musicctl can use: {place}", action="edit_settings"
-        )
+        raise TarabError(f"This is not a web address that Tarab can use: {place}", action="edit_settings")
     return safe
 
 
@@ -49,7 +47,7 @@ def _refused(method: str, safe_url: str, exc: urllib.error.HTTPError) -> str:
     return f"{method} {safe_url} failed: HTTP {exc.code} {exc.reason}"
 
 
-class UnknownOutcomeError(MusicctlError):
+class UnknownOutcomeError(TarabError):
     """The answer never came, so what was asked for may have been done."""
 
 
@@ -87,13 +85,13 @@ def _send(req: urllib.request.Request, method: str, safe_url: str, once: bool = 
             if once and exc.code >= 500 and exc.code not in NOT_DONE:
                 raise UnknownOutcomeError(_refused(method, safe_url, exc)) from exc
             if exc.code not in RETRY_STATUSES or attempt == MAX_ATTEMPTS:
-                raise MusicctlError(_refused(method, safe_url, exc)) from exc
+                raise TarabError(_refused(method, safe_url, exc)) from exc
             delay = _retry_delay(exc, attempt)
         except (OSError, http.client.HTTPException) as exc:
             if once and not _reached_nobody(exc):
                 raise UnknownOutcomeError(f"{method} {safe_url} failed: {exc}") from exc
             if attempt == MAX_ATTEMPTS:
-                raise MusicctlError(f"{method} {safe_url} failed: {exc}") from exc
+                raise TarabError(f"{method} {safe_url} failed: {exc}") from exc
             delay = BACKOFF_SECONDS * 2 ** (attempt - 1)
         log.debug(
             "%s %s: retrying in %.0fs (attempt %d/%d)", method, safe_url, delay, attempt + 1, MAX_ATTEMPTS
@@ -107,12 +105,12 @@ def get_bytes(url: str, headers: dict[str, str]) -> bytes | None:
     Download `url`; None when the server answers that it does not exist (404).
 
     Raises:
-        MusicctlError: On connection errors and other HTTP errors.
+        TarabError: On connection errors and other HTTP errors.
     """
     safe_url = _shown(url)
     try:
         return _send(urllib.request.Request(url, headers=headers), "GET", safe_url)
-    except MusicctlError as exc:
+    except TarabError as exc:
         if isinstance(exc.__cause__, urllib.error.HTTPError) and exc.__cause__.code == 404:
             return None
         raise
@@ -134,7 +132,7 @@ def request_json(
 
     Raises:
         UnknownOutcomeError: If it may be done only once, and it is not known whether it was.
-        MusicctlError: On connection errors, HTTP errors or invalid JSON.
+        TarabError: On connection errors, HTTP errors or invalid JSON.
     """
     safe_url = _shown(url)
     data = json.dumps(body).encode() if body is not None else None
@@ -152,4 +150,4 @@ def request_json(
     try:
         return json.loads(raw)
     except ValueError as exc:
-        raise MusicctlError(f"{method} {safe_url} returned invalid JSON: {exc}") from exc
+        raise TarabError(f"{method} {safe_url} returned invalid JSON: {exc}") from exc

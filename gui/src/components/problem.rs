@@ -19,7 +19,7 @@ pub fn take_told() -> Vec<String> {
     TOLD.take()
 }
 
-/// An error or warning of musicctl. One with several lines may point at a column with a caret.
+/// An error or warning of Tarab. One with several lines may point at a column with a caret.
 pub fn problem(ui: &mut Ui<'_>, text: &str) {
     if !text.contains('\n') {
         ui.alert(text).danger();
@@ -65,7 +65,7 @@ pub fn explained(ui: &mut Ui<'_>, why: &Problem) {
     }
 }
 
-/// Says `why` musicctl does not answer.
+/// Says `why` Tarab does not answer.
 pub fn offline(ui: &mut Ui<'_>, why: &str) {
-    ui.alert(format_args!("{why}. Trying again…")).warning().title("No connection to musicctl");
+    ui.alert(format_args!("{why}. Trying again…")).warning().title("No connection to Tarab");
 }

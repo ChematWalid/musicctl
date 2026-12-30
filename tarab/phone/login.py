@@ -1,5 +1,5 @@
 """
-Who may ask: one user, with a password that musicctl made.
+Who may ask: one user, with a password that Tarab made.
 
 Apps send `md5(password + salt)` with a salt of their own, so the password must be there in plain text, and whoever
 overhears a request can use it again. That is why it is made for this alone, and why the way to the phone has to be
@@ -25,18 +25,24 @@ def _same(one: str, other: str) -> bool:
 class Login:
     """The user that apps log in as."""
 
-    def __init__(self, user: str, password: str) -> None:
-        """Raises `ValueError` without a user or a password: then everybody could log in."""
+    def __init__(self, user: str, password: str, before: str = "") -> None:
+        """
+        Raises `ValueError` without a user or a password: then everybody could log in.
+
+        Args:
+            before: What the same user was called once; it still counts.
+        """
         if not user or not password:
             raise ValueError("A login needs a user and a password.")
         self.user = user
+        self._names = [name for name in (user, before) if name]
         self._password = password
 
     def check(self, params: Params) -> None:
         """
         Raises `Refusal` unless `params` prove the password.
 
-        Both comparisons are always made: the time says nothing about which one failed.
+        All comparisons are always made: the time says nothing about which one failed.
         """
         user, token, salt = params.get("u"), params.get("t"), params.get("s")
         if not token and any(params.get(name) for name in OTHER_WAYS):
@@ -44,6 +50,7 @@ class Login:
         if not (user and token and salt):
             raise Refusal(MISSING, "Required parameter is missing: u, t or s")
         expected = hashlib.md5((self._password + salt).encode("utf-8", "replace")).hexdigest()
-        known_user, right_token = _same(user, self.user), _same(token.lower(), expected)
-        if not (known_user and right_token):
+        known = [_same(user, name) for name in self._names]
+        right_token = _same(token.lower(), expected)
+        if not (any(known) and right_token):
             raise Refusal(WRONG_LOGIN, "Wrong username or password.")

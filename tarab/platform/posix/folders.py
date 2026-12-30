@@ -1,4 +1,4 @@
-"""Where musicctl keeps its files unless the configuration says otherwise. `~` is the home of the user."""
+"""Where Tarab keeps its files unless the configuration says otherwise. `~` is the home of the user."""
 
 from __future__ import annotations
 
@@ -6,11 +6,14 @@ import os
 import re
 from pathlib import Path
 
-CONFIG = "~/.config/musicctl"
+from .. import former
+
+CONFIG = former.folder("~/.config")
 OLD_CONFIG = "~/.config/spotify-sync"
-STATE = "~/.local/state/musicctl"
-TRACKS = "~/Music/musicctl/Tracks"
-PLAYLISTS = "~/Music/musicctl/Playlists"
+STATE = former.folder("~/.local/state")
+LIBRARY = former.library("~/Music", CONFIG, STATE)
+TRACKS = f"{LIBRARY}/Tracks"
+PLAYLISTS = f"{LIBRARY}/Playlists"
 
 
 def music() -> Path:

@@ -1,4 +1,4 @@
-//! What all screens use: calls to musicctl off the window's thread, and the playlists.
+//! What all screens use: calls to Tarab off the window's thread, and the playlists.
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -65,9 +65,9 @@ pub struct Shared {
     pub error: Option<Problem>,
     /// Why the last job failed.
     pub problem: Notice,
-    /// Why musicctl does not answer now.
+    /// Why Tarab does not answer now.
     pub offline: Option<String>,
-    /// Nothing here can run musicctl by itself: what it does, it does while something of it is open.
+    /// Nothing here can run Tarab by itself: what it does, it does while something of it is open.
     pub without_timers: bool,
     /// Something is being changed: from `hold` to `release`, which count.
     pub editing: bool,
@@ -89,18 +89,18 @@ pub struct Shared {
     /// What a button would do, before it is pressed.
     pub preview: Preview,
     pub push: Push,
-    /// The settings, and choices that musicctl knows.
+    /// The settings, and choices that Tarab knows.
     pub options: Loaded<Options>,
-    /// What musicctl is given to read.
+    /// What Tarab is given to read.
     pub lists_of_songs: Lists,
     /// Songs that were not downloaded.
     pub refusals: Refusals,
     pub covers: Covers,
     pub likes: Likes,
     pub lyrics: SongLyrics,
-    /// How often musicctl told by itself what plays.
+    /// How often Tarab told by itself what plays.
     pub heard: u64,
-    /// How far musicctl is with the files of the library.
+    /// How far Tarab is with the files of the library.
     pub reading: Reading,
     /// Songs that the pointer carries.
     pub dragged: Option<Dragged>,
@@ -167,7 +167,7 @@ impl Shared {
         if self.opened.own_bar { size::BELOW_BUTTONS } else { 0.0 }
     }
 
-    /// Forwards what musicctl reports to [`Model::event`]. Sending fails only when the window is gone.
+    /// Forwards what Tarab reports to [`Model::event`]. Sending fails only when the window is gone.
     pub fn listen(&self, ui: &Ui<'_>) {
         let (client, sender, waker) = (self.client.clone(), self.sender.clone(), ui.waker());
         std::thread::spawn(move || {

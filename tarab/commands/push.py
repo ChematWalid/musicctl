@@ -1,4 +1,4 @@
-"""`musicctl push ytmusic`: create/replace playlists on your YouTube Music account."""
+"""`tarab push ytmusic`: create/replace playlists on your YouTube Music account."""
 
 from __future__ import annotations
 

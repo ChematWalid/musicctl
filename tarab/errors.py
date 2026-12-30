@@ -12,7 +12,7 @@ EXIT_BUSY = 3
 EXIT_CANCELLED = 130
 
 
-class MusicctlError(Exception):
+class TarabError(Exception):
     """
     Base class for expected, user-facing failures.
 
@@ -29,15 +29,19 @@ class MusicctlError(Exception):
             self.action = action
 
 
-class UsageError(MusicctlError):
+MusicctlError = TarabError
+"""What plugins from before 0.5.0 call it."""
+
+
+class UsageError(TarabError):
     """Invalid or incomplete command-line input."""
 
     exit_code = EXIT_USAGE
 
 
-class ProgramMissingError(MusicctlError):
+class ProgramMissingError(TarabError):
     """
-    A program that musicctl uses is not installed.
+    A program that Tarab uses is not installed.
 
     Args:
         program: Its name among those of the setup. When it is there, the same command can run again as it is; ""
@@ -95,17 +99,17 @@ class NameTakenError(UsageError):
     """Something else has the name that was given, and would be lost."""
 
 
-class PlaylistNotFoundError(MusicctlError, FileNotFoundError):
+class PlaylistNotFoundError(TarabError, FileNotFoundError):
     """A playlist that must already exist was not found."""
 
     exit_code = EXIT_USAGE
 
 
-class DownloadError(MusicctlError):
+class DownloadError(TarabError):
     """A song could not be downloaded, or a search for it failed."""
 
 
-class FullDiskError(MusicctlError):
+class FullDiskError(TarabError):
     """
     There is no space left. It is no `DownloadError`: another song or video would not help.
 
@@ -119,11 +123,11 @@ class FullDiskError(MusicctlError):
         super().__init__(f"The disk is full: {path} cannot be written." if path else "The disk is full.")
 
 
-class FileInUseError(MusicctlError, PermissionError):
+class FileInUseError(TarabError, PermissionError):
     """A file cannot be replaced or deleted because another program has it open."""
 
 
-class UnusableFileError(MusicctlError):
+class UnusableFileError(TarabError):
     """
     A file is damaged, or cannot be written or deleted. Only the user can change that: rights are left alone.
 
@@ -142,7 +146,7 @@ class DamagedSecretsError(UnusableFileError, UsageError):
     """The file of the keys and passwords is damaged. The text tells nothing of what is in it."""
 
 
-class UnreadableError(MusicctlError):
+class UnreadableError(TarabError):
     """
     A file is there, but cannot be read.
 
@@ -158,15 +162,15 @@ class UnreadableError(MusicctlError):
         super().__init__(f"{path} cannot be read: {self.reason}.")
 
 
-class NothingYetError(MusicctlError):
+class NothingYetError(TarabError):
     """What a new user meets: there is nothing yet that the command could use. The activity log has it as no failure."""
 
 
-class NoTimersError(MusicctlError):
-    """Nothing on this computer can run musicctl by itself: that is no fault, and trying again does not help."""
+class NoTimersError(TarabError):
+    """Nothing on this computer can run Tarab by itself: that is no fault, and trying again does not help."""
 
 
-class CancelledError(MusicctlError):
+class CancelledError(TarabError):
     """The user cancelled an interactive prompt."""
 
     exit_code = EXIT_PARTIAL

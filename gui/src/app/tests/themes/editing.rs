@@ -269,7 +269,7 @@ fn a_draft_of_a_theme_that_is_gone_is_saved_whole() {
     answer(&client, "theme save", json!({"theme": "Mine"}));
     harness.click(Role::Button, "Save");
     let lines = until_called(&client, &mut harness, "theme save");
-    assert!(lines[0].starts_with("theme save --use --correct-colours --from=musicctl --set="), "{lines:?}");
+    assert!(lines[0].starts_with("theme save --use --correct-colours --from=Tarab --set="), "{lines:?}");
     for part in ["--set=corners=16", "--set=text_size=17", "--set=light.background=#", "-- Mine"] {
         assert!(lines[0].contains(part), "{part}: {lines:?}");
     }
@@ -396,7 +396,7 @@ fn a_small_window_shows_the_head_colours_and_cards_without_scrolling() {
     harness.settle();
     picture(&harness, "themes-small");
     let bar = harness.get(Role::Button, "Now playing").rect().y;
-    let card = harness.get(Role::Button, "Theme musicctl").rect();
+    let card = harness.get(Role::Button, "Theme Tarab").rect();
     assert!(card.y + size::THEME_PREVIEW / 2.0 < bar, "{card:?}, the bar is at {bar}");
     open_editor(&client, &mut harness, listing(|_| {}), "Paper", "Copy and change");
     harness.resize(900, 480);

@@ -16,21 +16,21 @@ external 'EnableWindow@user32.dll stdcall';
 function FocusWindow(Window: HWND): HWND;
 external 'SetFocus@user32.dll stdcall';
 
-function AskMusicctl(Options: String; var Lines: TArrayOfString): Boolean;
+function AskTarab(Options: String; var Lines: TArrayOfString): Boolean;
 var
   Output: TExecOutput;
   Code, I: Integer;
 begin
   Result := False;
   try
-    Result := ExecAndCaptureOutput(ExpandConstant('{app}\musicctl.exe'), 'setup ' + Options, '', SW_HIDE,
+    Result := ExecAndCaptureOutput(ExpandConstant('{app}\tarab.exe'), 'setup ' + Options, '', SW_HIDE,
       ewWaitUntilTerminated, Code, Output) and (Code = 0);
-    Log('musicctl setup ' + Options + ' ended with ' + IntToStr(Code));
+    Log('tarab setup ' + Options + ' ended with ' + IntToStr(Code));
     Lines := Output.StdOut;
     for I := 0 to GetArrayLength(Output.StdErr) - 1 do
       Log(Output.StdErr[I]);
   except
-    Log('musicctl did not answer: ' + GetExceptionMessage);
+    Log('Tarab did not answer: ' + GetExceptionMessage);
   end;
 end;
 
@@ -72,7 +72,7 @@ var
   I, Count: Integer;
 begin
   OffersAreRead := True;
-  if not AskMusicctl('--programs', Lines) then
+  if not AskTarab('--programs', Lines) then
     exit;
   for I := 0 to GetArrayLength(Lines) - 1 do begin
     Fields := StringSplit(Lines[I], [#9], stAll);
@@ -139,7 +139,7 @@ begin
   FocusWindow(CancelPrograms.Handle);
 end;
 
-procedure HearMusicctl(const Line: String; const Error, FirstLine: Boolean);
+procedure HearTarab(const Line: String; const Error, FirstLine: Boolean);
 begin
   Log(Line);
   if FirstLine then
@@ -156,10 +156,10 @@ begin
   Asked := Name;
   Reason := '';
   try
-    Result := ExecAndLogOutput(ExpandConstant('{app}\musicctl.exe'), 'setup --install ' + Name, '', SW_SHOWNORMAL,
-      ewWaitUntilTerminated, Code, @HearMusicctl) and (Code = 0);
+    Result := ExecAndLogOutput(ExpandConstant('{app}\tarab.exe'), 'setup --install ' + Name, '', SW_SHOWNORMAL,
+      ewWaitUntilTerminated, Code, @HearTarab) and (Code = 0);
   except
-    Log('musicctl did not answer: ' + GetExceptionMessage);
+    Log('Tarab did not answer: ' + GetExceptionMessage);
   end;
 end;
 
@@ -195,16 +195,16 @@ begin
       Result := Result and not IsMissing(I);
     end;
   ShowWork(False);
-  ProgramsPage.SubCaptionLabel.Caption := 'Not everything was installed. musicctl itself is, and its setup names ' +
+  ProgramsPage.SubCaptionLabel.Caption := 'Not everything was installed. Tarab itself is, and its setup names ' +
     'what is missing.';
   NameNextButton(nil);
 end;
 
 procedure InitializeWizard;
 begin
-  ProgramsPage := CreateInputOptionPage(wpInstalling, 'Programs', 'What musicctl works with.',
+  ProgramsPage := CreateInputOptionPage(wpInstalling, 'Programs', 'What Tarab works with.',
     'What is ticked is installed now. It comes from winget, the package manager of Microsoft, or from its makers, ' +
-    'and each program has a licence of its own. They stay when you uninstall musicctl, as other programs may use them.', False, True);
+    'and each program has a licence of its own. They stay when you uninstall Tarab, as other programs may use them.', False, True);
   ProgramsPage.CheckListBox.OnClickCheck := @NameNextButton;
   ProgramsBar := TNewProgressBar.Create(ProgramsPage);
   ProgramsBar.Parent := ProgramsPage.Surface;
@@ -253,7 +253,7 @@ var
   I: Integer;
 begin
   StringChangeEx(Names, ',', ' ', True);
-  AskMusicctl('--install ' + Names, Lines);
+  AskTarab('--install ' + Names, Lines);
   for I := 0 to GetArrayLength(Lines) - 1 do
     Log(Lines[I]);
 end;

@@ -14,7 +14,7 @@ from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
 from ..download.providers import NO_NETWORK, OFFLINE, VIDEO_ID, video_url
 from ..download.spotdl_env import run_json_helper
-from ..errors import MusicctlError, NothingYetError, UsageError
+from ..errors import NothingYetError, TarabError, UsageError
 from ..helpers import HELPERS_DIR
 from .seeds import NOTHING
 from .suggestions import Recommendation as Recommendation
@@ -79,14 +79,14 @@ def fetch_recommendations(
 
 
 def _ask(seeds: list[dict[str, str]]) -> list[dict[str, Any]]:
-    """The songs that YouTube Music has for `seeds`. Raises `MusicctlError` if it answers for none of them."""
+    """The songs that YouTube Music has for `seeds`. Raises `TarabError` if it answers for none of them."""
     try:
         songs: list[dict[str, Any]] = run_json_helper(
             HELPERS_DIR / "ytm_radio.py", json.dumps(seeds), what="YouTube Music radio"
         )
-    except MusicctlError as exc:
+    except TarabError as exc:
         if OFFLINE.search(str(exc)):
-            raise MusicctlError(NO_NETWORK) from exc
+            raise TarabError(NO_NETWORK) from exc
         raise
     return songs
 

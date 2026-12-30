@@ -1,10 +1,10 @@
-//! The settings, which the window draws as `musicctl config options` describes them.
+//! The settings, which the window draws as `tarab config options` describes them.
 
 use super::features::{answer, until, until_called};
 use super::*;
 use crate::state::asked::LibraryAction;
 
-/// What `musicctl config options` says on Linux without a config file, after these `changes` of values.
+/// What `tarab config options` says on Linux without a config file, after these `changes` of values.
 pub fn options(changes: &[(&str, Value)]) -> Value {
     let mut all: Value = serde_json::from_str(include_str!("options.json")).unwrap();
     for (key, value) in changes {
@@ -258,7 +258,7 @@ fn what_a_text_speaks_of_is_a_button_beside_it() {
 }
 
 #[test]
-fn a_value_that_musicctl_does_not_describe_is_shown() {
+fn a_value_that_tarab_does_not_describe_is_shown() {
     let (client, mut harness) = start();
     let config =
         json!({"mine": {"colour": "blue"}, "smart": {"Rap": {"limit": 9}}, "play": {"player": "mpv"}});
@@ -272,7 +272,7 @@ fn a_value_that_musicctl_does_not_describe_is_shown() {
 }
 
 #[test]
-fn a_playlist_is_exported_in_a_format_of_musicctl() {
+fn a_playlist_is_exported_in_a_format_of_tarab() {
     let (client, mut harness) = start();
     harness.app.shared.send(Box::new(|model, ui| model.on_library(ui, LibraryAction::ExportAll)));
     until(&mut harness, "Export all playlists");
@@ -375,7 +375,7 @@ fn a_list_asks_only_about_what_is_new_in_it() {
 }
 
 #[test]
-fn what_a_newer_musicctl_adds_is_shown_as_far_as_it_is_known() {
+fn what_a_newer_tarab_adds_is_shown_as_far_as_it_is_known() {
     let (client, mut harness) = start();
     let mut all = options(&[]);
     let known = setting(&mut all, "sync.playlist_numbering");

@@ -44,7 +44,7 @@ def _metadata(now: Status, tracks_dir: Path, art: Path | None) -> dict[str, Vari
     ident = hashlib.sha256(repr(now.track).encode()).hexdigest()[:16]
     file = (tracks_dir / now.file).absolute().as_uri() if now.file else now.url
     found = {
-        "mpris:trackid": Variant("o", f"/org/musicctl/track/{ident}"),
+        "mpris:trackid": Variant("o", f"/org/tarab/track/{ident}"),
         "mpris:length": Variant("x", round(now.duration * SECOND)) if now.duration else None,
         "mpris:artUrl": Variant("s", art.absolute().as_uri()) if art else None,
         "xesam:title": Variant("s", now.title) if now.title else None,

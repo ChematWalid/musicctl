@@ -28,7 +28,7 @@ from ..core.progress import StepProgress, no_progress
 from ..core.rewriting import rewriting
 from ..core.tag_writing import has_gain, open_tags, write_cover, write_fields, write_gain
 from ..download.tools import find_bin
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..lyrics.cache import MissCache
 from ..ops.library.folders import files_in
 from ..sinks.http import get_bytes
@@ -104,19 +104,19 @@ class TagRun:
             try:
                 with self.changing():
                     if _stamp(path) != self._seen.get(path):
-                        raise MusicctlError("it was changed or deleted meanwhile. Run this again for it.")
+                        raise TarabError("it was changed or deleted meanwhile. Run this again for it.")
                     with rewriting(path, self.cfg.playlists_dir) as copy:
                         write(copy)
             except LibraryBusyError:
                 raise
-            except MusicctlError as exc:
+            except TarabError as exc:
                 self.fail(path, exc)
                 return
         self.report.tagged += 1
         if len(self.report.examples) < MAX_EXAMPLES:
             self.report.examples.append(f"{path.stem}: {what}")
 
-    def fail(self, path: Path, exc: MusicctlError) -> None:
+    def fail(self, path: Path, exc: TarabError) -> None:
         """Count and log a failure."""
         log.warning("%s: %s", path.name, exc)
         self.report.failed += 1
@@ -177,7 +177,7 @@ def clean(run: TagRun) -> None:
             try:
                 fields = _cleaned(path)
                 fields |= _album_and_year(_song(path, tags), tags, releases, misses)
-            except MusicctlError as exc:
+            except TarabError as exc:
                 run.fail(path, exc)
                 failed = True
             if fields:
@@ -212,7 +212,7 @@ def cover(run: TagRun) -> None:
                 release = releases.find(song)
                 url = f"{api}/release-group/{release.group}/front-500" if release else ""
                 image = get_bytes(url, {"User-Agent": USER_AGENT}) if url else None
-            except MusicctlError as exc:
+            except TarabError as exc:
                 run.fail(path, exc)
                 continue
             if image is None or release is None:
@@ -231,7 +231,7 @@ def measure(ffmpeg: str, path: Path) -> tuple[float, float]:
     Integrated loudness (LUFS) and sample peak (1.0 = full scale) of the first audio stream.
 
     Raises:
-        MusicctlError: If ffmpeg cannot decode the file.
+        TarabError: If ffmpeg cannot decode the file.
     """
     filters = "astats=measure_perchannel=none:measure_overall=Peak_level,ebur128=framelog=verbose"
     cmd = [ffmpeg, "-nostdin", "-nostats", "-hide_banner", "-i", str(path), "-map", "0:a:0"]
@@ -240,7 +240,7 @@ def measure(ffmpeg: str, path: Path) -> tuple[float, float]:
     loudness = re.findall(r"^\s+I:\s+(-?[\d.]+) LUFS", proc.stderr, re.MULTILINE)
     if proc.returncode != 0 or not peak or not loudness:
         last = proc.stderr.strip().splitlines()[-1:] or ["no output"]
-        raise MusicctlError(f"ffmpeg could not measure the loudness: {last[0]}")
+        raise TarabError(f"ffmpeg could not measure the loudness: {last[0]}")
     return float(loudness[-1]), math.pow(10, float(peak[-1]) / 20)
 
 
@@ -254,7 +254,7 @@ def gain(run: TagRun) -> None:
                 run.report.nothing_to_do += 1
             else:
                 todo.append(path)
-        except MusicctlError as exc:
+        except TarabError as exc:
             run.fail(path, exc)
     if run.dry_run:
         for path in todo:
@@ -269,7 +269,7 @@ def gain(run: TagRun) -> None:
                 run.progress(idx, len(jobs), path.name)
                 try:
                     loudness, peak = job.result()
-                except MusicctlError as exc:
+                except TarabError as exc:
                     run.fail(path, exc)
                     continue
                 if loudness <= SILENCE_LUFS:

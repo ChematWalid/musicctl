@@ -1,235 +1,235 @@
-% musicctl, music, playlists
+% Tarab, music, playlists
 
 # Add a song (search, YouTube/Spotify URL or local file) to a playlist
-musicctl add "<query>" -p "<playlist>"
+tarab add "<query>" -p "<playlist>"
 
 # Add a song at the top of a playlist
-musicctl add "<query>" -p "<playlist>" --at start
+tarab add "<query>" -p "<playlist>" --at start
 
 # Add a song to several playlists, skipping duplicates
-musicctl add "<query>" -p "<playlist>" "<playlist2>" --no-dupes
+tarab add "<query>" -p "<playlist>" "<playlist2>" --no-dupes
 
 # List playlists
-musicctl list
+tarab list
 
 # List the songs of a playlist
-musicctl list "<playlist>"
+tarab list "<playlist>"
 
 # Find songs, artists, albums and playlists, also with typing mistakes
-musicctl search --group <words>
+tarab search --group <words>
 
 # Show the file of a song in the file manager
-musicctl reveal "<audio_file>"
+tarab reveal "<audio_file>"
 
 # Keep a playlist at the top of the window's sidebar
-musicctl playlist pin "<playlist>"
+tarab playlist pin "<playlist>"
 
 # Put a playlist in another order for good
-musicctl playlist sort "<playlist>" <key>
+tarab playlist sort "<playlist>" <key>
 
 # Remove a song (by number or text) from a playlist
-musicctl rm "<playlist>" "<song>"
+tarab rm "<playlist>" "<song>"
 
 # Create an empty playlist
-musicctl playlist create "<new_name>"
+tarab playlist create "<new_name>"
 
 # Rename a playlist
-musicctl playlist rename "<playlist>" "<new_name>"
+tarab playlist rename "<playlist>" "<new_name>"
 
 # Delete a playlist (undo brings it back)
-musicctl playlist delete "<playlist>"
+tarab playlist delete "<playlist>"
 
 # Move a song to another position in a playlist
-musicctl playlist move "<playlist>" <position> --to <new_position>
+tarab playlist move "<playlist>" <position> --to <new_position>
 
 # Remove the song at a position from a playlist
-musicctl playlist drop "<playlist>" <position>
+tarab playlist drop "<playlist>" <position>
 
 # Undo the last change to a playlist
-musicctl undo "<playlist>"
+tarab undo "<playlist>"
 
 # Show the earlier versions of a playlist
-musicctl undo "<playlist>" --list
+tarab undo "<playlist>" --list
 
 # Go back to an earlier version of a playlist
-musicctl undo "<playlist>" --to <version>
+tarab undo "<playlist>" --to <version>
 
 # Show what a sync would change
-musicctl --dry-run sync
+tarab --dry-run sync
 
 # Back up playlists, pins, state and config to one file
-musicctl backup -o "<folder>"
+tarab backup -o "<folder>"
 
 # Restore a backup (the current state is saved first)
-musicctl restore "<backup_file>"
+tarab restore "<backup_file>"
 
 # Merge a playlist into another, skipping duplicates
-musicctl merge "<playlist>" -p "<playlist2>" --no-dupes
+tarab merge "<playlist>" -p "<playlist2>" --no-dupes
 
 # Remove duplicate songs from a playlist
-musicctl dedupe "<playlist>"
+tarab dedupe "<playlist>"
 
 # Find the same song stored in several files (add --merge to keep the best one)
-musicctl duplicates
+tarab duplicates
 
 # Shuffle a playlist into a new one
-musicctl shuffle "<playlist>" -o "<new_name>"
+tarab shuffle "<playlist>" -o "<new_name>"
 
 # Make a sub-playlist of one artist (random N songs)
-musicctl slice "<playlist>" "<new_name>" --artist "<artist>" --random <n>
+tarab slice "<playlist>" "<new_name>" --artist "<artist>" --random <n>
 
 # Compare two playlists
-musicctl diff "<playlist>" "<playlist2>"
+tarab diff "<playlist>" "<playlist2>"
 
 # Play a playlist (shuffled) in mpv
-musicctl play "<playlist>" --player mpv --shuffle
+tarab play "<playlist>" --player mpv --shuffle
 
 # Play a playlist in the background
-musicctl play "<playlist>" --background
+tarab play "<playlist>" --background
 
 # Go on with the last list where it stopped
-musicctl play --resume --background
+tarab play --resume --background
 
 # Play a playlist after the song that plays (--queue: after all that was added)
-musicctl play "<playlist>" --next
+tarab play "<playlist>" --next
 
 # Show what plays next
-musicctl player queue
+tarab player queue
 
 # Show what plays now
-musicctl player
+tarab player
 
 # Pause or resume the player
-musicctl player toggle
+tarab player toggle
 
 # Skip to the next song
-musicctl player next
+tarab player next
 
 # Stop the player
-musicctl player stop
+tarab player stop
 
 # Sync Spotify playlists now (what the daily timer runs)
-musicctl sync spotify
+tarab sync spotify
 
 # Preview a sync without changing anything
-musicctl -n sync
+tarab -n sync
 
 # Sync YouTube Music playlists
-musicctl sync ytmusic
+tarab sync ytmusic
 
 # Push a playlist to YouTube Music (shows up in Metrolist)
-musicctl push ytmusic "<playlist>"
+tarab push ytmusic "<playlist>"
 
 # Push every playlist to YouTube Music
-musicctl push ytmusic --all
+tarab push ytmusic --all
 
 # Show what changed in a playlist on YouTube Music
-musicctl diff "<playlist>" --remote ytmusic
+tarab diff "<playlist>" --remote ytmusic
 
 # Pull edits made on YouTube Music into the local playlist
-musicctl pull ytmusic "<playlist>"
+tarab pull ytmusic "<playlist>"
 
 # Recommend 15 songs from a playlist (print only)
-musicctl recommend --from "<playlist>" --size 15
+tarab recommend --from "<playlist>" --size 15
 
 # Listen to a YouTube song without saving it
-musicctl play --url <url> --background
+tarab play --url <url> --background
 
 # Make a playlist of new songs every day
-musicctl timer enable daily
+tarab timer enable daily
 
 # Show what to put on now
-musicctl home
+tarab home
 
 # Save recommendations from your most played songs as a new playlist
-musicctl recommend --from-history --size <n> --save
+tarab recommend --from-history --size <n> --save
 
 # Import a playlist file (m3u, pls, xspf, jspf, csv), or copy audio files into the library
-musicctl import "<file>" -p "<playlist>"
+tarab import "<file>" -p "<playlist>"
 
 # Export a playlist for another player
-musicctl export "<playlist>" -f <format> -o "<output>"
+tarab export "<playlist>" -f <format> -o "<output>"
 
 # Export every playlist as XSPF into a folder
-musicctl export --all -f xspf -o "<output>"
+tarab export --all -f xspf -o "<output>"
 
 # Show which players are kept in sync
-musicctl players
+tarab players
 
 # Push all playlists to one player/sink now
-musicctl players sync --only <sink>
+tarab players sync --only <sink>
 
 # Preview / rebuild smart playlists
-musicctl smart <smart_action> <smart>
+tarab smart <smart_action> <smart>
 
 # Delete a smart playlist (rule and playlist)
-musicctl smart delete <smart> --playlist
+tarab smart delete <smart> --playlist
 
 # Fill missing genre tags (preview first with -n)
-musicctl tag genres
+tarab tag genres
 
 # Repair tags: clean (names, album, year), cover (art) or gain (ReplayGain)
-musicctl tag <tag_what>
+tarab tag <tag_what>
 
 # Recent plays
-musicctl history --limit <n>
+tarab history --limit <n>
 
 # Like the song that plays, or no longer
-musicctl like --toggle
+tarab like --toggle
 
 # Albums and songs of an artist
-musicctl artist "<artist>"
+tarab artist "<artist>"
 
 # Every album, the most played first
-musicctl albums --sort plays
+tarab albums --sort plays
 
 # Library and listening stats
-musicctl stats --top <n>
+tarab stats --top <n>
 
 # Send new plays to ListenBrainz / Last.fm
-musicctl scrobble
+tarab scrobble
 
 # Scrobble live from mpv, VLC, Audacious and cliamp
-musicctl watch
+tarab watch
 
 # Count what players play all the time, with systemd
-musicctl timer enable watch
+tarab timer enable watch
 
 # Check library health and repair what is safe
-musicctl doctor --fix
+tarab doctor --fix
 
 # Change one setting (comments in the file stay)
-musicctl config set <key> <value>
+tarab config set <key> <value>
 
 # Log in to a service
-musicctl auth <service>
+tarab auth <service>
 
 # Show which logins work
-musicctl auth status --check
+tarab auth status --check
 
-# Show what musicctl did, from the app, the terminal and timers
-musicctl activity
+# Show what Tarab did, from the app, the terminal and timers
+tarab activity
 
 # Songs of a playlist that match a filter, sorted
-musicctl "from '<playlist>' where <filter> order by title limit <n>"
+tarab "from '<playlist>' where <filter> order by title limit <n>"
 
 # Copy matching songs to another playlist
-musicctl "from '<playlist>' where <filter> | add '<playlist2>'"
+tarab "from '<playlist>' where <filter> | add '<playlist2>'"
 
 # Run several statements, stopping at the first that fails
-musicctl "sync ; from library where added<7 | add '<new_name>'"
+tarab "sync ; from library where added<7 | add '<new_name>'"
 
 # Show how a program is read, without running it
-musicctl query --explain "<program>"
+tarab query --explain "<program>"
 
 # Machine-readable output for scripts
-musicctl --json list
+tarab --json list
 
-$ playlist: musicctl list --names
-$ playlist2: musicctl list --names
-$ smart: musicctl smart list
+$ playlist: tarab list --names
+$ playlist2: tarab list --names
+$ smart: tarab smart list
 $ smart_action: printf 'preview\nrefresh\nlist\n'
-$ sink: musicctl players --json | python3 -c 'import json,sys; print("\n".join(r["name"] for r in json.load(sys.stdin)["data"]))'
+$ sink: tarab players --json | python3 -c 'import json,sys; print("\n".join(r["name"] for r in json.load(sys.stdin)["data"]))'
 $ format: printf 'xspf\nm3u8\npls\njspf\ncsv\n'
 $ tag_what: printf 'clean\ncover\ngain\n'
 $ service: printf 'ytmusic\nspotify\nlastfm\n'
@@ -237,4 +237,4 @@ $ key: printf 'artist\ntitle\nalbum\nadded\nplays\nyear\n'
 $ filter: printf 'genre:rap\nplays:0\nplays>3\nadded<30\nhas_lyrics:no\n'
 $ n: printf '10\n15\n20\n30\n50\n'
 $ file: ls *.m3u *.m3u8 *.pls *.xspf *.jspf *.csv 2>/dev/null
-$ audio_file: musicctl --json list --sort title | python3 -c 'import json,sys; print("\n".join(r["file"] for r in json.load(sys.stdin)["data"]))'
+$ audio_file: tarab --json list --sort title | python3 -c 'import json,sys; print("\n".join(r["file"] for r in json.load(sys.stdin)["data"]))'

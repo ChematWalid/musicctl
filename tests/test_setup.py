@@ -1,4 +1,4 @@
-"""`musicctl setup`: page by page for the window, and all questions in the terminal."""
+"""`tarab setup`: page by page for the window, and all questions in the terminal."""
 
 from __future__ import annotations
 
@@ -24,9 +24,9 @@ from tests.conftest import on_linux
 
 @pytest.fixture
 def home(monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A computer without musicctl: no config, and some songs in the music folder."""
+    """A computer without Tarab: no config, and some songs in the music folder."""
     folder = Path(os.environ["HOME"])
-    monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", folder / ".config/musicctl/config.toml")
+    monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", folder / ".config/tarab/config.toml")
     monkeypatch.setattr(config_module, "LEGACY_CONFIG_PATH", folder / ".config/spotify-sync/config.toml")
     album = folder / "Music" / "Mira Vale" / "Coast"
     album.mkdir(parents=True)
@@ -45,11 +45,11 @@ def test_page_by_page(home: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """It only looked. The library in it does not count."""
     first = ask(capsys)
     assert first["needed"] and first["library"]["songs"]["problem"] == ""
-    assert first["suggested"]["folder"] == str(home / "Music" / "musicctl") and first["suggested"]["free"] > 0
+    assert first["suggested"]["folder"] == str(home / "Music" / "Tarab") and first["suggested"]["free"] > 0
     assert first["found"] == [{"folder": str(home / "Music"), "songs": 1, "size": 5}]
     assert {it["name"]: it["on"] for it in first["choices"]} == dict.fromkeys(setup.CHOICES)
     assert {it["service"] for it in first["logins"]} == {"spotify", "ytmusic"}
-    assert not list(home.glob(".config/*")) and not (home / "Music" / "musicctl").exists()
+    assert not list(home.glob(".config/*")) and not (home / "Music" / "Tarab").exists()
 
     second = ask(capsys, "--folder", first["suggested"]["folder"])
     assert not second["needed"] and second["library"]["songs"]["exists"]
@@ -76,7 +76,7 @@ def test_an_old_config_stays_where_it_is(home: Path, capsys: pytest.CaptureFixtu
     ask(capsys, "--folder", str(home / "Songs"))
     assert old.read_text(encoding="utf-8").startswith("# mine\n")
     assert load_config().path == old and load_config().tracks_dir == home / "Songs" / "Tracks"
-    assert not (home / ".config" / "musicctl").exists()
+    assert not (home / ".config" / "tarab").exists()
 
 
 def test_counting_plays_is_the_timer(
@@ -122,7 +122,7 @@ def test_programs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     there.remove("winget")
     there.add("powershell")
     without = {it["name"]: it["steps"] for it in setup.programs()}
-    assert without["mpv"] == ["musicctl setup --install mpv"]
+    assert without["mpv"] == ["tarab setup --install mpv"]
     assert (
         without["yt-dlp"][1:] == ["uv tool install yt-dlp"] and without["yt-dlp"][0] == without["spotdl"][0]
     )
@@ -173,9 +173,7 @@ def test_questions_in_the_terminal(home: Path, monkeypatch: pytest.MonkeyPatch, 
     said = capsys.readouterr().out
     assert "There is no folder" in said and "1 song found" in said and "mpv: missing" in said
     cfg = load_config()
-    assert (
-        cfg.tracks_dir == home / "Music" / "musicctl" / "Tracks" and len(list(cfg.tracks_dir.iterdir())) == 1
-    )
+    assert cfg.tracks_dir == home / "Music" / "Tarab" / "Tracks" and len(list(cfg.tracks_dir.iterdir())) == 1
     liked = {"genres": ["Jazz", "Folk"]}
     assert cfg.section("recommend") == liked | {"daily": "auto", "suggestions": False}
     assert answer(monkeypatch, *[""] * 6) == 0
@@ -183,7 +181,7 @@ def test_questions_in_the_terminal(home: Path, monkeypatch: pytest.MonkeyPatch, 
 
 
 def test_the_terminal_does_not_begin_anew_either(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    config = home / ".config" / "musicctl" / "config.toml"
+    config = home / ".config" / "tarab" / "config.toml"
     config.parent.mkdir(parents=True)
     config.write_text(f'[paths]\ntracks_dir = "{home.as_posix()}/disk/Tracks"\n')
     assert answer(monkeypatch, "") == 1
@@ -197,6 +195,6 @@ def test_input_that_ends(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_a_path_of_windows_in_the_config() -> None:
     r"""Its backslashes come out as they went in: `\\n` and `\\U` mean something in TOML."""
-    for path in (r"C:\Users\new\Music\musicctl\Tracks", r"\\server\share\\u0041"):
+    for path in (r"C:\Users\new\Music\Tarab\Tracks", r"\\server\share\\u0041"):
         text = set_key("# mine\n[paths]\n", ("paths", "tracks_dir"), path)
         assert tomllib.loads(text) == {"paths": {"tracks_dir": path}}

@@ -20,7 +20,7 @@ from ..core.merged import merged_files
 from ..core.playlist_info import PlaylistInfo
 from ..core.progress import StepProgress, no_progress
 from ..download.local import TrackIndex
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..history import DEFAULT, HISTORY
 from ..ops.listing import playlists_with_info
 from ..registry import Registry
@@ -139,7 +139,7 @@ def sections(home: Home) -> list[Section]:
     for name, section in SECTIONS.items():
         try:
             shown = section(home)
-        except (MusicctlError, OSError, ValueError) as exc:
+        except (TarabError, OSError, ValueError) as exc:
             log.warning("Home is without “%s”: %s", name, exc)
             continue
         if shown is not None:
@@ -250,12 +250,12 @@ def songs_of(home: Home, ident: str) -> tuple[str, list[Candidate]]:
 
     Raises:
         UnknownNameError: If there is no such section.
-        MusicctlError: If it has no songs of the library now.
+        TarabError: If it has no songs of the library now.
     """
     section = SECTIONS.get(ident)(home)
     songs = [item for item in section.items if isinstance(item, Candidate)] if section else []
     if section is None or not songs:
-        raise MusicctlError(f"There are no songs in the section {ident!r} of Home now.")
+        raise TarabError(f"There are no songs in the section {ident!r} of Home now.")
     return section.title, songs
 
 

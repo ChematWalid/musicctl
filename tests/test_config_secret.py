@@ -75,7 +75,7 @@ def test_it_is_saved_from_standard_input_and_removed_again(
         give(monkeypatch, data.encode())
         assert run(sandbox, KEY) == 0 and get_secret(KEY) == MARKER
     assert private(saved())
-    assert "Saved: Last.fm API key.\n  musicctl auth lastfm" in capsys.readouterr().out
+    assert "Saved: Last.fm API key.\n  tarab auth lastfm" in capsys.readouterr().out
     assert run(sandbox, KEY, "--clear") == 0 and get_secret(KEY) is None
     assert run(sandbox, KEY, "--clear") == 0
 

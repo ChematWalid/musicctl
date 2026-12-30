@@ -77,7 +77,7 @@ impl Shared {
         self.edit_then(ui, playlist, args, |_| done, |_, _, _| {});
     }
 
-    /// `done` and `then` get the playlist's name as it was saved: musicctl changes one that no file can have.
+    /// `done` and `then` get the playlist's name as it was saved: Tarab changes one that no file can have.
     pub fn edit_then(
         &mut self,
         ui: &Ui<'_>,

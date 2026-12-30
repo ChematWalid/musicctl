@@ -36,7 +36,7 @@ pub fn page(sections: &[Value]) -> Value {
     json!({"greeting": "Good evening", "songs": 40, "plays": 9, "sections": sections})
 }
 
-/// Home when `musicctl home` says `page`.
+/// Home when `tarab home` says `page`.
 pub fn home(page: &Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     answer(&client, "home", page.clone());
@@ -235,7 +235,7 @@ fn nothing_is_sent_before_it_is_allowed() {
 }
 
 /// One `frame` may draw several times and take in what came between, so the search ends when it is told to.
-/// The songs are there before the job ends, as musicctl saves them first.
+/// The songs are there before the job ends, as Tarab saves them first.
 #[test]
 fn old_songs_are_replaced_once_a_day_and_nothing_else_is() {
     let (client, mut harness) = home(&page(&[found(3, 9.0), songs("New", 2)]));

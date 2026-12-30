@@ -154,8 +154,8 @@ fn the_tour_of_an_update_finds_its_way_past_a_broken_file() {
         answer(&client, "config options", options(&[]));
         answer(&client, "update check", update(&json!({})));
         harness.resize(size.0, size.1);
-        let why = format!("musicctl-{NEXT}-py3-none-any.whl is damaged, or not the file that was released.");
-        let error = json!({"type": "MusicctlError", "message": &why, "exit_code": 1});
+        let why = format!("tarab-{NEXT}-py3-none-any.whl is damaged, or not the file that was released.");
+        let error = json!({"type": "TarabError", "message": &why, "exit_code": 1});
         let broken = json!({"ok": false, "data": null, "error": error, "meta": {"warnings": []}});
         client.answers.lock().unwrap().insert(0, ("update get".into(), broken));
         go(&mut harness, "broken");
@@ -182,6 +182,6 @@ fn the_tour_of_an_update_reads_what_is_new_and_closes_it() {
     let now = update(&json!({"newest": VERSION, "is_newer": false}));
     let (path, _, mut harness) = super::updated::first_start("tour", &before, now, Value::Null);
     go_as(&mut harness, "updated", VERSION);
-    assert!(!is_named(&harness, "What is new in musicctl"));
+    assert!(!is_named(&harness, "What is new in Tarab"));
     std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }

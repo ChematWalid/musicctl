@@ -5,5 +5,5 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/musicctl scrobble
+ExecStart=%h/.local/bin/tarab scrobble
 Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"

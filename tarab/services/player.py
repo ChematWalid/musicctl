@@ -1,5 +1,5 @@
 """
-Starting a local player on a playlist, and knowing which ones musicctl started.
+Starting a local player on a playlist, and knowing which ones Tarab started.
 
 Every started player has a folder with a `lock` it holds for as long as any of its processes lives
 (see `platform/players.py`), `player.json`, mpv's control socket, and its temporary playlist.
@@ -20,7 +20,7 @@ from typing import IO
 from ..actions import Action
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
-from ..errors import MusicctlError, NoPlayerError, UsageError
+from ..errors import NoPlayerError, TarabError, UsageError
 from ..platform.files import make_private_folder, remove_tree
 from ..platform.ipc import address
 from ..platform.players import alive, end, folders, owns, start
@@ -101,7 +101,7 @@ STOP_SECONDS = 5.0
 
 @dataclass(frozen=True)
 class Started:
-    """A running player that musicctl started.
+    """A running player that Tarab started.
 
     Attributes:
         pid: The player; in the background, the leader of the session it runs in.
@@ -134,7 +134,7 @@ class Started:
         end(self.folder, self.pid, self.background, force=True)
 
     def terminate(self) -> None:
-        """End it, by force after a while. Raises `MusicctlError` when it survives."""
+        """End it, by force after a while. Raises `TarabError` when it survives."""
         for force in (False, True):
             deadline = time.monotonic() + STOP_SECONDS
             if self.alive:
@@ -142,7 +142,7 @@ class Started:
             while self.alive and time.monotonic() < deadline:
                 time.sleep(0.02)
         if self.alive:
-            raise MusicctlError(f"{self.player} (process {self.pid}) does not end.")
+            raise TarabError(f"{self.player} (process {self.pid}) does not end.")
         remove_tree(self.folder, ignore_errors=True)
 
 
@@ -151,13 +151,13 @@ def _players_dir(cfg: MusicConfig) -> Path:
     path = folders(cfg.state_dir)
     for folder in path:
         if not make_private_folder(folder):
-            raise MusicctlError(f"{folder} belongs to another user.")
+            raise TarabError(f"{folder} belongs to another user.")
     return path[-1].absolute()
 
 
 def started_players(cfg: MusicConfig, every_library: bool = False) -> list[Started]:
     """
-    Players musicctl started for this library (or, in the same runtime folder, any) that still run, newest first.
+    Players Tarab started for this library (or, in the same runtime folder, any) that still run, newest first.
 
     One that ends meanwhile is left out. The folder of one that was killed, together with whatever should have
     cleaned up, is deleted.

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from tarab.download import spotdl_env
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 
 
 @pytest.fixture(autouse=True)
@@ -37,7 +37,7 @@ def test_retries_once_after_garbage_output(tmp_path: Path) -> None:
 def test_gives_up_with_the_last_error(tmp_path: Path) -> None:
     script = tmp_path / "bad.py"
     script.write_text("import sys; sys.exit('boom')")
-    with pytest.raises(MusicctlError, match="boom"):
+    with pytest.raises(TarabError, match="boom"):
         spotdl_env.run_json_helper(script, what="bad")
 
 

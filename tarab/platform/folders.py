@@ -1,4 +1,4 @@
-"""Where musicctl keeps its files unless the configuration says otherwise."""
+"""Where Tarab keeps its files unless the configuration says otherwise."""
 
 import sys
 

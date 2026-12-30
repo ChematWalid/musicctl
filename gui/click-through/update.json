@@ -3,7 +3,7 @@
     ["click", "Settings", "link"],
     ["click", "Updates settings", "link"],
     ["click", "Check for updates"],
-    ["shows", "musicctl 99.0.0 is*"],
+    ["shows", "Tarab 99.0.0 is*"],
     ["picture", "update-1-found"],
     ["click", "Update…"],
     ["shows", "Skip this version"],
@@ -16,12 +16,12 @@
     ["click", "Try again"]
   ],
   "failed": [
-    ["shows", "musicctl was not updated"],
+    ["shows", "Tarab was not updated"],
     ["picture", "update-4-failed"]
   ],
   "updated": [
-    ["shows", "What is new in musicctl 99.0.0"],
-    ["shows", "Updated to musicctl 99.0.0"],
+    ["shows", "What is new in Tarab 99.0.0"],
+    ["shows", "Updated to Tarab 99.0.0"],
     ["picture", "update-5-updated"],
     ["key", "enter"]
   ]

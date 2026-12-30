@@ -16,10 +16,10 @@ from tarab.actions import ACTIONS, Action, with_command
 from tarab.cli import build_parser, main
 from tarab.commands import COMMANDS
 from tarab.core.messages import TerminalFormatter, action_of
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 
 PACKAGE = Path(__file__).parent.parent / "tarab"
-COMMAND = re.compile(rf"(?<!a )musicctl (-|({'|'.join(COMMANDS.names())})\b)")
+COMMAND = re.compile(rf"(?<!a )tarab (-|({'|'.join(COMMANDS.names())})\b)")
 OF_OTHERS = re.compile(
     r"\b(uv|pipx?|winget|apt|dnf|zypper|brew|pacman|sudo|yt-dlp|spotdl) (tool|install|upgrade|update|-[A-Za-z])"
 )
@@ -106,22 +106,22 @@ def test_how_to_install_is_only_said_where_it_is_found_out() -> None:
     assert not list(commands_of_others("def f():\n    'Like `pipx install x`.'"))
 
 
-def test_an_action_of_a_newer_musicctl_is_no_error() -> None:
+def test_an_action_of_a_newer_tarab_is_no_error() -> None:
     newer: Any = "fly_to_the_moon"
     assert with_command("It failed.", newer) == "It failed."
 
 
 def test_a_command_in_a_text_is_noticed() -> None:
-    assert list(named_commands("raise MusicctlError(f'{x} fails: run `musicctl auth ytmusic`')"))
-    assert list(named_commands("log.warning('Run `musicctl -n sync`')"))
-    assert not list(named_commands("raise UsageError('Usage: musicctl smart save NAME')"))
-    assert not list(named_commands("raise UsageError('Another musicctl changes the library.')"))
+    assert list(named_commands("raise TarabError(f'{x} fails: run `tarab auth ytmusic`')"))
+    assert list(named_commands("log.warning('Run `tarab -n sync`')"))
+    assert not list(named_commands("raise UsageError('Usage: tarab smart save NAME')"))
+    assert not list(named_commands("raise UsageError('Another Tarab changes the library.')"))
 
 
 @pytest.mark.parametrize("action", ACTIONS)
 def test_every_action_is_a_command_that_there_is(action: Action) -> None:
     words = [VALUES.get(word, word) for word in ACTIONS[action].split()]
-    assert words[0] == "musicctl"
+    assert words[0] == "tarab"
     build_parser().parse_args(words[1:])
 
 
@@ -135,15 +135,15 @@ def test_an_error_carries_its_action_to_both(tmp_path: Path, capsys: pytest.Capt
     config = str(tmp_path / "none.toml")
     assert main(["-c", config, "list"]) == 2
     shown = capsys.readouterr().err
-    assert shown.splitlines()[0].endswith("none.toml.") and shown.splitlines()[1] == "  musicctl config init"
+    assert shown.splitlines()[0].endswith("none.toml.") and shown.splitlines()[1] == "  tarab config init"
     assert main(["--json", "-c", config, "list"]) == 2
     error = json.loads(capsys.readouterr().out)["error"]
-    assert error["action"] == "create_config" and "musicctl config" not in error["message"]
+    assert error["action"] == "create_config" and "tarab config" not in error["message"]
 
 
 def test_a_line_of_the_log_has_the_action_of_the_error_that_it_tells() -> None:
-    error = MusicctlError("No login.", action="login_lastfm")
+    error = TarabError("No login.", action="login_lastfm")
     record = logging.LogRecord("tarab", logging.WARNING, "", 0, "Not sent: %s", (error,), None)
     assert action_of(record) == "login_lastfm"
-    assert TerminalFormatter("%(message)s").format(record) == "Not sent: No login.\n  musicctl auth lastfm"
+    assert TerminalFormatter("%(message)s").format(record) == "Not sent: No login.\n  tarab auth lastfm"
     assert with_command("Fine.", "") == "Fine."

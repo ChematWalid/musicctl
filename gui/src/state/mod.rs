@@ -1,4 +1,4 @@
-//! Data, and everything that talks to musicctl. Nothing here draws more than a toast.
+//! Data, and everything that talks to Tarab. Nothing here draws more than a toast.
 
 pub mod accounts;
 pub mod activity;

@@ -60,9 +60,9 @@ __all__ = [
 
 def complete_path() -> None:
     """
-    Add the folders of programs that are not on the PATH, so that those that musicctl starts find them too.
+    Add the folders of programs that are not on the PATH, so that those that Tarab starts find them too.
 
-    `musicctl serve` lives as long as the GUI: what is installed meanwhile is on the PATH of new programs only.
+    `tarab serve` lives as long as the GUI: what is installed meanwhile is on the PATH of new programs only.
     """
     os.environ.update(SEARCH)
     path = os.environ.get("PATH", os.defpath)

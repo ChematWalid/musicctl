@@ -12,7 +12,7 @@ from typing import Any
 from ..core.config import MusicConfig
 from ..core.models import TrackResult
 from ..core.same_song import Recording
-from ..errors import DownloadError, MusicctlError
+from ..errors import DownloadError, TarabError
 from ..platform.programs import command_line
 from ..services.song_address import read_video_id
 from ..smart.tags import read_tags
@@ -61,7 +61,7 @@ def _distance(choice: Choice) -> int:
     return len(NOT_COMPARED) + choice.why.startswith("another title")
 
 
-class NoSameSongError(MusicctlError):
+class NoSameSongError(TarabError):
     """
     A search found nothing that is the song.
 
@@ -89,7 +89,7 @@ def add_command(url: str, names: tuple[str, str], playlist: str) -> str:
     With these names, the file is found again by what asked for the song, such as the next sync.
     """
     named = [f"--{option}={name}" for option, name in zip(("artist", "title"), names, strict=True) if name]
-    return command_line(["musicctl", "add", url or "LINK", *named, "-p", playlist or "PLAYLIST"])
+    return command_line(["tarab", "add", url or "LINK", *named, "-p", playlist or "PLAYLIST"])
 
 
 def refusal(song: str, error: Exception) -> dict[str, Any]:
@@ -141,12 +141,12 @@ def check_file(path: Path, wanted: Recording) -> Choice | None:
 
 
 def _search(cfg: MusicConfig, song: str) -> list[Video]:
-    """What YouTube finds. Raises `MusicctlError` when it cannot be reached."""
+    """What YouTube finds. Raises `TarabError` when it cannot be reached."""
     try:
         return search_videos(song, cfg)
     except DownloadError as exc:
         if OFFLINE.search(str(exc)):
-            raise MusicctlError(NO_NETWORK) from exc
+            raise TarabError(NO_NETWORK) from exc
         raise
 
 

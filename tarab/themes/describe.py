@@ -1,4 +1,4 @@
-"""The themes as `musicctl theme list` gives them to the GUI."""
+"""The themes as `tarab theme list` gives them to the GUI."""
 
 from __future__ import annotations
 
@@ -119,12 +119,12 @@ def listing(cfg: MusicConfig) -> dict[str, Any]:
 
 
 def told(theme: Theme, keep: bool) -> str:
-    """What musicctl draws in other colours, and what stays hard to read, for people."""
+    """What Tarab draws in other colours, and what stays hard to read, for people."""
     lines = []
     if not keep and (found := corrections(theme.values)):
         lines.append("      These are drawn a little lighter or darker, so that you can see them:")
         lines += [f"        {it.label} ({it.side}): {it.now} for {it.was}" for it in found]
-        lines.append(f'      `musicctl theme use "{theme.name}" --keep-colours` keeps them as they are.')
+        lines.append(f'      `tarab theme use "{theme.name}" --keep-colours` keeps them as they are.')
     return "\n".join([*lines, *filter(None, [in_words(unreadable(worn(theme.values, keep)))])])
 
 

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import BrokenConfigError, UsageError
-from ..platform import folders
+from ..platform import folders, former
 from ..platform.reading import read_if_there
 
 DEFAULT_CONFIG_PATH = Path(folders.CONFIG, "config.toml").expanduser()
@@ -34,6 +34,9 @@ def _table(raw: dict[str, Any], *keys: str) -> dict[str, Any]:
         raise ValueError(f"Config key {'.'.join(keys)} must be a table, got {type(node).__name__}")
     return node
 
+
+USUAL_THEME = "Tarab"
+"""Its name was the former name of Tarab once."""
 
 MARK = "\ufeff"
 """Some editors on Windows put it before the first character of a file (BOM). TOML does not know it."""
@@ -70,7 +73,7 @@ class MusicConfig:
 
 
 def resolve_config_path(config_path: Path | None = None) -> Path:
-    """Explicit path, else `~/.config/musicctl/config.toml`, else the legacy spotify-sync path."""
+    """Explicit path, else `~/.config/tarab/config.toml`, else the legacy spotify-sync path."""
     if config_path is not None:
         return config_path.expanduser().resolve()
     if DEFAULT_CONFIG_PATH.is_file() or not LEGACY_CONFIG_PATH.is_file():
@@ -115,7 +118,7 @@ def load_config(config_path: Path | None = None, must_exist: bool = True) -> Mus
         )
     except ValueError as exc:
         raise BrokenConfigError(
-            f"musicctl cannot read its settings: there is a mistake {_place(_reason(exc))} {path}.",
+            f"Tarab cannot read its settings: there is a mistake {_place(_reason(exc))} {path}.",
             _reason(exc),
             action="restore_config" if kept_copy(path).is_file() else "",
         ) from exc
@@ -133,6 +136,22 @@ def _place(reason: str) -> str:
     return "at the end of" if "at end of document" in reason else "in"
 
 
+def _with_present_theme(data: dict[str, Any]) -> dict[str, Any]:
+    """`data` with the present name of the usual theme, where it has the former one."""
+    look = data.get("gui")
+    if not isinstance(look, dict):
+        return data
+    names = {key: look[key] for key in ("theme", "keep_colours") if key in look}
+    new = {key: _present(it) if isinstance(it, str) else it for key, it in names.items()}
+    if isinstance(kept := names.get("keep_colours"), list):
+        new["keep_colours"] = [_present(it) if isinstance(it, str) else it for it in kept]
+    return data if new == names else {**data, "gui": {**look, **new}}
+
+
+def _present(theme: str) -> str:
+    return USUAL_THEME if theme.casefold() == former.NAME else theme
+
+
 def config_from_dict(data: dict[str, Any]) -> MusicConfig:
     """
     Build a `MusicConfig` from an already-parsed TOML document (missing keys use defaults).
@@ -140,6 +159,7 @@ def config_from_dict(data: dict[str, Any]) -> MusicConfig:
     Raises:
         ValueError: If `paths`, `download` or `sync` is not a table.
     """
+    data = _with_present_theme(data)
     paths = _table(data, "paths")
     dl = _table(data, "download")
     sync = _table(data, "sync")

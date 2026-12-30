@@ -1,4 +1,4 @@
-"""A command loads its own module and what that needs, not all of musicctl. Counted, since a clock tells the load."""
+"""A command loads its own module and what that needs, not all of Tarab. Counted, since a clock tells the load."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ HEAVY = {"mutagen", "sqlite3", "http.client", "tarab.download", "tarab.history",
 PROGRAM = """
 import json, sys
 from tarab.cli import main
-sys.argv[0] = "musicctl"
+sys.argv[0] = "tarab"
 try:
     main()
 except SystemExit:

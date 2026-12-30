@@ -1,4 +1,4 @@
-//! [`Client`] over `musicctl serve` (JSON-RPC and Server-Sent Events, see SPEC.md).
+//! [`Client`] over `tarab serve` (JSON-RPC and Server-Sent Events, see SPEC.md).
 //!
 //! It uses the server that already runs for the same config, else starts one of its own, which ends
 //! with the window.
@@ -72,7 +72,7 @@ impl Server {
             let Some(address) = &link.address else { break };
             let stop = json!({"args": ["player", "stop", "--player", player]});
             if matches!(address.call("command", &stop), Err(Lost::Unsent(_) | Lost::Unanswered(_))) {
-                result = Err(format!("The music may go on in {player}: musicctl no longer answers."));
+                result = Err(format!("The music may go on in {player}: Tarab no longer answers."));
             }
         }
         if let Some(own) = link.own {
@@ -130,11 +130,11 @@ impl Server {
                 Ok(result) => return result,
                 Err(Lost::Unsent(why) | Lost::Unanswered(why)) if self.is_closing() => return Err(why),
                 Err(Lost::Unsent(_)) if again => again = false,
-                Err(Lost::Unsent(why)) => return Err(format!("musicctl does not answer: {why}")),
+                Err(Lost::Unsent(why)) => return Err(format!("Tarab does not answer: {why}")),
                 Err(Lost::Unanswered(why)) => {
                     self.forget(&address);
                     return Err(format!(
-                        "The musicctl server stopped before it answered ({why}). \
+                        "The Tarab server stopped before it answered ({why}). \
                          Check whether the change was made."
                     ));
                 }
@@ -162,7 +162,7 @@ impl Server {
             if let Some(data) = line.strip_prefix(b"data:") {
                 match serde_json::from_slice(data) {
                     Ok(event) => report(event),
-                    Err(e) => eprintln!("musicctl-gui: unreadable event: {e}"),
+                    Err(e) => eprintln!("tarab-gui: unreadable event: {e}"),
                 }
             }
             line.clear();

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ...core.config import MusicConfig
 from ...core.fsutil import LINK_MODES, NO_LINKS, remove_empty
-from ...errors import MusicctlError, UnusableFileError, UsageError
+from ...errors import TarabError, UnusableFileError, UsageError
 from ...platform.drives import (
     free_space,
     refused_names,
@@ -46,13 +46,13 @@ def check(cfg: MusicConfig, folder: Path) -> Plan:
 
     Raises:
         UsageError: If that is no place for it.
-        MusicctlError: If something is missing: a folder, rights or space.
+        TarabError: If something is missing: a folder, rights or space.
     """
     old, old_playlists = cfg.tracks_dir, cfg.playlists_dir
     if not any(above.is_dir() for above in folder.parents):
         raise UsageError(f"There is no drive for {folder}.")
     if not old.is_dir():
-        raise MusicctlError(
+        raise TarabError(
             f"The folder of the songs is not there: {old}. Connect its disk first.", action="connect_disk"
         )
     tracks, playlists = folder / TRACKS, folder / PLAYLISTS
@@ -74,10 +74,10 @@ def check(cfg: MusicConfig, folder: Path) -> Plan:
 
 
 def enough_space(files: list[Path], folder: Path) -> None:
-    """Raises `MusicctlError` if `folder` has no room for `files`."""
+    """Raises `TarabError` if `folder` has no room for `files`."""
     needed, free = size_of(files) + SPARE_BYTES, free_space(folder)
     if needed > free:
-        raise MusicctlError(
+        raise TarabError(
             f"There is too little space in {folder}: {needed / 1024**3:.1f} GB are needed, "
             f"{free / 1024**3:.1f} GB are free.",
             action="full_disk",
@@ -89,7 +89,7 @@ def prepare(cfg: MusicConfig, plan: Plan) -> Plan:
     Make the new folders and try there what `check` could only guess: links, and the names of the files.
 
     Raises:
-        MusicctlError: If the songs cannot be there as they are.
+        TarabError: If the songs cannot be there as they are.
     """
     for new in (plan.tracks, plan.playlists):
         new.mkdir(parents=True, exist_ok=True)
@@ -101,7 +101,7 @@ def prepare(cfg: MusicConfig, plan: Plan) -> Plan:
         for new in (plan.tracks, plan.playlists):
             remove_empty(new)
         more = f" and {len(refused) - SHOWN_NAMES} more" if len(refused) > SHOWN_NAMES else ""
-        raise MusicctlError(
+        raise TarabError(
             f"The drive of {plan.tracks} does not take these names, or takes two of them for one: "
             f"{', '.join(refused[:SHOWN_NAMES])}{more}. Rename them first."
         )

@@ -1,4 +1,4 @@
-"""`musicctl cover`: extraction from every format, the cache and its limits."""
+"""`tarab cover`: extraction from every format, the cache and its limits."""
 
 from __future__ import annotations
 

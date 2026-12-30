@@ -1,5 +1,5 @@
 """
-Puts an mpv that musicctl started on the session bus (MPRIS), for media keys, desktops and headsets.
+Puts an mpv that Tarab started on the session bus (MPRIS), for media keys, desktops and headsets.
 
 It is a process of its own, `python -m tarab.services.mpris_server CONFIG FOLDER`, which
 `control/start.py` starts for the player with the files in FOLDER. It ends with that player, because

@@ -12,7 +12,7 @@ from ..core.service_names import NAMES
 from ..download.cookies import BROWSERS, UNREADABLE
 from ..download.spotdl import AUDIO_PROVIDERS, LYRICS_PROVIDERS
 from ..download.ytdlp import AUDIO_FORMATS
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..formats import FORMATS
 from ..history import HISTORY
 from ..history.base import DEFAULT
@@ -42,7 +42,7 @@ LABELS = {
     **{"mp3": "MP3", "opus": "Opus", "flac": "FLAC", "m4a": "M4A", "ogg": "Ogg", "wav": "WAV"},
     **{
         "all": "All on this computer",
-        "mpris": "Counted by musicctl",
+        "mpris": "Counted by Tarab",
         "phone": "Heard on the phone",
         "imported": "Imported from Spotify",
     },
@@ -87,7 +87,7 @@ def _player(name: str) -> Choice:
 
 
 def players(cfg: MusicConfig) -> list[Choice]:
-    """The players that musicctl can start."""
+    """The players that Tarab can start."""
     return [_player(name) for name in PLAYERS]
 
 
@@ -99,7 +99,7 @@ def player_or_first(cfg: MusicConfig) -> list[Choice]:
 def youtube_logins(cfg: MusicConfig) -> list[Choice]:
     """Nothing, or a browser whose login yt-dlp can read."""
     danger = (
-        "YouTube then sees your account whenever musicctl searches or downloads there, and can block it for many "
+        "YouTube then sees your account whenever Tarab searches or downloads there, and can block it for many "
         "downloads."
     )
     browsers = [
@@ -143,7 +143,7 @@ def turn_counting_on(cfg: MusicConfig) -> Action:
     """The action that counts plays all the time ("": it is on, or this system cannot do it)."""
     try:
         now = timers.status(cfg, "watch")
-    except MusicctlError:
+    except TarabError:
         return ""
     return "" if now.enabled or now.running else "count_plays"
 
@@ -219,7 +219,7 @@ def fonts(name: str) -> Callable[[MusicConfig], list[Choice]]:
 
 
 def update_modes(cfg: MusicConfig) -> list[Choice]:
-    """Who looks for new versions of musicctl. It cannot update by itself where it cannot update at all."""
+    """Who looks for new versions of Tarab. It cannot update by itself where it cannot update at all."""
     why = present_kind().lasting_problem()
     return [
         Choice(mode, label, not (mode == AUTO and why), why=why if mode == AUTO else "")

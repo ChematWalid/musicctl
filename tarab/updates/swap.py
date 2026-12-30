@@ -2,7 +2,7 @@
 The environment that this command runs in, and a new one: they trade places in one step, and back if anything fails.
 
 The new environment is made and tried beside the old one, in `STAGE`. Once it is in place it has a file, `MARK`, until
-the GUI is in place too. Who starts musicctl and finds that file, while the program that does the update is gone, knows
+the GUI is in place too. Who starts Tarab and finds that file, while the program that does the update is gone, knows
 that it was stopped in the middle, and brings both back (`repair`). So the command and the GUI always belong together.
 """
 
@@ -19,7 +19,7 @@ from pathlib import Path
 from .. import __version__
 from ..core.lock import brief_lock
 from ..core.signals import on_stop
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..platform.files import read_bytes, remove, remove_tree, settle_folder, trade
 from ..platform.processes import identity
 from ..platform.reading import read_if_there
@@ -28,7 +28,7 @@ from . import forward, gui
 from .forward import Step
 from .mark import MARK, environment, is_marked
 from .memory import Attempt
-from .receipt import RECEIPT, Receipt, read
+from .receipt import NAMES, RECEIPT, Receipt, read
 
 STAGE = ".musicctl-update"
 """Beside the environments of uv, so on the same file system. uv takes no name with a dot at its start for a tool."""
@@ -47,8 +47,8 @@ def source() -> Path:
 
 
 def new_environment() -> Path:
-    """It has the same name as the present one, that of the tool."""
-    return stage() / environment().name
+    """It has the name of its package, as the present one had when it was installed; both can be another one now."""
+    return next((it for name in NAMES if (it := stage() / name).is_dir()), stage() / environment().name)
 
 
 @contextmanager
@@ -89,7 +89,7 @@ def written_for(folder: Path, places: dict[Path, Path]) -> None:
     """
     Let the texts in `folder` name the new places instead of the old ones: it was made elsewhere than it will be.
 
-    Each is written as a new file, since uv may share the old one with its cache. Raises `MusicctlError` when a text
+    Each is written as a new file, since uv may share the old one with its cache. Raises `TarabError` when a text
     or a link still names the stage afterwards, in whatever form.
     """
     names, in_stage = _names(places), f"/{STAGE}/".encode()
@@ -104,7 +104,7 @@ def written_for(folder: Path, places: dict[Path, Path]) -> None:
             if after != before:
                 atomic_write_bytes(file, after, file.stat().st_mode & 0o7777)
         if in_stage in after:
-            raise MusicctlError(f"uv wrote something unknown into {file.name}. Nothing was changed.")
+            raise TarabError(f"uv wrote something unknown into {file.name}. Nothing was changed.")
 
 
 def _settle(*paths: Path) -> None:
@@ -216,7 +216,7 @@ def repair() -> bool:
     Finish or undo an update that was stopped in the middle. Returns whether this program has to begin again.
 
     Raises:
-        OSError, MusicctlError: If that does not work.
+        OSError, TarabError: If that does not work.
     """
     left = _left()
     if left is None or left.goes_on:

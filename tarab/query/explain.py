@@ -1,4 +1,4 @@
-"""A checked program as data and as readable text (`musicctl query --explain`)."""
+"""A checked program as data and as readable text (`tarab query --explain`)."""
 
 from __future__ import annotations
 

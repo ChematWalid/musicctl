@@ -1,4 +1,4 @@
-"""`musicctl duplicates`: find audio files that hold the same song, and merge them."""
+"""`tarab duplicates`: find audio files that hold the same song, and merge them."""
 
 from __future__ import annotations
 

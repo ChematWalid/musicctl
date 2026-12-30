@@ -13,7 +13,7 @@ use crate::state::window::WhenClosed;
 use crate::theme::size;
 
 const CLOSE_ANYWAY: &str = "Close anyway";
-const WORKING: &str = "Close while musicctl is working?";
+const WORKING: &str = "Close while Tarab is working?";
 
 impl Gui {
     /// Notes how the window is now. For every frame.

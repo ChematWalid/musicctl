@@ -1,4 +1,4 @@
-"""`musicctl unpin`: stop preserving a locally added track during spotify-sync."""
+"""`tarab unpin`: stop preserving a locally added track during spotify-sync."""
 
 from __future__ import annotations
 

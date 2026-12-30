@@ -8,7 +8,7 @@ WRONG_LOGIN = 40
 OTHER_LOGIN = 42
 NOT_ALLOWED = 50
 NOT_FOUND = 70
-"""Apps do not show this one as a fault, so it is also the answer to what musicctl does not have."""
+"""Apps do not show this one as a fault, so it is also the answer to what Tarab does not have."""
 
 
 class Refusal(Exception):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from ..errors import MusicctlError
+from ..errors import TarabError
 
 ORIGIN = "https://music.youtube.com"
 KEPT = ("cookie", "user-agent", "x-goog-authuser", "x-goog-pageid", "x-goog-visitor-id")
@@ -33,16 +33,16 @@ def login_headers(copied: str) -> dict[str, str]:
     Some requests do not name the slot of the account. Then it is 0, the first one: right unless there are several.
 
     Raises:
-        MusicctlError: When there is no login in it.
+        TarabError: When there is no login in it.
     """
     found = _of_curl(copied) if copied.lstrip().startswith("curl ") else _of_lines(copied)
     cookie = found.get("cookie", "")
     if not cookie:
-        raise MusicctlError(f"There is no cookie in what you copied. {AGAIN}", action="login_ytmusic")
+        raise TarabError(f"There is no cookie in what you copied. {AGAIN}", action="login_ytmusic")
     cookies = [part for part in re.split(r";\s*", cookie) if part]
     account = [part for part in cookies if re.match(f"{ACCOUNT_COOKIE}=.", part)]
     if not account:
-        raise MusicctlError(
+        raise TarabError(
             f"What you copied is from a browser without a login. {AGAIN}", action="login_ytmusic"
         )
     return (

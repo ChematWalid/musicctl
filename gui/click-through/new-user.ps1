@@ -3,17 +3,17 @@
 Goes the ways of new_user.json through the real GUI on Windows: a user without songs, plays, logins and programs. At the
 end spotDL is installed for a login that needs it, and the login goes on by itself.
 .DESCRIPTION
-Only for a machine that has no musicctl, no library and no spotDL: CI. The GUI is closed after each part and opened again.
-The command that the GUI runs is in MUSICCTL.
+Only for a machine that has no Tarab, no library and no spotDL: CI. The GUI is closed after each part and opened again.
+The command that the GUI runs is in TARAB.
 .EXAMPLE
-new-user.ps1 -Program musicctl-gui.exe
+new-user.ps1 -Program tarab-gui.exe
 #>
 param([Parameter(Mandatory)] [string]$Program)
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 . $PSScriptRoot/../../packaging/windows/window.ps1
 $MinutesToInstall = 10
-if (Test-Path "$env:APPDATA\musicctl") { throw "Somebody has used musicctl here" }
+if (Test-Path "$env:APPDATA\tarab") { throw "Somebody has used Tarab here" }
 
 $parts = Get-Content -Raw -Encoding UTF8 $PSScriptRoot/new_user.json | ConvertFrom-Json
 if ($parts.Count -lt 2) { throw "The parts were not read one by one" }
@@ -36,5 +36,5 @@ $PatienceSeconds = 60 * $MinutesToInstall
 $PatienceSeconds = 90
 Save-Picture "nobody-program-3-installed"
 Wait-Shown "1. Open the page"
-if (-not (& $env:MUSICCTL setup --programs | Select-String "^spotdl\tinstalled")) { throw "musicctl does not find spotDL" }
+if (-not (& $env:TARAB setup --programs | Select-String "^spotdl\tinstalled")) { throw "Tarab does not find spotDL" }
 Close-Window

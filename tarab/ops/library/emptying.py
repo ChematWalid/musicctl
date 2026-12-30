@@ -44,7 +44,7 @@ def look(cfg: MusicConfig) -> TrashState:
 
 
 def clear(cfg: MusicConfig, dry_run: bool = False) -> Cleared:
-    """Delete for good what is in the trash. What has no list of musicctl stays."""
+    """Delete for good what is in the trash. What has no list of Tarab stays."""
     done = Cleared()
     for batch in reversed(list(batches(cfg.state_dir))):
         songs, size = songs_in(batch), size_of(batch)

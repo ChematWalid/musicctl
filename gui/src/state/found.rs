@@ -60,7 +60,7 @@ impl Shared {
         });
     }
 
-    /// `name` is as musicctl writes it: a playlist that has it is only replaced when the user agrees.
+    /// `name` is as Tarab writes it: a playlist that has it is only replaced when the user agrees.
     fn save_as(&mut self, ui: &mut Ui<'_>, file: String, name: String) {
         if !self.has(&Source::Playlist(name.clone())) {
             self.import_tracks(ui, &file, &name);
@@ -100,7 +100,7 @@ fn repeats(client: &dyn Client, query: &str) -> bool {
 
 /// `tracks` as a JSPF playlist: it keeps order and repetitions, and links of songs that are not here.
 ///
-/// musicctl decodes a file name twice.
+/// Tarab decodes a file name twice.
 fn playlist_file(tracks: &[Track]) -> String {
     let track = |track: &Track| {
         let file = track.file.replace('%', "%2525");
@@ -116,7 +116,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn files_are_named_so_that_musicctl_finds_them() {
+    fn files_are_named_so_that_tarab_finds_them() {
         let here = Track { file: "100%.mp3".into(), title: "T".into(), duration: 2, ..Track::default() };
         let there = Track { url: "https://x/y".into(), ..Track::default() };
         let file: Value = serde_json::from_str(&playlist_file(&[here, there])).unwrap();

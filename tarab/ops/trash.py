@@ -21,7 +21,7 @@ from ..core.copying import copy, same_content, stands_for
 from ..core.fsutil import atomic_write_text
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.stamps import moment, new_stamp
-from ..errors import MusicctlError
+from ..errors import TarabError
 from ..lyrics.files import sidecar, words_path
 from ..platform.files import remove, replace
 from ..platform.reading import read_json_if_there
@@ -97,14 +97,14 @@ def _carry(source: Path, target: Path) -> None:
 
     Raises:
         OSError: If it cannot be moved. Then it is where it was, and nowhere else.
-        MusicctlError: The same, for a copy that is not like the original.
+        TarabError: The same, for a copy that is not like the original.
     """
     if source.stat().st_dev == target.parent.stat().st_dev:
         replace(source, target)
         return
     size = copy(source, target)[0]
     if not stands_for(target, size):
-        raise MusicctlError(f"The copy of {source} is gone.")
+        raise TarabError(f"The copy of {source} is gone.")
     try:
         remove(source)
     except OSError:
@@ -149,7 +149,7 @@ def discard(
         try:
             for file in (name, *(extra for extra, owner in along.items() if owner == name)):
                 _carry(tracks_dir / file, folder / file)
-        except (OSError, MusicctlError) as exc:
+        except (OSError, TarabError) as exc:
             log.warning("Could not move %s to the trash: %s", name, exc)
             if (tracks_dir / name).exists():
                 failed.append(name)
@@ -238,14 +238,14 @@ def _read(folder: Path) -> Batch | None:
             raise ValueError("it names files outside the trash")
         batch = Batch(folder, str(told["reason"]), songs, files, **_of_playlist(told))
         log.debug("%s is from %s", folder, batch.at)
-    except (ValueError, LookupError, TypeError, MusicctlError) as exc:
+    except (ValueError, LookupError, TypeError, TarabError) as exc:
         log.warning("Leaving %s alone: %s", folder, exc)
         return None
     return batch
 
 
 def _of_playlist(told: dict[str, Any]) -> dict[str, str]:
-    """What the list tells of a playlist; one of an older musicctl tells less."""
+    """What the list tells of a playlist; one of an older Tarab tells less."""
     return {name: str(told.get(name, "")) for name in ("playlist", "made_on", "text", "into")}
 
 

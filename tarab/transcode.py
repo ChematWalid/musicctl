@@ -19,7 +19,7 @@ from mutagen.oggopus import OggOpus
 from .core import jobs
 from .core.fsutil import link_or_copy
 from .download.tools import find_bin
-from .errors import MusicctlError
+from .errors import TarabError
 from .platform.files import remove, replace
 from .smart.tags import read_tags
 
@@ -66,7 +66,7 @@ def convert(src: Path, dest: Path, profile: Profile) -> None:
     A source already in the target format at or below the target bitrate is linked or copied.
 
     Raises:
-        MusicctlError: If ffmpeg cannot convert the file.
+        TarabError: If ffmpeg cannot convert the file.
     """
     dest.parent.mkdir(parents=True, exist_ok=True)
     if src.suffix.lower() == profile.suffix and 0 < read_tags(src).bitrate <= profile.kbps * VBR_SLACK:
@@ -90,7 +90,7 @@ def _ffmpeg(src: Path, out: Path, profile: Profile) -> None:
     proc = jobs.run([*cmd, "-f", profile.codec, str(out)], capture_output=True, errors="replace")
     if proc.returncode != 0:
         reason = (proc.stderr.strip().splitlines() or [f"exit code {proc.returncode}"])[-1]
-        raise MusicctlError(f"ffmpeg could not convert {src.name}: {reason}")
+        raise TarabError(f"ffmpeg could not convert {src.name}: {reason}")
 
 
 def _pictures(audio: Any) -> list[Picture]:

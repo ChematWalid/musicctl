@@ -3,6 +3,7 @@ The Task Scheduler: tasks of this user, made, asked and removed without administ
 
 A task that the user made is never deleted. What the settings say wins all the same: it gets the time and the
 command of the settings and keeps the rest, and `disable` puts back what stood there before (`own_tasks.py`).
+A task that musicctl made keeps its name until it is turned off.
 
 Something that runs all the time is started every five minutes, unless it runs: a task that begins at the
 login needs an administrator on some computers, and this one also comes back when it was killed.
@@ -24,21 +25,22 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from ...errors import MusicctlError
-from .. import own_tasks
+from ...errors import TarabError
+from .. import former, own_tasks
 from ..task import Task, TaskState
 from . import processes
 
 assert sys.platform == "win32"
 
-SOURCE = "musicctl timer"
+SOURCE = "tarab timer"
+SOURCES = (SOURCE, f"{former.NAME} timer")
 ASK_SECONDS = 60
 RUNS = 4
 NEVER = 2000
 """The Task Scheduler says a year before this for "never"."""
 CONSOLE = "conhost.exe"
 """With `--headless` it runs a program for the terminal without a window."""
-OURS = re.compile(r"(python|musicctl)[\w.]*\.exe")
+OURS = re.compile(rf"(python|tarab|{former.NAME})[\w.]*\.exe")
 
 BEGIN = """
 $ErrorActionPreference = 'Stop'
@@ -47,14 +49,19 @@ try {
     $service = New-Object -ComObject Schedule.Service
     $service.Connect()
     $folder = $service.GetFolder('\\')
-    try { $task = $folder.GetTask($env:MUSICCTL_TASK) } catch [IO.FileNotFoundException] { $task = $null }
+    $task = $null
+    foreach ($name in $env:TARAB_FORMER_TASK, $env:TARAB_TASK) {
+        try { $task = $folder.GetTask($name); break } catch [IO.FileNotFoundException] { $task = $null }
+    }
 """
 END = """
+    exit 0
 } catch {
     [Console]::Error.Write($_.Exception.Message)
     exit 1
 }
 """
+"""Without `exit 0`, a name that was looked for and not found can make PowerShell end with 1."""
 SHOW = """
     if ($task) {
         @{
@@ -64,14 +71,14 @@ SHOW = """
         } | ConvertTo-Json -Compress
     }
 """
-CREATE = "$task = $folder.RegisterTask($env:MUSICCTL_TASK, [Console]::In.ReadToEnd(), 6, $null, $null, 3)\n"
+CREATE = "$task = $folder.RegisterTask($name, [Console]::In.ReadToEnd(), 6, $null, $null, 3)\n"
 RUN = """
     if ($task.State -ne 4) { [void]$task.Run($null) }
     foreach ($i in 1..50) { if ($task.State -eq 4) { break }; Start-Sleep -Milliseconds 100 }
 """
 STOP = "$task.Stop(0)\n"
 TURN_OFF = "$task.Enabled = $false\n"
-DELETE = "$task.Stop(0); $folder.DeleteTask($env:MUSICCTL_TASK, 0)\n"
+DELETE = "$task.Stop(0); $folder.DeleteTask($name, 0)\n"
 
 
 @dataclass(frozen=True)
@@ -89,7 +96,7 @@ class _Known:
     @property
     def own(self) -> bool:
         """The user made it."""
-        return bool(self.xml) and f"<Source>{SOURCE}</Source>" not in self.xml
+        return bool(self.xml) and not any(f"<Source>{it}</Source>" in self.xml for it in SOURCES)
 
     @property
     def at(self) -> str | None:
@@ -101,7 +108,7 @@ class _Known:
 
 
 def _ask(task: Task, script: str, text: str = "") -> str:
-    """What the PowerShell `script` prints about `task`. Raises `MusicctlError` when it fails."""
+    """What the PowerShell `script` prints about `task`. Raises `TarabError` when it fails."""
     shell = Path(os.environ["SYSTEMROOT"], "System32/WindowsPowerShell/v1.0/powershell.exe")
     code = base64.b64encode((BEGIN + script + END).encode("utf-16-le")).decode()
     try:
@@ -113,13 +120,13 @@ def _ask(task: Task, script: str, text: str = "") -> str:
             errors="replace",
             check=False,
             timeout=ASK_SECONDS,
-            env=os.environ | {"MUSICCTL_TASK": task.name},
+            env=os.environ | {"TARAB_TASK": task.name, "TARAB_FORMER_TASK": former.unit(task.name)},
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise MusicctlError(f"The Task Scheduler does not answer: {exc}") from exc
+        raise TarabError(f"The Task Scheduler does not answer: {exc}") from exc
     if done.returncode != 0:
-        raise MusicctlError(f"The Task Scheduler refused: {done.stderr.strip() or done.returncode}")
+        raise TarabError(f"The Task Scheduler refused: {done.stderr.strip() or done.returncode}")
     return done.stdout
 
 
@@ -169,7 +176,7 @@ def enable(task: Task, at: str | None) -> None:
         at: Time of day, `HH:MM` (default: the present one, else soon after midnight).
 
     Raises:
-        MusicctlError: If the Task Scheduler does not do it.
+        TarabError: If the Task Scheduler does not do it.
     """
     now = _known(task)
     text = own_tasks.changed(now.xml, at, CONSOLE, _arguments(task)) if now.own else _xml(task, at or now.at)
@@ -177,14 +184,14 @@ def enable(task: Task, at: str | None) -> None:
 
 
 def restart(task: Task) -> None:
-    """End a steady task and start it again. Raises `MusicctlError` if the Task Scheduler does not do it."""
+    """End a steady task and start it again. Raises `TarabError` if the Task Scheduler does not do it."""
     disable(task)
     enable(task, None)
 
 
 def disable(task: Task) -> None:
     """
-    Turn a task off, and remove it if musicctl made it, else put it back as it was. Raises `MusicctlError` if Windows refuses.
+    Turn a task off, and remove it if Tarab made it, else put it back as it was. Raises `TarabError` if Windows refuses.
 
     Only the console ends with the task, so the programs are ended here.
     """
@@ -203,7 +210,7 @@ def disable(task: Task) -> None:
 
 
 def state(task: Task) -> TaskState:
-    """How the task is doing. Raises `MusicctlError` when Windows does not say it."""
+    """How the task is doing. Raises `TarabError` when Windows does not say it."""
     now = _known(task)
     if task.steady:
         ok = now.state == RUNS if now.enabled else None
@@ -222,7 +229,7 @@ def _moment(text: str) -> str | None:
 
 
 def _inside(console: int) -> list[int]:
-    """What runs in the console of a task: the `.exe` of musicctl, the Python that it starts, and so on."""
+    """What runs in the console of a task: the `.exe` of Tarab, the Python that it starts, and so on."""
     children = {parent: child for child, (parent, _name) in processes.parents().items()}
     found = []
     while (console := children.pop(console, 0)) != 0:
@@ -240,7 +247,7 @@ def started_by_timer() -> bool:
 
 def where_to_look(task: Task) -> str:
     """What tells why a steady task does not run."""
-    return f"`musicctl {' '.join(task.arguments)}` in a terminal says why"
+    return f"`tarab {' '.join(task.arguments)}` in a terminal says why"
 
 
 def print_old_timer() -> None:

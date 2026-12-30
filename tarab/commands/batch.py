@@ -1,4 +1,4 @@
-"""`musicctl batch`: download and add every row of a CSV/JSON file."""
+"""`tarab batch`: download and add every row of a CSV/JSON file."""
 
 from __future__ import annotations
 

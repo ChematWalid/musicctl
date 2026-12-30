@@ -112,7 +112,7 @@ def test_a_playlist_for_today_says_when_and_why(
 
 
 def test_last_weeks_monday_is_not_todays(store: PlaylistStore) -> None:
-    """An older musicctl made the playlist without noting it."""
+    """An older Tarab made the playlist without noting it."""
     store.save("Monday Recommendation", store.load("Mix"))
     file = store.index_path("Monday Recommendation")
     for made, due in ((MONDAY, False), (MONDAY - timedelta(days=7), True)):
@@ -320,14 +320,14 @@ def test_the_timer_is_written_turned_on_and_removed(
     assert (now["enabled"], now["own"], now["at"], now["ok"]) == (True, False, "07:30", False)
     assert datetime.fromisoformat(now["next"]).timestamp() == 1790000000
     written = units()
-    assert written.keys() == {"musicctl-daily-recommend.service", "musicctl-daily-recommend.timer"}
-    service, timer = written["musicctl-daily-recommend.service"], written["musicctl-daily-recommend.timer"]
+    assert written.keys() == {"tarab-daily-recommend.service", "tarab-daily-recommend.timer"}
+    service, timer = written["tarab-daily-recommend.service"], written["tarab-daily-recommend.timer"]
     assert "recommend --daily --if-due" in service and f'"-c" "{sandbox}/config.toml"' in service
     assert "OnCalendar=*-*-* 07:30:00" in timer and "Persistent=true" in timer
     assert run(sandbox, "-q", "timer", "enable", "daily") == 0
     assert units() == written
     asked = (systemctl / "asked").read_text()
-    assert asked.index("daemon-reload") < asked.index("enable --now musicctl-daily-recommend.timer")
+    assert asked.index("daemon-reload") < asked.index("enable --now tarab-daily-recommend.timer")
     assert run(sandbox, "-q", "timer", "disable", "daily") == 0
     assert units() == {} and not (systemctl / "on").exists()
 
@@ -395,10 +395,10 @@ def test_settings_win_over_units_of_the_user_which_are_never_changed(
     folder = Path("~/.config/systemd/user").expanduser()
     folder.mkdir(parents=True)
     contrib = Path(__file__).parent.parent / "contrib" / "systemd"
-    for name in ("musicctl-daily-recommend.service", "musicctl-daily-recommend.timer"):
+    for name in ("tarab-daily-recommend.service", "tarab-daily-recommend.timer"):
         (folder / name).write_text((contrib / name).read_text())
     mine = units()
-    service, timer = (f"musicctl-daily-recommend.{kind}.d/musicctl.conf" for kind in ("service", "timer"))
+    service, timer = (f"tarab-daily-recommend.{kind}.d/tarab.conf" for kind in ("service", "timer"))
     assert run(sandbox, "--json", "timer", "enable", "daily") == 0
     assert json.loads(capsys.readouterr().out)["data"]["own"] is True
     added = units()
@@ -416,10 +416,10 @@ def test_settings_win_over_units_of_the_user_which_are_never_changed(
 
 def test_other_additions_of_the_user_stay(sandbox: Path, systemctl: Path) -> None:
     folder = Path("~/.config/systemd/user").expanduser()
-    theirs = folder / "musicctl-daily-recommend.timer.d" / "mine.conf"
+    theirs = folder / "tarab-daily-recommend.timer.d" / "mine.conf"
     theirs.parent.mkdir(parents=True)
     theirs.write_text("[Timer]\nPersistent=false\n")
-    (folder / "musicctl-daily-recommend.timer").write_text("[Timer]\nOnCalendar=06:15\n")
+    (folder / "tarab-daily-recommend.timer").write_text("[Timer]\nOnCalendar=06:15\n")
     mine = units()
     assert run(sandbox, "-q", "timer", "enable", "daily", "--at", "07:30") == 0
     assert run(sandbox, "-q", "timer", "disable", "daily") == 0
@@ -443,8 +443,8 @@ def test_what_goes_wrong_with_systemd_is_said(
 @pytest.mark.parametrize(
     ("name", "instead"),
     [
-        ("daily", "`musicctl recommend --daily` makes"),
-        ("watch", "`musicctl watch` counts as long as it runs."),
+        ("daily", "`tarab recommend --daily` makes"),
+        ("watch", "`tarab watch` counts as long as it runs."),
     ],
 )
 def test_where_no_systemd_runs_that_is_said_and_what_to_do(

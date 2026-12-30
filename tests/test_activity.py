@@ -24,7 +24,7 @@ from tarab.commands import COMMANDS, CommandSpec, Context, player
 from tarab.core import activity
 from tarab.core.activity import ActivityLog
 from tarab.core.config import MusicConfig
-from tarab.errors import MusicctlError, NothingYetError
+from tarab.errors import NothingYetError, TarabError
 from tarab.platform import programs
 from tarab.query import playing
 from tarab.server import RpcServer, Service
@@ -42,7 +42,7 @@ from tests.test_sync_engine import FakeSource, remote
 SECRET = "AQDsecretsecret"
 
 
-def musicctl(sandbox: Path, *args: str) -> int:
+def tarab(sandbox: Path, *args: str) -> int:
     return main(["-c", str(sandbox / "config.toml"), *args])
 
 
@@ -53,8 +53,8 @@ def log_of(cfg: MusicConfig) -> list[dict[str, Any]]:
 def test_a_change_is_recorded_with_its_result(
     sandbox: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert musicctl(sandbox, "playlist", "create", "Mix") == 0
-    assert musicctl(sandbox, "playlist", "create", "Mix") != 0
+    assert tarab(sandbox, "playlist", "create", "Mix") == 0
+    assert tarab(sandbox, "playlist", "create", "Mix") != 0
     failed, done = log_of(cfg)
     assert done["command"] == f"-c {sandbox / 'config.toml'} playlist create Mix"
     assert (done["title"], done["state"], done["origin"]) == ("Created the playlist Mix", "done", "terminal")
@@ -64,9 +64,9 @@ def test_a_change_is_recorded_with_its_result(
     path = cfg.state_dir / "activity.jsonl"
     assert private(path)
     capsys.readouterr()
-    assert musicctl(sandbox, "activity", "--limit", "1", "--json") == 0
+    assert tarab(sandbox, "activity", "--limit", "1", "--json") == 0
     assert json.loads(capsys.readouterr().out)["data"] == [failed]
-    assert musicctl(sandbox, "activity", "--limit", "0") == 2
+    assert tarab(sandbox, "activity", "--limit", "0") == 2
 
 
 def test_what_helps_is_recorded_with_the_error(
@@ -75,7 +75,7 @@ def test_what_helps_is_recorded_with_the_error(
     add: Callable[..., None] = request.getfixturevalue("command")
 
     def raises(ctx: Context) -> int:
-        raise MusicctlError("No login.", action="login_lastfm")
+        raise TarabError("No login.", action="login_lastfm")
 
     def warns(ctx: Context) -> int:
         logging.getLogger("tarab").warning("Nothing came.", extra={"action": "login_spotify"})
@@ -83,7 +83,7 @@ def test_what_helps_is_recorded_with_the_error(
 
     for name, run in (("raises", raises), ("warns", warns)):
         add(name, run, mutates=True)
-        assert musicctl(sandbox, name) == 1
+        assert tarab(sandbox, name) == 1
     assert [(it["error"], it["action"]) for it in log_of(cfg)] == [
         ("Nothing came.", "login_spotify"),
         ("No login.", "login_lastfm"),
@@ -99,9 +99,9 @@ READS = [
 
 
 def test_reads_and_dry_runs_are_not_recorded(sandbox: Path, cfg: MusicConfig) -> None:
-    musicctl(sandbox, "playlist", "create", "Mix")
+    tarab(sandbox, "playlist", "create", "Mix")
     for args in READS:
-        musicctl(sandbox, *args)
+        tarab(sandbox, *args)
     assert [e["title"] for e in log_of(cfg)] == ["Created the playlist Mix"]
 
 
@@ -110,15 +110,15 @@ def test_every_command_that_mutates_has_a_title() -> None:
 
 
 def test_programs_are_recorded_by_what_they_change(sandbox: Path, cfg: MusicConfig) -> None:
-    assert musicctl(sandbox, "playlist create Mix ; list | limit 2 | add Mix ; list Mix") == 0
-    assert musicctl(sandbox, "list | nonsense") == 2
+    assert tarab(sandbox, "playlist create Mix ; list | limit 2 | add Mix ; list Mix") == 0
+    assert tarab(sandbox, "list | nonsense") == 2
     assert [e["title"] for e in log_of(cfg)] == ["Created the playlist Mix; Added songs to Mix"]
 
 
 def test_playback_is_recorded_only_when_it_fails(
     sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    musicctl(sandbox, "add", str(sandbox / "Tracks" / "Alpha - One.mp3"), "-p", "Mix")
+    tarab(sandbox, "add", str(sandbox / "Tracks" / "Alpha - One.mp3"), "-p", "Mix")
     before = log_of(cfg)
     monkeypatch.setattr(playing, "play_in_background", lambda *args: None)
     monkeypatch.setattr(player, "act", lambda *args: Status("mpv", "playing"))
@@ -129,20 +129,20 @@ def test_playback_is_recorded_only_when_it_fails(
     monkeypatch.setenv("PATH", str(bindir))
     runs = [["play", "Mix", "--background"], ["list Mix | play --background"], ["player", "next"]]
     for args in runs:
-        assert musicctl(sandbox, *args) == 0
+        assert tarab(sandbox, *args) == 0
     assert log_of(cfg) == before
 
     def fail(*args: object) -> None:
-        raise MusicctlError("mpv did not start playing: Could not open audio device")
+        raise TarabError("mpv did not start playing: Could not open audio device")
 
     monkeypatch.setattr(playing, "play_in_background", fail)
     monkeypatch.setattr(player, "act", fail)
     for args in runs:
-        assert musicctl(sandbox, *args) == 1
+        assert tarab(sandbox, *args) == 1
     found = log_of(cfg)[: -len(before)][::-1]
     assert [e["title"] for e in found] == ["Play Mix", "Play songs", "Go to the next song"]
     assert {(e["kind"], e["state"]) for e in found} == {("playback", "failed")}
-    assert musicctl(sandbox, "list Mix | add Other | play --background") == 1
+    assert tarab(sandbox, "list Mix | add Other | play --background") == 1
     assert log_of(cfg)[0]["kind"] == "task"
 
 
@@ -189,12 +189,12 @@ def test_a_sync_that_only_misses_songs_is_done(
 ) -> None:
     songs = [remote(title, "Nobody", "Mix", number) for number, title in enumerate(titles)]
     monkeypatch.setitem(SOURCES._items, "spotify", OneGone(songs))
-    code = musicctl(sandbox, *line)
+    code = tarab(sandbox, *line)
     [entry] = log_of(cfg)
     assert (code, entry["state"], entry["missing"]) == (int(state == "failed" or missing > 0), state, missing)
     assert bool(entry["error"]) is (state == "failed")
     capsys.readouterr()
-    assert musicctl(sandbox, "activity") == 0
+    assert tarab(sandbox, "activity") == 0
     assert (" missing)" in capsys.readouterr().out) is bool(missing)
 
 
@@ -202,7 +202,7 @@ def test_a_song_that_is_still_missing_is_counted_each_time(
     sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setitem(SOURCES._items, "spotify", OneGone([remote("Gone", "Nobody", "Mix", 1)]))
-    assert [musicctl(sandbox, "sync", "spotify") for _ in range(4)] == [1, 0, 0, 0]
+    assert [tarab(sandbox, "sync", "spotify") for _ in range(4)] == [1, 0, 0, 0]
     assert [(e["state"], e["missing"]) for e in log_of(cfg)] == [("done", 1)] * 4
 
 
@@ -212,7 +212,7 @@ def test_songs_that_were_not_tried_again_do_not_count_as_tried(
     """Three tries for each of three songs, then a week without one. The exit code only tells of new failures."""
     songs = [remote(f"Gone {number}", "Nobody", "Mix", number) for number in range(3)]
     monkeypatch.setitem(SOURCES._items, "spotify", OneGone(songs))
-    assert [musicctl(sandbox, "sync", "spotify") for _ in range(4)] == [1, 0, 0, 0]
+    assert [tarab(sandbox, "sync", "spotify") for _ in range(4)] == [1, 0, 0, 0]
     found = log_of(cfg)[::-1]
     assert [(e["state"], e["missing"]) for e in found] == [("failed", 3)] * 3 + [("done", 3)]
     assert "None of the 3 songs" in found[1]["error"]
@@ -265,12 +265,12 @@ def test_secrets_are_never_recorded(
     sandbox: Path, cfg: MusicConfig, args: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def refuse(cfg: MusicConfig, text: str) -> None:
-        raise MusicctlError(f"Bad login {text!r}, at {text[-20:]}")
+        raise TarabError(f"Bad login {text!r}, at {text[-20:]}")
 
     monkeypatch.setattr(spotify, "finish_auth", refuse)
     monkeypatch.setattr(ytmusic, "finish_auth", refuse)
     monkeypatch.setattr("sys.stdin", io.StringIO(f"cookie: {SECRET}"))
-    assert musicctl(sandbox, *args) != 0
+    assert tarab(sandbox, *args) != 0
     text = (cfg.state_dir / "activity.jsonl").read_text()
     assert len(log_of(cfg)) == 1
     assert "secretsecret" not in text and "***" in text
@@ -315,7 +315,7 @@ def test_what_only_reads_is_not_recorded_whatever_its_title(rpc: RpcServer, cfg:
 
 def test_arguments_are_left_out_when_they_are_very_long(sandbox: Path, cfg: MusicConfig) -> None:
     """Half a command does something else."""
-    assert musicctl(sandbox, "playlist", "delete", *["x" * 100] * 50) != 0
+    assert tarab(sandbox, "playlist", "delete", *["x" * 100] * 50) != 0
     [entry] = log_of(cfg)
     assert entry["args"] == () or entry["args"] == []
 
@@ -329,7 +329,7 @@ def test_a_start_without_anything_is_no_failure(
         raise NothingYetError("There is nothing to start from yet.", action="add_songs")
 
     command("begin", run, mutates=True)
-    assert musicctl(sandbox, "begin") == 1
+    assert tarab(sandbox, "begin") == 1
     [entry] = log_of(cfg)
     assert (entry["state"], entry["error"]) == ("done", None)
     assert (entry["summary"], entry["action"]) == ("There is nothing to start from yet.", "add_songs")
@@ -340,7 +340,7 @@ def test_the_login_address_is_not_recorded(
 ) -> None:
     url = f"https://accounts.example.org/authorize?client_id=1&state={SECRET}&token={SECRET}"
     monkeypatch.setattr(spotify, "start_auth", lambda cfg: url)
-    assert musicctl(sandbox, "auth", "spotify", "--start") == 0
+    assert tarab(sandbox, "auth", "spotify", "--start") == 0
     [entry] = log_of(cfg)
     assert entry["title"] == "Began to log in to Spotify" and SECRET not in json.dumps(entry)
 
@@ -356,19 +356,19 @@ def test_origin_is_who_asked(
     too.
     """
     body = {"jsonrpc": "2.0", "id": 1, "method": "command", "params": {"args": ["playlist", "create", "A"]}}
-    post(rpc, body, {"X-Musicctl-Client": "gui"})
+    post(rpc, body, {"X-Tarab-Client": "gui"})
     body["params"] = {"args": ["playlist", "create", "B"]}
     post(rpc, body)
     listener = Listener(rpc)
     start = body | {"method": "start", "params": {"args": ["playlist", "create", "C"]}}
-    post(rpc, start, {"X-Musicctl-Client": "gui"})
+    post(rpc, start, {"X-Tarab-Client": "gui"})
     listener.until(lambda e: e["type"] == "finished")
     if sys.platform != "win32":
         monkeypatch.setenv("SYSTEMD_EXEC_PID", str(os.getpid()))
-        musicctl(sandbox, "playlist", "create", "D")
+        tarab(sandbox, "playlist", "create", "D")
         assert log_of(cfg)[0]["origin"] == "timer"
     monkeypatch.setenv("SYSTEMD_EXEC_PID", "1")
-    musicctl(sandbox, "playlist", "create", "E")
+    tarab(sandbox, "playlist", "create", "E")
     found = {e["title"][-1]: e["origin"] for e in log_of(cfg) if e["origin"] != "timer"}
     assert found == {"A": "gui", "B": "serve", "C": "gui", "E": "terminal"}
 
@@ -379,7 +379,7 @@ def test_events_tell_about_every_process(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(events, "EVENT_SOURCES", [events.activity_changes])
-    musicctl(sandbox, "playlist", "create", "Before")
+    tarab(sandbox, "playlist", "create", "Before")
     listener = Listener(rpc)
     cmd = [sys.executable, "-m", "tarab", "-c", str(sandbox / "config.toml"), "playlist", "create", "Mix"]
     subprocess.run(cmd, check=True, capture_output=True)
@@ -406,9 +406,9 @@ def test_how_a_run_ends(
     COMMANDS.register("probe", CommandSpec("probe", "Probe it", lambda p: None, run))
     if kind == "crash":
         with pytest.raises(RuntimeError):
-            musicctl(sandbox, "probe")
+            tarab(sandbox, "probe")
     else:
-        musicctl(sandbox, "probe")
+        tarab(sandbox, "probe")
     [e] = log_of(cfg)
     assert e["title"] == "Probe it"
     expected = {
@@ -477,13 +477,13 @@ def test_damage_and_an_unwritable_log_do_not_stop_commands(
     path = cfg.state_dir / "activity.jsonl"
     path.parent.mkdir(exist_ok=True)
     path.write_bytes(b'[1]\n{"id": "half\xff')
-    assert musicctl(sandbox, "playlist", "create", "Mix\udcff") == 2
+    assert tarab(sandbox, "playlist", "create", "Mix\udcff") == 2
     assert len(log_of(cfg)) == 1
-    assert musicctl(sandbox, "activity", "--json") == 0
+    assert tarab(sandbox, "activity", "--json") == 0
     path.unlink()
     path.mkdir()
     capsys.readouterr()
-    assert musicctl(sandbox, "playlist", "create", "Other", "--json") == 0
+    assert tarab(sandbox, "playlist", "create", "Other", "--json") == 0
     assert "not recorded" in json.loads(capsys.readouterr().out)["meta"]["warnings"][0]
 
 

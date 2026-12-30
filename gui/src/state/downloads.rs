@@ -1,4 +1,4 @@
-//! Lists of songs for musicctl, and downloads of songs that were chosen from one.
+//! Lists of songs for Tarab, and downloads of songs that were chosen from one.
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -64,13 +64,13 @@ impl Lists {
 /// The file is there already, and only its user can read it.
 fn replace(file: &Path, text: &str) {
     if let Err(error) = std::fs::write(file, text) {
-        eprintln!("musicctl-gui: {}: {error}", file.display());
+        eprintln!("tarab-gui: {}: {error}", file.display());
     }
 }
 
 fn delete(file: &Path) {
     if let Err(error) = std::fs::remove_file(file) {
-        eprintln!("musicctl-gui: {}: {error}", file.display());
+        eprintln!("tarab-gui: {}: {error}", file.display());
     }
 }
 
@@ -98,7 +98,7 @@ impl Shared {
     pub(super) fn write_list(&mut self, text: &str, kind: &str) -> Option<PathBuf> {
         let file = self.lists_of_songs.write(text, kind);
         file.inspect_err(|error| {
-            self.error = Some(format!("Cannot pass the songs to musicctl: {error}").into());
+            self.error = Some(format!("Cannot pass the songs to Tarab: {error}").into());
         })
         .ok()
     }
@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn only_old_lists_are_deleted() {
-        let folder = std::env::temp_dir().join(format!("musicctl-gui-lists-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("tarab-gui-lists-{}", std::process::id()));
         let lists = Lists::new(folder.clone());
         let [old, new] = [(); 2].map(|()| lists.write("[]", "json").unwrap());
         let long_ago = std::time::SystemTime::now() - KEPT * 2;

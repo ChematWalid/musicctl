@@ -87,7 +87,7 @@ fn a_click_turns_a_theme_on_at_once_and_undo_brings_the_one_before_back() {
     harness.click(Role::Button, paper());
     harness.frame();
     harness.frame();
-    assert_eq!(background(&harness), background_of(&all, "Paper"), "before musicctl answers");
+    assert_eq!(background(&harness), background_of(&all, "Paper"), "before Tarab answers");
     assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use -- Paper"]);
     until(&mut harness, "The theme is Paper");
     answer(&client, "theme list", listing(|_| {}));
@@ -109,7 +109,7 @@ fn a_screen_reader_says_the_name_and_which_one_is_on() {
 fn a_theme_is_turned_on_by_keyboard_and_its_menu_opens() {
     let (client, mut harness) = start();
     open_look(&client, &mut harness, listing(|_| {}));
-    tab_to(&mut harness, "Theme musicctl");
+    tab_to(&mut harness, "Theme Tarab");
     for _ in 0..20 {
         if harness.focused().is_some_and(|it| it.name() == Some(paper())) {
             break;
@@ -133,7 +133,7 @@ fn tab_to(harness: &mut Harness<Gui>, name: &str) {
     panic!("{name} cannot be reached");
 }
 
-/// The look is kept with the window, so the first frame has it before musicctl answers.
+/// The look is kept with the window, so the first frame has it before Tarab answers.
 #[test]
 fn the_look_from_last_time_is_there_from_the_start() {
     let look = Look { theme: "Paper".into(), ..of("Paper") };
@@ -225,7 +225,7 @@ fn unreadable(front: &str, back: &str) -> Value {
             "colours": [front, back]}])
 }
 
-/// The look when musicctl draws one colour of "Mine" as another.
+/// The look when Tarab draws one colour of "Mine" as another.
 fn corrected() -> Value {
     let mut all =
         mine(&[("light.quiet_text", json!("#aaaaaa"))], json!([]), json!({"light.quiet_text": "#666666"}));
@@ -371,7 +371,7 @@ fn the_way_back_is_found_when_everything_has_one_colour() {
     assert!(seen.len() > 5, "its words are seen: {seen:x?}");
     tab_to(&mut harness, "Use the usual look");
     harness.key(Key::Enter);
-    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use --usual-fonts -- musicctl"]);
+    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use --usual-fonts -- Tarab"]);
 }
 
 #[test]
@@ -382,7 +382,7 @@ fn a_key_brings_the_usual_look_back_on_every_page() {
     assert_ne!(background(&harness), usual);
     answer(&client, "theme list", listing(|_| {}));
     harness.shortcut(cpui::Shortcut::parse("mod-shift-t").unwrap());
-    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use --usual-fonts -- musicctl"]);
+    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use --usual-fonts -- Tarab"]);
     assert_eq!(background(&harness), usual);
 }
 
@@ -426,10 +426,10 @@ fn was_called(client: &Fake, line: &str) -> bool {
 #[test]
 fn a_change_of_the_themes_does_not_end_another_that_still_runs() {
     let (client, mut harness) = start();
-    answer(&client, "theme use", json!({"theme": "musicctl"}));
+    answer(&client, "theme use", json!({"theme": "Tarab"}));
     shuffle_slowly(&client, &mut harness);
     press_usual_look(&mut harness);
-    draw_until(&mut harness, "the usual look", |harness| shows(harness, "The theme is musicctl"));
+    draw_until(&mut harness, "the usual look", |harness| shows(harness, "The theme is Tarab"));
     assert!(harness.app.shared.editing, "the shuffle still runs");
     harness.advance(crate::state::patience::PATIENCE);
     harness.frame();
@@ -449,10 +449,10 @@ fn the_key_for_the_usual_look_comes_last_when_another_theme_is_on_its_way() {
     draw_until(&mut harness, "Paper", |_| was_called(&client, "theme use -- Paper"));
     press_usual_look(&mut harness);
     assert_eq!(background(&harness), usual, "at once");
-    assert!(!was_called(&client, "theme use --usual-fonts -- musicctl"));
+    assert!(!was_called(&client, "theme use --usual-fonts -- Tarab"));
     *client.held.lock().unwrap() = None;
-    let lines = until_called(&client, &mut harness, "theme use --usual-fonts -- musicctl");
-    assert_eq!(lines, ["theme use -- Paper", "theme use --usual-fonts -- musicctl"]);
+    let lines = until_called(&client, &mut harness, "theme use --usual-fonts -- Tarab");
+    assert_eq!(lines, ["theme use -- Paper", "theme use --usual-fonts -- Tarab"]);
     assert_eq!(background(&harness), usual);
 }
 
@@ -464,7 +464,7 @@ fn the_key_for_the_usual_look_works_in_front_of_a_dialog() {
     }));
     harness.settle();
     press_usual_look(&mut harness);
-    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use --usual-fonts -- musicctl"]);
+    assert_eq!(until_called(&client, &mut harness, "theme use"), ["theme use --usual-fonts -- Tarab"]);
 }
 
 #[test]
@@ -518,7 +518,7 @@ fn cards_far_away_have_their_names_and_are_whole_when_one_comes_to_them() {
     let last = "More about Vesper";
     assert!(harness.find(Role::Button, "Theme Vesper").is_some(), "a screen reader finds it");
     assert!(harness.find(Role::Button, last).is_none(), "nothing more is drawn");
-    tab_to(&mut harness, "Theme musicctl");
+    tab_to(&mut harness, "Theme Tarab");
     harness.key(Key::End);
     harness.settle();
     let bar = harness.get(Role::Button, "Now playing").rect().y;

@@ -55,7 +55,7 @@ def test_line_timed_song_falls_back_to_estimated_words(tmp_path: Path) -> None:
 
 
 def test_no_lyrics_message(tmp_path: Path) -> None:
-    assert visible(render(tmp_path, "Missing.mp3", 1.0)) == ["No synced lyrics — run: musicctl lyrics fix"]
+    assert visible(render(tmp_path, "Missing.mp3", 1.0)) == ["No synced lyrics — run: tarab lyrics fix"]
 
 
 @pytest.mark.parametrize(

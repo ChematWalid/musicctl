@@ -1,4 +1,4 @@
-"""The musicctl language: clauses, statements, field options, checks before running, carets, `--explain`."""
+"""The Tarab language: clauses, statements, field options, checks before running, carets, `--explain`."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ type Cli = Callable[..., int]
 
 @pytest.fixture
 def cli(lib: MusicConfig, sandbox: Path) -> Cli:
-    """Runs musicctl on the tagged library (Liked: Alpha - One, Beta - Two)."""
+    """Runs Tarab on the tagged library (Liked: Alpha - One, Beta - Two)."""
     return lambda *args: main(["-c", str(sandbox / "config.toml"), *args])
 
 
@@ -435,7 +435,7 @@ REPO = Path(__file__).parent.parent
 def test_documented_programs_are_valid(name: str) -> None:
     """`one-per-artist` is the stage of the example plugin."""
     text = (REPO / name).read_text(encoding="utf-8")
-    programs = re.findall(r'^ *musicctl (?:query --explain )?"([^"\n]+ [^"\n]*)"', text, re.MULTILINE)
+    programs = re.findall(r'^ *tarab (?:query --explain )?"([^"\n]+ [^"\n]*)"', text, re.MULTILINE)
     assert programs
     for found in programs:
         if "one-per-artist" not in found:

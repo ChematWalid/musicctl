@@ -1,4 +1,4 @@
-"""`musicctl stats`: library size, listening statistics and deeper sections."""
+"""`tarab stats`: library size, listening statistics and deeper sections."""
 
 from __future__ import annotations
 

@@ -799,7 +799,7 @@ func render(f cliamp.Frame) []byte {
 	out := make([]string, rows)
 	if len(state.lines) == 0 {
 		mid := max(0, rows/2-1)
-		out[mid] = centered("No synced lyrics — run: musicctl lyrics fix", cols, colorCode("dim"))
+		out[mid] = centered("No synced lyrics — run: tarab lyrics fix", cols, colorCode("dim"))
 		return []byte(strings.Join(out, "\n"))
 	}
 

@@ -1,7 +1,7 @@
 """
 Whether the colours of a theme can be read, and the nearest ones that can.
 
-This is the only place that says so: `musicctl theme`, the GUI and the tests of the ready-made themes go by it. What is
+This is the only place that says so: `tarab theme`, the GUI and the tests of the ready-made themes go by it. What is
 drawn has the nearest colours unless the user keeps their own. The limits for texts and signs are those of WCAG 2.2 AA.
 """
 

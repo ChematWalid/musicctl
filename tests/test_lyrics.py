@@ -10,7 +10,7 @@ import pytest
 from mutagen.id3 import ID3, SYLT, USLT
 
 from tarab.core.config import MusicConfig, load_config
-from tarab.errors import MusicctlError
+from tarab.errors import TarabError
 from tarab.lyrics import fix as fix_mod
 from tarab.lyrics.files import decode_sylt, embed, read, write
 from tarab.lyrics.lrc import LyricLine, current_index, is_synced, parse, render
@@ -129,7 +129,7 @@ def test_lyrics_in_another_encoding_are_not_embedded(tmp_path: Path) -> None:
     song, letters = mp3(tmp_path), "[00:01.00]حبيبي\n".encode("cp1256")
     before = song.read_bytes()
     song.with_suffix(".lrc").write_bytes(letters)
-    with pytest.raises(MusicctlError, match="UTF-8"):
+    with pytest.raises(TarabError, match="UTF-8"):
         embed(song, tmp_path)
     assert song.with_suffix(".lrc").read_bytes() == letters and song.read_bytes() == before
 

@@ -126,7 +126,7 @@ ORDERS: dict[str, Callable[[Catalogue, Params], list[Album]]] = {
     "highest": _none,
     "starred": _none,
 }
-"""The kinds of `getAlbumList2`. musicctl knows no ratings and no liked albums."""
+"""The kinds of `getAlbumList2`. Tarab knows no ratings and no liked albums."""
 
 
 def album_list(asked: Asked) -> Data:

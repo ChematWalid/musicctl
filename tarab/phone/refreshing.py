@@ -6,7 +6,7 @@ import logging
 import threading
 
 from ..app import App
-from ..errors import MusicctlError
+from ..errors import TarabError
 
 log = logging.getLogger("tarab")
 
@@ -33,5 +33,5 @@ class Refresher:
             playlists, self._waiting = sorted(self._waiting), set()
         try:
             self._app.refresh(playlists)
-        except (MusicctlError, OSError) as exc:
+        except (TarabError, OSError) as exc:
             log.warning("phone: the players were not refreshed: %s", type(exc).__name__)

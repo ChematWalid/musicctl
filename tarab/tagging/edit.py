@@ -12,7 +12,7 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.rewriting import copy_of, link_again, links_to, to_drive
 from ..core.tag_writing import open_tags, write_fields
-from ..errors import FileInUseError, MusicctlError, UnusableFileError, UsageError
+from ..errors import FileInUseError, TarabError, UnusableFileError, UsageError
 from ..platform.files import replace
 from ..platform.reading import read_json_if_there
 
@@ -32,7 +32,7 @@ IN_USE = (
 
 
 def read_values(path: Path) -> Values:
-    """All that the tags of `path` say about `FIELDS`. Raises `MusicctlError` if it has no tags to change."""
+    """All that the tags of `path` say about `FIELDS`. Raises `TarabError` if it has no tags to change."""
     tags = open_tags(path, easy=True)
     return {name: [str(value) for value in tags.get(tag) or []] for name, tag in FIELDS.items()}
 
@@ -126,7 +126,7 @@ def undo_edit(cfg: MusicConfig, file: str, dry_run: bool = False) -> Values:
     said = read_values(path)
     last = edits.last(file, said)
     if not _says(said, last["after"]):
-        raise MusicctlError(f"The tags of '{file}' were changed since by something else.")
+        raise TarabError(f"The tags of '{file}' were changed since by something else.")
     if not dry_run:
         _change(cfg, path, last["before"], edits, last["after"])
     return last["before"]
@@ -155,7 +155,7 @@ def _change(cfg: MusicConfig, path: Path, values: Values, edits: TagEdits, befor
                 replace(copy, path.resolve())
     except FileInUseError as exc:
         raise FileInUseError(IN_USE.format(path.name)) from exc
-    except (OSError, MusicctlError) as exc:
+    except (OSError, TarabError) as exc:
         raise UnusableFileError(
             f"Cannot write tags to {path.name}: {exc.__cause__ or exc}", path.parent
         ) from exc
