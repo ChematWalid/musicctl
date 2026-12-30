@@ -66,7 +66,8 @@ pub fn opened(client: Arc<dyn Client>, mut window: Window, other_settings: bool)
 ///
 /// The icon is `assets/tarab-gui.svg` at 128 px. On Wayland it comes from the menu entry instead.
 fn options(state: &WindowState, still: bool) -> Options {
-    let icon = Bitmap::from_png(include_bytes!("../../assets/icon.png")).expect("icon.png is a valid PNG");
+    let icon =
+        Bitmap::from_png(include_bytes!("../../assets/icons/128.png")).expect("128.png is a valid PNG");
     let themes = theme::themes(&state.look, Tint::default(), still);
     Options::new("Tarab")
         .app_id("tarab-gui")

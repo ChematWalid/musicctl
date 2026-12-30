@@ -167,7 +167,7 @@ impl Client for Fake {
     fn command(&self, args: &[String]) -> Result<Envelope, String> {
         let line = args.join(" ");
         if args[0] == "cover" {
-            let icon = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.png");
+            let icon = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icons/128.png");
             let files = &args[2..];
             let has = |file: &str| !["Two.mp3", "Song.mp3"].contains(&file);
             let rows = files.iter().map(|f| json!({"file": f, "cover": has(f).then_some(icon)}));

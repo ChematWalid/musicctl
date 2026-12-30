@@ -48,6 +48,10 @@ if [ -f "$former" ]; then
     mv -f "$former.new" "$former"
 fi
 install -Dm644 assets/tarab-gui.svg "$data/icons/hicolor/scalable/apps/tarab-gui.svg"
+for icon in assets/icons/*.png; do
+    side=$(basename "$icon" .png)
+    install -Dm644 "$icon" "$data/icons/hicolor/${side}x$side/apps/tarab-gui.png"
+done
 install -Dm644 assets/tarab-gui.desktop "$data/applications/tarab-gui.desktop"
 rm -f "$data/icons/hicolor/scalable/apps/musicctl-gui.svg" "$data/applications/musicctl-gui.desktop"
 libraries=$(PATH=$PATH:/usr/sbin:/sbin; ldconfig -p 2>/dev/null) || libraries=unknown
