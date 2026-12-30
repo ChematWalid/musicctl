@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.core.damaged import DamagedFileError
-from musicctl.core.lock import LibraryBusyError, library_lock
-from musicctl.core.manifest import load_manifest, pin_track, unpin_track
-from musicctl.platform.locks import take
+from tarab.core.damaged import DamagedFileError
+from tarab.core.lock import LibraryBusyError, library_lock
+from tarab.core.manifest import load_manifest, pin_track, unpin_track
+from tarab.platform.locks import take
 
 
 def test_pin_unpin_roundtrip(tmp_path: Path) -> None:

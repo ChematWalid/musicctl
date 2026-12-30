@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from musicctl.formats import FORMATS, TrackRef
+from tarab.formats import FORMATS, TrackRef
 
 SAMPLE = [
     TrackRef(

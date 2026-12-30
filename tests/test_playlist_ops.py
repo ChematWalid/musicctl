@@ -9,15 +9,15 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.models import PlaylistEntry, TrackResult
-from musicctl.core.positions import resolve_insert_index
-from musicctl.core.store import PlaylistStore
-from musicctl.formats.m3u import M3U
-from musicctl.ops.edit import add_track
-from musicctl.ops.transform import SliceSpec, slice_into
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.models import PlaylistEntry, TrackResult
+from tarab.core.positions import resolve_insert_index
+from tarab.core.store import PlaylistStore
+from tarab.formats.m3u import M3U
+from tarab.ops.edit import add_track
+from tarab.ops.transform import SliceSpec, slice_into
 
 
 @pytest.fixture

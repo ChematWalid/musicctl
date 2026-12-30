@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.core import stamps
-from musicctl.core.config import MusicConfig
-from musicctl.core.manifest import pin_track
-from musicctl.core.snapshots import KEEP_PER_PLAYLIST, Snapshots
+from tarab.app import open_app
+from tarab.core import stamps
+from tarab.core.config import MusicConfig
+from tarab.core.manifest import pin_track
+from tarab.core.snapshots import KEEP_PER_PLAYLIST, Snapshots
 from tests.test_audio_duplicates import save
 from tests.test_remote_pull import mix
 from tests.test_versions import A, B, C, cli

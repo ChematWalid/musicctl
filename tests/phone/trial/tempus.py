@@ -10,9 +10,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from musicctl.app import open_app
-from musicctl.core.config import MusicConfig
-from musicctl.history.phone import PHONE
+from tarab.app import open_app
+from tarab.core.config import MusicConfig
+from tarab.history.phone import PHONE
 from tests.phone.asking import PASSWORD, USER
 from tests.phone.trial.noting import Notes, noting_server
 from tests.phone.trial.screen import Screen, adb, plays, until

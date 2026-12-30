@@ -464,7 +464,7 @@ musicctl import ~/Downloads/*.mp3               # copy audio files into the libr
 
 Enable more players in config (`[sinks.<name>] enabled = true`): `cmus`, `audacious`,
 `folder` (any format to a folder), `device` (Syncthing phone folder with audio),
-`subsonic` (Navidrome), `jellyfin`, `ytmusic` (auto-push). See `musicctl/config.example.toml`.
+`subsonic` (Navidrome), `jellyfin`, `ytmusic` (auto-push). See `tarab/config.example.toml`.
 
 **Smaller files for the phone or an old car stereo:** add `transcode = "opus 128k"` (or
 `"mp3 320k"`) under `[sinks.device]`, then run `musicctl players sync --only device`. The first run
@@ -875,7 +875,7 @@ musicctl config set gui.accent "#1a7f5a"      # or cover: that of the cover that
 ```
 
 There are quiet and colourful ones, light, dark and pink, among them palettes that many people know from their editor,
-with their authors in [LICENCES.md](../musicctl/themes/ready/LICENCES.md). One that is light and dark follows the
+with their authors in [LICENCES.md](../tarab/themes/ready/LICENCES.md). One that is light and dark follows the
 desktop; `--brightness` chooses a side:
 
 ```sh
@@ -1264,10 +1264,10 @@ source; save it as `~/.config/musicctl/plugins/mine.py`:
 
 from pathlib import Path
 
-from musicctl.lyrics import lrc
-from musicctl.lyrics.sources import LYRIC_SOURCES, FetchedLyrics
-from musicctl.query.expr import FIELDS, Field
-from musicctl.query.stages import stage
+from tarab.lyrics import lrc
+from tarab.lyrics.sources import LYRIC_SOURCES, FetchedLyrics
+from tarab.query.expr import FIELDS, Field
+from tarab.query.stages import stage
 
 FIELDS.register(
     "live", Field("flag", lambda track, ctx: "live" in track.title.lower(), "yes/no: a live version")
@@ -1309,22 +1309,22 @@ Lyric sources are used when the config names them: `[lyrics] line_sources = ["fo
 
 | To add | Register in | Used by |
 | --- | --- | --- |
-| command | `musicctl.commands.COMMANDS` | `musicctl NAME`, statements |
-| player or app | `musicctl.sinks.SINKS` | every playlist write, `[sinks.NAME]` |
-| playlist file format | `musicctl.formats.FORMATS` | `import`, `export` |
-| download site | `musicctl.download.providers.URL_PROVIDERS` | `add URL` |
-| play history | `musicctl.history.HISTORY` | `--source NAME`, `[history] source` |
-| health check | `musicctl.health.CHECKS` | `doctor` |
-| remote playlists | `musicctl.sources.SOURCES` | `sync NAME` |
-| filter field (lower-case name) | `musicctl.query.expr.FIELDS` | `--where`, `--NAME` on sources, smart playlists |
-| pipeline stage | `musicctl.query.stages.STAGES` (or `@stage`) | pipelines; `clauses=`, `takes_clauses=` and `takes_filter=` extend the grammar |
-| lyric source | `musicctl.lyrics.sources.LYRIC_SOURCES` | `[lyrics] line_sources`, `word_sources` |
-| section of the start page | `musicctl.services.home.SECTIONS` | `home`, Home in the window: the first seven with something to show |
-| starter for smart playlists | `musicctl.smart.starters.STARTERS` | `smart starters` |
-| genre provider | `musicctl.tagging.GENRE_PROVIDERS` | `tag genres`, after MusicBrainz and Last.fm |
+| command | `tarab.commands.COMMANDS` | `musicctl NAME`, statements |
+| player or app | `tarab.sinks.SINKS` | every playlist write, `[sinks.NAME]` |
+| playlist file format | `tarab.formats.FORMATS` | `import`, `export` |
+| download site | `tarab.download.providers.URL_PROVIDERS` | `add URL` |
+| play history | `tarab.history.HISTORY` | `--source NAME`, `[history] source` |
+| health check | `tarab.health.CHECKS` | `doctor` |
+| remote playlists | `tarab.sources.SOURCES` | `sync NAME` |
+| filter field (lower-case name) | `tarab.query.expr.FIELDS` | `--where`, `--NAME` on sources, smart playlists |
+| pipeline stage | `tarab.query.stages.STAGES` (or `@stage`) | pipelines; `clauses=`, `takes_clauses=` and `takes_filter=` extend the grammar |
+| lyric source | `tarab.lyrics.sources.LYRIC_SOURCES` | `[lyrics] line_sources`, `word_sources` |
+| section of the start page | `tarab.services.home.SECTIONS` | `home`, Home in the window: the first seven with something to show |
+| starter for smart playlists | `tarab.smart.starters.STARTERS` | `smart starters` |
+| genre provider | `tarab.tagging.GENRE_PROVIDERS` | `tag genres`, after MusicBrainz and Last.fm |
 
 Register an instance, not a class. The methods each type needs are described in the `base.py` next to its
-registry. Raise `musicctl.errors.MusicctlError` for expected failures such as a service being down.
+registry. Raise `tarab.errors.MusicctlError` for expected failures such as a service being down.
 
 - **A plugin is a program that runs with your rights.** Only install files you have read.
 - The directory and its files must belong to you (or root) and must not be writable by anyone else;
@@ -1334,6 +1334,8 @@ registry. Raise `musicctl.errors.MusicctlError` for expected failures such as a 
 - Files starting with `_` or `.` are ignored. A plugin is one file; it cannot import a file next to it.
 - `[plugins] enabled = false` in the config switches the directory off. Plugins installed as Python
   packages (entry points) are not affected.
+- The package was called `musicctl` before. A plugin that imports `musicctl.…`, or a package with entry points such as
+  `musicctl.sinks`, goes on working: both names are the same modules.
 
 ---
 

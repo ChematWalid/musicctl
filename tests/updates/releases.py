@@ -17,7 +17,7 @@ from json import dumps, loads
 from pathlib import Path
 from typing import Any
 
-from musicctl import __version__
+from tarab import __version__
 from tests.conftest import REAL_PATH, executable
 
 NEW = "99.0.0"

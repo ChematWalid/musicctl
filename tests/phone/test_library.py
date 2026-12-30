@@ -7,10 +7,10 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.phone import Api, library
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.phone import Api, library
 from tests.phone.asking import USER, XML, api_of, ask, ask_xml
 from tests.test_collections import add_song
 from tests.test_collections import songs as songs

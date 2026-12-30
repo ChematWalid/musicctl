@@ -8,16 +8,16 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.models import TrackResult
-from musicctl.ops.edit import add_track
-from musicctl.services import ytmusic as yt_service
-from musicctl.sources import SOURCES
-from musicctl.sources import ytmusic as yt_source
-from musicctl.sources.base import FetchRequest
-from musicctl.sync.engine import SyncEngine, SyncOptions
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.models import TrackResult
+from tarab.ops.edit import add_track
+from tarab.services import ytmusic as yt_service
+from tarab.sources import SOURCES
+from tarab.sources import ytmusic as yt_source
+from tarab.sources.base import FetchRequest
+from tarab.sync.engine import SyncEngine, SyncOptions
 
 
 def configure(sandbox: Path, extra: str) -> MusicConfig:

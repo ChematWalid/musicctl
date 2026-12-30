@@ -13,22 +13,22 @@ from pathlib import Path
 
 import pytest
 
-from musicctl import events
-from musicctl.app import open_app
-from musicctl.core.config import MusicConfig
-from musicctl.core.models import TrackResult
-from musicctl.core.progress import no_progress
-from musicctl.core.snapshots import Snapshots
-from musicctl.core.store import PlaylistStore
-from musicctl.history import HISTORY, Play, journal
-from musicctl.ops.edit import add_track
-from musicctl.services import covers as cover_module
-from musicctl.services.collections import _playlists
-from musicctl.services.covers import covers
-from musicctl.smart.context import default_history
-from musicctl.smart.engine import candidates
-from musicctl.smart.rules import SmartRule
-from musicctl.smart.warm import WarmContext
+from tarab import events
+from tarab.app import open_app
+from tarab.core.config import MusicConfig
+from tarab.core.models import TrackResult
+from tarab.core.progress import no_progress
+from tarab.core.snapshots import Snapshots
+from tarab.core.store import PlaylistStore
+from tarab.history import HISTORY, Play, journal
+from tarab.ops.edit import add_track
+from tarab.services import covers as cover_module
+from tarab.services.collections import _playlists
+from tarab.services.covers import covers
+from tarab.smart.context import default_history
+from tarab.smart.engine import candidates
+from tarab.smart.rules import SmartRule
+from tarab.smart.warm import WarmContext
 from tests.test_covers import JPEG, embed
 
 NOON = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
@@ -100,7 +100,7 @@ def test_a_changed_playlist_does_not_make_the_plays_be_read_again(
     assert len(asked) == 1
     (cfg.tracks_dir / song).rename(cfg.tracks_dir / "Else - Where.mp3")
     assert song not in warm.get(cfg, store, no_progress).file_plays(provider, 0)
-    monkeypatch.setattr("musicctl.smart.warm.PLAYS_SECONDS", 0.0)
+    monkeypatch.setattr("tarab.smart.warm.PLAYS_SECONDS", 0.0)
     time.sleep(0.02)
     warm.get(cfg, store, no_progress).file_plays(provider, 0)
     assert len(asked) == 2

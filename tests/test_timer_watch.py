@@ -12,14 +12,14 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.lock import library_lock, lock_holder
-from musicctl.errors import MusicctlError
-from musicctl.platform import timers as system
-from musicctl.platform.task import TaskState
-from musicctl.services import timers
-from musicctl.services import watch as watching
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.lock import library_lock, lock_holder
+from tarab.errors import MusicctlError
+from tarab.platform import timers as system
+from tarab.platform.task import TaskState
+from tarab.services import timers
+from tarab.services import watch as watching
 from tests.conftest import TIMERS, executable
 
 UNIT = "musicctl-watch.service"
@@ -123,7 +123,7 @@ def test_a_waiting_watcher_takes_over_and_never_counts_beside_another(
     cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     held = (
-        "import os, sys; from pathlib import Path; from musicctl.core.lock import library_lock\n"
+        "import os, sys; from pathlib import Path; from tarab.core.lock import library_lock\n"
         f"with library_lock(Path({str(cfg.state_dir)!r}), filename={watching.LOCK_FILENAME!r}):\n"
         "    print(os.getpid(), flush=True); sys.stdin.read()"
     )
@@ -146,7 +146,7 @@ def test_a_waiting_watcher_takes_over_and_never_counts_beside_another(
         other.stdin.close()
         other.wait()
 
-    monkeypatch.setattr("musicctl.core.lock.time.sleep", sleep)
+    monkeypatch.setattr("tarab.core.lock.time.sleep", sleep)
     monkeypatch.setattr(watching, "bus_players", lambda players: [])
     monkeypatch.setattr(watching, "_watch", lambda *_: begun.append(other.poll()) or 0)
     assert watching.watch(cfg, [], wait=True) == 0

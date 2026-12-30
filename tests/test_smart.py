@@ -11,16 +11,16 @@ import pytest
 from mutagen.easyid3 import EasyID3
 from mutagen.id3 import ID3
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.models import TrackResult
-from musicctl.errors import UsageError
-from musicctl.history import HISTORY, Play
-from musicctl.ops.edit import add_track
-from musicctl.smart.context import EvalContext
-from musicctl.smart.engine import evaluate
-from musicctl.smart.rules import parse_rule
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.models import TrackResult
+from tarab.errors import UsageError
+from tarab.history import HISTORY, Play
+from tarab.ops.edit import add_track
+from tarab.smart.context import EvalContext
+from tarab.smart.engine import evaluate
+from tarab.smart.rules import parse_rule
 
 NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 

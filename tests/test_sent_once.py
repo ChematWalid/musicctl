@@ -11,13 +11,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from musicctl.core.config import MusicConfig
-from musicctl.errors import MusicctlError
-from musicctl.history import HISTORY
-from musicctl.history.base import Play
-from musicctl.history.scrobble import load_cursors, scrobble
-from musicctl.sinks import http
-from musicctl.sinks.subsonic import SubsonicClient
+from tarab.core.config import MusicConfig
+from tarab.errors import MusicctlError
+from tarab.history import HISTORY
+from tarab.history.base import Play
+from tarab.history.scrobble import load_cursors, scrobble
+from tarab.sinks import http
+from tarab.sinks.subsonic import SubsonicClient
 
 
 @pytest.fixture(autouse=True)
@@ -103,7 +103,7 @@ def test_it_is_said_whether_it_may_have_worked(answer: bytes, unknown: bool) -> 
 
 def test_what_reached_nobody_is_tried_again(monkeypatch: pytest.MonkeyPatch) -> None:
     waited: list[float] = []
-    monkeypatch.setattr("musicctl.sinks.http.time.sleep", waited.append)
+    monkeypatch.setattr("tarab.sinks.http.time.sleep", waited.append)
     with socket.create_server(("127.0.0.1", 0)) as server:
         port = server.getsockname()[1]
     with pytest.raises(MusicctlError) as caught:

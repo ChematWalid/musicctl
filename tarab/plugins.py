@@ -1,0 +1,154 @@
+"""
+User plugins: every `*.py` file in `~/.config/musicctl/plugins/`, run once per process.
+
+A plugin registers things in the same registries the built-ins use. Plugins run with the
+user's rights, so a directory or file that other users could change is refused. The directory
+never depends on `-c` or the current directory: opening someone else's config must not run
+their code. `[plugins] enabled = false` switches loading off.
+"""
+
+from __future__ import annotations
+
+import logging
+import sys
+import tomllib
+import traceback
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from types import ModuleType
+from typing import Any, Literal
+
+from .core import config
+from .core.config import plugins_enabled
+from .errors import UnreadableError, UsageError
+from .platform.files import read_bytes, untrusted
+from .platform.reading import read_if_there
+from .registry import Registry
+
+log = logging.getLogger("tarab")
+
+
+@dataclass(frozen=True)
+class PluginFile:
+    """One plugin file: what it registered (kind -> names), or why it was not loaded."""
+
+    path: Path
+    problem: str = ""
+    adds: dict[str, list[str]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Plugins:
+    """The plugin directory and what came of loading it."""
+
+    directory: Path
+    state: Literal["loaded", "missing", "off", "refused"]
+    problem: str = ""
+    files: tuple[PluginFile, ...] = ()
+
+    @property
+    def problems(self) -> list[str]:
+        """One message for everything that was refused or failed."""
+        directory = [f"Plugins not loaded: {self.problem}"] if self.problem else []
+        return directory + [f"Plugin {f.path} not loaded: {f.problem}" for f in self.files if f.problem]
+
+    def log_problems(self) -> None:
+        """Warn about every problem."""
+        for problem in self.problems:
+            log.warning("%s", problem)
+
+
+_plugins: Plugins | None = None
+
+
+def plugins_dir() -> Path:
+    """`plugins/` next to the default config file."""
+    return config.DEFAULT_CONFIG_PATH.parent / "plugins"
+
+
+def load_user_plugins(config_path: Path | None, check: Callable[[], object]) -> Plugins:
+    """
+    Load the plugin directory (the first call only) and return the outcome.
+
+    Args:
+        config_path: The `-c` option; that config may switch plugins off.
+        check: Called after each plugin; if it raises, the plugin is undone (a bad command
+            definition would otherwise break the whole CLI).
+    """
+    global _plugins
+    if _plugins is None:
+        _plugins = _load_directory(plugins_dir(), config_path, check)
+    return _plugins
+
+
+def loaded_plugins() -> Plugins:
+    """The outcome of `load_user_plugins`."""
+    return _plugins or Plugins(plugins_dir(), "missing")
+
+
+def _load_directory(directory: Path, config_path: Path | None, check: Callable[[], object]) -> Plugins:
+    if not directory.is_dir():
+        return Plugins(directory, "missing")
+    try:
+        if not _enabled(config.existing_config_path(config_path)):
+            return Plugins(directory, "off")
+        problem = untrusted(directory)
+        paths = sorted(p for p in directory.glob("*.py") if p.name[0] not in "._")
+    except (OSError, ValueError, UsageError, UnreadableError) as exc:
+        problem = str(exc)
+    if problem:
+        return Plugins(directory, "refused", problem)
+    return Plugins(directory, "loaded", files=tuple(_load_file(p, check) for p in paths))
+
+
+def _enabled(config_path: Path) -> bool:
+    """`[plugins] enabled` (default on). Raises `ValueError` when it cannot tell."""
+    if (text := read_if_there(config_path)) is None:
+        return True
+    try:
+        return plugins_enabled(tomllib.loads(text.removeprefix(config.MARK)))
+    except ValueError as exc:
+        raise ValueError(f"{config_path}: {exc}") from exc
+
+
+def _load_file(path: Path, check: Callable[[], object]) -> PluginFile:
+    """
+    Run one plugin; when anything is wrong with it, undo what it registered.
+
+    The module is noted first, since dataclasses look it up. Not with importlib: it would run a cached .pyc
+    whose permissions nobody checked. A broken plugin must not break the command line: it is reported.
+    """
+    from .commands.extension_points import REGISTRIES
+
+    before = [(registry, dict(registry.items())) for registry, _type in REGISTRIES]
+    module = ModuleType(f"musicctl_user_plugin_{path.stem}")
+    module.__file__ = str(path)
+    try:
+        if problem := untrusted(path):
+            return PluginFile(path, problem)
+        sys.modules[module.__name__] = module
+        exec(compile(read_bytes(path), str(path), "exec"), module.__dict__)
+        adds = _registered(before, [wanted for _registry, wanted in REGISTRIES])
+        check()
+    except (Exception, SystemExit) as exc:  # noqa: BLE001
+        for registry, items in before:
+            registry.restore(items)
+        sys.modules.pop(module.__name__, None)
+        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__) if f.filename == str(path)]
+        where = f"line {lines[-1]}: " if lines else ""
+        return PluginFile(path, f"{where}{type(exc).__name__}: {exc}")
+    return PluginFile(path, adds=adds)
+
+
+def _registered(before: list[tuple[Registry[Any], dict[str, Any]]], types: list[Any]) -> dict[str, list[str]]:
+    """New names per registry kind. Raises `TypeError` for an item its registry cannot use."""
+    adds: dict[str, list[str]] = {}
+    for (registry, known), wanted in zip(before, types, strict=True):
+        for name, item in registry.items():
+            if name in known:
+                continue
+            if isinstance(item, type) or not isinstance(item, wanted):
+                raise TypeError(f"{registry.kind} {name!r} must be an instance of {wanted.__name__}")
+            adds.setdefault(registry.kind, []).append(name)
+    return adds

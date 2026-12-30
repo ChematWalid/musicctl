@@ -12,11 +12,11 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core import config as config_module
-from musicctl.core.manifest import pin_track
-from musicctl.core.snapshots import Snapshots
-from musicctl.platform import writing
+from tarab.cli import main
+from tarab.core import config as config_module
+from tarab.core.manifest import pin_track
+from tarab.core.snapshots import Snapshots
+from tarab.platform import writing
 from tests.conftest import GIT_BASH, MODES, on_linux
 
 
@@ -104,7 +104,7 @@ def test_doctor_reports_and_fixes(sandbox: Path, capsys: pytest.CaptureFixture[s
 
 @on_linux(MODES)
 def test_doctor_fixes_secret_permissions(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from musicctl.health import secrets_perms
+    from tarab.health import secrets_perms
 
     secrets = sandbox / "secrets.toml"
     secrets.write_text('token = "x"\n')
@@ -131,7 +131,7 @@ def test_config_init_and_migrate(
     new, legacy = tmp_path / "new" / "config.toml", tmp_path / "old" / "config.toml"
     monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", new)
     monkeypatch.setattr(config_module, "LEGACY_CONFIG_PATH", legacy)
-    from musicctl.commands import config_cmd
+    from tarab.commands import config_cmd
 
     monkeypatch.setattr(config_cmd, "DEFAULT_CONFIG_PATH", new)
     monkeypatch.setattr(config_cmd, "LEGACY_CONFIG_PATH", legacy)
@@ -223,7 +223,7 @@ def test_completion_completes_the_modes_of_the_player(capsys: pytest.CaptureFixt
 
 
 def test_completion_install_writes_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from musicctl.commands import completion
+    from tarab.commands import completion
 
     target = tmp_path / "comp" / "_musicctl"
     monkeypatch.setitem(completion.INSTALL_PATHS, "zsh", target)

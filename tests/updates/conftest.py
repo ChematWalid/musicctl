@@ -10,9 +10,9 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.updates import idle
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.updates import idle
 from tests.updates.releases import Computer, GitHub, serving
 
 type Ask = Callable[..., dict[str, Any]]

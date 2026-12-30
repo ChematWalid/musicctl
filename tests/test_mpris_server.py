@@ -18,18 +18,18 @@ from typing import Any
 import pytest
 from mutagen.id3 import APIC, ID3, TALB, TIT2, TPE1
 
-from musicctl.core.config import MusicConfig
-from musicctl.platform.media import INTERFACE, OBJECT, OWN_NAME, bus_players
-from musicctl.services import player_settings
-from musicctl.services.control import Status, act, pause_others, status
-from musicctl.services.player import started_players
+from tarab.core.config import MusicConfig
+from tarab.platform.media import INTERFACE, OBJECT, OWN_NAME, bus_players
+from tarab.services import player_settings
+from tarab.services.control import Status, act, pause_others, status
+from tarab.services.player import started_players
 from tests.conftest import NAMES, SONG_SECONDS, executable, wait_for
 from tests.test_real_mpv import run, until
 
 if sys.platform != "linux":
     pytest.skip("MPRIS is for Linux", allow_module_level=True)
 
-from musicctl.services.mpris_server.translation import NO_TRACK, SECOND, to_mpris
+from tarab.services.mpris_server.translation import NO_TRACK, SECOND, to_mpris
 
 TOOLS = {name: shutil.which(name) for name in ("dbus-daemon", "busctl", "playerctl")}
 BUS_CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -296,7 +296,7 @@ def bridges(folder: Path) -> list[int]:
         except OSError:
             continue
         offered = any(Path(os.fsdecode(word)).is_relative_to(folder) for word in words)
-        if b"musicctl.services.mpris_server" in words and offered:
+        if b"tarab.services.mpris_server" in words and offered:
             found.append(int(process.name))
     return found
 

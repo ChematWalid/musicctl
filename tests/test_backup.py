@@ -14,18 +14,18 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.backup import scrub_config
-from musicctl.backup.state import parse_state
-from musicctl.cli import main
-from musicctl.core.favourites import load_favourites, set_favourites
-from musicctl.core.lock import library_lock
-from musicctl.core.manifest import load_manifest
-from musicctl.core.toml import dump_toml
-from musicctl.history import journal
-from musicctl.platform import folders
-from musicctl.services import daily_runs
-from musicctl.services.daily_runs import Leaving, Made, Runs
-from musicctl.services.suggestions import DISMISSED, load_unwanted
+from tarab.backup import scrub_config
+from tarab.backup.state import parse_state
+from tarab.cli import main
+from tarab.core.favourites import load_favourites, set_favourites
+from tarab.core.lock import library_lock
+from tarab.core.manifest import load_manifest
+from tarab.core.toml import dump_toml
+from tarab.history import journal
+from tarab.platform import folders
+from tarab.services import daily_runs
+from tarab.services.daily_runs import Leaving, Made, Runs
+from tarab.services.suggestions import DISMISSED, load_unwanted
 from tests.conftest import on_linux, private
 
 SECRET_CONFIG = """
@@ -459,7 +459,7 @@ def test_dump_toml_round_trips() -> None:
 
 def test_watch_journal_is_merged_and_server_token_left_out(tmp_path: Path) -> None:
     """Suggestions are those of the last search, with pictures beside them."""
-    from musicctl import backup
+    from tarab import backup
 
     assert all(map(backup.layout.is_state, journal.FILENAMES))
     assert backup.layout.is_state("plays.jsonl") and not backup.layout.is_state("serve.json")

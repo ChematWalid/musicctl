@@ -17,17 +17,17 @@ from mutagen.easyid3 import EasyID3
 from mutagen.flac import Picture
 from mutagen.id3 import ID3, SYLT, TXXX, USLT
 
-from musicctl.cli import main
-from musicctl.core.cleaning import clean_song, strip_download_noise
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.fsutil import keep_added_time
-from musicctl.errors import MusicctlError
-from musicctl.sinks import http
-from musicctl.smart.tags import TagCache, read_tags
-from musicctl.tagging import releases
-from musicctl.tagging.fill import TagReport, TagRun, fill, measure
-from musicctl.tagging.musicbrainz import MusicBrainzGenres
-from musicctl.tagging.releases import Song, choose_release
+from tarab.cli import main
+from tarab.core.cleaning import clean_song, strip_download_noise
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.fsutil import keep_added_time
+from tarab.errors import MusicctlError
+from tarab.sinks import http
+from tarab.smart.tags import TagCache, read_tags
+from tarab.tagging import releases
+from tarab.tagging.fill import TagReport, TagRun, fill, measure
+from tarab.tagging.musicbrainz import MusicBrainzGenres
+from tarab.tagging.releases import Song, choose_release
 from tests.fakes import FakeServer
 
 FFMPEG = shutil.which("ffmpeg")
@@ -224,7 +224,7 @@ def test_mp3_lyrics_and_other_frames_survive(online: Any) -> None:
     frames.add(TXXX(encoding=3, desc="replaygain_track_gain", text=["-99 dB"]))  # type: ignore[no-untyped-call]
     frames.save(path)
     assert run(cfg, "clean", path).tagged == run(cfg, "cover", path).tagged == 1
-    from musicctl.core.tag_writing import write_gain
+    from tarab.core.tag_writing import write_gain
 
     write_gain(path, -8.0, 0.5)
     after = ID3(path)  # type: ignore[no-untyped-call]

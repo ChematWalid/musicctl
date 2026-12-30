@@ -12,12 +12,12 @@ import pytest
 from mutagen.flac import FLAC, Picture
 from mutagen.id3 import APIC, ID3, TCON, TIT2, TPE1, USLT
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.lock import library_lock
-from musicctl.sinks.base import SINKS
-from musicctl.smart.tags import read_tags
-from musicctl.transcode import parse_profile
+from tarab.cli import main
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.lock import library_lock
+from tarab.sinks.base import SINKS
+from tarab.smart.tags import read_tags
+from tarab.transcode import parse_profile
 from tests.conftest import executable
 
 FFMPEG = shutil.which("ffmpeg")
@@ -62,7 +62,7 @@ def setup(sandbox: Path, profile: str, *files: str) -> MusicConfig:
 
 
 def push(cfg: MusicConfig) -> bool:
-    from musicctl.core.store import PlaylistStore
+    from tarab.core.store import PlaylistStore
 
     sink = SINKS.get("device")
     sink.export(cfg, "Mix", PlaylistStore(cfg).load("Mix"), dry_run=False)

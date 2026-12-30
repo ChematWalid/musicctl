@@ -8,9 +8,9 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.store import PlaylistStore
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.store import PlaylistStore
 
 
 @pytest.mark.parametrize("typed", ["Road/trip", "CON", "Gym."])

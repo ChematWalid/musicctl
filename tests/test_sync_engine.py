@@ -8,16 +8,16 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.core.config import MusicConfig
-from musicctl.core.manifest import pin_track
-from musicctl.core.models import TrackResult
-from musicctl.errors import MusicctlError
-from musicctl.ops.edit import add_track
-from musicctl.sources.base import FetchRequest, RemoteTrack
-from musicctl.sync import grouping
-from musicctl.sync.engine import SyncEngine, SyncOptions
-from musicctl.sync.grouping import group_playlists
+from tarab.app import open_app
+from tarab.core.config import MusicConfig
+from tarab.core.manifest import pin_track
+from tarab.core.models import TrackResult
+from tarab.errors import MusicctlError
+from tarab.ops.edit import add_track
+from tarab.sources.base import FetchRequest, RemoteTrack
+from tarab.sync import grouping
+from tarab.sync.engine import SyncEngine, SyncOptions
+from tarab.sync.grouping import group_playlists
 
 
 def remote(title: str, artist: str, playlist: str, pos: int, url: str = "", sid: str = "") -> RemoteTrack:
@@ -135,7 +135,7 @@ def test_dry_run_writes_nothing(cfg: MusicConfig) -> None:
 
 
 def test_spotify_sync_entrypoint_maps_to_sync_command(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from musicctl import entrypoints
+    from tarab import entrypoints
 
     seen: list[list[str]] = []
     monkeypatch.setattr(entrypoints, "main", lambda argv: seen.append(argv) or 0)

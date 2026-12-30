@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.app import App
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
+from tarab.app import App
+from tarab.cli import main
+from tarab.core.config import MusicConfig
 
 
 @pytest.mark.parametrize(

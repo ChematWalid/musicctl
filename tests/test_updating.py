@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.platform.posix.programs import UPDATERS as POSIX
-from musicctl.platform.windows.programs import UPDATERS as WINDOWS
-from musicctl.services import updating
-from musicctl.services.setup import PROGRAMS
-from musicctl.services.updating import update_command
+from tarab.platform.posix.programs import UPDATERS as POSIX
+from tarab.platform.windows.programs import UPDATERS as WINDOWS
+from tarab.services import updating
+from tarab.services.setup import PROGRAMS
+from tarab.services.updating import update_command
 
 PACKAGES = PROGRAMS["yt-dlp"].packages
 

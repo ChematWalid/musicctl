@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from musicctl.platform.ipc import address, connect, waits
+from tarab.platform.ipc import address, connect, waits
 
 if sys.platform != "win32":
     pytest.skip("named pipes are for Windows", allow_module_level=True)

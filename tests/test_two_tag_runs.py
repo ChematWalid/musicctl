@@ -10,12 +10,12 @@ from typing import Any
 
 import pytest
 
-from musicctl.core.config import MusicConfig
-from musicctl.lyrics.cache import MissCache
-from musicctl.server import Service
-from musicctl.tagging import GENRE_PROVIDERS, fill
-from musicctl.tagging.genres import GenreCache
-from musicctl.tagging.releases import Release, Releases
+from tarab.core.config import MusicConfig
+from tarab.lyrics.cache import MissCache
+from tarab.server import Service
+from tarab.tagging import GENRE_PROVIDERS, fill
+from tarab.tagging.genres import GenreCache
+from tarab.tagging.releases import Release, Releases
 from tests.test_tags_beside_changes import tagged
 
 NOW = datetime(2026, 1, 31, tzinfo=UTC)

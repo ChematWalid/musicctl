@@ -12,33 +12,33 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.core import activity
-from musicctl.core.config import MusicConfig
-from musicctl.core.favourites import set_favourites
-from musicctl.core.fsutil import atomic_write_text
-from musicctl.core.manifest import pin_track
-from musicctl.core.merged import record_merged
-from musicctl.errors import MusicctlError, UnreadableError
-from musicctl.history import journal, lastfm, scrobble
-from musicctl.history.base import Play
-from musicctl.lyrics.cache import MissCache
-from musicctl.lyrics.offsets import Offsets
-from musicctl.ops.config_file import rewrite
-from musicctl.ops.library import plan
-from musicctl.platform.reading import read_if_there, read_text
-from musicctl.remotes import push_started
-from musicctl.services import covers, daily_runs, last_played, player_settings, suggestions
-from musicctl.services.place import Source
-from musicctl.services.song_address import VideoAddresses
-from musicctl.services.ytmusic import PushState
-from musicctl.sinks.device import ConvertedFiles
-from musicctl.sinks.remote_match import IdCache
-from musicctl.smart.tags import TagCache
-from musicctl.sync.failures import FailureLog
-from musicctl.sync.index import load_index
-from musicctl.sync.state import SyncedPlaylists
-from musicctl.tagging.genres import GenreCache
+from tarab.app import open_app
+from tarab.core import activity
+from tarab.core.config import MusicConfig
+from tarab.core.favourites import set_favourites
+from tarab.core.fsutil import atomic_write_text
+from tarab.core.manifest import pin_track
+from tarab.core.merged import record_merged
+from tarab.errors import MusicctlError, UnreadableError
+from tarab.history import journal, lastfm, scrobble
+from tarab.history.base import Play
+from tarab.lyrics.cache import MissCache
+from tarab.lyrics.offsets import Offsets
+from tarab.ops.config_file import rewrite
+from tarab.ops.library import plan
+from tarab.platform.reading import read_if_there, read_text
+from tarab.remotes import push_started
+from tarab.services import covers, daily_runs, last_played, player_settings, suggestions
+from tarab.services.place import Source
+from tarab.services.song_address import VideoAddresses
+from tarab.services.ytmusic import PushState
+from tarab.sinks.device import ConvertedFiles
+from tarab.sinks.remote_match import IdCache
+from tarab.smart.tags import TagCache
+from tarab.sync.failures import FailureLog
+from tarab.sync.index import load_index
+from tarab.sync.state import SyncedPlaylists
+from tarab.tagging.genres import GenreCache
 
 SAVED = "what the user saved"
 SONG = "Alpha - One.mp3"
@@ -95,7 +95,7 @@ REFUSED = {
 def locked(monkeypatch: pytest.MonkeyPatch) -> Callable[[Path], None]:
     """Nobody can read a file any more: as without rights, or while a program keeps it for itself."""
     if sys.platform == "win32":
-        monkeypatch.setattr("musicctl.platform.windows.files.WAIT_SECONDS", 0.1)
+        monkeypatch.setattr("tarab.platform.windows.files.WAIT_SECONDS", 0.1)
 
     def lock(path: Path) -> None:
         read = Path.read_bytes
@@ -146,7 +146,7 @@ def test_a_damaged_file_starts_anew_or_is_refused(
             STORES[name](cfg)
         assert path.read_bytes() == damage
         return
-    with caplog.at_level("INFO", "musicctl"):
+    with caplog.at_level("INFO", "tarab"):
         STORES[name](cfg)
     assert str(path) in caplog.text or name.endswith(".m3u8")
 

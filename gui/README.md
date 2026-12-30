@@ -296,13 +296,13 @@ the log of every place (by day, repeated runs as one, what can be done again; a 
 `start` returns), `questions.rs` the
 dialogs, `message.rs` short messages (`components/messages.rs` draws them), `notice.rs` those of which one shows at a time, `suggestions.rs` songs to try and what is done with each, `daily.rs`
 the playlist of each day and its timer, `home.rs` the rows of Home: how one looks depends on its `kind`, not on its
-name, so a new row in `musicctl/services/home.py` needs no change here. `browse/` is the list on the screen: what is selected, playing
+name, so a new row in `tarab/services/home.py` needs no change here. `browse/` is the list on the screen: what is selected, playing
 it, editing it, and the order kept for each list. `sorting.rs` has the table of orders; the test there
 reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
 (`UPDATE_GOLDEN=1 uv run pytest tests/test_sorting.py`). The columns of a list are a table too:
 `components/track_columns.rs`. `overview.rs` is the page of all playlists; `playlist_order.rs` has its orders and
 `tests/golden/playlists.json` holds them to those of musicctl. Every number on it is counted by musicctl
-(`musicctl/core/playlist_info.py`). `updates/` is what
+(`tarab/core/playlist_info.py`). `updates/` is what
 the GUI knows of newer versions; `app/updates.rs` closes the GUI for one, and `components/notes.rs` draws the Markdown of
 a release. `window.rs` is what the window remembers: a new choice is one more field
 of `WindowState`, which `app/remember.rs` fills in.

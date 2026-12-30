@@ -9,10 +9,10 @@ from urllib.parse import quote
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.fsutil import on_another_computer
-from musicctl.download import resolver
-from musicctl.ops import importing
+from tarab.cli import main
+from tarab.core.fsutil import on_another_computer
+from tarab.download import resolver
+from tarab.ops import importing
 
 
 def run(sandbox: Path, *args: str) -> int:

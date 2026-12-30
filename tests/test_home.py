@@ -12,15 +12,15 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import build_parser, main
-from musicctl.core.config import MusicConfig
-from musicctl.core.naming import AUDIO_EXTENSIONS
-from musicctl.download.local import TrackIndex, find_track
-from musicctl.history.base import Play
-from musicctl.history.mpris import MPRIS
-from musicctl.services import home, last_played, recommend, suggestions
-from musicctl.services.place import Place, Song, Source
-from musicctl.services.suggestions import Recommendation
+from tarab.cli import build_parser, main
+from tarab.core.config import MusicConfig
+from tarab.core.naming import AUDIO_EXTENSIONS
+from tarab.download.local import TrackIndex, find_track
+from tarab.history.base import Play
+from tarab.history.mpris import MPRIS
+from tarab.services import home, last_played, recommend, suggestions
+from tarab.services.place import Place, Song, Source
+from tarab.services.suggestions import Recommendation
 
 ONE, TWO, THREE = "Alpha - One.mp3", "Beta - Two.mp3", "Gamma - Three.mp3"
 NOW = datetime.now(UTC)

@@ -11,16 +11,16 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.commands import auth as auth_command
-from musicctl.core.secrets import redact
-from musicctl.core.toml import set_key
-from musicctl.history import lastfm
-from musicctl.server import Service
-from musicctl.services import ytmusic
-from musicctl.services.ytm_login import ACCOUNT_COOKIE
-from musicctl.sources.spotify import auth as spotify
-from musicctl.sources.spotify.spotdl_cli import credentials
+from tarab.cli import main
+from tarab.commands import auth as auth_command
+from tarab.core.secrets import redact
+from tarab.core.toml import set_key
+from tarab.history import lastfm
+from tarab.server import Service
+from tarab.services import ytmusic
+from tarab.services.ytm_login import ACCOUNT_COOKIE
+from tarab.sources.spotify import auth as spotify
+from tarab.sources.spotify.spotdl_cli import credentials
 from tests.conftest import private
 from tests.test_ytmusic import configure
 

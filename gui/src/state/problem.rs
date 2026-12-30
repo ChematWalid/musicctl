@@ -6,7 +6,7 @@ use std::ops::Deref;
 
 use serde::Deserialize;
 
-/// What helps, by the name that musicctl has for it (`musicctl/actions.py`).
+/// What helps, by the name that musicctl has for it (`tarab/actions.py`).
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {

@@ -15,19 +15,19 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.errors import MusicctlError, UnreadableError
-from musicctl.history import HISTORY, Play, journal
-from musicctl.history.cliamp import CLIAMP
-from musicctl.history.everything import with_times
-from musicctl.history.imported import import_files
-from musicctl.history.mpris import MPRIS, journal_path
-from musicctl.history.scrobble import scrobble
-from musicctl.services import last_played
-from musicctl.services.listening import Playback, Tracker, recorded_before
-from musicctl.services.place import Place, Song, Source
-from musicctl.services.watch import Sender
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.errors import MusicctlError, UnreadableError
+from tarab.history import HISTORY, Play, journal
+from tarab.history.cliamp import CLIAMP
+from tarab.history.everything import with_times
+from tarab.history.imported import import_files
+from tarab.history.mpris import MPRIS, journal_path
+from tarab.history.scrobble import scrobble
+from tarab.services import last_played
+from tarab.services.listening import Playback, Tracker, recorded_before
+from tarab.services.place import Place, Song, Source
+from tarab.services.watch import Sender
 from tests.conftest import executable
 
 START = datetime(2026, 3, 1, 12, tzinfo=UTC)
@@ -121,7 +121,7 @@ def test_without_a_place_for_the_copy_the_plays_are_still_shown(
             journal.read(cfg.state_dir / journal.CLIAMP)
     cfg.state_dir.unlink()
     (cfg.state_dir / journal.LOCK_FILENAME).mkdir(parents=True)
-    with caplog.at_level("WARNING", "musicctl"):
+    with caplog.at_level("WARNING", "tarab"):
         assert titles(CLIAMP.plays(cfg)) == ["Song 1"]
     assert "could not be copied" in caplog.text
 

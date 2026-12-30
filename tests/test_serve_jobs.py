@@ -17,25 +17,25 @@ from typing import Any
 
 import pytest
 
-from musicctl import events, server
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.commands import COMMANDS, CommandSpec, Context
-from musicctl.core import jobs
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.jobs import Job, JobCancelled, JobThreads, Popen
-from musicctl.core.lock import library_lock
-from musicctl.download.resolver import resolve_and_download
-from musicctl.download.spotdl import download_via_spotdl
-from musicctl.events import EventHub
-from musicctl.server import RpcServer, Service
-from musicctl.services.control import Status
-from musicctl.smart.tags import TagCache, Tags
-from musicctl.sources.spotify import auth as spotify
+from tarab import events, server
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.commands import COMMANDS, CommandSpec, Context
+from tarab.core import jobs
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.jobs import Job, JobCancelled, JobThreads, Popen
+from tarab.core.lock import library_lock
+from tarab.download.resolver import resolve_and_download
+from tarab.download.spotdl import download_via_spotdl
+from tarab.events import EventHub
+from tarab.server import RpcServer, Service
+from tarab.services.control import Status
+from tarab.smart.tags import TagCache, Tags
+from tarab.sources.spotify import auth as spotify
 from tests.conftest import executable
 from tests.test_serve import call
 
-log = logging.getLogger("musicctl")
+log = logging.getLogger("tarab")
 
 
 @pytest.fixture
@@ -43,7 +43,7 @@ def rpc(
     sandbox: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> Iterator[RpcServer]:
     """A running server that logs from INFO up and looks for changes every 50 ms."""
-    caplog.set_level(logging.INFO, "musicctl")
+    caplog.set_level(logging.INFO, "tarab")
     monkeypatch.setattr(server.transport, "HEARTBEAT_SECONDS", 1)
     monkeypatch.setattr(events, "POLL_SECONDS", 0.05)
     monkeypatch.setattr(events, "EVENT_SOURCES", [events.library_changes])
@@ -218,7 +218,7 @@ def test_jobs_wait_for_each_other_but_not_for_other_programs(
     go.set()
     assert client.finished(second)[-1]["envelope"]["ok"]
     assert order == ["slow", "quick"] and first < second
-    from musicctl.platform.locks import take
+    from tarab.platform.locks import take
 
     with (rpc.service.app().cfg.state_dir / "sync.lock").open("a") as other:
         take(other)
@@ -229,7 +229,7 @@ def test_jobs_wait_for_each_other_but_not_for_other_programs(
 @pytest.fixture
 def waiting(rpc: RpcServer) -> Iterator[tuple[Path, Callable[[], None], list[dict[str, Any]]]]:
     """A shuffle that waits for another program: the playlist, what ends the wait, and where the answer will be."""
-    from musicctl.platform.locks import release, take
+    from tarab.platform.locks import release, take
 
     songs = [f"{name} - Song.mp3" for name in "ABCDEFGHIJ"]
     playlist = rpc.service.app().cfg.playlists_dir / "Long.m3u"
@@ -599,7 +599,7 @@ def test_the_library_is_read_while_the_server_answers_and_a_stop_keeps_what_was_
         time.sleep(0.01)
         return Tags(title=path.stem, mtime=path.stat().st_mtime)
 
-    monkeypatch.setattr("musicctl.smart.tags.read_tags", slow)
+    monkeypatch.setattr("tarab.smart.tags.read_tags", slow)
     listener = Listener(rpc)
     rpc.service.load()
     listener.until(lambda event: event["type"] == "reading" and event["done"] == 40)

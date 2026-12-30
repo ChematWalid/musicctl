@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.core import copying, stamps
-from musicctl.ops import trash
-from musicctl.ops.trash import CONTENTS, Batch, batches, discard, put_back
+from tarab.core import copying, stamps
+from tarab.ops import trash
+from tarab.ops.trash import CONTENTS, Batch, batches, discard, put_back
 
 TIDE, HARBOUR, SHARED = "Juno Reed - Tide.mp3", "Mira Vale - Harbour.mp3", "Mira Vale - Harbour.flac"
 FILES = {

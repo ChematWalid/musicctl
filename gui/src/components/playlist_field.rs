@@ -5,7 +5,7 @@ use cpui::{Response, Sizing, Ui};
 use crate::state::library::Playlist;
 use crate::text::shortened;
 
-/// File systems have no room for more (`MAX_NAME_BYTES` in `musicctl/ops/playlists.py`).
+/// File systems have no room for more (`MAX_NAME_BYTES` in `tarab/ops/playlists.py`).
 const LONGEST_NAME: usize = 200;
 /// The fields do not shorten what they show.
 const SHOWN: usize = 30;

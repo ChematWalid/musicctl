@@ -9,16 +9,16 @@ from typing import Any
 import pytest
 from mutagen.id3 import ID3, SYLT, USLT
 
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.errors import MusicctlError
-from musicctl.lyrics import fix as fix_mod
-from musicctl.lyrics.files import decode_sylt, embed, read, write
-from musicctl.lyrics.lrc import LyricLine, current_index, is_synced, parse, render
-from musicctl.lyrics.offsets import Offsets
-from musicctl.lyrics.player import Playback, _from_state
-from musicctl.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
-from musicctl.lyrics.sources.netease import best_song, parse_yrc
-from musicctl.lyrics.words import Word, WordLine, estimate, parse_enhanced, render_enhanced, syllables
+from tarab.core.config import MusicConfig, load_config
+from tarab.errors import MusicctlError
+from tarab.lyrics import fix as fix_mod
+from tarab.lyrics.files import decode_sylt, embed, read, write
+from tarab.lyrics.lrc import LyricLine, current_index, is_synced, parse, render
+from tarab.lyrics.offsets import Offsets
+from tarab.lyrics.player import Playback, _from_state
+from tarab.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
+from tarab.lyrics.sources.netease import best_song, parse_yrc
+from tarab.lyrics.words import Word, WordLine, estimate, parse_enhanced, render_enhanced, syllables
 from tests.fakes import FakeServer
 
 LRC = "[ar:x]\n[00:01.00]One\n[00:03.50][01:00.00]Chorus\n[00:05.25]<00:05.30>Word <00:05.60>level\n"
@@ -109,8 +109,8 @@ def test_an_odd_answer_does_not_end_the_run(
 ) -> None:
     server, url = fake
     server.routes = {("GET", path): answer for path in ("/search/get", "/get", "/search")}
-    monkeypatch.setattr("musicctl.lyrics.sources.netease.API", url)
-    monkeypatch.setattr("musicctl.lyrics.sources.lrclib.API", url)
+    monkeypatch.setattr("tarab.lyrics.sources.netease.API", url)
+    monkeypatch.setattr("tarab.lyrics.sources.lrclib.API", url)
     songs = [mp3(tmp_path), mp3(tmp_path, "Beta - Two.mp3")]
     report = fix_mod.fix(cfg, songs, fix_mod.FixOptions(fetch_words=False))
     assert report.states["missing"] == 2 and report.fetched == 0
@@ -137,7 +137,7 @@ def test_lyrics_in_another_encoding_are_not_embedded(tmp_path: Path) -> None:
 def test_playback_clock_and_cliamp_state(monkeypatch: pytest.MonkeyPatch) -> None:
     """While it is paused, the time stands still."""
     clock = [100.0]
-    monkeypatch.setattr("musicctl.lyrics.player.time.monotonic", lambda: clock[0])
+    monkeypatch.setattr("tarab.lyrics.player.time.monotonic", lambda: clock[0])
     state = _from_state(
         {"state": "playing", "position": 10.0, "duration": 200, "track": {"path": "/x.mp3", "title": "T"}}
     )
@@ -166,7 +166,7 @@ class FakeWin:
 def test_renderer_highlights_word_by_word() -> None:
     """At 4.5 seconds, "Second" is sung, and half of "line"."""
     curses = pytest.importorskip("curses", reason="Python has no curses on Windows", exc_type=ImportError)
-    from musicctl.lyrics import live
+    from tarab.lyrics import live
 
     colors = {k: i for i, k in enumerate(live.PALETTE, start=1)}
     win = FakeWin()
@@ -246,7 +246,7 @@ def test_words_step_writes_sidecar_and_caches_misses(
 def test_lyrics_fix_and_check_through_the_cli(
     sandbox: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from musicctl.cli import main
+    from tarab.cli import main
 
     class Nothing:
         name = "nothing"
@@ -271,7 +271,7 @@ def test_lyrics_fix_and_check_through_the_cli(
 def test_lyrics_of_one_song_are_looked_for_again(
     sandbox: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from musicctl.cli import main
+    from tarab.cli import main
 
     asked: list[str] = []
     answers = [FetchedLyrics(), FetchedLyrics(lines=[LyricLine(1000, "Hello")])]
@@ -302,7 +302,7 @@ def test_lyrics_of_one_song_are_looked_for_again(
 
 
 def test_live_without_cliamp_is_an_error_message(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    from musicctl.cli import main
+    from tarab.cli import main
 
     pytest.importorskip("curses", reason="Python has no curses on Windows", exc_type=ImportError)
     assert main(["-c", str(sandbox / "config.toml"), "lyrics", "live"]) == 1
@@ -312,10 +312,10 @@ def test_live_without_cliamp_is_an_error_message(sandbox: Path, capsys: pytest.C
 def test_live_without_a_terminal_is_an_error_message(
     sandbox: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from musicctl.cli import main
+    from tarab.cli import main
 
     pytest.importorskip("curses", reason="Python has no curses on Windows", exc_type=ImportError)
-    from musicctl.lyrics.player import CliampFollower
+    from tarab.lyrics.player import CliampFollower
 
     for name in ("start", "stop"):
         monkeypatch.setattr(CliampFollower, name, lambda follower: None)

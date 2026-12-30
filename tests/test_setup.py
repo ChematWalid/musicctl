@@ -11,14 +11,14 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core import config as config_module
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.toml import set_key
-from musicctl.platform.folders import music
-from musicctl.platform.posix.programs import INSTALLERS as POSIX
-from musicctl.platform.windows.programs import INSTALLERS as WINDOWS
-from musicctl.services import setup, timers
+from tarab.cli import main
+from tarab.core import config as config_module
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.toml import set_key
+from tarab.platform.folders import music
+from tarab.platform.posix.programs import INSTALLERS as POSIX
+from tarab.platform.windows.programs import INSTALLERS as WINDOWS
+from tarab.services import setup, timers
 from tests.conftest import on_linux
 
 

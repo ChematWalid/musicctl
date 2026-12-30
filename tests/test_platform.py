@@ -17,16 +17,16 @@ from typing import Any
 
 import pytest
 
-from musicctl.commands.config_cmd import example_text
-from musicctl.core import fsutil
-from musicctl.core.jobs import Job, JobCancelled, Popen
-from musicctl.core.lock import library_lock, lock_holder
-from musicctl.errors import FileInUseError
-from musicctl.language import lexer
-from musicctl.language.syntax import Source, Word
-from musicctl.platform import files, folders, links, processes, writing
-from musicctl.platform.windows import names as windows_names
-from musicctl.platform.windows import programs as windows_programs
+from tarab.commands.config_cmd import example_text
+from tarab.core import fsutil
+from tarab.core.jobs import Job, JobCancelled, Popen
+from tarab.core.lock import library_lock, lock_holder
+from tarab.errors import FileInUseError
+from tarab.language import lexer
+from tarab.language.syntax import Source, Word
+from tarab.platform import files, folders, links, processes, writing
+from tarab.platform.windows import names as windows_names
+from tarab.platform.windows import programs as windows_programs
 from tests.conftest import on_linux, wait_for
 
 on_windows = pytest.mark.skipif(sys.platform != "win32", reason="what only Windows does")
@@ -146,7 +146,7 @@ def test_a_file_that_is_open_for_a_moment_is_replaced_and_deleted(tmp_path: Path
 
 @on_windows
 def test_a_file_that_stays_open_is_a_clear_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from musicctl.platform.windows import files as windows_files
+    from tarab.platform.windows import files as windows_files
 
     monkeypatch.setattr(windows_files, "WAIT_SECONDS", 0.1)
     path = tmp_path / "a.txt"
@@ -264,7 +264,7 @@ def test_the_music_folder_of_the_desktop(
 
 @on_linux("the monitor is busctl")
 def test_a_monitor_that_ends_leaves_no_thread(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from musicctl.platform.posix import media
+    from tarab.platform.posix import media
 
     program = tmp_path / "busctl"
     program.write_text("#!/bin/sh\n")

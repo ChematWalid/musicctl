@@ -15,10 +15,10 @@ from typing import BinaryIO
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.services.control import act, last, status
-from musicctl.services.player import started_players
+from tarab.cli import main
+from tarab.core.config import MusicConfig, load_config
+from tarab.services.control import act, last, status
+from tarab.services.player import started_players
 from tests.conftest import NAMES, REAL_MPV, SONG_SECONDS, silent, wait_for
 
 if sys.platform != "win32":

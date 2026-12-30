@@ -42,7 +42,7 @@ Songs/                          # wherever `[paths]` says
 └── sync.lock                   # flock() lockfile of everything that changes the library
 ```
 
-### Package Layout (`~/.local/share/musicctl/musicctl/`)
+### Package Layout (`~/.local/share/musicctl/tarab/`)
 
 Layers depend downwards only: `cli` → `commands` → `ops`/`services` → `core`. Players and
 services sit behind interfaces; `app.py` is the only module that wires them together.
@@ -542,7 +542,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 
 #### `musicctl players`
 - `musicctl players` lists every sink with on/off state; `musicctl players sync [--only SINK...]` pushes all playlists to the enabled (or named) sinks. Exit `1` when a named one did not get them.
-- Sinks: `cliamp`, `mpd`, `cmus`, `termusic` (checks `music_dirs`), `audacious` (opt-in; applied while Audacious is closed), `folder` (opt-in; `dir`, `format`, `absolute`), `device` (opt-in; `dir`, `playlists`, `transcode`; audio + relative `.m3u8`), `subsonic` and `jellyfin` (opt-in API push; credentials via secrets). See `musicctl/config.example.toml`.
+- Sinks: `cliamp`, `mpd`, `cmus`, `termusic` (checks `music_dirs`), `audacious` (opt-in; applied while Audacious is closed), `folder` (opt-in; `dir`, `format`, `absolute`), `device` (opt-in; `dir`, `playlists`, `transcode`; audio + relative `.m3u8`), `subsonic` and `jellyfin` (opt-in API push; credentials via secrets). See `tarab/config.example.toml`.
 - `[sinks.device] transcode = "opus 128k"` (or `"mp3 320k"`) sends converted copies, made by ffmpeg with tags and cover kept (`transcode.py`). The library files never change. Exporting only writes the playlist; the refresh step converts the tracks of the refreshed playlists, on half of the CPU cores. A track is converted again only when its file or the profile changed (`<state_dir>/device/converted.json`). From the folder of the device only songs go that musicctl put there (that file, and `copied.json` beside it), or that the library has too, with the same name and size; all others stay. A file already in the target format at or below the target bitrate (10% tolerance for VBR) is used as it is. `A.mp3` and `A.flac` become `A (mp3).opus` and `A (flac).opus`. Files are converted under a temporary name that Syncthing ignores, then renamed.
 - File sinks update on every playlist change; server sinks push once per command (refresh step).
 - `subsonic`/`jellyfin` cache server ids per file; before each push, ids the server no longer has are searched again. Ids are sent 100 per request.
@@ -571,7 +571,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - A rule in the config file that cannot be understood is left out with a warning, by a sync too: the others are listed and filled, and its playlist stays as it is.
 - `starters`: rules to begin with, `[{"name", "about", "rule"}]`; `rule` can be given to `--rule` (registry `smart/starters.py`).
 
-Rule-based playlists defined as `[smart."Name"]` tables (see `musicctl/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `where` (a filter expression), `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). What was read is saved every 3 seconds and when the scan is interrupted, so the next one reads only the rest; programs that read at the same time add to the file under `tags_cache.lock`. After an update that keeps more of the tags, all files are read once more. Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
+Rule-based playlists defined as `[smart."Name"]` tables (see `tarab/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `where` (a filter expression), `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). What was read is saved every 3 seconds and when the scan is interrupted, so the next one reads only the rest; programs that read at the same time add to the file under `tags_cache.lock`. After an update that keeps more of the tags, all files are read once more. Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
 
 #### `musicctl doctor [--fix] [--only CHECK...] [--list]`, `musicctl doctor --set-aside`
 Health checks (one module each in `health/`): missing external programs (those that `setup` lists; another player is as good as mpv), playlist entries pointing to missing files (fix: drop them), playlist folders out of sync (fix: relink/prune), orphan tracks (report), probable duplicates (report), stale pins (fix: unpin), a held library lock (report), credential files readable by others (fix: chmod 600), damaged files with choices of the user (report). Playlist fixes are snapshotted, so `undo` reverts them. Exit `1` while errors remain.
@@ -649,7 +649,7 @@ New versions of musicctl itself; [the guide](docs/GUIDE.md#updates-for-programs)
 - Addresses are built from the version (`N.N.N`) and one constant. Only https, and only servers of GitHub. For tests, `MUSICCTL_RELEASES` may be `http://127.0.0.1:PORT`.
 
 #### `musicctl phone on|off|status|password|serve [--wait]`
-The songs and playlists for a music app on the phone, over the Subsonic API (`musicctl/phone/`, a process of its own, apart from `serve`).
+The songs and playlists for a music app on the phone, over the Subsonic API (`tarab/phone/`, a process of its own, apart from `serve`).
 - `serve` answers until SIGTERM or Ctrl+C, once per library (`phone.lock`); `--wait` takes over when another one ends. It begins anew when the config or the password changed, also for phones that are connected. A config that cannot be used is a warning, and the old one stays in use.
 - `on` has the system run it, as `timer` does for `watch` (`musicctl-phone`), and makes a password when there is none. `off` ends that.
 - `password` makes a new one (123 bits) and is the only place that shows it. It is `phone.password` in `secrets.toml`, not in `config secret`, and not in the activity. `serve` refuses the command, since every client hears what a command says; its method `phone_password` gives `{"user", "password"}` to the one that asks.
@@ -667,15 +667,15 @@ The songs and playlists for a music app on the phone, over the Subsonic API (`mu
 - Player: the one musicctl started, else one that plays, else the paused one that got the last command. Only `[watch] players` and the four above are looked at, unless `--player` names another MPRIS player (`spotify`, `firefox`).
 - `stop` quits a player musicctl started; others get an MPRIS `Stop`.
 - mpv is reached through its JSON IPC socket, so it needs no plugin, but only when musicctl started it (with or without `--background`; this replaces an `input-ipc-server` of `mpv.conf`). All others are reached over MPRIS (`busctl`).
-- **Media keys** (Linux): for each mpv it starts, with or without `--background`, musicctl runs `python -m musicctl.services.mpris_server` once the music plays. It offers `org.mpris.MediaPlayer2.musicctl` with everything of the `Player` interface but `OpenUri`; commands do what `musicctl player` does, so `Stop` and `Quit` end the player. `CanRaise` is false. `Shuffle` is true for `smart` too. The process ends when mpv's socket closes, however mpv ends. Of two players the newer one has the name; it goes back to the other one afterwards. If mpv itself is on the bus (plugin mpv-mpris), it leaves. Without a session bus it is not started; what goes wrong is in `media-keys.log` next to the players' folders, and never stops the music. musicctl itself ignores this name, so nothing is paused, shown or scrobbled twice.
+- **Media keys** (Linux): for each mpv it starts, with or without `--background`, musicctl runs `python -m tarab.services.mpris_server` once the music plays. It offers `org.mpris.MediaPlayer2.musicctl` with everything of the `Player` interface but `OpenUri`; commands do what `musicctl player` does, so `Stop` and `Quit` end the player. `CanRaise` is false. `Shuffle` is true for `smart` too. The process ends when mpv's socket closes, however mpv ends. Of two players the newer one has the name; it goes back to the other one afterwards. If mpv itself is on the bus (plugin mpv-mpris), it leaves. Without a session bus it is not started; what goes wrong is in `media-keys.log` next to the players' folders, and never stops the music. musicctl itself ignores this name, so nothing is paused, shown or scrobbled twice.
 
 #### `musicctl config [path|show|options|set|unset|secret|init|edit|restore|migrate]`
-- `options [WORD [WORD]]`: every setting, in the groups that the GUI has too (`musicctl/settings/groups.py`), or those that the words find, with label, help, type, default, limits, choices (and whether each can work here now), present value and origin; the secrets without values; the choices of `push --privacy` and `export --format`. The JSON is in docs/GUIDE.md. The table is `musicctl/settings/`: it takes defaults and limits from the code that uses them, and choices from the registries, so those of plugins are in it. The window shows its settings from this answer.
+- `options [WORD [WORD]]`: every setting, in the groups that the GUI has too (`tarab/settings/groups.py`), or those that the words find, with label, help, type, default, limits, choices (and whether each can work here now), present value and origin; the secrets without values; the choices of `push --privacy` and `export --format`. The JSON is in docs/GUIDE.md. The table is `tarab/settings/`: it takes defaults and limits from the code that uses them, and choices from the registries, so those of plugins are in it. The window shows its settings from this answer.
 - `set KEY VALUE` / `unset KEY`: change one setting, e.g. `config set sync.link_mode symlink` or `config set 'smart."On Repeat".limit' 30`. VALUE is TOML, else plain text. Comments, order and formatting stay, and so do the file's mode and a symlink to it. The result must load, and the value must be one that `config options` allows (names in any case; for a setting that is not in the table, as of a plugin, the type of its present value); otherwise nothing is written. A name that is not a setting is refused, with the most similar one; only a table that musicctl does not have, as of a plugin, takes any name. Secrets are refused: they belong to `config secret`. Settings inside inline tables or `[[lists]]` need `config edit`.
 - `secret [KEY] [--clear]`: without KEY, which keys and passwords musicctl can use, whether each is set, where it comes from and where to get it. With KEY it asks for the value at a hidden prompt, or reads it from standard input, and saves it in `secrets.toml`; `--clear` removes it. The file is replaced as a whole and is readable only by its owner from the first byte (on Windows it has the rights of `%APPDATA%`); other keys and comments stay. It says so when the environment has one, which counts before the file. No output, log line, event or row of `activity` has the value or a part of it. A value as an argument, an unknown KEY and `config secret` inside a program are refused without repeating them. The table is `SECRETS` in `core/secrets.py`.
 - `show` prints `***` for secrets (`client_secret`, passwords, tokens, API keys, logins in URLs, such options in `extra_args`).
 
-`path --json` also returns `state_dir`, where a running server leaves its `serve.json`. `init` writes `musicctl/config.example.toml` (never overwrites); `migrate` copies the legacy spotify-sync config to `~/.config/musicctl/config.toml` (the old file stays).
+`path --json` also returns `state_dir`, where a running server leaves its `serve.json`. `init` writes `tarab/config.example.toml` (never overwrites); `migrate` copies the legacy spotify-sync config to `~/.config/musicctl/config.toml` (the old file stays).
 
 #### `musicctl completion zsh|bash|tcsh`
 Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`); `--install` writes a loader to the usual place of the shell, which asks musicctl for the script once in each shell, so an update needs no new install. For what an argument takes, the script runs `musicctl completion values KIND -- WORDS`, where `WORDS` is the command line so far: one value in each line.
@@ -700,7 +700,7 @@ Repair tags in MP3, FLAC, Ogg Vorbis, Opus and M4A files (WAV is skipped). A cop
 #### `musicctl lyrics [live|check|fix|plugin|transcribe]`
 - **Word timing everywhere:** word-timed lyrics (`<track>.words.lrc`, enhanced LRC from NetEase) are highlighted word by word; songs with only line timing get words estimated by syllables.
 - `live` (default; **Alt+y** shows/hides it from the i3 scratchpad via `contrib/i3/`, staying in sync while hidden): follows cliamp; sung words in mauve, the current word filling; past lines fade, next lines dim; `+`/`-` per-track offset, `q` quit.
-- `plugin`: installs and trusts the cliamp **Lyrics visualizer** — `musicctl/lyrics/wasm/lyrics.wasm` for cliamp 3 and later, `musicctl/lyrics/cliamp_lyrics.lua` for older ones (cliamp 3 ignores Lua). It copies the file into cliamp's `plugins/` and runs `cliamp plugins trust`, so it also updates an installed one. The module is built from the Go source beside it by `wasm/build.py` and committed, so installing needs no Go; CI rebuilds it and fails when it differs. Press `v` in cliamp until "Lyrics" (`V` fullscreen). Config `[plugins.lyrics] offset`, `truecolor`, `rtl` (`"visual"`, `"kitty"` or `false`; cliamp 3 gives plugins no environment, so kitty is only detected by the Lua plugin).
+- `plugin`: installs and trusts the cliamp **Lyrics visualizer** — `tarab/lyrics/wasm/lyrics.wasm` for cliamp 3 and later, `tarab/lyrics/cliamp_lyrics.lua` for older ones (cliamp 3 ignores Lua). It copies the file into cliamp's `plugins/` and runs `cliamp plugins trust`, so it also updates an installed one. The module is built from the Go source beside it by `wasm/build.py` and committed, so installing needs no Go; CI rebuilds it and fails when it differs. Press `v` in cliamp until "Lyrics" (`V` fullscreen). Config `[plugins.lyrics] offset`, `truecolor`, `rtl` (`"visual"`, `"kitty"` or `false`; cliamp 3 gives plugins no environment, so kitty is only detected by the Lua plugin).
 - **Arabic / right-to-left:** both views shape Arabic (joined letters, lam-alef) and lay lines out right to left (English words inside keep their order); the sweep runs right to left. Turned off automatically on terminals that do bidi themselves (Konsole, mlterm) — `[plugins.lyrics] rtl = false` for the plugin.
 - `check`: tracks by state (`ready`, `fixable`, `machine`, `plain`, `missing`).
 - `fix [--no-fetch] [--no-words]`: pipeline per track — embed timed lines into USLT (+ SYLT, `.lrc`), fetch line timing (`[lyrics] line_sources`, default lrclib → netease), fetch word timing (`[lyrics] word_sources`, default netease). Misses are cached 30 days.
@@ -763,10 +763,10 @@ fields it reads in the answers. Build and use: `gui/README.md`.
 ## 7. Extending `musicctl`
 
 Every extension point is a `Registry`. Built-ins register on import; external packages can
-register through Python entry points (`musicctl.commands`, `musicctl.sinks`,
-`musicctl.formats`, `musicctl.providers`, `musicctl.history`, `musicctl.checks`,
-`musicctl.sources`, `musicctl.filter_fields`, `musicctl.stages`, `musicctl.lyric_sources`,
-`musicctl.genre_providers`, `musicctl.home`) without editing this repo.
+register through Python entry points (`tarab.commands`, `tarab.sinks`,
+`tarab.formats`, `tarab.providers`, `tarab.history`, `tarab.checks`,
+`tarab.sources`, `tarab.filter_fields`, `tarab.stages`, `tarab.lyric_sources`,
+`tarab.genre_providers`, `tarab.home`) without editing this repo.
 
 **User plugins** (`plugins.py`): `cli.main` runs every `*.py` file in `~/.config/musicctl/plugins/`
 once, before the parser is built, so plugins can add commands. A worked example is in
@@ -789,7 +789,7 @@ once, before the parser is built, so plugins can add commands. A worked example 
   Write numbers with `ui.plural.count(35, "song")`. Then name it in `commands/built_in.py`: only the module of the command that runs is loaded, so what only one action of it needs is imported there.
   For progress and cancel in `serve`, report steps through `ctx.steps()` or `ctx.progress()`, start long programs with
   `core.jobs.run`/`Popen` and threads with `core.jobs.JobThreads`. Never catch `BaseException` without raising it again.
-- **New service to pull from:** implement `Remote` (`fetch`, `known_ids`, `remember`) and register it in `REMOTES` (`remotes.py`, entry points: `musicctl.remotes`); call `push_started`/`push_finished` around its push so removals can be proven.
+- **New service to pull from:** implement `Remote` (`fetch`, `known_ids`, `remember`) and register it in `REMOTES` (`remotes.py`, entry points: `tarab.remotes`); call `push_started`/`push_finished` around its push so removals can be proven.
 - **New player/app/service:** add `sinks/<name>.py` implementing `Sink` (`default_enabled`,
   `export`, `refresh`) and register it. It receives every playlist write automatically and can
   be toggled with `[sinks.<name>] enabled = true|false`.
@@ -797,8 +797,8 @@ once, before the parser is built, so plugins can add commands. A worked example 
 - **New remote playlist source:** add `sources/<name>/` implementing `Source` (`configured`, `fetch` → `RemoteTrack`s, `download`) and register it; `musicctl sync <name>` and the sync engine (index, pins, links, sinks) work unchanged.
 - **New download source:** add a `UrlProvider` (`matches`, `download`) to `download/providers.py`
   or a new module that registers in `URL_PROVIDERS`.
-- **New filter field:** `FIELDS.register(name, Field(kind, get, help))` in `language/expr.py` (entry points: `musicctl.filter_fields`); it works in `where`, as an option of sources, and in smart playlists.
-- **New pipeline stage:** a function decorated with `@stage(name, kind, help, configure)` in `query/sources.py`, `filters.py` or `actions.py` (entry points: `musicctl.stages`). `clauses=("words",)` lets it be called as a clause, `takes_clauses=True` lets clauses follow it, `takes_filter=True` gives it a parsed filter as `args.filter` (`query/base.py`).
+- **New filter field:** `FIELDS.register(name, Field(kind, get, help))` in `language/expr.py` (entry points: `tarab.filter_fields`); it works in `where`, as an option of sources, and in smart playlists.
+- **New pipeline stage:** a function decorated with `@stage(name, kind, help, configure)` in `query/sources.py`, `filters.py` or `actions.py` (entry points: `tarab.stages`). `clauses=("words",)` lets it be called as a clause, `takes_clauses=True` lets clauses follow it, `takes_filter=True` gives it a parsed filter as `args.filter` (`query/base.py`).
 - **New health check:** add `health/<name>.py` implementing `Check` (`run`, `fix`) and register it.
 - **New playlist operation:** add a function in `ops/` that works on `PlaylistStore`
   (`load`/`load_required`/`save`), then expose it with a command.

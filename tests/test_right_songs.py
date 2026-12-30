@@ -13,15 +13,15 @@ from pathlib import Path
 import pytest
 from mutagen.id3 import ID3, TCON, TIT2, TPE1
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.models import TrackResult
-from musicctl.core.naming import normalize_key
-from musicctl.download.local import is_track
-from musicctl.history.base import Play
-from musicctl.history.stats import played_files
-from musicctl.inputs.batch import load_batch_file
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.models import TrackResult
+from tarab.core.naming import normalize_key
+from tarab.download.local import is_track
+from tarab.history.base import Play
+from tarab.history.stats import played_files
+from tarab.inputs.batch import load_batch_file
 
 type Songs = Callable[..., list[str]]
 
@@ -96,7 +96,7 @@ def test_a_part_of_a_playlist_is_found_without_accents(cfg: MusicConfig, files: 
 
 
 def test_a_name_with_signs_that_fits_exactly_is_the_first(cfg: MusicConfig) -> None:
-    from musicctl.services.finding import find_all, find_songs
+    from tarab.services.finding import find_all, find_songs
 
     add(cfg, "Jay-Z - Problems")
     add(cfg, "Jay Zed - Song")

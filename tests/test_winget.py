@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
+from tarab.cli import main
 from tests.conftest import GUARD, NAMES, REAL_PATH, SONG_SECONDS, silent, wait_for
 
 ASKED = "MUSICCTL_TEST_WINGET"

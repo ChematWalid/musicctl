@@ -3,7 +3,7 @@
 import ctypes
 import sys
 
-from musicctl.cli import main
+from tarab.cli import main
 
 
 def let_other_programs_use_their_own_libraries() -> None:

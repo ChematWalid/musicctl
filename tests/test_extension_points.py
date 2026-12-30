@@ -6,18 +6,18 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.commands import COMMANDS
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.models import PlaylistEntry
-from musicctl.download.providers import provider_for
-from musicctl.registry import Registry
-from musicctl.sinks import SINKS
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.commands import COMMANDS
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.models import PlaylistEntry
+from tarab.download.providers import provider_for
+from tarab.registry import Registry
+from tarab.sinks import SINKS
 
 
 def test_registry_rejects_duplicates_and_lists_known_names() -> None:
-    reg: Registry[int] = Registry("thing", "musicctl.tests.none")
+    reg: Registry[int] = Registry("thing", "tarab.tests.none")
     reg.register("a", 1)
     with pytest.raises(ValueError, match="Duplicate thing"):
         reg.register("a", 2)

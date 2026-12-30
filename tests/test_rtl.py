@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from musicctl.ui.rtl import visual_line, visual_order
+from tarab.ui.rtl import visual_line, visual_order
 
 
 def test_arabic_words_are_joined_and_ordered_right_to_left() -> None:

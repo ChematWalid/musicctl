@@ -7,7 +7,7 @@ from itertools import product
 
 import pytest
 
-from musicctl.services.daily_cleanup import (
+from tarab.services.daily_cleanup import (
     AFTER,
     DELETE,
     KEEP,

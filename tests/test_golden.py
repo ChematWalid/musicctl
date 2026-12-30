@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
+from tarab.cli import main
 
 GOLDEN = Path(__file__).parent / "golden" / "session.json"
 

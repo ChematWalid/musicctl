@@ -13,13 +13,13 @@ from typing import Any
 import pytest
 from mutagen.id3 import ID3, TIT2, TPE1
 
-from musicctl.app import open_app
-from musicctl.core.config import MusicConfig
-from musicctl.core.jobs import Job, JobCancelled
-from musicctl.server import Service
-from musicctl.sources import SOURCES
-from musicctl.sources.base import RemoteTrack
-from musicctl.sources.spotify import download as spotify_download
+from tarab.app import open_app
+from tarab.core.config import MusicConfig
+from tarab.core.jobs import Job, JobCancelled
+from tarab.server import Service
+from tarab.sources import SOURCES
+from tarab.sources.base import RemoteTrack
+from tarab.sources.spotify import download as spotify_download
 from tests.conftest import wait_for
 from tests.test_sync_engine import FakeSource, remote
 
@@ -103,8 +103,8 @@ def test_a_song_of_another_process_is_not_pruned(
 IMPORT = """
 import sys, time
 from pathlib import Path
-from musicctl.cli import main
-from musicctl.download import resolver
+from tarab.cli import main
+from tarab.download import resolver
 
 copy = resolver.link_or_copy
 

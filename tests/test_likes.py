@@ -8,14 +8,14 @@ from typing import Any
 
 import pytest
 
-from musicctl.commands import likes
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.liked import liked_files, liked_name
-from musicctl.core.manifest import load_manifest
-from musicctl.core.store import PlaylistStore
-from musicctl.services.control import Status
-from musicctl.services.seeds import pick_seeds
-from musicctl.sync.state import SyncedPlaylists
+from tarab.commands import likes
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.liked import liked_files, liked_name
+from tarab.core.manifest import load_manifest
+from tarab.core.store import PlaylistStore
+from tarab.services.control import Status
+from tarab.services.seeds import pick_seeds
+from tarab.sync.state import SyncedPlaylists
 from tests.test_playlist_command import A, B, C, call, write
 from tests.test_sync_engine import FakeSource, files, remote, run
 

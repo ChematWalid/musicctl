@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from musicctl.core.config import MusicConfig
-from musicctl.core.lock import library_lock
-from musicctl.themes import changes
+from tarab.core.config import MusicConfig
+from tarab.core.lock import library_lock
+from tarab.themes import changes
 from tests.test_backup import rebuild
 from tests.test_themes import Run, theme
 from tests.test_themes import place as place

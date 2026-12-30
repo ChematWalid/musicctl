@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.store import PlaylistStore
-from musicctl.download import resolver
-from musicctl.download.reasons import look_for_full_disk
-from musicctl.errors import DownloadError, FullDiskError, MusicctlError
-from musicctl.ops.trash import batches, discard
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.store import PlaylistStore
+from tarab.download import resolver
+from tarab.download.reasons import look_for_full_disk
+from tarab.errors import DownloadError, FullDiskError, MusicctlError
+from tarab.ops.trash import batches, discard
 
 type Run = Callable[..., tuple[int, str, str]]
 

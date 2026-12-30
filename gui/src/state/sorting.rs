@@ -1,7 +1,7 @@
 //! The orders a list of songs can be shown in.
 //!
 //! What is loaded is sorted here, so that a click answers at once. It gives the same order as
-//! `musicctl/smart/sorting.py`, which sorts what is played: a test holds both to one result.
+//! `tarab/smart/sorting.py`, which sorts what is played: a test holds both to one result.
 
 use std::cmp::Ordering;
 
@@ -61,7 +61,7 @@ struct Sorter {
 
 pub(super) const LETTERS: [&str; 2] = ["A to Z", "Z to A"];
 
-/// All keys but [`SortKey::Own`], as in `SORTERS` of `musicctl/smart/sorting.py`.
+/// All keys but [`SortKey::Own`], as in `SORTERS` of `tarab/smart/sorting.py`.
 const SORTERS: [Sorter; 8] = [
     Sorter {
         key: SortKey::Title,

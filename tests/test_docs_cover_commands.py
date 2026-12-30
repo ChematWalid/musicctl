@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.commands import COMMANDS
+from tarab.commands import COMMANDS
 
 SPEC = (Path(__file__).parent.parent / "SPEC.md").read_text(encoding="utf-8")
 

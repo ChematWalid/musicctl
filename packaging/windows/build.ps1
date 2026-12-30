@@ -30,9 +30,9 @@ try {
 
     Invoke-Checked uv run --group windows pyinstaller --noconfirm --clean --log-level WARN --name musicctl `
         --distpath build/windows --workpath build/pyinstaller --specpath build `
-        --icon "$window,0" --collect-submodules musicctl --collect-data musicctl `
-        --add-data "$PWD/musicctl/helpers;musicctl/helpers" `
-        --add-data "$PWD/musicctl/themes/ready;musicctl/themes/ready" packaging/windows/start.py
+        --icon "$window,0" --collect-submodules tarab --collect-data tarab --hidden-import musicctl `
+        --add-data "$PWD/tarab/helpers;tarab/helpers" `
+        --add-data "$PWD/tarab/themes/ready;tarab/themes/ready" packaging/windows/start.py
     $folder = "build/windows/musicctl"
     Copy-Item $window $folder
     Copy-Item LICENSE "$folder/LICENSE.txt"

@@ -12,12 +12,12 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.commands import config_cmd
-from musicctl.core.config import MusicConfig
-from musicctl.core.manifest import load_manifest, pin_track
-from musicctl.platform.links import no_symlinks
-from musicctl.query import sources
+from tarab.cli import main
+from tarab.commands import config_cmd
+from tarab.core.config import MusicConfig
+from tarab.core.manifest import load_manifest, pin_track
+from tarab.platform.links import no_symlinks
+from tarab.query import sources
 from tests.conftest import on_linux
 from tests.test_audio_duplicates import save
 from tests.test_dry_runs import tree
@@ -167,7 +167,7 @@ def test_what_does_not_fit_is_refused(
         pytest.fail("it began all the same")
 
     monkeypatch.setattr(sources, "fetch_recommendations", ask)
-    monkeypatch.setattr("musicctl.commands.recommend_daily.fetch_recommendations", ask)
+    monkeypatch.setattr("tarab.commands.recommend_daily.fetch_recommendations", ask)
     before = tree(cfg.playlists_dir)
     assert run(*words)[0] == 2
     assert tree(cfg.playlists_dir) == before
@@ -235,7 +235,7 @@ def test_a_reader_that_left_gets_no_traceback(cfg: MusicConfig, words: tuple[str
     os.close(reader)
     try:
         done = subprocess.run(
-            [sys.executable, "-m", "musicctl", "-c", str(cfg.path), *words],
+            [sys.executable, "-m", "tarab", "-c", str(cfg.path), *words],
             cwd=Path(__file__).parent.parent,
             stdout=writer,
             stderr=subprocess.PIPE,

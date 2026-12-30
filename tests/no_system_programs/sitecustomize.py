@@ -15,7 +15,7 @@ OF_THE_USER = ("%LOCALAPPDATA%/Microsoft/WinGet/Links", "%USERPROFILE%/.local/bi
 
 if str(Path(__file__).parent) in os.environ.get("PYTHONPATH", "").split(os.pathsep):
     with suppress(ImportError):
-        from musicctl.platform.windows import programs
+        from tarab.platform.windows import programs
 
         programs.FOLDERS = OF_THE_USER  # type: ignore[assignment]
         programs._registered = lambda key, name="": ""

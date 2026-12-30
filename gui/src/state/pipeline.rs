@@ -29,7 +29,7 @@ fn pick_from(source: &Source, files: &[String], list: &str) -> String {
     if files.is_empty() { tracks } else { format!("{tracks} | where file~{}", file_pattern(files)) }
 }
 
-/// `text` as one argument of a pipeline stage (`musicctl/query/lexer.py`).
+/// `text` as one argument of a pipeline stage (`tarab/query/lexer.py`).
 pub fn quote(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', r"\\").replace('"', "\\\""))
 }

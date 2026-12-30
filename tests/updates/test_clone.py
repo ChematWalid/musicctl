@@ -11,17 +11,17 @@ from typing import Any
 
 import pytest
 
-from musicctl import __version__
-from musicctl.errors import MusicctlError
-from musicctl.updates import clone as clones
-from musicctl.updates import forward, mark, programs, swap
+from tarab import __version__
+from tarab.errors import MusicctlError
+from tarab.updates import clone as clones
+from tarab.updates import forward, mark, programs, swap
 from tests.conftest import REAL_PATH, executable
 from tests.updates.conftest import Ask
 from tests.updates.releases import GUI, NEW, Computer, GitHub, packed
 
 GIT = shutil.which("git", path=REAL_PATH)
 OLD, BOTH_NEW = ("old", "old"), (NEW, NEW)
-CODE = "musicctl/__init__.py"
+CODE = "tarab/__init__.py"
 AS_SOMEBODY = ("-c", "user.name=a", "-c", "user.email=a@example.org", "-c", "init.defaultBranch=main")
 
 
@@ -34,7 +34,7 @@ def git(folder: Path, *words: str) -> str:
 
 
 def commit(folder: Path, version: str) -> None:
-    (folder / "musicctl").mkdir(exist_ok=True)
+    (folder / "tarab").mkdir(exist_ok=True)
     (folder / CODE).write_text(f'__version__ = "{version}"\n')
     git(folder, "add", "-A")
     git(folder, "commit", "-qm", version)
@@ -236,7 +236,7 @@ CUT_OFF = """#!/bin/sh
 case " $* " in *" merge "*)
   cd '{clone}'
   echo 'a new file' > added; cp -r '{work}/more' more; printf 'the be' > more/file
-  : > musicctl/__init__.py
+  : > tarab/__init__.py
   : > .git/index.lock
   {then}
   exit 1;;

@@ -8,10 +8,10 @@ from collections.abc import Iterator
 from inspect import get_annotations
 from pathlib import Path
 
-import musicctl.commands  # noqa: F401
-from musicctl.errors import MusicctlError
+import tarab.commands  # noqa: F401
+from tarab.errors import MusicctlError
 
-CODE = Path(__file__).parent.parent / "musicctl"
+CODE = Path(__file__).parent.parent / "tarab"
 LOGGED = {"log.error", "log.warning"}
 
 type Place = tuple[str, str]

@@ -10,11 +10,11 @@ import pytest
 from mutagen.easyid3 import EasyID3
 from mutagen.id3 import ID3
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.history.base import Play
-from musicctl.history.mpris import MPRIS
-from musicctl.services import recommend, setup
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.history.base import Play
+from tarab.history.mpris import MPRIS
+from tarab.services import recommend, setup
 from tests.test_daily import MONDAY, Radio
 from tests.test_daily import radio as radio
 

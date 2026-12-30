@@ -10,11 +10,11 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.platform.fonts import font_files
-from musicctl.themes import font_file, fonts
-from musicctl.themes.font_file import SCRIPTS, families
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.platform.fonts import font_files
+from tarab.themes import font_file, fonts
+from tarab.themes.font_file import SCRIPTS, families
 
 type Run = Callable[..., Any]
 

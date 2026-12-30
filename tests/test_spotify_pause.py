@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.helpers import HELPERS_DIR
+from tarab.helpers import HELPERS_DIR
 
 MODULES = {
     "requests.py": "class Session: pass\n",

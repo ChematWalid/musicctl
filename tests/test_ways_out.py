@@ -9,11 +9,11 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.errors import MusicctlError
-from musicctl.ops import config_file
-from musicctl.services import timers
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.errors import MusicctlError
+from tarab.ops import config_file
+from tarab.services import timers
 
 type Run = Callable[..., dict[str, Any]]
 

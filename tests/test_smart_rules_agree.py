@@ -12,15 +12,15 @@ import pytest
 from mutagen.easyid3 import EasyID3
 from mutagen.id3 import ID3
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.history import HISTORY, Play
-from musicctl.smart.context import EvalContext
-from musicctl.smart.engine import evaluate
-from musicctl.smart.refresh import in_order, refresh_rules
-from musicctl.smart.rules import SmartRule, parse_rule
-from musicctl.smart.tags import Tags
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig, load_config
+from tarab.history import HISTORY, Play
+from tarab.smart.context import EvalContext
+from tarab.smart.engine import evaluate
+from tarab.smart.refresh import in_order, refresh_rules
+from tarab.smart.rules import SmartRule, parse_rule
+from tarab.smart.tags import Tags
 from tests.test_smart import FakeHistory
 
 NOON = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
@@ -122,9 +122,7 @@ def test_rules_in_a_circle_and_those_that_use_no_other_keep_their_order() -> Non
 
 
 def test_the_songs_have_their_length(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "musicctl.smart.tags.read_tags", lambda _path: Tags(duration=40, mtime=NOON.timestamp())
-    )
+    monkeypatch.setattr("tarab.smart.tags.read_tags", lambda _path: Tags(duration=40, mtime=NOON.timestamp()))
     built(cfg, parse_rule("Recent", {"sort": "added"}))
     text = open_app(cfg).store.index_path("Recent").read_text(encoding="utf-8")
     assert set(re.findall(r"#EXTINF:(\d+)", text)) == {"40"}

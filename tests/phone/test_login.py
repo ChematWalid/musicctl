@@ -9,11 +9,11 @@ from collections.abc import Callable
 
 import pytest
 
-from musicctl.core.config import MusicConfig
-from musicctl.phone import Api, Login, asked, endpoints
-from musicctl.phone.limits import TRIES, TRIES_SECONDS, Connections, Limit, Tries
-from musicctl.phone.login import _same
-from musicctl.phone.refusal import WRONG_LOGIN, Refusal
+from tarab.core.config import MusicConfig
+from tarab.phone import Api, Login, asked, endpoints
+from tarab.phone.limits import TRIES, TRIES_SECONDS, Connections, Limit, Tries
+from tarab.phone.login import _same
+from tarab.phone.refusal import WRONG_LOGIN, Refusal
 from tests.phone.asking import PASSWORD, USER, XML, api_of, ask, ask_xml, proof, target
 
 
@@ -73,7 +73,7 @@ def test_user_and_password_are_both_compared_whatever_is_wrong(
         compared.append(other)
         return _same(one, other)
 
-    monkeypatch.setattr("musicctl.phone.login._same", same)
+    monkeypatch.setattr("tarab.phone.login._same", same)
     ask(api, "ping", proof(user="nobody"))
     assert len(compared) == 2 and compared[0] == USER
 
@@ -165,7 +165,7 @@ def test_a_fault_says_nothing_of_the_request(
         raise OSError(request.params.get("s"))
 
     monkeypatch.setitem(endpoints.ENDPOINTS, "ping", asked.Endpoint(broken))
-    with caplog.at_level(logging.DEBUG, "musicctl"):
+    with caplog.at_level(logging.DEBUG, "tarab"):
         answer = ask(api, "ping", proof(salt="overheard"))
     assert code(answer) == 0
     assert "OSError" in caplog.text
@@ -179,7 +179,7 @@ def loads(module: str) -> Callable[[str], bool]:
 
 
 def test_the_server_for_the_phone_loads_nothing_that_runs_a_command() -> None:
-    loaded = loads("musicctl.phone")
-    assert loaded("musicctl.phone.transport")
+    loaded = loads("tarab.phone")
+    assert loaded("tarab.phone.transport")
     for module in ("server", "commands", "query", "cli"):
         assert not loaded(f"musicctl.{module}")

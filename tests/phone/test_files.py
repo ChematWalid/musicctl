@@ -10,15 +10,15 @@ from pathlib import Path
 import pytest
 from mutagen.id3 import APIC, ID3, USLT
 
-from musicctl.core.config import MusicConfig
-from musicctl.errors import UnreadableError
-from musicctl.ops.library.adding import add
-from musicctl.phone import PhoneServer, attachment, library
-from musicctl.phone.ids import song_id
-from musicctl.phone.ranges import NoSuchPartError, part_of
-from musicctl.phone.refusal import Refusal
-from musicctl.platform import reading
-from musicctl.platform.links import no_symlinks
+from tarab.core.config import MusicConfig
+from tarab.errors import UnreadableError
+from tarab.ops.library.adding import add
+from tarab.phone import PhoneServer, attachment, library
+from tarab.phone.ids import song_id
+from tarab.phone.ranges import NoSuchPartError, part_of
+from tarab.phone.refusal import Refusal
+from tarab.platform import reading
+from tarab.platform.links import no_symlinks
 from tests.conftest import on_linux
 from tests.phone.asking import XML, api_of, ask, ask_xml, get, running, target
 from tests.test_collections import add_song

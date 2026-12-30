@@ -9,18 +9,18 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.activity import ActivityLog
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.manifest import load_manifest
-from musicctl.core.merged import record_merged
-from musicctl.core.models import TrackResult
-from musicctl.download import spotdl_env
-from musicctl.ops.edit import add_track
-from musicctl.remotes import load_base
-from musicctl.sinks import http, jellyfin, remote_match
-from musicctl.sinks.base import SINKS
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.activity import ActivityLog
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.manifest import load_manifest
+from tarab.core.merged import record_merged
+from tarab.core.models import TrackResult
+from tarab.download import spotdl_env
+from tarab.ops.edit import add_track
+from tarab.remotes import load_base
+from tarab.sinks import http, jellyfin, remote_match
+from tarab.sinks.base import SINKS
 from tests.conftest import executable
 from tests.fake_ytmusic import NAMES, YTMusic
 from tests.fakes import FakeServer
@@ -351,7 +351,7 @@ def test_unfinished_push_is_no_evidence_of_removal(
 ) -> None:
     """It was cut off after the first part."""
     assert push(library, subsonic)
-    monkeypatch.setattr("musicctl.sinks.subsonic.IDS_PER_REQUEST", 1)
+    monkeypatch.setattr("tarab.sinks.subsonic.IDS_PER_REQUEST", 1)
     subsonic.drop_updates = True
     assert not push(library, subsonic)
     assert subsonic.tracks == ["s1"]

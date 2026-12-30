@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from musicctl.download import spotdl_env
-from musicctl.platform import folders
+from tarab.download import spotdl_env
+from tarab.platform import folders
 
 NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three", "Delta - Four")
 EXTRA: dict[str, Any] = {

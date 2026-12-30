@@ -10,7 +10,7 @@ cliamp = {
     track = { path = function() return track end },
     player = { position = function() return position end },
 }
-local p = dofile(fixtures .. "/../../musicctl/lyrics/cliamp_lyrics.lua")
+local p = dofile(fixtures .. "/../../tarab/lyrics/cliamp_lyrics.lua")
 assert(p.type == "visualizer" and p.name == "lyrics")
 local t0 = os.clock()
 local frame = p:render({}, 1, 9, 50)

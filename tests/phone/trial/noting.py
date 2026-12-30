@@ -12,11 +12,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from musicctl.app import open_app
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.phone import Api, Library, PhoneServer, transport
-from musicctl.phone.answers import Answer
-from musicctl.phone.attachment import Attachment
+from tarab.app import open_app
+from tarab.core.config import MusicConfig, load_config
+from tarab.phone import Api, Library, PhoneServer, transport
+from tarab.phone.answers import Answer
+from tarab.phone.attachment import Attachment
 from tests.phone.asking import LOGIN
 from tests.phone.trial.nobody import become_nobody
 

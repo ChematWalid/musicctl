@@ -8,11 +8,11 @@ import sys
 from fnmatch import fnmatch
 from pathlib import Path
 
-from musicctl.platform.posix.release import GUI_ARCHIVE
-from musicctl.platform.windows.release import SETUP
-from musicctl.updates.files import SUMS
-from musicctl.updates.source import REPOSITORY
-from musicctl.updates.with_uv import WHEEL
+from tarab.platform.posix.release import GUI_ARCHIVE
+from tarab.platform.windows.release import SETUP
+from tarab.updates.files import SUMS
+from tarab.updates.source import REPOSITORY
+from tarab.updates.with_uv import WHEEL
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))

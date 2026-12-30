@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.core.jobs import Job, JobCancelled, report
-from musicctl.smart import tags as tags_mod
-from musicctl.smart.tags import CACHE_FILENAME, TagCache, Tags
+from tarab.core.jobs import Job, JobCancelled, report
+from tarab.smart import tags as tags_mod
+from tarab.smart.tags import CACHE_FILENAME, TagCache, Tags
 
 SONGS = [f"{number}.mp3" for number in range(8)]
 

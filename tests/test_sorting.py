@@ -16,15 +16,15 @@ from typing import Any
 import pytest
 from mutagen.easyid3 import EasyID3
 
-from musicctl.core.config import MusicConfig
-from musicctl.core.manifest import load_manifest, pin_track
-from musicctl.core.naming import sort_text
-from musicctl.errors import UsageError
-from musicctl.query.text import track_table
-from musicctl.services.place import Place
-from musicctl.smart.context import Candidate
-from musicctl.smart.sorting import SORTERS, sort_tracks
-from musicctl.smart.tags import TagCache, Tags, read_tags
+from tarab.core.config import MusicConfig
+from tarab.core.manifest import load_manifest, pin_track
+from tarab.core.naming import sort_text
+from tarab.errors import UsageError
+from tarab.query.text import track_table
+from tarab.services.place import Place
+from tarab.smart.context import Candidate
+from tarab.smart.sorting import SORTERS, sort_tracks
+from tarab.smart.tags import TagCache, Tags, read_tags
 from tests.test_language import Cli
 from tests.test_language import cli as cli
 from tests.test_playlist_command import A, B, C, D, call, write
@@ -160,8 +160,8 @@ def test_playing_begins_with_the_song_where_the_list_has_changed(
         started.append(place)
         return "mpv", 0
 
-    monkeypatch.setattr("musicctl.query.actions.choose_player", lambda *_: "mpv")
-    monkeypatch.setattr("musicctl.query.playing.start", start)
+    monkeypatch.setattr("tarab.query.actions.choose_player", lambda *_: "mpv")
+    monkeypatch.setattr("tarab.query.playing.start", start)
     write(lib, "Mix", B, A, C, A)
     for options in (
         "--start 4",

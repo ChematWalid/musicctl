@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from musicctl.core.same_song import Recording
-from musicctl.download.video_titles import NAMES_IN_OTHER_LETTERS, OTHER_LETTERS, Video, difference_of, pick
+from tarab.core.same_song import Recording
+from tarab.download.video_titles import NAMES_IN_OTHER_LETTERS, OTHER_LETTERS, Video, difference_of, pick
 
 TIDE = Recording("Tide", ("Juno Reed",), 200)
 MIRA, BAHR = "\u0645\u064a\u0631\u0627 \u0641\u0627\u0644", "\u0628\u062d\u0631"

@@ -33,7 +33,7 @@ one that is not needed any more has to go.
 
 ```sh
 uv sync --group dev
-uv run ruff format . && uv run ruff check . && uv run mypy musicctl && uv run pytest
+uv run ruff format . && uv run ruff check . && uv run mypy tarab musicctl && uv run pytest
 cd gui && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
 ```
 

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.download import spotdl_env
-from musicctl.errors import MusicctlError
+from tarab.download import spotdl_env
+from tarab.errors import MusicctlError
 
 
 @pytest.fixture(autouse=True)

@@ -81,7 +81,7 @@ class Downloaders:
             )
             executable(script)
         monkeypatch.setenv("PATH", str(folder))
-        monkeypatch.setattr("musicctl.download.spotdl.resolve_spotdl_python", lambda _spotdl: None)
+        monkeypatch.setattr("tarab.download.spotdl.resolve_spotdl_python", lambda _spotdl: None)
         self.set()
 
     def set(

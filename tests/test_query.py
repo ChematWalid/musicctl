@@ -12,22 +12,22 @@ from typing import Any
 import pytest
 from mutagen.easyid3 import EasyID3
 
-from musicctl.app import open_app
-from musicctl.cli import expand_pipeline, main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.lock import library_lock
-from musicctl.core.models import PlaylistEntry
-from musicctl.errors import MusicctlError, UsageError
-from musicctl.language import expr
-from musicctl.language.parser import parse
-from musicctl.language.syntax import Call, Or, Pipeline, Source, Term, Word
-from musicctl.query.stages import STAGES, Run, execute, stage
-from musicctl.query.text import parse_tracks
-from musicctl.search import Found, SearchIndex, match_expression
-from musicctl.services import recommend as rec_service
-from musicctl.smart.context import Candidate, EvalContext
-from musicctl.smart.engine import evaluate
-from musicctl.smart.rules import parse_rule
+from tarab.app import open_app
+from tarab.cli import expand_pipeline, main
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.lock import library_lock
+from tarab.core.models import PlaylistEntry
+from tarab.errors import MusicctlError, UsageError
+from tarab.language import expr
+from tarab.language.parser import parse
+from tarab.language.syntax import Call, Or, Pipeline, Source, Term, Word
+from tarab.query.stages import STAGES, Run, execute, stage
+from tarab.query.text import parse_tracks
+from tarab.search import Found, SearchIndex, match_expression
+from tarab.services import recommend as rec_service
+from tarab.smart.context import Candidate, EvalContext
+from tarab.smart.engine import evaluate
+from tarab.smart.rules import parse_rule
 from tests.test_smart import NOW
 from tests.test_smart import library as library
 
@@ -343,7 +343,7 @@ def test_recommend_reports_when_every_download_failed(
     def fail(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("offline")
 
-    monkeypatch.setattr("musicctl.ops.tracks.resolve_and_download", fail)
+    monkeypatch.setattr("tarab.ops.tracks.resolve_and_download", fail)
     assert main(["-c", str(sandbox / "config.toml"), "recommend", "--genre", "g", "-p", "Recs"]) == 1
 
 
@@ -359,7 +359,7 @@ def test_sidecar_files_are_never_taken_for_the_track(cfg: MusicConfig) -> None:
 
 
 def test_the_stages_have_one_order_whatever_is_imported_first() -> None:
-    code = "import musicctl.query.actions; from musicctl.query.stages import STAGES; print(*STAGES.names())"
+    code = "import tarab.query.actions; from tarab.query.stages import STAGES; print(*STAGES.names())"
     names = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
     assert names.split()[:1] + names.split()[-1:] == ["list", "export"]
     assert names.index("where") < names.index("duplicates") < names.index("add")

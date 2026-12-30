@@ -12,21 +12,21 @@ import mutagen
 import pytest
 from mutagen.id3 import ID3, USLT
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.liked import liked_files
-from musicctl.core.models import TrackResult
-from musicctl.core.tag_writing import open_tags, write_cover, write_gain
-from musicctl.errors import FileInUseError, MusicctlError, UsageError
-from musicctl.history.base import Play
-from musicctl.history.stats import count_plays, played_files
-from musicctl.ops.likes import change
-from musicctl.phone.catalogue import read_catalogue
-from musicctl.smart.tags import TagCache, has_cover
-from musicctl.sync.matching import scan_tracks
-from musicctl.tagging import edit as editing
-from musicctl.tagging.edit import KEEP_PER_SONG, TagEdits, edit, read_values, undo_edit
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.liked import liked_files
+from tarab.core.models import TrackResult
+from tarab.core.tag_writing import open_tags, write_cover, write_gain
+from tarab.errors import FileInUseError, MusicctlError, UsageError
+from tarab.history.base import Play
+from tarab.history.stats import count_plays, played_files
+from tarab.ops.likes import change
+from tarab.phone.catalogue import read_catalogue
+from tarab.smart.tags import TagCache, has_cover
+from tarab.sync.matching import scan_tracks
+from tarab.tagging import edit as editing
+from tarab.tagging.edit import KEEP_PER_SONG, TagEdits, edit, read_values, undo_edit
 from tests.test_tag_fill import JPEG, OLD, every_format, needs_ffmpeg, tone
 
 pytestmark = needs_ffmpeg

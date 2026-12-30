@@ -11,15 +11,15 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.manifest import load_manifest
-from musicctl.history import Play, journal
-from musicctl.history.mpris import MPRIS
-from musicctl.services.wrapped import CHAPTERS, wrapped
-from musicctl.smart.context import EvalContext
-from musicctl.smart.tags import Tags
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.manifest import load_manifest
+from tarab.history import Play, journal
+from tarab.history.mpris import MPRIS
+from tarab.services.wrapped import CHAPTERS, wrapped
+from tarab.smart.context import EvalContext
+from tarab.smart.tags import Tags
 from tests.conftest import read_time_zone
 
 NOW = datetime(2026, 12, 20, 12, tzinfo=UTC)

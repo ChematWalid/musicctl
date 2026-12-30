@@ -8,9 +8,9 @@ from xml.etree import ElementTree
 
 import pytest
 
-from musicctl.phone.answers import answer
-from musicctl.phone.params import MAX_FIELDS, Params
-from musicctl.phone.refusal import Refusal
+from tarab.phone.answers import answer
+from tarab.phone.params import MAX_FIELDS, Params
+from tarab.phone.refusal import Refusal
 from tests.phone.asking import XML
 
 SONGS = {

@@ -11,14 +11,14 @@ import pytest
 from mutagen.easyid3 import EasyID3
 from mutagen.id3 import ID3
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.models import PlaylistEntry
-from musicctl.query.base import Run
-from musicctl.query.evaluator import execute
-from musicctl.services.place import Source
-from musicctl.smart.tags import read_tags
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.models import PlaylistEntry
+from tarab.query.base import Run
+from tarab.query.evaluator import execute
+from tarab.services.place import Source
+from tarab.smart.tags import read_tags
 
 type Call = Callable[..., Any]
 

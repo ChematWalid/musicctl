@@ -11,26 +11,26 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.manifest import pin_track
-from musicctl.core.merged import record_merged
-from musicctl.core.models import TrackResult
-from musicctl.core.stamps import FORMAT
-from musicctl.core.store import PlaylistStore
-from musicctl.errors import MusicctlError
-from musicctl.history import Play
-from musicctl.history.cliamp import CLIAMP
-from musicctl.history.mpris import MPRIS
-from musicctl.ops import day_facts, days, tracks, trash
-from musicctl.ops.trash import batches
-from musicctl.services import daily_runs, queue
-from musicctl.services.control import Status
-from musicctl.services.timers import TimerStatus
-from musicctl.settings import choices
-from musicctl.settings.describe import describe
-from musicctl.settings.table import find
-from musicctl.ui import prompt
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.manifest import pin_track
+from tarab.core.merged import record_merged
+from tarab.core.models import TrackResult
+from tarab.core.stamps import FORMAT
+from tarab.core.store import PlaylistStore
+from tarab.errors import MusicctlError
+from tarab.history import Play
+from tarab.history.cliamp import CLIAMP
+from tarab.history.mpris import MPRIS
+from tarab.ops import day_facts, days, tracks, trash
+from tarab.ops.trash import batches
+from tarab.services import daily_runs, queue
+from tarab.services.control import Status
+from tarab.services.timers import TimerStatus
+from tarab.settings import choices
+from tarab.settings.describe import describe
+from tarab.settings.table import find
+from tarab.ui import prompt
 from tests.test_daily import Radio, radio, run, store  # noqa: F401
 from tests.test_sync_engine import FakeSource, remote
 from tests.test_sync_engine import run as sync

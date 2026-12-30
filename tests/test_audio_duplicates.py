@@ -14,18 +14,18 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.manifest import load_manifest, pin_track
-from musicctl.core.merged import merged_files, record_merged
-from musicctl.core.models import PlaylistEntry
-from musicctl.download.local import find_existing_in_tracks
-from musicctl.history.base import Play
-from musicctl.history.stats import count_plays, played_files
-from musicctl.ops.audio_duplicates import DuplicateGroup, Fingerprints, find_duplicates, merge_duplicates
-from musicctl.smart.tags import TagCache, Tags
-from musicctl.sync.index import load_index, save_index
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.manifest import load_manifest, pin_track
+from tarab.core.merged import merged_files, record_merged
+from tarab.core.models import PlaylistEntry
+from tarab.download.local import find_existing_in_tracks
+from tarab.history.base import Play
+from tarab.history.stats import count_plays, played_files
+from tarab.ops.audio_duplicates import DuplicateGroup, Fingerprints, find_duplicates, merge_duplicates
+from tarab.smart.tags import TagCache, Tags
+from tarab.sync.index import load_index, save_index
 from tests.test_sync_engine import FakeSource, remote
 from tests.test_sync_engine import files as entries_of
 from tests.test_sync_engine import run as run_sync
@@ -222,7 +222,7 @@ def test_failed_move_keeps_the_file(lib: MusicConfig, monkeypatch: pytest.Monkey
     def full(*_: object) -> None:
         raise OSError("No space left on device")
 
-    monkeypatch.setattr("musicctl.ops.trash.replace", full)
+    monkeypatch.setattr("tarab.ops.trash.replace", full)
     save(lib, "Mix", OLD)
     assert cli(lib, "duplicates", "--merge", "--no-refresh") == 1
     assert (lib.tracks_dir / OLD).is_file() and entries_of(lib, "Mix") == [KEPT]
@@ -249,7 +249,7 @@ def test_fingerprints_decide_when_available(lib: MusicConfig, monkeypatch: pytes
 
 
 def test_backup_rejects_unsafe_merged_names() -> None:
-    from musicctl.backup.state import parse_state
+    from tarab.backup.state import parse_state
 
     assert parse_state("merged_files.json", '{"A - B.mp3": "A - B.opus"}')
     with pytest.raises(ValueError, match="invalid song name"):

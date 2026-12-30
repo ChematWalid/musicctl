@@ -12,9 +12,9 @@ from typing import Any
 from urllib.parse import urlencode
 from xml.etree import ElementTree
 
-from musicctl.app import open_app
-from musicctl.core.config import MusicConfig
-from musicctl.phone import Api, Library, Login, PhoneServer
+from tarab.app import open_app
+from tarab.core.config import MusicConfig
+from tarab.phone import Api, Library, Login, PhoneServer
 
 USER, PASSWORD = "musicctl", "made-up-for-tests"
 LOGIN = Login(USER, PASSWORD)

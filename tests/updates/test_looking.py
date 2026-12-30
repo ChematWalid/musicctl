@@ -8,13 +8,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from musicctl import __version__
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.jobs import Job
-from musicctl.server.service import Service
-from musicctl.updates import kinds, memory, release, source, with_setup
-from musicctl.updates.versions import is_newer, is_version
+from tarab import __version__
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.jobs import Job
+from tarab.server.service import Service
+from tarab.updates import kinds, memory, release, source, with_setup
+from tarab.updates.versions import is_newer, is_version
 from tests.updates.conftest import Ask
 from tests.updates.releases import GUI, NEW, SETUP, WHEEL, Computer, GitHub
 
@@ -77,7 +77,7 @@ def test_the_notes_of_the_version_that_runs_are_kept_when_there_is_a_newer_one(
 ) -> None:
     """As after an update: the newest release was {NEW}, and now that is what runs."""
     update("check")
-    monkeypatch.setattr("musicctl.updates.looking.__version__", NEW)
+    monkeypatch.setattr("tarab.updates.looking.__version__", NEW)
     brought = "## New\n\n- A **song**[31m"
     assert update("check", "--if-due")["data"]["installed_notes"] == brought
     github.about |= {"tag_name": "v99.0.1", "body": "Newer"}

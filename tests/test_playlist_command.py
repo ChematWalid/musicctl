@@ -10,18 +10,18 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.favourites import load_favourites
-from musicctl.core.manifest import load_manifest, pin_track
-from musicctl.core.models import PlaylistEntry
-from musicctl.core.snapshots import Snapshots
-from musicctl.health import CHECKS
-from musicctl.remotes import Base, load_base, save_base
-from musicctl.server import Service
-from musicctl.services.ytmusic import PushState
-from musicctl.sync.state import SyncedPlaylists
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.favourites import load_favourites
+from tarab.core.manifest import load_manifest, pin_track
+from tarab.core.models import PlaylistEntry
+from tarab.core.snapshots import Snapshots
+from tarab.health import CHECKS
+from tarab.remotes import Base, load_base, save_base
+from tarab.server import Service
+from tarab.services.ytmusic import PushState
+from tarab.sync.state import SyncedPlaylists
 from tests.conftest import executable
 from tests.fakes import FakeServer
 from tests.test_regressions import cli, extend, make

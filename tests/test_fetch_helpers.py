@@ -11,8 +11,8 @@ from typing import Any
 
 import pytest
 
-from musicctl.helpers import HELPERS_DIR
-from musicctl.sources.spotify.spotdl_cli import SECRET_VARIABLE
+from tarab.helpers import HELPERS_DIR
+from tarab.sources.spotify.spotdl_cli import SECRET_VARIABLE
 
 SPOTAPI = """
 import json, os

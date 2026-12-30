@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.manifest import load_manifest
-from musicctl.core.models import PlaylistEntry, TrackResult
-from musicctl.ops.edit import add_track
-from musicctl.services import daily_runs
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.manifest import load_manifest
+from tarab.core.models import PlaylistEntry, TrackResult
+from tarab.ops.edit import add_track
+from tarab.services import daily_runs
 from tests.test_sync_engine import FakeSource, files, remote
 from tests.test_sync_engine import run as sync
 
