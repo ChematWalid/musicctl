@@ -481,6 +481,9 @@ pub mod size {
     /// The sidebar with icons only, and the narrowest window where it can be more than that.
     pub const RAIL: f32 = 64.0;
     pub const SIDEBAR_FROM: f32 = 1000.0;
+    /// The height of the logo in the sidebar, and what is beside it there.
+    pub const LOGO: f32 = 28.0;
+    pub const LOGO_AROUND: f32 = 64.0;
     /// Its edge, by which it is made wider, and how far an arrow key moves that.
     pub const EDGE: f32 = 6.0;
     pub const EDGE_STEP: f32 = 16.0;

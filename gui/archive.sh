@@ -12,7 +12,7 @@ stages=$(mktemp -d)
 stage=$stages/tarab-$of_this
 mkdir -p "$stage/assets" ../dist
 cp "$program" install.sh README.md ../LICENSE "$stage"
-cp assets/tarab-gui.desktop assets/tarab-gui.svg "$stage/assets"
+cp -r assets/tarab-gui.desktop assets/tarab-gui.svg assets/icons "$stage/assets"
 for crate in "$HOME"/.cargo/registry/src/*/*/; do
     for file in "$crate"LICEN[CS]E* "$crate"COPYING* "$crate"NOTICE*; do
         [ -f "$file" ] && printf '\n===== %s =====\n\n' "${file#"$HOME"/.cargo/registry/src/*/}" && cat "$file"

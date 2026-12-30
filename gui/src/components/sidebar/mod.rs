@@ -18,6 +18,7 @@ pub use self::nav_item::Badge;
 pub use self::now::{Now, NowEvent};
 use self::playlists::playlists;
 use crate::components::drop_target::drop_target;
+use crate::components::logo::{mark, wide_logo};
 use crate::components::menus::playlist::library_menu;
 use crate::components::menus::{Spot, menu_button, menu_on};
 use crate::nav::{Command, NAV, NavGroup, Page, keymap};
@@ -147,22 +148,28 @@ fn now(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
     props.now.show(ui, props.form).map(SidebarEvent::Now)
 }
 
-/// The first pages, and the button for the other form: in the rail above them, else beside the first.
+/// The logo and the button for the other form, and below them the first pages.
 fn top(ui: &mut Ui<'_>, first: &'static [NavGroup], props: &SidebarProps<'_>) -> Option<SidebarEvent> {
-    let rail = props.form == SidebarForm::Rail;
-    let mut event = None;
-    ui.stack().w_fill().children(|ui| {
-        let below = if rail { size::HIT + space::HAIR } else { 0.0 };
-        ui.column().w_fill().pt(below).gap(space::HAIR).children(|ui| event = groups(ui, first, props));
-        let place = ui.row().absolute().top(0).right(0).h(if rail { size::HIT } else { size::NAV_ROW });
-        let place = if rail { place.left(0).justify_center() } else { place.pr(space::TIGHT) };
-        place.items_center().children(|ui| {
-            if collapse_button(ui, rail) {
-                event = Some(SidebarEvent::Collapse);
-            }
-        });
-    });
-    event
+    let mut pressed = false;
+    let place = ui.stack().w_fill();
+    match props.form {
+        SidebarForm::Rail => place.h(size::LOGO + size::HIT).children(|ui| {
+            let column = ui.column().fill().pt(space::TIGHT).items_center().justify_between();
+            column.children(|ui| {
+                mark(ui, size::LOGO, size::LOGO);
+                pressed = collapse_button(ui, true);
+            });
+        }),
+        SidebarForm::Full(width) => place.h(size::HIT).children(|ui| {
+            let row = ui.row().fill().pl(space::SNUG).pr(space::TIGHT).items_center().justify_between();
+            row.children(|ui| {
+                wide_logo(ui, width - size::LOGO_AROUND, size::LOGO);
+                pressed = collapse_button(ui, false);
+            });
+        }),
+    };
+    let event = groups(ui, first, props);
+    if pressed { Some(SidebarEvent::Collapse) } else { event }
 }
 
 fn collapse_button(ui: &mut Ui<'_>, rail: bool) -> bool {

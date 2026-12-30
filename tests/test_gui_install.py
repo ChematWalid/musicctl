@@ -163,6 +163,15 @@ def test_the_gui_of_musicctl_goes_on_under_its_name_and_is_in_the_menu_once(comp
     assert (share / "applications/tarab-gui.desktop").is_file()
 
 
+def test_the_icon_is_there_in_each_size_that_it_says(computer: Computer) -> None:
+    computer.install("0.5.0")
+    icons = computer.home / ".local/share/icons/hicolor"
+    assert (icons / "scalable/apps/tarab-gui.svg").is_file()
+    sizes = {path.parent.parent.name: path.read_bytes()[16:24] for path in icons.glob("*/apps/*.png")}
+    sides = [16, 22, 24, 32, 48, 64, 96, 128, 256, 512]
+    assert sizes == {f"{side}x{side}": side.to_bytes(4) * 2 for side in sides}
+
+
 def test_a_new_user_gets_only_the_new_name(computer: Computer) -> None:
     computer.install("0.5.0")
     assert [file.name for file in computer.gui.parent.iterdir()] == ["tarab-gui"]

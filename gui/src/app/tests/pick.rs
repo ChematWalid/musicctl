@@ -9,7 +9,7 @@ const WORDS: &str = "mira wgz";
 
 /// The answer to `add` when no result is surely the song. The first result has a picture.
 fn unsure() -> Value {
-    let icon = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.png");
+    let icon = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icons/128.png");
     let choices = json!([
         {"title": "Bahr", "channel": "Mira", "seconds": 231, "url": FIRST, "why": "", "cover": icon},
         {"title": "Bahr (Live)", "channel": "Someone", "seconds": 300, "url": SECOND, "why": "it is “live”", "cover": null},

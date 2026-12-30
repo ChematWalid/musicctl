@@ -28,7 +28,7 @@ cargo build --release --locked
 TARAB=/path/to/tarab ./target/release/tarab-gui
 ```
 
-`./install.sh` installs it and adds it to your application menu (rofi, GNOME, KDE...), with its icon.
+`./install.sh` installs it and adds it to your application menu (rofi, GNOME, KDE...), with its icon in every usual size.
 In a source checkout it builds it first.
 It installs into `~/.local` only.
 
@@ -40,6 +40,8 @@ already, and ends at once without it: `libxkbcommon-x11-0` on Debian and Ubuntu,
 The covers come from your files (`tarab cover`); a song without one gets a plain sleeve of its
 own. The window takes its accent from the cover that plays, adjusted until text is readable.
 
+- **Logo**: at the top of the sidebar, with the name where it is wide and as the letter ط in the rail, in the colours
+  for a light or a dark theme.
 - **Sidebar**: Ctrl+B or the button at its top makes it a rail of icons and covers, with the names as tooltips, and
   wide again. Drag its right edge to make it wider or narrower (far to the left it becomes the rail; a double click
   gives it its usual width). In a window narrower than 1000 px it is a rail, and opens over the page. It has the pages, and below them up to ten playlists: those you pinned (right-click, “Pin to the top”, or

@@ -39,6 +39,7 @@ pub mod library_tabs;
 pub mod like_button;
 pub mod link_text;
 pub mod loaded;
+pub mod logo;
 pub mod look_notice;
 pub mod lyric_line;
 pub mod lyrics;

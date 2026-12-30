@@ -6,6 +6,7 @@ use super::clickable::tab_to;
 use super::features::{answer, until_called};
 use super::player::report;
 use super::*;
+use crate::look::Brightness;
 use crate::nav::{NAV, Page};
 use crate::theme::space;
 
@@ -162,7 +163,7 @@ fn ten_playlists_are_all_there_and_of_eleven_the_page_has_the_rest() {
     assert_eq!(shown.len(), 11);
     let faded = harness.get(Role::Button, "Tools").rect().y - space::LARGE - 2.0 * space::SNUG;
     let whole = |row: &str| harness.get(Role::Link, row).rect().bottom() <= faded;
-    assert!(shown[..8].iter().all(|row| whole(row)), "eight are whole in the window as it is at first");
+    assert!(shown[..7].iter().all(|row| whole(row)), "seven are whole in the window as it is at first");
     tab_to(&mut harness, "All playlists (11)");
     harness.key(Key::Enter);
     wait(&mut harness, |gui| gui.page == Page::Playlists);
@@ -236,6 +237,28 @@ fn the_sidebar_becomes_a_rail_with_a_key_and_with_its_button() {
     harness.settle();
     assert_eq!(width_of(&harness), size::SIDEBAR);
     assert!(!harness.app.window.state.sidebar.collapsed);
+}
+
+/// Wide with room for it, only its letter in the rail, and each in the colours for a light and a dark theme.
+#[test]
+fn the_logo_follows_the_window_and_the_theme() {
+    let (_, mut harness) = open(&lists(3, ""));
+    for (window, side) in [(1200, size::SIDEBAR), (size::WINDOW_MIN.0 as u32, size::RAIL)] {
+        harness.resize(window, 760);
+        let mut seen = Vec::new();
+        for look in [Brightness::Light, Brightness::Dark] {
+            harness.app.window.state.look.brightness = look;
+            harness.settle();
+            let logo = harness.get(Role::Image, "Tarab").rect();
+            assert!(logo.x >= 0.0 && logo.right() < side, "it is inside the sidebar: {logo:?}");
+            assert_eq!(logo.w > 2.0 * logo.h, window == 1200, "{logo:?}");
+            let shot = harness.snapshot();
+            let row = shot.width as usize * (logo.y + logo.h / 2.0) as usize;
+            seen.push(shot.pixels[row..row + side as usize].to_vec());
+            picture(&harness, &format!("logo-{window}-{look:?}"));
+        }
+        assert!(seen[0] != seen[1], "the theme changes it");
+    }
 }
 
 #[test]

@@ -17,6 +17,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 DefaultDirName={autopf}\Tarab
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\tarab-gui.exe
+SetupIconFile=gui\assets\tarab.ico
 ChangesEnvironment=yes
 SetupMutex={#Mutex}
 CloseApplications=force

@@ -168,7 +168,7 @@ mod tests {
     /// The JPEG has an APP0 segment, a table, padding, then the frame: 300 high, 200 wide.
     #[test]
     fn sizes_are_read_from_headers() {
-        let icon = include_bytes!("../../assets/icon.png");
+        let icon = include_bytes!("../../assets/icons/128.png");
         assert_eq!(header(icon), Some((Kind::Png, 128, 128)));
         let jpeg = b"\xff\xd8\xff\xe0\0\x04ab\xff\xc4\0\x03x\xff\xff\xc2\0\x0b\x08\x01\x2c\0\xc8\x03";
         assert_eq!(header(jpeg), Some((Kind::Jpeg, 200, 300)));
@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn pictures_that_claim_to_be_huge_are_not_decoded() {
-        let mut png = include_bytes!("../../assets/icon.png").to_vec();
+        let mut png = include_bytes!("../../assets/icons/128.png").to_vec();
         png[16..20].copy_from_slice(&60_000_u32.to_be_bytes());
         assert_eq!(decode(&png).unwrap_err(), "60000 × 128 pixels are too many");
         assert!(decode(b"<svg/>").is_err());
