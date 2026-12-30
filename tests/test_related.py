@@ -31,9 +31,9 @@ EVERYTHING = {"documents", "gui", "python"}
         (["docs/GUIDE.md", "gui/README.md"], {"documents"}),
         (["gui/src/main.rs", "gui/Cargo.lock"], {"gui"}),
         (["gui/src/app/tests/notes.md"], {"documents", "gui"}),
-        (["musicctl/cli.py", "tests/conftest.py"], {"python"}),
+        (["tarab/cli.py", "tests/conftest.py"], {"python"}),
         (["README.md", "gui/src/main.rs"], {"documents", "gui"}),
-        (["musicctl/actions.py"], {"gui", "python"}),
+        (["tarab/actions.py"], {"gui", "python"}),
         (["pyproject.toml"], EVERYTHING),
         (["uv.lock"], EVERYTHING),
         ([".github/workflows/ci.yml"], EVERYTHING),
@@ -85,8 +85,8 @@ def test_what_the_gui_takes_from_elsewhere_belongs_to_it() -> None:
 @pytest.mark.parametrize(
     "changed",
     [
-        "musicctl/updates/installing.py",
-        "musicctl/platform/windows/release.py",
+        "tarab/updates/installing.py",
+        "tarab/platform/windows/release.py",
         "gui/src/state/updates/calls.rs",
         "gui/install.sh",
         "gui/click-through/update.json",

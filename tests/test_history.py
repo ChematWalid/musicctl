@@ -10,14 +10,14 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.errors import MusicctlError
-from musicctl.history import HISTORY, Play
-from musicctl.history import lastfm as lastfm_mod
-from musicctl.history import listenbrainz as lb_mod
-from musicctl.history.scrobble import load_cursors, scrobble
-from musicctl.history.stats import analyze, count_plays, played_files
+from tarab.cli import main
+from tarab.core.config import MusicConfig, load_config
+from tarab.errors import MusicctlError
+from tarab.history import HISTORY, Play
+from tarab.history import lastfm as lastfm_mod
+from tarab.history import listenbrainz as lb_mod
+from tarab.history.scrobble import load_cursors, scrobble
+from tarab.history.stats import analyze, count_plays, played_files
 from tests.conftest import executable
 from tests.fakes import FakeServer
 

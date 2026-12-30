@@ -80,7 +80,7 @@ pub enum Whereabouts {
     Unknown,
 }
 
-/// What sort of run it is, see `Entry` in `musicctl/core/activity.py`.
+/// What sort of run it is, see `Entry` in `tarab/core/activity.py`.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {

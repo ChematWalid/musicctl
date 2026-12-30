@@ -57,7 +57,7 @@ pub fn smart_rule_form(ui: &mut Ui<'_>, rule: &mut Rule, taken: Option<&str>, ch
     });
 }
 
-/// The server takes no more (`MAX_DAYS` in `musicctl/smart/rules.py`).
+/// The server takes no more (`MAX_DAYS` in `tarab/smart/rules.py`).
 const DAYS: u32 = 700_000;
 
 fn more_conditions(ui: &mut Ui<'_>, rule: &mut Rule, choices: &Choices) {

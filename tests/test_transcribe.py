@@ -10,11 +10,11 @@ from typing import Any
 import pytest
 from mutagen.id3 import ID3, SYLT, USLT
 
-from musicctl.cli import main
-from musicctl.lyrics.files import MACHINE_TAG, read, words_path
-from musicctl.lyrics.lrc import LyricLine, parse
-from musicctl.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
-from musicctl.lyrics.transcribe import clean
+from tarab.cli import main
+from tarab.lyrics.files import MACHINE_TAG, read, words_path
+from tarab.lyrics.lrc import LyricLine, parse
+from tarab.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
+from tarab.lyrics.transcribe import clean
 from tests.conftest import executable
 
 FFMPEG = """#!{python}

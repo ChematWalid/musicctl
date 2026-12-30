@@ -12,13 +12,13 @@ from typing import Any
 
 import pytest
 
-from musicctl.actions import ACTIONS, Action, with_command
-from musicctl.cli import build_parser, main
-from musicctl.commands import COMMANDS
-from musicctl.core.messages import TerminalFormatter, action_of
-from musicctl.errors import MusicctlError
+from tarab.actions import ACTIONS, Action, with_command
+from tarab.cli import build_parser, main
+from tarab.commands import COMMANDS
+from tarab.core.messages import TerminalFormatter, action_of
+from tarab.errors import MusicctlError
 
-PACKAGE = Path(__file__).parent.parent / "musicctl"
+PACKAGE = Path(__file__).parent.parent / "tarab"
 COMMAND = re.compile(rf"(?<!a )musicctl (-|({'|'.join(COMMANDS.names())})\b)")
 OF_OTHERS = re.compile(
     r"\b(uv|pipx?|winget|apt|dnf|zypper|brew|pacman|sudo|yt-dlp|spotdl) (tool|install|upgrade|update|-[A-Za-z])"
@@ -52,7 +52,7 @@ def test_no_error_sends_people_to_a_terminal() -> None:
         for path in PACKAGE.rglob("*.py")
         for text in named_commands(path.read_text(encoding="utf-8"))
     }
-    assert found == set(), "Give the error an `action` (musicctl/actions.py) instead."
+    assert found == set(), "Give the error an `action` (tarab/actions.py) instead."
 
 
 MISSING = re.compile(r"\b(not|is) installed\b|not found \(needed|\bneeds (mpv|ffmpeg)\b")
@@ -143,7 +143,7 @@ def test_an_error_carries_its_action_to_both(tmp_path: Path, capsys: pytest.Capt
 
 def test_a_line_of_the_log_has_the_action_of_the_error_that_it_tells() -> None:
     error = MusicctlError("No login.", action="login_lastfm")
-    record = logging.LogRecord("musicctl", logging.WARNING, "", 0, "Not sent: %s", (error,), None)
+    record = logging.LogRecord("tarab", logging.WARNING, "", 0, "Not sent: %s", (error,), None)
     assert action_of(record) == "login_lastfm"
     assert TerminalFormatter("%(message)s").format(record) == "Not sent: No login.\n  musicctl auth lastfm"
     assert with_command("Fine.", "") == "Fine."

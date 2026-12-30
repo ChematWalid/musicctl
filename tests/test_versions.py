@@ -7,10 +7,10 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.manifest import load_manifest, pin_track
-from musicctl.core.snapshots import Snapshots
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.manifest import load_manifest, pin_track
+from tarab.core.snapshots import Snapshots
 from tests.test_audio_duplicates import save
 from tests.test_remote_pull import mix
 

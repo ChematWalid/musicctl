@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import load_config
+from tarab.cli import main
+from tarab.core.config import load_config
 
 type Run = Callable[..., tuple[int, str, str]]
 

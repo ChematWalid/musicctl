@@ -11,16 +11,16 @@ import pytest
 from mutagen.easyid3 import EasyID3
 from mutagen.id3 import ID3
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.tag_writing import write_fields
-from musicctl.lyrics import files as lyrics
-from musicctl.lyrics.lrc import LyricLine
-from musicctl.query.stages import Run, execute
-from musicctl.tagging import GENRE_PROVIDERS
-from musicctl.tagging import musicbrainz as mb
-from musicctl.tagging.genres import tag_genres
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.tag_writing import write_fields
+from tarab.lyrics import files as lyrics
+from tarab.lyrics.lrc import LyricLine
+from tarab.query.stages import Run, execute
+from tarab.tagging import GENRE_PROVIDERS
+from tarab.tagging import musicbrainz as mb
+from tarab.tagging.genres import tag_genres
 from tests.fakes import FakeServer
 
 

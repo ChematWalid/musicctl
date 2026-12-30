@@ -13,15 +13,15 @@ from typing import cast
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.activity import ActivityLog
-from musicctl.core.config import MusicConfig
-from musicctl.core.models import TrackResult
-from musicctl.core.store import PlaylistStore
-from musicctl.download import YouTubeRefusesError
-from musicctl.download.spotdl_env import find_spotdl
-from musicctl.platform.windows import programs as windows
-from musicctl.services import fetching, installing, setup
+from tarab.cli import main
+from tarab.core.activity import ActivityLog
+from tarab.core.config import MusicConfig
+from tarab.core.models import TrackResult
+from tarab.core.store import PlaylistStore
+from tarab.download import YouTubeRefusesError
+from tarab.download.spotdl_env import find_spotdl
+from tarab.platform.windows import programs as windows
+from tarab.services import fetching, installing, setup
 from tests.conftest import REAL_PATH, executable, on_linux
 
 pytestmark = on_linux("the stand-ins are shell scripts; the installer in CI uses the real winget")
@@ -328,7 +328,7 @@ def test_the_end_of_the_input_is_a_no(
     assert not (computer / "asked").exists()
 
 
-@pytest.mark.parametrize("where", ["builtins.input", "musicctl.services.installing.install"])
+@pytest.mark.parametrize("where", ["builtins.input", "tarab.services.installing.install"])
 def test_ctrl_c_cancels_the_command(
     computer: Path,
     cfg: MusicConfig,
@@ -363,8 +363,8 @@ def two_songs(monkeypatch: pytest.MonkeyPatch, cfg: MusicConfig) -> list[str]:
         path.touch()
         return TrackResult(path=path, label=f"Mira - {name}", duration=60, reused=False)
 
-    monkeypatch.setattr("musicctl.ops.batch.resolve_and_download", download)
-    monkeypatch.setattr("musicctl.ops.importing.resolve_and_download", download)
+    monkeypatch.setattr("tarab.ops.batch.resolve_and_download", download)
+    monkeypatch.setattr("tarab.ops.importing.resolve_and_download", download)
     return downloaded
 
 
@@ -422,7 +422,7 @@ def test_a_list_says_what_youtube_refused_and_which_program_it_needs(
             find_spotdl()
         raise YouTubeRefusesError
 
-    monkeypatch.setattr("musicctl.ops.batch.resolve_and_download", download)
+    monkeypatch.setattr("tarab.ops.batch.resolve_and_download", download)
     assert main(["-c", str(cfg.path), "--json", "batch", str(lists(tmp_path)["batch"]), "-p", "Mix"]) == 1
     answer = json.loads(capsys.readouterr().out)
     assert [row["title"] for row in answer["data"]["left"]] == ["Bahr"]

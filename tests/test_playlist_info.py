@@ -15,20 +15,20 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.core.config import MusicConfig
-from musicctl.core.manifest import pin_track, save_manifest
-from musicctl.core.models import PlaylistEntry
-from musicctl.core.playlist_info import (
+from tarab.app import open_app
+from tarab.core.config import MusicConfig
+from tarab.core.manifest import pin_track, save_manifest
+from tarab.core.models import PlaylistEntry
+from tarab.core.playlist_info import (
     KINDS,
     PLAYLIST_SORTERS,
     PlaylistInfo,
     sort_playlists,
 )
-from musicctl.core.snapshots import Snapshots
-from musicctl.query.text import parse_tracks
-from musicctl.sync.state import SyncedPlaylists
-from musicctl.ui.plural import long_time
+from tarab.core.snapshots import Snapshots
+from tarab.query.text import parse_tracks
+from tarab.sync.state import SyncedPlaylists
+from tarab.ui.plural import long_time
 from tests.test_playlist_command import A, B, call, write
 from tests.test_query import lib as lib
 from tests.test_regressions import cli, extend

@@ -1,5 +1,5 @@
 """
-The rules of CONTRIBUTING.md that a machine can check, for `musicctl/` and `gui/src/`; comments also elsewhere.
+The rules of CONTRIBUTING.md that a machine can check, for `tarab/` and `gui/src/`; comments also elsewhere.
 
 A rule is a plain function from the sources (path -> text) to the places that break it. `EXCEPTIONS` is
 the only way around one, and must lose an entry as soon as it is not needed any more.
@@ -37,15 +37,15 @@ def _level(module: str) -> int:
 
 
 def _imports(path: str, text: str) -> Iterator[tuple[str, str]]:
-    """`(module, name)` for all that a file imports from musicctl; the module without `musicctl.`."""
+    """`(module, name)` for all that a file imports from tarab; the module without `tarab.`."""
     package = path.split("/")[:-1]
     for node in ast.walk(ast.parse(text)):
         if isinstance(node, ast.Import):
-            yield from ((a.name.removeprefix("musicctl."), "") for a in node.names if "musicctl." in a.name)
+            yield from ((a.name.removeprefix("tarab."), "") for a in node.names if "tarab." in a.name)
         elif isinstance(node, ast.ImportFrom):
             base = package[: len(package) - node.level + 1] if node.level else []
             module = [*base, *(node.module or "").split(".")]
-            if module[0] == "musicctl":
+            if module[0] == "tarab":
                 inside = ".".join(filter(None, module[1:]))
                 yield from ((inside or alias.name, alias.name) for alias in node.names)
 
@@ -54,7 +54,7 @@ def python_imports_upwards(sources: Sources) -> set[str]:
     """`commands` -> `query` -> `services`, `ops` and the others -> `core`, never the other way."""
     found = set()
     for path, text in _python(sources):
-        own = path.removeprefix("musicctl/").removesuffix(".py").split("/")[0]
+        own = path.removeprefix("tarab/").removesuffix(".py").split("/")[0]
         for module, _name in _imports(path, text):
             target = module.split(".")[0]
             if _level(target) > _level(own):
@@ -62,12 +62,12 @@ def python_imports_upwards(sources: Sources) -> set[str]:
     return found
 
 
-PHONE = "musicctl/phone/"
+PHONE = "tarab/phone/"
 OUT_OF_REACH = {"server", "commands", "query", "cli", "entrypoints", "plugins"}
 
 
 def the_phone_reaches_no_command(sources: Sources) -> set[str]:
-    """`musicctl/phone/` is what others in a network can reach: it knows nothing that runs a command."""
+    """`tarab/phone/` is what others in a network can reach: it knows nothing that runs a command."""
     return {
         f"{path} -> {module}"
         for path, text in _python(sources)
@@ -93,11 +93,11 @@ SYSTEM_WORDS = re.compile(r"/proc\b|/bin/sh|\b(?:systemctl|busctl|xdg-open|schta
 
 
 def python_asks_the_system(sources: Sources) -> set[str]:
-    """Only `musicctl/platform/` knows the operating system; callers never ask which one it is."""
+    """Only `tarab/platform/` knows the operating system; callers never ask which one it is."""
     return {
         f"{path} -> {found}"
         for path, text in _python(sources)
-        if not path.startswith("musicctl/platform/")
+        if not path.startswith("tarab/platform/")
         for found in _system_parts(ast.parse(text))
     }
 
@@ -126,7 +126,7 @@ def python_looks_for_programs(sources: Sources) -> set[str]:
     return {
         path
         for path, text in _python(sources)
-        if path != "musicctl/platform/programs.py"
+        if path != "tarab/platform/programs.py"
         and re.search(r"\bshutil\.which\b|\bfrom shutil import .*\bwhich\b", text)
     }
 
@@ -144,7 +144,7 @@ def python_text_without_encoding(sources: Sources) -> set[str]:
 def python_starts_by_name(sources: Sources) -> set[str]:
     """Windows looks for a bare name in the current folder first: `find_program` has the full path."""
     start = re.compile(r"(?:\b(?:run|Popen|run_process)\(\s*|\bcmd\s*=\s*)\[\s*[\"']")
-    outside = ((p, text) for p, text in _python(sources) if not p.startswith("musicctl/platform/posix/"))
+    outside = ((p, text) for p, text in _python(sources) if not p.startswith("tarab/platform/posix/"))
     return {path for path, text in outside if start.search(text)}
 
 
@@ -214,7 +214,7 @@ def the_systems_differ(sources: Sources) -> set[str]:
         f"{job}: {name}"
         for job in posix.keys() | windows.keys()
         for name in posix.get(job, set()) ^ windows.get(job, set())
-        if re.split(r"\W", name)[0] in sources.get(f"musicctl/platform/{job}", name)
+        if re.split(r"\W", name)[0] in sources.get(f"tarab/platform/{job}", name)
     }
 
 
@@ -228,7 +228,7 @@ def _offered(tree: ast.AST, owner: str = "") -> Iterator[str]:
 
 def _python(sources: Sources) -> Iterator[tuple[str, str]]:
     """The files of musicctl itself; the tests and scripts only have to follow `python_comments`."""
-    return ((p, text) for p, text in sources.items() if p.startswith("musicctl/") and p.endswith(".py"))
+    return ((p, text) for p, text in sources.items() if p.startswith("tarab/") and p.endswith(".py"))
 
 
 _TOOL = r"# (type: ignore(\[[\w, -]+\])?|noqa(: [A-Z]+\d+(, ?[A-Z]+\d+)*)?|pragma: no cover|(fmt|isort): \w+)"
@@ -437,21 +437,21 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
         "gui/src/theme.rs": "one long table of names",
     },
     python_reads_directly: {
-        "musicctl/core/copying.py": "songs, in parts; nobody replaces them meanwhile",
-        "musicctl/lyrics/wasm/build.py": "it builds the module, for developers",
+        "tarab/core/copying.py": "songs, in parts; nobody replaces them meanwhile",
+        "tarab/lyrics/wasm/build.py": "it builds the module, for developers",
     },
     python_starts_by_name: {
-        "musicctl/lyrics/wasm/build.py": "it builds the module, for developers",
+        "tarab/lyrics/wasm/build.py": "it builds the module, for developers",
     },
     what_ends_the_isolation: {
         "tests/test_isolation.py": "it shows that the isolation stays",
     },
     python_imports_upwards: {
-        "musicctl/commands/completion.py -> cli": "it completes the whole parser; imported when it runs",
-        "musicctl/commands/plugins.py -> plugins": "it lists what was loaded",
-        "musicctl/commands/serve.py -> server": "it starts the server; imported when it runs",
-        "musicctl/core/store.py -> formats": "playlists are kept as M3U",
-        "musicctl/query/checker.py -> commands": "only a type, not imported when it runs",
+        "tarab/commands/completion.py -> cli": "it completes the whole parser; imported when it runs",
+        "tarab/commands/plugins.py -> plugins": "it lists what was loaded",
+        "tarab/commands/serve.py -> server": "it starts the server; imported when it runs",
+        "tarab/core/store.py -> formats": "playlists are kept as M3U",
+        "tarab/query/checker.py -> commands": "only a type, not imported when it runs",
     },
     rust_comboboxes: {
         "gui/src/components/setting_field.rs": "the values of a setting",
@@ -483,7 +483,7 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
 """What may break a rule, and why."""
 
 
-PYTHON = ("musicctl", "tests", "gui/click-through", "packaging", ".github")
+PYTHON = ("tarab", "musicctl", "tests", "gui/click-through", "packaging", ".github")
 """Where there is Python; other folders have what is built or installed."""
 
 
@@ -525,61 +525,61 @@ def rust_function(lines: int) -> str:
 @pytest.mark.parametrize(
     ("rule", "path", "good", "bad"),
     [
-        (long_files, "musicctl/a.py", "x = 1\n" * 300, "x = 1\n" * 301),
+        (long_files, "tarab/a.py", "x = 1\n" * 300, "x = 1\n" * 301),
         (long_files, "gui/src/a.rs", "//\n" * 300 + "#[cfg(test)]\nmod tests {\n}\n", "//\n" * 301),
         (
             long_functions,
-            "musicctl/a.py",
+            "tarab/a.py",
             python_function(40, '    """A.\n\n    B."""\n'),
             python_function(41),
         ),
         (long_functions, "gui/src/a.rs", rust_function(40), rust_function(41)),
         (
             python_imports_upwards,
-            "musicctl/query/a.py",
+            "tarab/query/a.py",
             "from ..services.b import c",
             "from ..commands import c",
         ),
         (
             the_phone_reaches_no_command,
-            "musicctl/phone/a.py",
+            "tarab/phone/a.py",
             "from ..ops import likes",
             "from ..server import rpc",
         ),
-        (the_phone_reaches_no_command, "musicctl/phone/a.py", "from .. import app", "from .. import cli"),
-        (python_imports_upwards, "musicctl/core/a.py", "from .b import c", "from ..services.b import c"),
+        (the_phone_reaches_no_command, "tarab/phone/a.py", "from .. import app", "from .. import cli"),
+        (python_imports_upwards, "tarab/core/a.py", "from .b import c", "from ..services.b import c"),
         (
             python_imports_upwards,
-            "musicctl/services/b/a.py",
+            "tarab/services/b/a.py",
             "from ...core import c",
             "from ...query import c",
         ),
-        (python_imports_upwards, "musicctl/ops/a.py", "import json", "import musicctl.cli"),
-        (python_imports_upwards, "musicctl/ops/a.py", "from .. import services", "from .. import commands"),
-        (python_imports_private, "musicctl/sinks/a.py", "from . import b as _b", "from .b import _c"),
-        (python_imports_upwards, "musicctl/platform/a.py", "from ..errors import c", "from ..core import c"),
-        (python_asks_the_system, "musicctl/core/a.py", "import socket", "import fcntl"),
-        (python_asks_the_system, "musicctl/core/a.py", '"""Asks busctl."""', 'x = ["busctl", "list"]'),
+        (python_imports_upwards, "tarab/ops/a.py", "import json", "import tarab.cli"),
+        (python_imports_upwards, "tarab/ops/a.py", "from .. import services", "from .. import commands"),
+        (python_imports_private, "tarab/sinks/a.py", "from . import b as _b", "from .b import _c"),
+        (python_imports_upwards, "tarab/platform/a.py", "from ..errors import c", "from ..core import c"),
+        (python_asks_the_system, "tarab/core/a.py", "import socket", "import fcntl"),
+        (python_asks_the_system, "tarab/core/a.py", '"""Asks busctl."""', 'x = ["busctl", "list"]'),
         (what_ends_the_isolation, "tests/a.py", "with monkeypatch.context():", "monkeypatch" + ".undo()"),
-        (python_starts_by_name, "musicctl/a.py", "run([find_bin('fzf'), x])", "run(['fzf', x])"),
-        (python_looks_for_programs, "musicctl/a.py", "shutil.move(a, b)", "shutil.which('mpv')"),
-        (python_looks_for_programs, "musicctl/a.py", "x = 'which'", "from shutil import move, which"),
-        (python_asks_the_system, "musicctl/core/a.py", "x = os.environ", "x = sys.platform == 'linux'"),
-        (python_text_without_encoding, "musicctl/a.py", 'a.open("rb")', 'a.open("w")'),
+        (python_starts_by_name, "tarab/a.py", "run([find_bin('fzf'), x])", "run(['fzf', x])"),
+        (python_looks_for_programs, "tarab/a.py", "shutil.move(a, b)", "shutil.which('mpv')"),
+        (python_looks_for_programs, "tarab/a.py", "x = 'which'", "from shutil import move, which"),
+        (python_asks_the_system, "tarab/core/a.py", "x = os.environ", "x = sys.platform == 'linux'"),
+        (python_text_without_encoding, "tarab/a.py", 'a.open("rb")', 'a.open("w")'),
         (
             python_text_without_encoding,
-            "musicctl/a.py",
+            "tarab/a.py",
             'a.write_text(b, encoding="utf-8")',
             "a.write_text(b)",
         ),
-        (python_text_without_encoding, "musicctl/a.py", "run(a, capture_output=True)", "run(a, text=True)"),
-        (python_reads_directly, "musicctl/a.py", "read_text(a)", "a.read_text()"),
-        (python_reads_directly, "musicctl/a.py", 'open(a, "xb")', "open(a)"),
-        (python_reads_directly, "musicctl/a.py", 'a.open("a")', 'a.open("rb")'),
+        (python_text_without_encoding, "tarab/a.py", "run(a, capture_output=True)", "run(a, text=True)"),
+        (python_reads_directly, "tarab/a.py", "read_text(a)", "a.read_text()"),
+        (python_reads_directly, "tarab/a.py", 'open(a, "xb")', "open(a)"),
+        (python_reads_directly, "tarab/a.py", 'a.open("a")', 'a.open("rb")'),
         (python_comments, "tests/a.py", 'x = "# a"  # noqa: BLE001', "x = 1  # noqa: BLE001 - it may fail"),
-        (python_comments, "musicctl/a.py", "x = y  # type: ignore[a-b]  # noqa: F401", "# why\nx = 1"),
+        (python_comments, "tarab/a.py", "x = y  # type: ignore[a-b]  # noqa: F401", "# why\nx = 1"),
         (python_comments, "packaging/a.py", '#!/usr/bin/env python3\n"""# A."""', "x = 1  # isort of"),
-        (the_systems_differ, "musicctl/platform/posix/a.py", "def _f(): ...", "def f(): ..."),
+        (the_systems_differ, "tarab/platform/posix/a.py", "def _f(): ...", "def f(): ..."),
         (rust_comments, "gui/src/a.rs", 'let a = "http://b"; // SAFETY: c', 'let a = "http://b"; // c'),
         (rust_comments, "gui/src/tests/a.rs", "//! A.\n/// B.\nfn a() {}", "//// B.\nfn a() {}"),
         (

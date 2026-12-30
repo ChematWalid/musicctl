@@ -10,15 +10,15 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import App, open_app
-from musicctl.core.config import MusicConfig
-from musicctl.core.lock import library_lock
-from musicctl.errors import UsageError
-from musicctl.history import HISTORY, Play, journal
-from musicctl.history.mpris import MPRIS
-from musicctl.history.phone import PHONE
-from musicctl.phone import Api, refreshing, telling
-from musicctl.phone.ids import song_id
+from tarab.app import App, open_app
+from tarab.core.config import MusicConfig
+from tarab.core.lock import library_lock
+from tarab.errors import UsageError
+from tarab.history import HISTORY, Play, journal
+from tarab.history.mpris import MPRIS
+from tarab.history.phone import PHONE
+from tarab.phone import Api, refreshing, telling
+from tarab.phone.ids import song_id
 from tests.phone.asking import XML, api_of, ask, ask_xml
 
 ONE, TWO = song_id("Alpha - One.mp3"), song_id("Beta - Two.mp3")

@@ -18,22 +18,22 @@ from typing import Any
 
 import pytest
 
-from musicctl import events, recording
-from musicctl.cli import build_parser, main
-from musicctl.commands import COMMANDS, CommandSpec, Context, player
-from musicctl.core import activity
-from musicctl.core.activity import ActivityLog
-from musicctl.core.config import MusicConfig
-from musicctl.errors import MusicctlError, NothingYetError
-from musicctl.platform import programs
-from musicctl.query import playing
-from musicctl.server import RpcServer, Service
-from musicctl.services import ytmusic
-from musicctl.services.control import Status
-from musicctl.sources import SOURCES
-from musicctl.sources.base import RemoteTrack
-from musicctl.sources.spotify import auth as spotify
-from musicctl.ui.plural import count
+from tarab import events, recording
+from tarab.cli import build_parser, main
+from tarab.commands import COMMANDS, CommandSpec, Context, player
+from tarab.core import activity
+from tarab.core.activity import ActivityLog
+from tarab.core.config import MusicConfig
+from tarab.errors import MusicctlError, NothingYetError
+from tarab.platform import programs
+from tarab.query import playing
+from tarab.server import RpcServer, Service
+from tarab.services import ytmusic
+from tarab.services.control import Status
+from tarab.sources import SOURCES
+from tarab.sources.base import RemoteTrack
+from tarab.sources.spotify import auth as spotify
+from tarab.ui.plural import count
 from tests.conftest import executable, private, wait_for
 from tests.test_serve import call, post
 from tests.test_serve_jobs import Listener, command, rpc  # noqa: F401
@@ -78,7 +78,7 @@ def test_what_helps_is_recorded_with_the_error(
         raise MusicctlError("No login.", action="login_lastfm")
 
     def warns(ctx: Context) -> int:
-        logging.getLogger("musicctl").warning("Nothing came.", extra={"action": "login_spotify"})
+        logging.getLogger("tarab").warning("Nothing came.", extra={"action": "login_spotify"})
         return 1
 
     for name, run in (("raises", raises), ("warns", warns)):
@@ -290,7 +290,7 @@ def test_a_job_knows_its_entry_whatever_a_command_line_looks_like(
 ) -> None:
     """The client gets the id with the job, and the entry has the arguments as they were."""
     monkeypatch.setattr(
-        programs, "command_line", import_module(f"musicctl.platform.{system}.programs").command_line
+        programs, "command_line", import_module(f"tarab.platform.{system}.programs").command_line
     )
     listener = Listener(rpc)
     started = call(rpc, "start", args=ODD_WORDS, title="Make “It's a mix”")
@@ -381,7 +381,7 @@ def test_events_tell_about_every_process(
     monkeypatch.setattr(events, "EVENT_SOURCES", [events.activity_changes])
     musicctl(sandbox, "playlist", "create", "Before")
     listener = Listener(rpc)
-    cmd = [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "playlist", "create", "Mix"]
+    cmd = [sys.executable, "-m", "tarab", "-c", str(sandbox / "config.toml"), "playlist", "create", "Mix"]
     subprocess.run(cmd, check=True, capture_output=True)
     seen = listener.until(lambda e: e["type"] == "activity" and e["entry"]["state"] == "done")
     assert {e["entry"]["title"] for e in seen} <= {"Create the playlist Mix", "Created the playlist Mix"}
@@ -421,7 +421,7 @@ def test_how_a_run_ends(
 
 def test_a_killed_process_does_not_run_forever(cfg: MusicConfig) -> None:
     code = (
-        "import sys, time, pathlib; from musicctl.core.activity import ActivityLog;"
+        "import sys, time, pathlib; from tarab.core.activity import ActivityLog;"
         "ActivityLog(pathlib.Path(sys.argv[1])).start('terminal', 'play', 'Play'); print('x', flush=True);"
         "time.sleep(60)"
     )
@@ -439,7 +439,7 @@ def test_a_killed_process_does_not_run_forever(cfg: MusicConfig) -> None:
 
 def test_many_processes_write_one_bounded_file(cfg: MusicConfig) -> None:
     code = (
-        "import sys, pathlib; from musicctl.core import activity as a; a.MAX_BYTES = 120000; a.KEPT_BYTES = 80000\n"
+        "import sys, pathlib; from tarab.core import activity as a; a.MAX_BYTES = 120000; a.KEPT_BYTES = 80000\n"
         "log = a.ActivityLog(pathlib.Path(sys.argv[1]))\n"
         "for i in range(150):\n"
         "    entry = log.start('terminal', sys.argv[2], str(i)); log.finish(entry, 'done', 0, None, None)\n"
@@ -488,7 +488,7 @@ def test_damage_and_an_unwritable_log_do_not_stop_commands(
 
 
 def test_the_log_is_not_in_backups(sandbox: Path, cfg: MusicConfig) -> None:
-    from musicctl.backup.layout import is_state
+    from tarab.backup.layout import is_state
 
     assert not is_state("activity.jsonl")
     assert Service(sandbox / "config.toml").command(["activity"])["data"] == []

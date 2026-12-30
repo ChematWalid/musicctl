@@ -12,16 +12,16 @@ from pathlib import Path
 
 import pytest
 
-import musicctl
-from musicctl import plugins
-from musicctl.cli import main
-from musicctl.commands.extension_points import FIELDS, GENRE_PROVIDERS, REGISTRIES
-from musicctl.core.config import load_config
-from musicctl.tagging.genres import tag_genres
+import tarab
+from tarab import plugins
+from tarab.cli import main
+from tarab.commands.extension_points import FIELDS, GENRE_PROVIDERS, REGISTRIES
+from tarab.core.config import load_config
+from tarab.tagging.genres import tag_genres
 from tests.conftest import MODES, on_linux
 
 REPO = Path(__file__).parent.parent
-FIELD = "from musicctl.query.expr import FIELDS, Field\nFIELDS.register({!r}, Field('flag', lambda c, ctx: True, 'x'))\n"
+FIELD = "from tarab.query.expr import FIELDS, Field\nFIELDS.register({!r}, Field('flag', lambda c, ctx: True, 'x'))\n"
 
 
 @pytest.fixture(autouse=True)
@@ -54,8 +54,8 @@ def listing(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, dic
 
 
 def test_every_registry_is_open_to_plugins() -> None:
-    source = "\n".join(p.read_text(encoding="utf-8") for p in Path(musicctl.__file__).parent.rglob("*.py"))
-    groups = set(re.findall(r'= Registry\(\s*"[^"]+", "(musicctl\.\w+)"', source))
+    source = "\n".join(p.read_text(encoding="utf-8") for p in Path(tarab.__file__).parent.rglob("*.py"))
+    groups = set(re.findall(r'= Registry\(\s*"[^"]+", "(tarab\.\w+)"', source))
     assert len(groups) >= 11
     assert {registry.entry_point_group for registry, _type in REGISTRIES} == groups
 
@@ -83,7 +83,7 @@ def test_documented_example_works(sandbox: Path) -> None:
 
     def run(*args: str) -> dict:
         done = subprocess.run(
-            [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "--json", *args],
+            [sys.executable, "-m", "tarab", "-c", str(sandbox / "config.toml"), "--json", *args],
             env={
                 **os.environ,
                 "HOME": str(home),
@@ -122,8 +122,8 @@ def test_documented_example_works(sandbox: Path) -> None:
 def test_plugin_command_runs(sandbox: Path, directory: Path, capsys: pytest.CaptureFixture[str]) -> None:
     write(
         directory / "hello.py",
-        "from musicctl.commands import CommandSpec\n"
-        "from musicctl.commands.base import register\n"
+        "from tarab.commands import CommandSpec\n"
+        "from tarab.commands.base import register\n"
         "def run(ctx):\n    ctx.out.emit({}, 'hello')\n    return 0\n"
         "register(CommandSpec('hello', 'Say hello', lambda p: None, run, mutates=False))\n",
     )
@@ -136,7 +136,7 @@ def test_configured_genre_provider_is_used_by_default(
 ) -> None:
     write(
         directory / "genres.py",
-        "from musicctl.tagging import GENRE_PROVIDERS\n"
+        "from tarab.tagging import GENRE_PROVIDERS\n"
         "class Mine:\n"
         "    name, min_interval = 'mine', 0.0\n"
         "    def configured(self, cfg): return True\n"
@@ -159,16 +159,16 @@ def test_configured_genre_provider_is_used_by_default(
         ("FIELDS.register('artist', None)\n", "Duplicate filter field name: 'artist'"),
         ("FIELDS.register('other', 'text')\n", "'other' must be an instance of Field"),
         (
-            "from musicctl.sinks import SINKS\nclass S:\n    name = 's'\nSINKS.register('s', S())\n",
+            "from tarab.sinks import SINKS\nclass S:\n    name = 's'\nSINKS.register('s', S())\n",
             "sink 's' must be an instance of Sink",
         ),
         (
-            "from musicctl.commands import COMMANDS, CommandSpec\n"
+            "from tarab.commands import COMMANDS, CommandSpec\n"
             "COMMANDS.register('x', CommandSpec('x', 'x', lambda p: None, print, aliases=('q',)))\n",
             "conflicting subparser",
         ),
         (
-            "from musicctl.commands import COMMANDS, CommandSpec\n"
+            "from tarab.commands import COMMANDS, CommandSpec\n"
             "COMMANDS.register('x', CommandSpec('x', '100% broken', lambda p: None, print))\n",
             "",
         ),

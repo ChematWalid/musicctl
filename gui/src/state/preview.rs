@@ -8,7 +8,7 @@ use super::loaded::{Answer, Loaded};
 use super::shared::Shared;
 use crate::args;
 
-/// One kind of change, see `musicctl/ui/planned.py`.
+/// One kind of change, see `tarab/ui/planned.py`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Change {

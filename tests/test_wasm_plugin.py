@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.lyrics.plugin import WASM_SOURCE
-from musicctl.ui.rtl import visual_line
+from tarab.lyrics.plugin import WASM_SOURCE
+from tarab.ui.rtl import visual_line
 from tests.test_cliamp_plugin import ACCENT, PARITY_LINES, TEXT
 
 HARNESS = Path(__file__).parent / "wasm" / "harness.mjs"

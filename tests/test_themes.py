@@ -14,13 +14,13 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.themes import describe, fields, readable, store
-from musicctl.themes.fields import BY_KEY, FIELDS, Values
-from musicctl.themes.file import MAX_BYTES, parse
-from musicctl.themes.store import PRESENT, READY, folder, ready
-from musicctl.themes.tags import COLOURFUL, PINK
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.themes import describe, fields, readable, store
+from tarab.themes.fields import BY_KEY, FIELDS, Values
+from tarab.themes.file import MAX_BYTES, parse
+from tarab.themes.store import PRESENT, READY, folder, ready
+from tarab.themes.tags import COLOURFUL, PINK
 
 type Run = Callable[..., Any]
 
@@ -85,7 +85,7 @@ def test_a_ready_made_theme_says_whose_colours_it_has(name: str) -> None:
 
 def test_the_installer_for_windows_has_what_the_package_reads() -> None:
     build = (READY.parents[2] / "packaging" / "windows" / "build.ps1").read_text(encoding="utf-8")
-    assert "musicctl/themes/ready;musicctl/themes/ready" in build
+    assert "tarab/themes/ready;tarab/themes/ready" in build
 
 
 @pytest.mark.parametrize("key", BY_KEY)

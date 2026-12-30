@@ -10,21 +10,21 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import App, open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.models import TrackResult
-from musicctl.core.naming import fold
-from musicctl.core.spelling import corrections
-from musicctl.ops.edit import add_track
-from musicctl.query.base import STAGES, Run
-from musicctl.query.evaluator import execute
-from musicctl.query.playing import source_of
-from musicctl.search import marks
-from musicctl.services.finding import find_all, find_songs
-from musicctl.services.place import Source
-from musicctl.smart.tags import TagCache, Tags
-from musicctl.smart.warm import WarmContext
+from tarab.app import App, open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.models import TrackResult
+from tarab.core.naming import fold
+from tarab.core.spelling import corrections
+from tarab.ops.edit import add_track
+from tarab.query.base import STAGES, Run
+from tarab.query.evaluator import execute
+from tarab.query.playing import source_of
+from tarab.search import marks
+from tarab.services.finding import find_all, find_songs
+from tarab.services.place import Source
+from tarab.smart.tags import TagCache, Tags
+from tarab.smart.warm import WarmContext
 
 SONGS = {
     "Amber Kettle - Rain": Tags("Amber Kettle", "Rain", "Jazz", 2001, album="Tea Time", duration=100),
@@ -46,7 +46,7 @@ def lib(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> MusicConfig:
         (cfg.tracks_dir / f"{name}.mp3").write_bytes(b"x")
     (cfg.tracks_dir / "Delta - Four.lrc").write_text("[00:01.00]Nothing here\n[00:02.00]Put the Kéttle on\n")
     read = {f"{name}.mp3": tags for name, tags in SONGS.items()}
-    monkeypatch.setattr("musicctl.smart.tags.read_tags", lambda path: replace(read[path.name], mtime=1.0))
+    monkeypatch.setattr("tarab.smart.tags.read_tags", lambda path: replace(read[path.name], mtime=1.0))
     store = open_app(cfg).store
     for playlist, name in (("Kettle Mix", "Delta - Four"), ("Gym", "The Sparrows - Kettle")):
         add_track(store, playlist, TrackResult(cfg.tracks_dir / f"{name}.mp3", name, 100), pin=False)
@@ -214,7 +214,7 @@ def test_ten_thousand_songs_are_searched_while_typing(
         for i in range(10_000)
     }
     monkeypatch.setattr(TagCache, "scan", lambda self, tracks_dir, progress: many)
-    monkeypatch.setattr("musicctl.search._stamps", lambda folder, names: dict.fromkeys(names, "1"))
+    monkeypatch.setattr("tarab.search._stamps", lambda folder, names: dict.fromkeys(names, "1"))
     warm = replace(app(cfg), warm=WarmContext())
     ctx = warm.context()
     for query in ("son", "badn", "song777"):

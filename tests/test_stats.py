@@ -13,11 +13,11 @@ from pathlib import Path
 import pytest
 from mutagen.id3 import APIC, ID3, TCON, TDRC
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.services.stats import gather_library_stats
-from musicctl.smart.context import EvalContext
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig, load_config
+from tarab.services.stats import gather_library_stats
+from tarab.smart.context import EvalContext
 from tests.conftest import executable, read_time_zone
 
 NOW = datetime(2026, 12, 15, 12, tzinfo=UTC)

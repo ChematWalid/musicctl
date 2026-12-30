@@ -11,16 +11,16 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.commands import COMMANDS
-from musicctl.commands.built_in import ALSO_SOURCES, BUILT_IN
-from musicctl.commands.first_word import asked_for
-from musicctl.core.config import MusicConfig
-from musicctl.query.stages import STAGES
+from tarab.commands import COMMANDS
+from tarab.commands.built_in import ALSO_SOURCES, BUILT_IN
+from tarab.commands.first_word import asked_for
+from tarab.core.config import MusicConfig
+from tarab.query.stages import STAGES
 
-HEAVY = {"mutagen", "sqlite3", "http.client", "musicctl.download", "musicctl.history", "musicctl.sinks"}
+HEAVY = {"mutagen", "sqlite3", "http.client", "tarab.download", "tarab.history", "tarab.sinks"}
 PROGRAM = """
 import json, sys
-from musicctl.cli import main
+from tarab.cli import main
 sys.argv[0] = "musicctl"
 try:
     main()
@@ -58,11 +58,9 @@ def test_only_what_is_needed_is_loaded(
 ) -> None:
     found = loaded(cfg, *words)
     assert found & HEAVY == set()
-    commands = {
-        name.removeprefix("musicctl.commands.") for name in found if name.startswith("musicctl.commands.")
-    }
+    commands = {name.removeprefix("tarab.commands.") for name in found if name.startswith("tarab.commands.")}
     assert commands & set(BUILT_IN) == set(filter(None, [module]))
-    ours = {name for name in found if name.split(".")[0] == "musicctl"}
+    ours = {name for name in found if name.split(".")[0] == "tarab"}
     assert len(ours) <= most, sorted(ours)
 
 
@@ -76,8 +74,8 @@ def _imported(file: Path) -> set[str]:
 
 @pytest.mark.parametrize("system", ["posix", "windows"])
 def test_what_each_system_adds_is_light_too(cfg: MusicConfig, system: str) -> None:
-    ours = {name.rpartition(".")[2] for name in loaded(cfg, "list") if name.startswith("musicctl.platform.")}
-    folder = Path(__file__).parent.parent / "musicctl/platform" / system
+    ours = {name.rpartition(".")[2] for name in loaded(cfg, "list") if name.startswith("tarab.platform.")}
+    folder = Path(__file__).parent.parent / "tarab/platform" / system
     names = set().union(*(_imported(file) for file in folder.glob("*.py") if file.stem in ours))
     program = f"import json, sys, {', '.join(sorted(names))}; print(json.dumps(sorted(sys.modules)))"
     run = subprocess.run([sys.executable, "-c", program], capture_output=True, encoding="utf-8", check=True)
@@ -89,7 +87,7 @@ def test_the_table_has_each_command_with_its_module() -> None:
     for name, spec in COMMANDS.items():
         found[spec.run.__module__.rpartition(".")[2]].add(name)
     assert found == {module: set(names) for module, names in BUILT_IN.items()}
-    folder = Path(__file__).parent.parent / "musicctl/commands"
+    folder = Path(__file__).parent.parent / "tarab/commands"
     registering = {path.stem for path in folder.glob("*.py") if "register(" in path.read_text("utf-8")}
     assert registering - {"base", "__init__"} == set(BUILT_IN)
 

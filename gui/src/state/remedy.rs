@@ -81,7 +81,7 @@ mod tests {
 
     #[test]
     fn every_action_of_musicctl_leads_somewhere() {
-        let source = include_str!("../../../musicctl/actions.py");
+        let source = include_str!("../../../tarab/actions.py");
         let table =
             source.split("ACTIONS: dict[Action, str] = {").nth(1).unwrap().split("\n}").next().unwrap();
         let names: Vec<_> =

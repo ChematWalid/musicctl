@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLACES = {
     "pyproject.toml": r'^version = "(.+)"$',
-    "musicctl/__init__.py": r'^__version__ = "(.+)"$',
+    "tarab/__init__.py": r'^__version__ = "(.+)"$',
     "gui/Cargo.toml": r'^version = "(.+)"$',
     "gui/Cargo.lock": r'^name = "musicctl-gui"\nversion = "(.+)"$',
     "uv.lock": r'^name = "musicctl"\nversion = "(.+)"$',

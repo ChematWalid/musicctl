@@ -16,21 +16,21 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.jobs import Job, JobCancelled
-from musicctl.core.models import PlaylistEntry
-from musicctl.download import spotdl_env
-from musicctl.download.providers import video_url
-from musicctl.errors import MusicctlError, UsageError
-from musicctl.services import last_played, player_settings, queue, suggestions, watch
-from musicctl.services.control import MpvControl, act, preview, status
-from musicctl.services.control.preview import why
-from musicctl.services.listening import Playback
-from musicctl.services.place import Place, Source
-from musicctl.services.player import Started, started_players
-from musicctl.services.suggestions import Recommendation
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.jobs import Job, JobCancelled
+from tarab.core.models import PlaylistEntry
+from tarab.download import spotdl_env
+from tarab.download.providers import video_url
+from tarab.errors import MusicctlError, UsageError
+from tarab.services import last_played, player_settings, queue, suggestions, watch
+from tarab.services.control import MpvControl, act, preview, status
+from tarab.services.control.preview import why
+from tarab.services.listening import Playback
+from tarab.services.place import Place, Source
+from tarab.services.player import Started, started_players
+from tarab.services.suggestions import Recommendation
 from tests.conftest import executable, silent, wait_for
 from tests.test_real_mpv import run, until
 

@@ -9,12 +9,12 @@ from typing import Any
 
 import pytest
 
-from musicctl.core.config import MusicConfig
-from musicctl.errors import MusicctlError
-from musicctl.history import lastfm
-from musicctl.server import Service
-from musicctl.services import ytmusic
-from musicctl.sources.spotify import auth as spotify
+from tarab.core.config import MusicConfig
+from tarab.errors import MusicctlError
+from tarab.history import lastfm
+from tarab.server import Service
+from tarab.services import ytmusic
+from tarab.sources.spotify import auth as spotify
 from tests.fakes import FakeServer
 
 SECRET = "hunter2"

@@ -14,17 +14,17 @@ from typing import Any
 import pytest
 from mutagen.id3 import COMM, ID3, TIT2, TPE1, TXXX
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.activity import ActivityLog
-from musicctl.core.config import MusicConfig
-from musicctl.core.models import TrackResult
-from musicctl.ops.edit import add_track
-from musicctl.remotes import UNFINISHED, Base, load_base, save_base
-from musicctl.services import song_address
-from musicctl.services.song_address import VideoAddresses, read_video_id, video_id_of
-from musicctl.services.ytmusic import PushState
-from musicctl.sync.index import save_index
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.activity import ActivityLog
+from tarab.core.config import MusicConfig
+from tarab.core.models import TrackResult
+from tarab.ops.edit import add_track
+from tarab.remotes import UNFINISHED, Base, load_base, save_base
+from tarab.services import song_address
+from tarab.services.song_address import VideoAddresses, read_video_id, video_id_of
+from tarab.services.ytmusic import PushState
+from tarab.sync.index import save_index
 from tests.fake_ytmusic import YTMusic
 
 FFMPEG = shutil.which("ffmpeg")

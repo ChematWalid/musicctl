@@ -13,7 +13,7 @@ use crate::args;
 /// How often it is looked whether it has begun.
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
 
-/// How it is with the service, see `TimerStatus` in `musicctl/services/timers.py`.
+/// How it is with the service, see `TimerStatus` in `tarab/services/timers.py`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Service {

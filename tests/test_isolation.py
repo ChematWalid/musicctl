@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.platform.programs import find_program
+from tarab.platform.programs import find_program
 from tests.conftest import HOME, REAL_HOME
 
 OF_THE_SYSTEM = ("cliamp", "mpv", "systemctl", "powershell", "cmd")
 LOOK = f"""
 import os
-from musicctl.platform.programs import find_program
+from tarab.platform.programs import find_program
 print([name for name in {OF_THE_SYSTEM} if find_program(name)], os.path.expanduser("~"))
 """
 

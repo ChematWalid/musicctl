@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.core.config import MusicConfig
-from musicctl.core.store import PlaylistStore
+from tarab.core.config import MusicConfig
+from tarab.core.store import PlaylistStore
 from tests.fake_downloaders import Downloaders, video
 from tests.test_regressions import cli
 

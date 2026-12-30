@@ -10,11 +10,11 @@ from typing import Any
 
 import pytest
 
-from musicctl.core.config import MusicConfig
-from musicctl.core.naming import file_stem, sanitize_filename
-from musicctl.core.store import PlaylistStore
-from musicctl.core.tag_writing import write_fields
-from musicctl.download.local import TrackIndex, find_existing_in_tracks
+from tarab.core.config import MusicConfig
+from tarab.core.naming import file_stem, sanitize_filename
+from tarab.core.store import PlaylistStore
+from tarab.core.tag_writing import write_fields
+from tarab.download.local import TrackIndex, find_existing_in_tracks
 from tests.conftest import silent
 from tests.fake_downloaders import Downloaders, video
 from tests.test_regressions import cli

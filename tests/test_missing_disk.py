@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.commands.base import commands_by_name
-from musicctl.core.config import load_config
-from musicctl.errors import MusicctlError
-from musicctl.ops.library.folders import refuse_missing
+from tarab.cli import main
+from tarab.commands.base import commands_by_name
+from tarab.core.config import load_config
+from tarab.errors import MusicctlError
+from tarab.ops.library.folders import refuse_missing
 
 type Run = Callable[..., tuple[int, str, str]]
 
@@ -132,8 +132,8 @@ def test_the_first_playlist_makes_its_folder(run: Run, sandbox: Path) -> None:
 
 
 def test_folders_that_nobody_chose_are_made(run: Run, sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("musicctl.core.config.folders.TRACKS", (sandbox / "own" / "Tracks").as_posix())
-    monkeypatch.setattr("musicctl.core.config.folders.PLAYLISTS", (sandbox / "own" / "Playlists").as_posix())
+    monkeypatch.setattr("tarab.core.config.folders.TRACKS", (sandbox / "own" / "Tracks").as_posix())
+    monkeypatch.setattr("tarab.core.config.folders.PLAYLISTS", (sandbox / "own" / "Playlists").as_posix())
     config = sandbox / "config.toml"
     config.write_text(f'[paths]\nstate_dir = "{(sandbox / "state").as_posix()}"\n', encoding="utf-8")
     assert run("playlist", "create", "Mix")[0] == 0

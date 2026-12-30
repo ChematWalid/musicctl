@@ -8,20 +8,20 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.activity import ActivityLog
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.progress import no_progress
-from musicctl.core.store import PlaylistStore
-from musicctl.download import cookies, patience, resolve_and_download
-from musicctl.download.patience import YouTubeRefusesError
-from musicctl.download.spotdl import spotdl_download_args
-from musicctl.download.spotdl_env import find_spotdl
-from musicctl.errors import MusicctlError
-from musicctl.settings import choices
-from musicctl.sources.base import RemoteTrack
-from musicctl.sources.spotify.download import download_tracks
-from musicctl.sync.failures import FailureLog
+from tarab.cli import main
+from tarab.core.activity import ActivityLog
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.progress import no_progress
+from tarab.core.store import PlaylistStore
+from tarab.download import cookies, patience, resolve_and_download
+from tarab.download.patience import YouTubeRefusesError
+from tarab.download.spotdl import spotdl_download_args
+from tarab.download.spotdl_env import find_spotdl
+from tarab.errors import MusicctlError
+from tarab.settings import choices
+from tarab.sources.base import RemoteTrack
+from tarab.sources.spotify.download import download_tracks
+from tarab.sync.failures import FailureLog
 from tests.fake_downloaders import Downloaders, video
 from tests.test_regressions import cli
 
@@ -149,7 +149,7 @@ def test_a_sync_tries_them_again_the_next_time(
             "list_position": 1,
         },
     }
-    monkeypatch.setattr("musicctl.sources.ytmusic.run_json_helper", lambda *_, **__: [song])
+    monkeypatch.setattr("tarab.sources.ytmusic.run_json_helper", lambda *_, **__: [song])
     web.refuse(FOREVER)
     assert cli(cfg, "--json", "sync", "ytmusic", "--playlist", "PL1", "--no-refresh") == 1
     [report] = json.loads(capsys.readouterr().out)["data"]["reports"]
@@ -187,7 +187,7 @@ def test_the_login_from_a_file(cfg: MusicConfig, tmp_path: Path) -> None:
 
 
 def test_windows_offers_only_what_works(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
-    from musicctl.platform.windows.programs import UNREADABLE_BROWSERS
+    from tarab.platform.windows.programs import UNREADABLE_BROWSERS
 
     monkeypatch.setattr(cookies, "UNREADABLE_BROWSERS", UNREADABLE_BROWSERS)
     monkeypatch.setattr(choices, "UNREADABLE_BROWSERS", UNREADABLE_BROWSERS)

@@ -10,10 +10,10 @@ from typing import Any
 
 import pytest
 
-from musicctl.core.activity import FILENAME, ActivityLog
-from musicctl.events import activity_changes
-from musicctl.ops import trash
-from musicctl.services import daily_runs
+from tarab.core.activity import FILENAME, ActivityLog
+from tarab.events import activity_changes
+from tarab.ops import trash
+from tarab.services import daily_runs
 from tests.test_daily import radio, run, store  # noqa: F401
 from tests.test_daily_going import EMBER, HARBOUR, LYRICS, MONDAY, NEW, OLD, TIDE, PowerCutError, Week, week  # noqa: F401
 

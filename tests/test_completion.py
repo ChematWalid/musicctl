@@ -11,11 +11,11 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.cli import build_parser, main
-from musicctl.commands.completion import attach_completers
-from musicctl.commands.completion_values import KINDS
-from musicctl.core.config import MusicConfig
-from musicctl.smart.tags import Tags
+from tarab.cli import build_parser, main
+from tarab.commands.completion import attach_completers
+from tarab.commands.completion_values import KINDS
+from tarab.core.config import MusicConfig
+from tarab.smart.tags import Tags
 
 NOTHING = {
     "a number": {

@@ -20,15 +20,15 @@ from urllib.parse import urlencode
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core import secrets
-from musicctl.core.activity import ActivityLog
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.errors import MusicctlError, NoTimersError, UsageError
-from musicctl.phone import running, transport
-from musicctl.platform import timers as system_timers
-from musicctl.server.service import Service
-from musicctl.services import phone, timers
+from tarab.cli import main
+from tarab.core import secrets
+from tarab.core.activity import ActivityLog
+from tarab.core.config import MusicConfig, load_config
+from tarab.errors import MusicctlError, NoTimersError, UsageError
+from tarab.phone import running, transport
+from tarab.platform import timers as system_timers
+from tarab.server.service import Service
+from tarab.services import phone, timers
 from tests.conftest import on_linux
 from tests.phone.asking import proof
 
@@ -357,7 +357,7 @@ def test_the_command_answers_until_it_is_stopped(here: MusicConfig, monkeypatch:
     home = here.state_dir / "home"
     home.mkdir(parents=True)
     server = subprocess.Popen(
-        [sys.executable, "-m", "musicctl", "-c", str(here.path), "phone", "serve", "--wait"],
+        [sys.executable, "-m", "tarab", "-c", str(here.path), "phone", "serve", "--wait"],
         env={"HOME": str(home), "PATH": "/nonexistent", "PYTHONPATH": os.pathsep.join(sys.path)},
         stderr=subprocess.PIPE,
         text=True,

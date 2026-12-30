@@ -1,6 +1,6 @@
 //! The orders that playlists can be shown in, and what a playlist says about each.
 //!
-//! They are the same as `PLAYLIST_SORTERS` in `musicctl/core/playlist_info.py`: a test holds both to one
+//! They are the same as `PLAYLIST_SORTERS` in `tarab/core/playlist_info.py`: a test holds both to one
 //! result.
 
 use std::cmp::Ordering;

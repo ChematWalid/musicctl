@@ -12,18 +12,18 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.commands import recommend_daily
-from musicctl.core.activity import ActivityLog
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.daily_names import daily_name, is_daily
-from musicctl.core.models import TrackResult
-from musicctl.core.snapshots import Snapshots
-from musicctl.core.store import PlaylistStore
-from musicctl.ops import tracks
-from musicctl.platform.posix.timers import quoted
-from musicctl.services import daily, daily_runs, recommend
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.commands import recommend_daily
+from tarab.core.activity import ActivityLog
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.daily_names import daily_name, is_daily
+from tarab.core.models import TrackResult
+from tarab.core.snapshots import Snapshots
+from tarab.core.store import PlaylistStore
+from tarab.ops import tracks
+from tarab.platform.posix.timers import quoted
+from tarab.services import daily, daily_runs, recommend
 from tests.conftest import TIMERS, executable, on_linux
 
 MONDAY = datetime(2026, 12, 21, 23, 59)

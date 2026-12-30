@@ -18,13 +18,13 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.commands import COMMANDS
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.lock import library_lock
-from musicctl.server import MAX_REQUEST_BYTES, RpcServer, Service
-from musicctl.services.names import Names, names_of
-from musicctl.smart.context import EvalContext
+from tarab.cli import main
+from tarab.commands import COMMANDS
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.lock import library_lock
+from tarab.server import MAX_REQUEST_BYTES, RpcServer, Service
+from tarab.services.names import Names, names_of
+from tarab.smart.context import EvalContext
 from tests.conftest import on_linux, private, wait_for
 
 JSON = {"Content-Type": "application/json"}
@@ -208,7 +208,7 @@ def test_warm_data_follows_files_playlists_lyrics_and_config(server: RpcServer, 
 
 def test_unchanged_library_is_not_read_again(server: RpcServer, monkeypatch: pytest.MonkeyPatch) -> None:
     call(server, "query", pipeline="library")
-    monkeypatch.setattr("musicctl.smart.tags.TagCache.scan", lambda *a: pytest.fail("read again"))
+    monkeypatch.setattr("tarab.smart.tags.TagCache.scan", lambda *a: pytest.fail("read again"))
     assert len(labels(call(server, "query", pipeline="library"))) == 4
 
 
@@ -221,7 +221,7 @@ def test_only_a_search_reads_the_names_and_only_once(
         read.append(ctx)
         return names_of(ctx)
 
-    monkeypatch.setattr("musicctl.services.names.names_of", counted)
+    monkeypatch.setattr("tarab.services.names.names_of", counted)
     assert call(server, "command", args=["home"])["ok"]
     call(server, "query", pipeline="library")
     assert read == []

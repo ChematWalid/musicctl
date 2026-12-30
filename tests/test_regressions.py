@@ -22,50 +22,50 @@ from typing import Any
 import pytest
 from mutagen.id3 import ID3
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core import jobs
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.fsutil import atomic_write_text
-from musicctl.core.manifest import load_manifest, pin_track
-from musicctl.core.merged import record_merged
-from musicctl.core.models import PlaylistEntry, TrackResult
-from musicctl.core.snapshots import Snapshots
-from musicctl.download.local import find_existing_in_tracks
-from musicctl.errors import MusicctlError, UsageError
-from musicctl.formats.m3u import M3U
-from musicctl.health import CHECKS
-from musicctl.health.duplicates import duplicate_key
-from musicctl.history import HISTORY, Play
-from musicctl.history import lastfm as lastfm_mod
-from musicctl.history.scrobble import save_cursors, scrobble
-from musicctl.inputs.batch import load_batch_file
-from musicctl.language.parser import parse
-from musicctl.language.syntax import Source
-from musicctl.lyrics import fix as lyrics_fix
-from musicctl.lyrics.sources import LYRIC_SOURCES
-from musicctl.ops.edit import add_track
-from musicctl.ops.transform import insert_entries
-from musicctl.query.stages import Run, execute
-from musicctl.query.text import parse_tracks
-from musicctl.search import SearchIndex
-from musicctl.services import song_videos, ytm_push
-from musicctl.services import ytmusic as ytm
-from musicctl.sinks import http
-from musicctl.sinks.base import SINKS
-from musicctl.smart.context import EvalContext
-from musicctl.smart.engine import evaluate
-from musicctl.smart.rules import parse_rule
-from musicctl.smart.tags import Tags
-from musicctl.sources.base import SOURCES, FetchRequest, RemoteTrack
-from musicctl.sources.spotify import auth as spotify_auth
-from musicctl.sources.spotify import download as spotify_download
-from musicctl.sources.spotify import fetch as spotify_fetch
-from musicctl.sources.spotify import spotdl_cli
-from musicctl.sources.spotify.spotdl_cli import SECRET_VARIABLE
-from musicctl.sync.engine import SyncEngine, SyncOptions
-from musicctl.tagging import GENRE_PROVIDERS
-from musicctl.tagging import genres as genres_mod
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core import jobs
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.fsutil import atomic_write_text
+from tarab.core.manifest import load_manifest, pin_track
+from tarab.core.merged import record_merged
+from tarab.core.models import PlaylistEntry, TrackResult
+from tarab.core.snapshots import Snapshots
+from tarab.download.local import find_existing_in_tracks
+from tarab.errors import MusicctlError, UsageError
+from tarab.formats.m3u import M3U
+from tarab.health import CHECKS
+from tarab.health.duplicates import duplicate_key
+from tarab.history import HISTORY, Play
+from tarab.history import lastfm as lastfm_mod
+from tarab.history.scrobble import save_cursors, scrobble
+from tarab.inputs.batch import load_batch_file
+from tarab.language.parser import parse
+from tarab.language.syntax import Source
+from tarab.lyrics import fix as lyrics_fix
+from tarab.lyrics.sources import LYRIC_SOURCES
+from tarab.ops.edit import add_track
+from tarab.ops.transform import insert_entries
+from tarab.query.stages import Run, execute
+from tarab.query.text import parse_tracks
+from tarab.search import SearchIndex
+from tarab.services import song_videos, ytm_push
+from tarab.services import ytmusic as ytm
+from tarab.sinks import http
+from tarab.sinks.base import SINKS
+from tarab.smart.context import EvalContext
+from tarab.smart.engine import evaluate
+from tarab.smart.rules import parse_rule
+from tarab.smart.tags import Tags
+from tarab.sources.base import SOURCES, FetchRequest, RemoteTrack
+from tarab.sources.spotify import auth as spotify_auth
+from tarab.sources.spotify import download as spotify_download
+from tarab.sources.spotify import fetch as spotify_fetch
+from tarab.sources.spotify import spotdl_cli
+from tarab.sources.spotify.spotdl_cli import SECRET_VARIABLE
+from tarab.sync.engine import SyncEngine, SyncOptions
+from tarab.tagging import GENRE_PROVIDERS
+from tarab.tagging import genres as genres_mod
 from tests.conftest import executable
 from tests.fakes import FakeServer
 from tests.test_server_sinks import jellyfin_items, ok
@@ -171,7 +171,7 @@ def test_smart_duration_rules_read_the_real_length(cfg: MusicConfig, monkeypatch
         "Gamma - Three.mp3": 200,
         "Delta - Four.mp3": 400,
     }
-    monkeypatch.setattr("musicctl.smart.tags.read_tags", lambda p: Tags(duration=lengths[p.name]))
+    monkeypatch.setattr("tarab.smart.tags.read_tags", lambda p: Tags(duration=lengths[p.name]))
     ctx = EvalContext(cfg, open_app(cfg).store)
     long = evaluate(parse_rule("Long", {"duration_min": 250, "sort": "duration"}), ctx)
     assert [c.duration for c in long] == [300, 400]
@@ -266,7 +266,7 @@ def test_server_sinks_push_every_playlist_even_when_one_is_incomplete(
 def test_jellyfin_splits_long_id_lists(
     sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from musicctl.sinks.jellyfin import JellyfinClient
+    from tarab.sinks.jellyfin import JellyfinClient
 
     server, url = fake
     server.routes[("GET", "/Playlists/p/Items")] = {
@@ -350,11 +350,11 @@ def test_unknown_names_are_reported_without_a_traceback(sandbox: Path) -> None:
 
 
 def test_config_init_example_ships_inside_the_package() -> None:
-    import musicctl
-    from musicctl.commands.config_cmd import EXAMPLE
+    import tarab
+    from tarab.commands.config_cmd import EXAMPLE
 
     assert EXAMPLE.is_file()
-    assert EXAMPLE.is_relative_to(Path(musicctl.__file__).parent)
+    assert EXAMPLE.is_relative_to(Path(tarab.__file__).parent)
 
 
 def test_client_secret_is_never_logged_nor_in_the_list_of_processes(
@@ -376,7 +376,7 @@ def test_client_secret_is_never_logged_nor_in_the_list_of_processes(
     monkeypatch.setattr(spotdl_cli, "resolve_spotdl_python", lambda _: "python-of-spotdl")
     monkeypatch.setattr(jobs, "run", start)
     monkeypatch.setattr(jobs, "Popen", start)
-    with caplog.at_level(logging.DEBUG, "musicctl"):
+    with caplog.at_level(logging.DEBUG, "tarab"):
         spotify_download._spotdl_download("spotdl", cfg, ["u"], sandbox / "x", sandbox)
         spotify_fetch.fetch_with_spotdl_save("spotdl", cfg, "saved", sandbox / "y")
         spotify_auth.run_auth("spotdl", cfg)

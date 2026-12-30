@@ -12,21 +12,21 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import expand_pipeline, main
-from musicctl.commands import COMMANDS, CommandSpec
-from musicctl.commands.base import commands_by_name
-from musicctl.core.config import MusicConfig
-from musicctl.core.lock import library_lock
-from musicctl.errors import UnknownNameError, UsageError
-from musicctl.language import expr
-from musicctl.language.parser import parse, parse_filter
-from musicctl.language.syntax import And, Filter, Not, Or, Source, Term, Text, Word
-from musicctl.query.base import clauses
-from musicctl.query.checker import CommandPlan, PipelinePlan, check
-from musicctl.query.stages import STAGES, Run, execute, stage
-from musicctl.server import Service
-from musicctl.smart.context import Candidate
+from tarab.app import open_app
+from tarab.cli import expand_pipeline, main
+from tarab.commands import COMMANDS, CommandSpec
+from tarab.commands.base import commands_by_name
+from tarab.core.config import MusicConfig
+from tarab.core.lock import library_lock
+from tarab.errors import UnknownNameError, UsageError
+from tarab.language import expr
+from tarab.language.parser import parse, parse_filter
+from tarab.language.syntax import And, Filter, Not, Or, Source, Term, Text, Word
+from tarab.query.base import clauses
+from tarab.query.checker import CommandPlan, PipelinePlan, check
+from tarab.query.stages import STAGES, Run, execute, stage
+from tarab.server import Service
+from tarab.smart.context import Candidate
 from tests.conftest import on_linux
 from tests.test_query import files, titles
 from tests.test_query import lib as lib
@@ -431,7 +431,7 @@ def test_explain_shows_the_checked_program_and_runs_nothing(
 REPO = Path(__file__).parent.parent
 
 
-@pytest.mark.parametrize("name", ["docs/GUIDE.md", "README.md", "musicctl/cli.py"])
+@pytest.mark.parametrize("name", ["docs/GUIDE.md", "README.md", "tarab/cli.py"])
 def test_documented_programs_are_valid(name: str) -> None:
     """`one-per-artist` is the stage of the example plugin."""
     text = (REPO / name).read_text(encoding="utf-8")

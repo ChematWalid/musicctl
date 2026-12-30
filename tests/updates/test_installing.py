@@ -12,14 +12,14 @@ from typing import Any
 
 import pytest
 
-from musicctl import __version__
-from musicctl.cli import main
-from musicctl.core.activity import ActivityLog
-from musicctl.core.config import MusicConfig
-from musicctl.core.lock import LOCK_FILENAME, library_lock
-from musicctl.platform.processes import identity
-from musicctl.updates import idle, installing, kinds, memory, swap, with_setup, with_uv
-from musicctl.updates.mark import MARK
+from tarab import __version__
+from tarab.cli import main
+from tarab.core.activity import ActivityLog
+from tarab.core.config import MusicConfig
+from tarab.core.lock import LOCK_FILENAME, library_lock
+from tarab.platform.processes import identity
+from tarab.updates import idle, installing, kinds, memory, swap, with_setup, with_uv
+from tarab.updates.mark import MARK
 from tests.updates.conftest import Ask
 from tests.updates.releases import GUI, INSTALL, NEW, SETUP, WHEEL, Computer, GitHub, packed
 
@@ -150,7 +150,7 @@ def test_a_program_that_was_killed_is_repaired_by_the_next_one(
     assert computer.versions == (NEW, NEW if wrote_the_gui else "old")
     assert "stopped" in update("check")["data"]["failed"]
     assert computer.versions == OLD and computer.left_over == []
-    assert began == [[sys.executable, "-m", "musicctl", "-c", str(cfg.path), "--json", "update", "check"]]
+    assert began == [[sys.executable, "-m", "tarab", "-c", str(cfg.path), "--json", "update", "check"]]
 
 
 def test_what_was_only_not_tidied_up_is_kept(
@@ -333,8 +333,8 @@ def test_an_installer_goes_on_alone_and_how_it_went_is_known_afterwards(
 ) -> None:
     opened: list[str] = []
     monkeypatch.setattr(installing, "start_apart", lambda command, folder: opened.append("GUI"))
-    monkeypatch.setattr("musicctl.updates.looking.present", lambda: kinds.WINDOWS)
-    monkeypatch.setattr("musicctl.commands.update.present", lambda: kinds.WINDOWS)
+    monkeypatch.setattr("tarab.updates.looking.present", lambda: kinds.WINDOWS)
+    monkeypatch.setattr("tarab.commands.update.present", lambda: kinds.WINDOWS)
     assert update("install", "--open-gui")["data"] == {"version": NEW, "done": False}
     assert update("check")["data"]["failed"] == "" and update("seen")["data"]["failed"] == ""
     attempt = memory.load(cfg.state_dir).attempt
@@ -347,6 +347,6 @@ def test_an_installer_goes_on_alone_and_how_it_went_is_known_afterwards(
     os.waitpid(int(attempt.process.split()[1]), 0)
     assert "ended with 5" in update("check")["data"]["failed"]
     with monkeypatch.context() as updated:
-        updated.setattr("musicctl.updates.looking.__version__", NEW)
+        updated.setattr("tarab.updates.looking.__version__", NEW)
         assert update("check")["data"]["failed"] == ""
     assert update("seen")["data"]["failed"] == ""

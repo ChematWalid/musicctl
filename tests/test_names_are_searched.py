@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.download import resolver
-from musicctl.errors import MusicctlError
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.download import resolver
+from tarab.errors import MusicctlError
 from tests.fake_downloaders import Downloaders
 
 SPECIAL = [

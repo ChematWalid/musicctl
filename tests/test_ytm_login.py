@@ -11,15 +11,15 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.download import spotdl_env
-from musicctl.download.reasons import reason
-from musicctl.download.spotdl_env import run_json_helper
-from musicctl.errors import MusicctlError
-from musicctl.helpers import HELPERS_DIR
-from musicctl.services import ytmusic
-from musicctl.services.ytm_login import KEPT, login_headers
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.download import spotdl_env
+from tarab.download.reasons import reason
+from tarab.download.spotdl_env import run_json_helper
+from tarab.errors import MusicctlError
+from tarab.helpers import HELPERS_DIR
+from tarab.services import ytmusic
+from tarab.services.ytm_login import KEPT, login_headers
 from tests.conftest import private
 
 COOKIE = 'YSC=a; odd={"a":1}; SAPISID=made/up; __Secure-3PAPISID=made/up; SID=b.c'

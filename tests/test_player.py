@@ -17,17 +17,17 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.errors import MusicctlError
-from musicctl.formats.m3u import M3U
-from musicctl.server import Service
-from musicctl.services import control, player_settings, queue
-from musicctl.services.control import LastTrackError, Status, act, follow, last, status
-from musicctl.services.modes import set_mode
-from musicctl.services.place import SHUFFLES, begin
-from musicctl.services.player import started_players
-from musicctl.services.shuffle import drawer
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.errors import MusicctlError
+from tarab.formats.m3u import M3U
+from tarab.server import Service
+from tarab.services import control, player_settings, queue
+from tarab.services.control import LastTrackError, Status, act, follow, last, status
+from tarab.services.modes import set_mode
+from tarab.services.place import SHUFFLES, begin
+from tarab.services.player import started_players
+from tarab.services.shuffle import drawer
 from tests.conftest import OTHER_PLAYERS, executable, private
 
 MPV = """#!{python}

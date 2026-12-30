@@ -18,18 +18,18 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core import copying
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.fsutil import atomic_write_text
-from musicctl.core.jobs import JobCancelled
-from musicctl.core.lock import library_lock
-from musicctl.core.store import PlaylistStore
-from musicctl.errors import FileInUseError
-from musicctl.ops.library import afterwards, checking, clearing, meter, moving
-from musicctl.services import last_played
-from musicctl.services.control import following
-from musicctl.services.place import Place, Song
+from tarab.cli import main
+from tarab.core import copying
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.fsutil import atomic_write_text
+from tarab.core.jobs import JobCancelled
+from tarab.core.lock import library_lock
+from tarab.core.store import PlaylistStore
+from tarab.errors import FileInUseError
+from tarab.ops.library import afterwards, checking, clearing, meter, moving
+from tarab.services import last_played
+from tarab.services.control import following
+from tarab.services.place import Place, Song
 from tests.conftest import closed, second_drive
 
 SONGS = {

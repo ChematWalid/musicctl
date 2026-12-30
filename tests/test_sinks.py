@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.models import PlaylistEntry
-from musicctl.sinks.audacious import playlist_id
-from musicctl.sinks.base import SINKS
-from musicctl.sinks.cliamp import CliampSink
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.models import PlaylistEntry
+from tarab.sinks.audacious import playlist_id
+from tarab.sinks.base import SINKS
+from tarab.sinks.cliamp import CliampSink
 from tests.conftest import executable, on_linux
 
 

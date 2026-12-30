@@ -9,13 +9,13 @@ from typing import Any
 
 import pytest
 
-from musicctl.core.config import MusicConfig
-from musicctl.errors import MusicctlError
-from musicctl.services import ytm_push, ytmusic
-from musicctl.services.ytmusic import PushState
-from musicctl.sources.base import FetchRequest
-from musicctl.sources.spotify import auth, fetch
-from musicctl.sources.ytmusic import YouTubeMusicSource
+from tarab.core.config import MusicConfig
+from tarab.errors import MusicctlError
+from tarab.services import ytm_push, ytmusic
+from tarab.services.ytmusic import PushState
+from tarab.sources.base import FetchRequest
+from tarab.sources.spotify import auth, fetch
+from tarab.sources.ytmusic import YouTubeMusicSource
 
 ENDED = "The service no longer accepts this login."
 
@@ -27,7 +27,7 @@ def logged_in(cfg: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         login = tmp_path / f"{name}.json"
         login.write_text("{}")
         monkeypatch.setattr(module, name, lambda *_, login=login: login)
-    monkeypatch.setattr("musicctl.sources.ytmusic.auth_file", ytmusic.auth_file)
+    monkeypatch.setattr("tarab.sources.ytmusic.auth_file", ytmusic.auth_file)
     monkeypatch.setattr(fetch, "token_file", auth.token_file, raising=False)
     monkeypatch.setattr(fetch, "fetch_with_spotdl_save", lambda *_: None)
     monkeypatch.setattr(fetch, "fetch_public", lambda *_: None)
@@ -100,7 +100,7 @@ def test_spotify(
     told: bool,
 ) -> None:
     answers(monkeypatch, answer)
-    with caplog.at_level(logging.ERROR, "musicctl"):
+    with caplog.at_level(logging.ERROR, "tarab"):
         fetch.fetch_all("spotdl", logged_in, FetchRequest(queries=(query,)), logged_in.state_dir)
     actions = [getattr(record, "action", "") for record in caplog.records]
     assert ("login_spotify" in actions) == told and (ENDED in caplog.text) == told

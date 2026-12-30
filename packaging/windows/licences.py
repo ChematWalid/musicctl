@@ -10,7 +10,7 @@ from pathlib import Path
 NAMES = ("LICENSE", "LICENCE", "COPYING", "NOTICE")
 CRATES = Path.home() / ".cargo/registry/src"
 FONTS = Path("gui/assets/fonts/OFL.txt")
-THEMES = Path("musicctl/themes/ready/LICENCES.md")
+THEMES = Path("tarab/themes/ready/LICENCES.md")
 
 
 def of_python() -> Iterator[tuple[str, Path]]:

@@ -13,20 +13,20 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.activity import ActivityLog
-from musicctl.core.config import MusicConfig
-from musicctl.core.lock import lock_holder
-from musicctl.errors import MusicctlError
-from musicctl.services import timers
-from musicctl.services.watch import LOCK_FILENAME
+from tarab.cli import main
+from tarab.core.activity import ActivityLog
+from tarab.core.config import MusicConfig
+from tarab.core.lock import lock_holder
+from tarab.errors import MusicctlError
+from tarab.services import timers
+from tarab.services.watch import LOCK_FILENAME
 from tests.conftest import wait_for
 
 if sys.platform != "win32":
     pytest.skip("the Task Scheduler is for Windows", allow_module_level=True)
 
-from musicctl.platform.windows import timers as system
-from musicctl.platform.windows.timers import DELETE, _ask
+from tarab.platform.windows import timers as system
+from tarab.platform.windows.timers import DELETE, _ask
 
 
 @pytest.fixture(autouse=True)

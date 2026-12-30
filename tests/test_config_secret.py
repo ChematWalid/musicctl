@@ -15,12 +15,12 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.commands import config_secret
-from musicctl.core.config import MusicConfig
-from musicctl.core.secrets import SECRETS, SECRETS_PATH, env_name, get_secret
-from musicctl.server import RpcServer, Service
-from musicctl.settings import secrets
+from tarab.cli import main
+from tarab.commands import config_secret
+from tarab.core.config import MusicConfig
+from tarab.core.secrets import SECRETS, SECRETS_PATH, env_name, get_secret
+from tarab.server import RpcServer, Service
+from tarab.settings import secrets
 from tests.conftest import private
 from tests.test_serve import call, post
 
@@ -341,7 +341,7 @@ def test_a_marker_is_nowhere_but_in_the_file(
     """Real processes, everything they print at the highest level, all events, and every file that is written."""
     events = server.service.hub.subscribe()
     heard: list[Any] = []
-    command = [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "-v"]
+    command = [sys.executable, "-m", "tarab", "-c", str(sandbox / "config.toml"), "-v"]
     printed = b""
     backup = tmp_path_factory.mktemp("backup") / "all.zip"
     for args, given in (

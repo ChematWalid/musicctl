@@ -10,12 +10,12 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.toml import set_key
-from musicctl.history import HISTORY, Play
-from musicctl.server import Service
-from musicctl.smart.rules import parse_rule, put_rule
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.toml import set_key
+from tarab.history import HISTORY, Play
+from tarab.server import Service
+from tarab.smart.rules import parse_rule, put_rule
 from tests.test_smart import FakeHistory, library  # noqa: F401
 
 TEXT = """# mine

@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from musicctl import __version__
-from musicctl.cli import main
-from musicctl.errors import EXIT_BUSY
-from musicctl.platform.locks import take
+from tarab import __version__
+from tarab.cli import main
+from tarab.errors import EXIT_BUSY
+from tarab.platform.locks import take
 
 
 def _run(sandbox: Path, *args: str) -> int:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from musicctl.core.same_song import Recording, difference, of_label
+from tarab.core.same_song import Recording, difference, of_label
 
 TIDE = Recording("Tide", ("Juno Reed",), 200)
 

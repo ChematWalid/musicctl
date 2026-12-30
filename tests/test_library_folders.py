@@ -11,12 +11,12 @@ from typing import Any
 import pytest
 from mutagen.id3 import ID3, TIT2, TPE1
 
-from musicctl.cli import main
-from musicctl.core import copying
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.errors import FileInUseError
-from musicctl.ops.library import adding
-from musicctl.platform.links import no_symlinks
+from tarab.cli import main
+from tarab.core import copying
+from tarab.core.config import MusicConfig, load_config
+from tarab.errors import FileInUseError
+from tarab.ops.library import adding
+from tarab.platform.links import no_symlinks
 from tests.conftest import closed, second_drive
 
 type Run = Callable[..., tuple[int, dict[str, Any]]]

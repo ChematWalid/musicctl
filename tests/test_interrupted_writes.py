@@ -11,23 +11,23 @@ from typing import Any
 import pytest
 from mutagen.id3 import ID3, TIT2, TPE1
 
-from musicctl.app import open_app
-from musicctl.backup import create, create_backup
-from musicctl.core import secrets
-from musicctl.core.config import MusicConfig
-from musicctl.core.manifest import pin_track
-from musicctl.core.snapshots import Snapshots
-from musicctl.core.tag_writing import write_cover, write_fields
-from musicctl.errors import MusicctlError
-from musicctl.lyrics.files import write as write_lyrics
-from musicctl.lyrics.lrc import LyricLine
-from musicctl.ops.config_file import rewrite
-from musicctl.ops.trash import discard
-from musicctl.platform import writing
-from musicctl.settings.secrets import save
-from musicctl.smart.tags import read_tags
-from musicctl.tagging import genres
-from musicctl.tagging.fill import TagRun
+from tarab.app import open_app
+from tarab.backup import create, create_backup
+from tarab.core import secrets
+from tarab.core.config import MusicConfig
+from tarab.core.manifest import pin_track
+from tarab.core.snapshots import Snapshots
+from tarab.core.tag_writing import write_cover, write_fields
+from tarab.errors import MusicctlError
+from tarab.lyrics.files import write as write_lyrics
+from tarab.lyrics.lrc import LyricLine
+from tarab.ops.config_file import rewrite
+from tarab.ops.trash import discard
+from tarab.platform import writing
+from tarab.settings.secrets import save
+from tarab.smart.tags import read_tags
+from tarab.tagging import genres
+from tarab.tagging.fill import TagRun
 
 SOUND = b"\xff\xfb\x90\x00" + b"sound" * 2000
 JPEG = b"\xff\xd8\xff\xe0" + b"picture" * 100

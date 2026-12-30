@@ -27,10 +27,10 @@ class Area(NamedTuple):
 AREAS = {
     "documents": Area(r".*\.md", r"\.md\b"),
     "gui": Area(
-        r"gui/src/.*|gui/.*(?<!\.md)|musicctl/actions\.py|tests/golden/(playlists|setting_search|sorting)\.json",
+        r"gui/src/.*|gui/.*(?<!\.md)|tarab/actions\.py|tests/golden/(playlists|setting_search|sorting)\.json",
         r"(?<![\w-])gui[\"/]",
     ),
-    "python": Area(r"(musicctl|tests)/.*(?<!\.md)", r"\bmusicctl\b"),
+    "python": Area(r"(tarab|musicctl|tests)/.*(?<!\.md)", r"\b(tarab|musicctl)\b"),
 }
 """A file can belong to more than one: the tests of the GUI have some files of musicctl in them."""
 

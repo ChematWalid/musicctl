@@ -13,15 +13,15 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.core.models import PlaylistEntry
-from musicctl.errors import UsageError
-from musicctl.platform.files import replace
-from musicctl.services import last_played
-from musicctl.services import place as p
-from musicctl.services.place import Place, Shuffle, Song, Source
-from musicctl.services.shuffle import plain, smart
-from musicctl.smart.context import Candidate
-from musicctl.smart.tags import Tags
+from tarab.core.models import PlaylistEntry
+from tarab.errors import UsageError
+from tarab.platform.files import replace
+from tarab.services import last_played
+from tarab.services import place as p
+from tarab.services.place import Place, Shuffle, Song, Source
+from tarab.services.shuffle import plain, smart
+from tarab.smart.context import Candidate
+from tarab.smart.tags import Tags
 
 NOW = datetime(2026, 1, 2, tzinfo=UTC)
 

@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.core.config import MusicConfig
-from musicctl.services.ytmusic import PushState
+from tarab.app import open_app
+from tarab.core.config import MusicConfig
+from tarab.services.ytmusic import PushState
 from tests.fake_ytmusic import YTMusic
 from tests.test_playlist_command import A, B, C, call, write
 from tests.test_sync_engine import files

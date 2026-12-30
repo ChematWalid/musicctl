@@ -9,14 +9,14 @@ from typing import Any
 
 import pytest
 
-from musicctl.commands import reveal as command
-from musicctl.core.config import MusicConfig
-from musicctl.errors import MusicctlError
+from tarab.commands import reveal as command
+from tarab.core.config import MusicConfig
+from tarab.errors import MusicctlError
 from tests.conftest import on_linux
 from tests.test_playlist_command import A, call
 
 if sys.platform != "win32":
-    from musicctl.platform.posix import file_manager
+    from tarab.platform.posix import file_manager
 
 desktop = on_linux("the Explorer has its own tests")
 
@@ -86,7 +86,7 @@ def test_the_explorer_selects_the_file(cfg: MusicConfig, capsys: pytest.CaptureF
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the Explorer")
 def test_the_explorer_does_not_know_a_file_that_is_gone(tmp_path: Path) -> None:
-    from musicctl.platform.file_manager import reveal
+    from tarab.platform.file_manager import reveal
 
     with pytest.raises(MusicctlError, match="Cannot open the folder"):
         reveal(tmp_path / "gone" / "a.mp3")

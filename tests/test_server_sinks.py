@@ -9,15 +9,15 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.models import PlaylistEntry, TrackResult
-from musicctl.errors import MusicctlError
-from musicctl.ops.edit import add_track
-from musicctl.sinks.base import SINKS
-from musicctl.sinks.http import get_bytes, request_json
-from musicctl.sinks.remote_match import Candidate, pick_match
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.models import PlaylistEntry, TrackResult
+from tarab.errors import MusicctlError
+from tarab.ops.edit import add_track
+from tarab.sinks.base import SINKS
+from tarab.sinks.http import get_bytes, request_json
+from tarab.sinks.remote_match import Candidate, pick_match
 from tests.fakes import FakeServer
 
 
@@ -155,7 +155,7 @@ def test_jellyfin_replaces_items_of_existing_playlist(
 def test_http_client_retries_unavailable_then_succeeds(
     fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from musicctl.sinks import http
+    from tarab.sinks import http
 
     server, url = fake
     monkeypatch.setattr(http, "BACKOFF_SECONDS", 0.0)

@@ -17,9 +17,9 @@ from xml.etree import ElementTree
 
 import pytest
 
-from musicctl.core.config import MusicConfig
-from musicctl.history.phone import PHONE
-from musicctl.phone import PhoneServer
+from tarab.core.config import MusicConfig
+from tarab.history.phone import PHONE
+from tarab.phone import PhoneServer
 from tests.phone.asking import PASSWORD, USER, XML, api_of, get, running
 from tests.phone.test_files import with_cover
 from tests.phone.test_library import make_playlist

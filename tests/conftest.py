@@ -22,18 +22,18 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core import config as config_module
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.errors import MusicctlError
-from musicctl.platform import folders as places
-from musicctl.platform.windows import programs as windows_programs
-from musicctl.services.player import started_players
+from tarab.cli import main
+from tarab.core import config as config_module
+from tarab.core.config import MusicConfig, load_config
+from tarab.errors import MusicctlError
+from tarab.platform import folders as places
+from tarab.platform.windows import programs as windows_programs
+from tarab.services.player import started_players
 from tests.fakes import FakeServer
 from tests.no_system_programs import sitecustomize
 
 if sys.platform == "win32":
-    from musicctl.platform.windows import timers as windows_timers
+    from tarab.platform.windows import timers as windows_timers
 
 if sys.platform == "win32" and not sys.flags.utf8_mode:
     pytest.exit("Set PYTHONUTF8=1: the files of the tests are UTF-8.", returncode=2)
@@ -236,7 +236,7 @@ def isolate_from_real_library(tmp_path_factory: pytest.TempPathFactory) -> Itera
 @pytest.fixture(autouse=True)
 def log_level() -> Iterator[None]:
     """What a command logs in one test (`-q`, a sync) must not change what the tests after it see."""
-    loggers = logging.getLogger(), logging.getLogger("musicctl")
+    loggers = logging.getLogger(), logging.getLogger("tarab")
     before = [logger.level for logger in loggers]
     yield
     for logger, level in zip(loggers, before, strict=True):

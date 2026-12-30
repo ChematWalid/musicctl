@@ -18,23 +18,23 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.core import jobs
-from musicctl.core.config import MusicConfig
-from musicctl.download.probe import probe_audio
-from musicctl.download.spotdl_env import find_spotdl, spotdl_python
-from musicctl.download.tools import find_bin, find_ytdlp
-from musicctl.download.ytdlp import download_via_ytdlp
-from musicctl.errors import MusicctlError, UsageError
-from musicctl.health.binaries import BinariesCheck
-from musicctl.platform import players, programs
-from musicctl.platform.programs import SPOTDL_PROGRAMS, find_program
-from musicctl.platform.windows import programs as windows_programs
-from musicctl.services import setup
-from musicctl.services.control import start
-from musicctl.services.control.start import play_in_background
-from musicctl.services.place import Place
-from musicctl.services.player import choose_player
+from tarab.app import open_app
+from tarab.core import jobs
+from tarab.core.config import MusicConfig
+from tarab.download.probe import probe_audio
+from tarab.download.spotdl_env import find_spotdl, spotdl_python
+from tarab.download.tools import find_bin, find_ytdlp
+from tarab.download.ytdlp import download_via_ytdlp
+from tarab.errors import MusicctlError, UsageError
+from tarab.health.binaries import BinariesCheck
+from tarab.platform import players, programs
+from tarab.platform.programs import SPOTDL_PROGRAMS, find_program
+from tarab.platform.windows import programs as windows_programs
+from tarab.services import setup
+from tarab.services.control import start
+from tarab.services.control.start import play_in_background
+from tarab.services.place import Place
+from tarab.services.player import choose_player
 from tests.conftest import REAL_PATH, silent
 
 UV = shutil.which("uv")

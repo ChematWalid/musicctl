@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.commands import lyrics as commands_lyrics
-from musicctl.lyrics import plugin as plugin_mod
+from tarab.cli import main
+from tarab.commands import lyrics as commands_lyrics
+from tarab.lyrics import plugin as plugin_mod
 
 HARNESS = Path(__file__).parent / "lua" / "harness.lua"
 LUA = shutil.which("luajit") or shutil.which("lua5.1")
@@ -109,7 +109,7 @@ def test_plugin_install_tells_kitty_users_what_to_set(
 
 
 def test_arabic_is_shaped_right_to_left_and_filled_from_the_right(tmp_path: Path) -> None:
-    """The glyphs are those of `musicctl.ui.rtl`. "معاك" fills from its right edge."""
+    """The glyphs are those of `tarab.ui.rtl`. "معاك" fills from its right edge."""
     (tmp_path / "Ar.words.lrc").write_text(
         "[00:01.00]<00:01.00>تملي <00:02.00>معاك\n[00:04.00]<00:04.00>حبيبي <00:05.00>love <00:05.50>you\n"
     )
@@ -153,7 +153,7 @@ and punctuation and digits stuck to words.
 
 @pytest.mark.parametrize("text", PARITY_LINES)
 def test_plugin_matches_live_view_glyph_for_glyph(tmp_path: Path, text: str) -> None:
-    from musicctl.ui.rtl import visual_line
+    from tarab.ui.rtl import visual_line
 
     (tmp_path / "S.lrc").write_text(f"[00:01.00]{text}\n", encoding="utf-8")
     for terminal, mode in ((VISUAL, "visual"), (KITTY, "kitty")):

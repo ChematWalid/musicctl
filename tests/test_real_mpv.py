@@ -10,18 +10,18 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.models import PlaylistEntry
-from musicctl.platform.players import end
-from musicctl.server import Service
-from musicctl.services import control, last_played, player_settings, queue, watch
-from musicctl.services.control import Status, act, follow, last, status
-from musicctl.services.listening import Playback
-from musicctl.services.modes import set_mode
-from musicctl.services.place import Place, Source, begin
-from musicctl.services.player import started_players
-from musicctl.services.shuffle import drawer
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.models import PlaylistEntry
+from tarab.platform.players import end
+from tarab.server import Service
+from tarab.services import control, last_played, player_settings, queue, watch
+from tarab.services.control import Status, act, follow, last, status
+from tarab.services.listening import Playback
+from tarab.services.modes import set_mode
+from tarab.services.place import Place, Source, begin
+from tarab.services.player import started_players
+from tarab.services.shuffle import drawer
 from tests.conftest import SONG_SECONDS, silent
 
 

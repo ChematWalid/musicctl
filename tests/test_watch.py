@@ -13,15 +13,15 @@ from typing import Any
 
 import pytest
 
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.lock import library_lock
-from musicctl.errors import MusicctlError
-from musicctl.history import HISTORY, Play
-from musicctl.history.mpris import MPRIS, journal_path
-from musicctl.history.scrobble import load_cursors, scrobble
-from musicctl.services import watch
-from musicctl.services.listening import Playback, Tracker, to_playback
-from musicctl.services.watch import watched_players
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.lock import library_lock
+from tarab.errors import MusicctlError
+from tarab.history import HISTORY, Play
+from tarab.history.mpris import MPRIS, journal_path
+from tarab.history.scrobble import load_cursors, scrobble
+from tarab.services import watch
+from tarab.services.listening import Playback, Tracker, to_playback
+from tarab.services.watch import watched_players
 from tests.conftest import OTHER_PLAYERS, executable, on_linux, wait_for
 from tests.fakes import FakeServer
 
@@ -237,7 +237,7 @@ def test_watch_records_mpv_and_submits_cliamp_from_its_own_history(
     config = sandbox / "config.toml"
     config.write_text(config.read_text() + f'\n[listenbrainz]\nuser = "me"\napi_url = "{url}"\n')
     code = (
-        "import sys; from musicctl.services import listening; from musicctl.cli import main; "
+        "import sys; from tarab.services import listening; from tarab.cli import main; "
         "listening.MAX_NEEDED = 1.0; listening.ANNOUNCE_SECONDS = 0.2; sys.exit(main(sys.argv[1:]))"
     )
     env = {**os.environ, "PATH": f"{bindir}:/usr/bin:/bin", "MUSICCTL_LISTENBRAINZ_TOKEN": "t"}

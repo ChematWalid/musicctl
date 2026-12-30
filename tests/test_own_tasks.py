@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import re
 
-from musicctl.formats.xspf import XSPFFormat
-from musicctl.platform.own_tasks import before, changed
+from tarab.formats.xspf import XSPFFormat
+from tarab.platform.own_tasks import before, changed
 
 THEIRS = """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">

@@ -11,15 +11,15 @@ import pytest
 from mutagen.easyid3 import EasyID3
 from mutagen.id3 import ID3
 
-from musicctl.app import open_app
-from musicctl.core.config import MusicConfig
-from musicctl.core.lock import library_lock
-from musicctl.lyrics.lrc import LyricLine
-from musicctl.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
-from musicctl.server import Service
-from musicctl.sources import SOURCES
-from musicctl.sources.base import RemoteTrack
-from musicctl.tagging import GENRE_PROVIDERS, fill
+from tarab.app import open_app
+from tarab.core.config import MusicConfig
+from tarab.core.lock import library_lock
+from tarab.lyrics.lrc import LyricLine
+from tarab.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
+from tarab.server import Service
+from tarab.sources import SOURCES
+from tarab.sources.base import RemoteTrack
+from tarab.tagging import GENRE_PROVIDERS, fill
 from tests.test_sync_engine import FakeSource, remote
 
 SONG = "Alpha - One.mp3"

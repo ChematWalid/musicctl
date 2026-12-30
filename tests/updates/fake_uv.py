@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 OF_A_CLONE = (
-    """while IFS='"' read -r _ version _; do echo "musicctl $version"; done < '{}/musicctl/__init__.py'"""
+    """while IFS='"' read -r _ version _; do echo "musicctl $version"; done < '{}/tarab/__init__.py'"""
 )
 """It says what the code of the clone says, and like the real uv it notes where links lead to."""
 
@@ -18,7 +18,7 @@ OF_A_CLONE = (
 def version_of(itself: str, editable: bool) -> str:
     """That of a wheel by its name, or of a clone by its code."""
     if editable:
-        code = Path(itself, "musicctl/__init__.py").read_text(encoding="utf-8")
+        code = Path(itself, "tarab/__init__.py").read_text(encoding="utf-8")
         return code.split('"')[-2]
     found = re.search(r"musicctl-([0-9.]+)-py3", itself)
     return found[1] if found else ""

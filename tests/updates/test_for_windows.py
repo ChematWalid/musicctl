@@ -15,11 +15,11 @@ from typing import cast
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.commands import update
-from musicctl.core.config import MusicConfig
-from musicctl.platform.windows import release
-from musicctl.updates import installing, memory, source, with_setup
+from tarab.cli import main
+from tarab.commands import update
+from tarab.core.config import MusicConfig
+from tarab.platform.windows import release
+from tarab.updates import installing, memory, source, with_setup
 
 NAME = "Zoë O'Neil’s $HOME %TEMP% `n {0} & 音乐"
 """What a user of Windows, and so a folder, can be called."""

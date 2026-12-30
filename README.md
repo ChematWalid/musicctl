@@ -76,7 +76,7 @@ the enabled ones automatically:
 | subsonic | off | Navidrome/Gonic playlists via API |
 | jellyfin | off | Jellyfin playlists via API |
 
-Configure them under `[sinks.<name>]` (see [`musicctl/config.example.toml`](musicctl/config.example.toml)).
+Configure them under `[sinks.<name>]` (see [`tarab/config.example.toml`](tarab/config.example.toml)).
 Server passwords/tokens go in env vars (`MUSICCTL_SUBSONIC_PASSWORD`, `MUSICCTL_JELLYFIN_TOKEN`)
 or `~/.config/musicctl/secrets.toml` (chmod 600), never in config.toml.
 
@@ -251,6 +251,6 @@ uv run pytest && uv run ruff check . && uv run mypy musicctl
 
 ### Releasing
 
-1. Set the same version in `pyproject.toml`, `musicctl/__init__.py`, `gui/Cargo.toml` and `gui/src/state/news.rs`, which also has the line that the GUI shows after the update, then run `uv lock` and `cargo check` in `gui/` to update the lock files.
+1. Set the same version in `pyproject.toml`, `tarab/__init__.py`, `gui/Cargo.toml` and `gui/src/state/news.rs`, which also has the line that the GUI shows after the update, then run `uv lock` and `cargo check` in `gui/` to update the lock files.
 2. Merge it, start a complete run on that commit and wait until it is green, as [CONTRIBUTING.md](CONTRIBUTING.md#what-runs-on-github) says, and try the build: `gh workflow run release.yml` (publishes nothing).
 3. Tag that commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`. The workflow builds the wheel, the sdist, the Linux GUI and the Windows installer, and publishes them with checksums as a GitHub Release. A tag that differs from the versions fails.

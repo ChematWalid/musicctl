@@ -12,18 +12,18 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core import config
-from musicctl.core.activity import ActivityLog
-from musicctl.core.config import MusicConfig
-from musicctl.core.lock import library_lock
-from musicctl.errors import MusicctlError
-from musicctl.platform.processes import identity
-from musicctl.services import timers
-from musicctl.services.control import actions
-from musicctl.services.control.state import Status
-from musicctl.settings.choices import update_modes
-from musicctl.updates import files, idle, memory
+from tarab.cli import main
+from tarab.core import config
+from tarab.core.activity import ActivityLog
+from tarab.core.config import MusicConfig
+from tarab.core.lock import library_lock
+from tarab.errors import MusicctlError
+from tarab.platform.processes import identity
+from tarab.services import timers
+from tarab.services.control import actions
+from tarab.services.control.state import Status
+from tarab.settings.choices import update_modes
+from tarab.updates import files, idle, memory
 from tests.conftest import executable, wait_for
 from tests.test_timer_watch import SYSTEMCTL
 from tests.updates.conftest import Ask
@@ -180,9 +180,7 @@ def test_it_does_nothing_at_a_wrong_moment_and_all_at_a_right_one(
             case "skipped":
                 update("skip", NEW)
             case _:
-                now.setattr(
-                    "musicctl.commands.update.looking.why_not", lambda kind, known: "Files are changed."
-                )
+                now.setattr("tarab.commands.update.looking.why_not", lambda kind, known: "Files are changed.")
         done = update("install", "--if-idle")
         assert done["ok"] and done["data"]["is_newer"] and computer.versions == OLD
         assert update("check", "--if-due")["data"]["failed"] == ""
@@ -232,16 +230,16 @@ def test_a_strange_answer_to_the_timer_is_no_failed_update(
     def strange() -> None:
         raise MusicctlError("A page of a proxy.")
 
-    monkeypatch.setattr("musicctl.updates.looking.release.newest", strange)
+    monkeypatch.setattr("tarab.updates.looking.release.newest", strange)
     assert not update("install", "--if-idle")["ok"] and memory.load(cfg.state_dir).failed == ""
 
 
 KILLED = """
 import os, sys, time
 from pathlib import Path
-from musicctl.core.activity import ActivityLog
-from musicctl.core.lock import library_lock
-from musicctl.errors import MusicctlError
+from tarab.core.activity import ActivityLog
+from tarab.core.lock import library_lock
+from tarab.errors import MusicctlError
 folder = Path(sys.argv[1])
 ActivityLog(folder).start("terminal", "musicctl sync", "Sync")
 with library_lock(folder):
@@ -265,11 +263,11 @@ def test_a_program_that_was_killed_holds_nothing_up(cfg: MusicConfig) -> None:
 def test_where_no_system_can_tell_what_was_killed_a_day_is_the_longest(
     cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("musicctl.core.activity.identity", lambda pid: "")
+    monkeypatch.setattr("tarab.core.activity.identity", lambda pid: "")
     ActivityLog(cfg.state_dir).start("terminal", "musicctl sync", "Sync")
     assert idle.what_runs(cfg) == "Sync"
     tomorrow = time.time() + idle.LONGEST_RUN + 60
-    monkeypatch.setattr("musicctl.core.activity.time.time", lambda: tomorrow)
+    monkeypatch.setattr("tarab.core.activity.time.time", lambda: tomorrow)
     assert idle.what_runs(cfg) == ""
 
 

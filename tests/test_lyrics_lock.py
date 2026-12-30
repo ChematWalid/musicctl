@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.core.lock import library_lock
-from musicctl.lyrics.files import read, words_path, write
-from musicctl.lyrics.lrc import LyricLine
-from musicctl.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
-from musicctl.lyrics.words import parse_enhanced
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.core.lock import library_lock
+from tarab.lyrics.files import read, words_path, write
+from tarab.lyrics.lrc import LyricLine
+from tarab.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
+from tarab.lyrics.words import parse_enhanced
 from tests.test_lyrics import mp3
 
 NAME = "Alpha - One.mp3"

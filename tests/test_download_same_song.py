@@ -10,24 +10,24 @@ from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
-from musicctl.cli import main
-from musicctl.core.activity import ActivityLog
-from musicctl.core.config import MusicConfig
-from musicctl.core.progress import StepProgress, no_progress
-from musicctl.core.store import PlaylistStore
-from musicctl.download import NoSameSongError, resolve_and_download
-from musicctl.download.spotdl_env import find_spotdl
-from musicctl.errors import DownloadError
-from musicctl.ops.tracks import localize
-from musicctl.platform.programs import command_line
-from musicctl.services import suggestions
-from musicctl.smart.context import Candidate
-from musicctl.sources.base import SOURCES, FetchRequest, RemoteTrack, Trouble
-from musicctl.sources.spotify.download import download_tracks
-from musicctl.sync.engine import SyncEngine, SyncOptions
-from musicctl.sync.failures import FailureLog
-from musicctl.ui.progress import ProgressTracker
+from tarab.app import open_app
+from tarab.cli import main
+from tarab.core.activity import ActivityLog
+from tarab.core.config import MusicConfig
+from tarab.core.progress import StepProgress, no_progress
+from tarab.core.store import PlaylistStore
+from tarab.download import NoSameSongError, resolve_and_download
+from tarab.download.spotdl_env import find_spotdl
+from tarab.errors import DownloadError
+from tarab.ops.tracks import localize
+from tarab.platform.programs import command_line
+from tarab.services import suggestions
+from tarab.smart.context import Candidate
+from tarab.sources.base import SOURCES, FetchRequest, RemoteTrack, Trouble
+from tarab.sources.spotify.download import download_tracks
+from tarab.sync.engine import SyncEngine, SyncOptions
+from tarab.sync.failures import FailureLog
+from tarab.ui.progress import ProgressTracker
 from tests.fake_downloaders import Downloaders, spotify, video
 
 LIVE = video("live", "Juno Reed - Tide (Live)")

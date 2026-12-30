@@ -15,18 +15,18 @@ from pathlib import Path
 import pytest
 from mutagen.id3 import APIC, ID3
 
-from musicctl.core.cleaning import clean_song
-from musicctl.core.config import MusicConfig
-from musicctl.core.lock import library_lock
-from musicctl.core.store import PlaylistStore
-from musicctl.core.tag_writing import write_cover, write_fields
-from musicctl.download import resolve_and_download
-from musicctl.helpers import HELPERS_DIR
-from musicctl.ops.tracks import localize
-from musicctl.services.suggestions import Recommendation
-from musicctl.smart.tags import read_tags
-from musicctl.tagging.fill import _cleaned
-from musicctl.ui.progress import ProgressTracker
+from tarab.core.cleaning import clean_song
+from tarab.core.config import MusicConfig
+from tarab.core.lock import library_lock
+from tarab.core.store import PlaylistStore
+from tarab.core.tag_writing import write_cover, write_fields
+from tarab.download import resolve_and_download
+from tarab.helpers import HELPERS_DIR
+from tarab.ops.tracks import localize
+from tarab.services.suggestions import Recommendation
+from tarab.smart.tags import read_tags
+from tarab.tagging.fill import _cleaned
+from tarab.ui.progress import ProgressTracker
 from tests.fake_downloaders import Downloaders, video
 
 FAN = video("fan", "Ed Case - Better Late Than Never.wmv", "DJDreamer1983")

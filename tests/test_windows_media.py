@@ -13,13 +13,13 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig
-from musicctl.errors import MusicctlError
-from musicctl.history.mpris import MPRIS
-from musicctl.services import listening
-from musicctl.services.control import act, status
-from musicctl.services.player import started_players
+from tarab.cli import main
+from tarab.core.config import MusicConfig
+from tarab.errors import MusicctlError
+from tarab.history.mpris import MPRIS
+from tarab.services import listening
+from tarab.services.control import act, status
+from tarab.services.player import started_players
 from tests.conftest import REAL_MPV, SONG_SECONDS, silent, wait_for
 
 if sys.platform != "win32":
@@ -27,9 +27,9 @@ if sys.platform != "win32":
 if REAL_MPV is None:
     pytest.skip("needs mpv", allow_module_level=True)
 
-from musicctl.platform.ipc import address
-from musicctl.platform.windows import media
-from musicctl.platform.windows.players import _quit
+from tarab.platform.ipc import address
+from tarab.platform.windows import media
+from tarab.platform.windows.players import _quit
 
 
 @pytest.fixture
@@ -93,7 +93,7 @@ def test_what_it_plays_is_counted_and_a_player_of_ours_only_once(
     monkeypatch.setenv("PATH", str(folder))
     assert main(["-c", str(cfg.path), "-q", "add", str(song), "-p", "Mix"]) == 0
     code = (
-        "import sys; from musicctl.services import listening; from musicctl.cli import main; "
+        "import sys; from tarab.services import listening; from tarab.cli import main; "
         "listening.MAX_NEEDED = 2.0; listening.ANNOUNCE_SECONDS = 0.2; sys.exit(main(sys.argv[1:]))"
     )
     watcher = subprocess.Popen([sys.executable, "-c", code, "-c", str(cfg.path), "watch"])

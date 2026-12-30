@@ -11,11 +11,11 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.commands import COMMANDS
-from musicctl.core.config import MusicConfig
-from musicctl.platform.players import NOT_HERE
-from musicctl.settings import sinks
+from tarab.cli import main
+from tarab.commands import COMMANDS
+from tarab.core.config import MusicConfig
+from tarab.platform.players import NOT_HERE
+from tarab.settings import sinks
 
 WINDOW = Path(__file__).parent.parent / "gui" / "src"
 

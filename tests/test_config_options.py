@@ -11,23 +11,23 @@ from typing import Any
 
 import pytest
 
-from musicctl.actions import ACTIONS
-from musicctl.cli import main
-from musicctl.commands import COMMANDS
-from musicctl.commands.config_cmd import example_text
-from musicctl.core.config import config_from_dict
-from musicctl.core.secrets import SECRETS
-from musicctl.formats import FORMATS
-from musicctl.formats.m3u import M3U
-from musicctl.platform.players import NOT_HERE
-from musicctl.remotes import REMOTES
-from musicctl.services.player import PLAYERS
-from musicctl.settings import choices
-from musicctl.settings.base import KINDS, Setting
-from musicctl.settings.describe import describe, options
-from musicctl.settings.groups import GROUPS, PARTS
-from musicctl.settings.search import CALLED, begins, narrowed
-from musicctl.settings.table import definitions, find, groups, items
+from tarab.actions import ACTIONS
+from tarab.cli import main
+from tarab.commands import COMMANDS
+from tarab.commands.config_cmd import example_text
+from tarab.core.config import config_from_dict
+from tarab.core.secrets import SECRETS
+from tarab.formats import FORMATS
+from tarab.formats.m3u import M3U
+from tarab.platform.players import NOT_HERE
+from tarab.remotes import REMOTES
+from tarab.services.player import PLAYERS
+from tarab.settings import choices
+from tarab.settings.base import KINDS, Setting
+from tarab.settings.describe import describe, options
+from tarab.settings.groups import GROUPS, PARTS
+from tarab.settings.search import CALLED, begins, narrowed
+from tarab.settings.table import definitions, find, groups, items
 
 ROOT = Path(__file__).parent.parent
 ALL = [setting for group in groups().values() for setting in group]
@@ -125,7 +125,7 @@ def test_a_bit_rate_can_be_another_one_and_needs_a_format_that_has_one() -> None
 
 def test_every_secret_that_the_code_asks_for_is_listed() -> None:
     asked = set()
-    for path in (ROOT / "musicctl").rglob("*.py"):
+    for path in (ROOT / "tarab").rglob("*.py"):
         asked |= set(re.findall(r"(?:get|require)_secret\([\"\']([\w.]+)", path.read_text(encoding="utf-8")))
     assert asked == set(SECRETS)
 
@@ -267,8 +267,8 @@ def test_a_number_without_an_upper_limit() -> None:
 
 
 def test_ogg_has_another_name_in_ytdlp() -> None:
-    from musicctl.core.naming import AUDIO_EXTENSIONS
-    from musicctl.download.ytdlp import AUDIO_FORMATS
+    from tarab.core.naming import AUDIO_EXTENSIONS
+    from tarab.download.ytdlp import AUDIO_FORMATS
 
     assert AUDIO_FORMATS["ogg"] == "vorbis" and {f".{name}" for name in AUDIO_FORMATS} == AUDIO_EXTENSIONS
 

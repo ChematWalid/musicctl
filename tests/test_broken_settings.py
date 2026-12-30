@@ -13,10 +13,10 @@ from zipfile import ZipFile
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import kept_copy
-from musicctl.plugins import _enabled
-from musicctl.server.service import Service
+from tarab.cli import main
+from tarab.core.config import kept_copy
+from tarab.plugins import _enabled
+from tarab.server.service import Service
 
 type Run = Callable[..., tuple[int, str, str]]
 
@@ -102,7 +102,7 @@ def test_the_editor_opens_it_also_when_no_good_one_is_known(
         return Done()
 
     monkeypatch.setenv("VISUAL", sys.executable)
-    monkeypatch.setattr("musicctl.commands.config_cmd.subprocess.run", start)
+    monkeypatch.setattr("tarab.commands.config_cmd.subprocess.run", start)
     assert run("config", "edit")[0] == 0
     assert opened[0][1:] == [str(config)]
 

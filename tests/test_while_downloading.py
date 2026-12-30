@@ -14,18 +14,18 @@ import pytest
 from mutagen.easyid3 import EasyID3
 from mutagen.id3 import ID3
 
-from musicctl.app import open_app
-from musicctl.core.config import MusicConfig
-from musicctl.core.downloading import bring_in
-from musicctl.core.models import TrackResult
-from musicctl.core.snapshots import Snapshots
-from musicctl.core.store import PlaylistStore
-from musicctl.formats.m3u import M3U
-from musicctl.ops.edit import add_track
-from musicctl.ops.tracks import still_there
-from musicctl.phone import Library
-from musicctl.server import RpcServer, Service
-from musicctl.smart.warm import stamp
+from tarab.app import open_app
+from tarab.core.config import MusicConfig
+from tarab.core.downloading import bring_in
+from tarab.core.models import TrackResult
+from tarab.core.snapshots import Snapshots
+from tarab.core.store import PlaylistStore
+from tarab.formats.m3u import M3U
+from tarab.ops.edit import add_track
+from tarab.ops.tracks import still_there
+from tarab.phone import Library
+from tarab.server import RpcServer, Service
+from tarab.smart.warm import stamp
 from tests.conftest import wait_for
 from tests.fake_downloaders import Downloaders, spotify, video
 from tests.test_serve import call

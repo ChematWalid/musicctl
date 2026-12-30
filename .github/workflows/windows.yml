@@ -56,7 +56,7 @@ jobs:
           diskpart /s "$env:RUNNER_TEMP\second.txt"
           if (-not (Test-Path S:\)) { throw "no second drive" }
           "MUSICCTL_TEST_DRIVE=S:\" >> $env:GITHUB_ENV
-      - run: uv run mypy musicctl --exclude 'platform/posix|mpris_server'
+      - run: uv run mypy tarab musicctl --exclude 'platform/posix|mpris_server'
       - name: The tests, whose own files are in UTF-8; musicctl itself names its encoding
         run: uv run python -m pytest -q -p tests.parts --part ${{ matrix.part }}
         env:

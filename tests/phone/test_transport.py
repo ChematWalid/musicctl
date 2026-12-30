@@ -11,9 +11,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from musicctl.core.config import MusicConfig
-from musicctl.phone import PhoneServer, asked, endpoints, patience, transport
-from musicctl.phone.limits import TRIES, Connections, Limit
+from tarab.core.config import MusicConfig
+from tarab.phone import PhoneServer, asked, endpoints, patience, transport
+from tarab.phone.limits import TRIES, Connections, Limit
 from tests.conftest import wait_for
 from tests.phone.asking import PASSWORD, api_of, get, proof, running, target
 
@@ -166,7 +166,7 @@ def test_one_connection_too_many_is_closed(server: PhoneServer) -> None:
 
 def test_the_log_never_has_what_was_asked(server: PhoneServer, caplog: pytest.LogCaptureFixture) -> None:
     secret = proof(salt="overheard")
-    with caplog.at_level(logging.DEBUG, "musicctl"):
+    with caplog.at_level(logging.DEBUG, "tarab"):
         get(server, target("ping", secret))
         get(server, target("ping", secret), "POST")
         get(server, target("nothing", secret | {"u": "overheard"}))

@@ -8,11 +8,11 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
-from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.manifest import pin_track
-from musicctl.sources import SOURCES
-from musicctl.sync.state import SyncedPlaylists
+from tarab.cli import main
+from tarab.core.config import MusicConfig, load_config
+from tarab.core.manifest import pin_track
+from tarab.sources import SOURCES
+from tarab.sync.state import SyncedPlaylists
 from tests.test_audio_duplicates import KEPT, OLD, lib, save  # noqa: F401
 from tests.test_remote_pull import NAMES, YTMusic, ids, mix, push
 from tests.test_sync_engine import FakeSource, remote

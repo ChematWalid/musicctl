@@ -78,7 +78,7 @@ def main(root: Path) -> None:
     paths = "".join(f"{key} = {json.dumps(str(folder))}\n" for key, folder in folders.items())
     config.write_text(f'[paths]\n{paths}[sync]\nlink_mode = "m3u"\n', encoding="utf-8")
     songs = make_songs(folders["tracks_dir"])
-    musicctl = [sys.executable, "-m", "musicctl", "-c", str(config), "-q"]
+    musicctl = [sys.executable, "-m", "tarab", "-c", str(config), "-q"]
     for name, part in PLAYLISTS.items():
         for song in songs[part]:
             subprocess.run([*musicctl, "add", str(song), "-p", name, "--no-refresh"], check=True)

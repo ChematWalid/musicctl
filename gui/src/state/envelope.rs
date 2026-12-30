@@ -7,12 +7,12 @@ use serde_json::Value;
 use super::preview::Change;
 use super::problem::{Action, Problem};
 
-/// What a new user meets, see `musicctl/errors.py`.
+/// What a new user meets, see `tarab/errors.py`.
 const NOTHING_YET: &str = "NothingYetError";
-/// What was stopped, see `musicctl/core/jobs.py`.
+/// What was stopped, see `tarab/core/jobs.py`.
 const CANCELLED: &str = "JobCancelled";
 
-/// What `musicctl --json` answers, see `musicctl/ui/output.py`.
+/// What `musicctl --json` answers, see `tarab/ui/output.py`.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Envelope {
     pub ok: bool,
