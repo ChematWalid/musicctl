@@ -31,6 +31,8 @@ fn an_action_leads_to_its_page() {
         (Action::UpdatePrograms, Page::Setup),
         (Action::ChooseTaste, Page::Setup),
         (Action::AddSong, Page::Discover),
+        (Action::FindDuplicates, Page::Upkeep),
+        (Action::ShowActivity, Page::Activity),
     ] {
         let (_, mut harness) = used(action);
         draw_until(&mut harness, "the page", |harness| harness.app.page == page);
@@ -52,6 +54,7 @@ fn an_action_that_is_a_command_runs_it() {
         (Action::RefreshPlayers, "players sync"),
         (Action::RestoreConfig, "config restore"),
         (Action::PruneOrphans, "--dry-run sync --prune-orphans"),
+        (Action::FindDuplicates, "duplicates"),
     ] {
         let (client, mut harness) = used(action);
         assert_eq!(until_called(&client, &mut harness, line)[0], line);
@@ -73,6 +76,27 @@ fn a_problem_of_the_library_has_its_button() {
     harness.settle();
     harness.click(Role::Button, "Show the programs");
     draw_until(&mut harness, "the guide", |harness| harness.app.page == Page::Setup);
+}
+
+#[test]
+fn songs_that_may_be_there_twice_lead_to_the_search_for_them() {
+    let (client, mut harness) = start();
+    let finding = json!({"severity": "warning", "message": "probable duplicates: A | B", "fixable": false,
+        "song": null, "action": "find_duplicates"});
+    answer(&client, "doctor", json!({"findings": [finding]}));
+    answer(&client, "duplicates", json!({"groups": [], "merged": {}, "trash": "", "failed": []}));
+    open_tool(&mut harness, "Maintenance");
+    harness.click(Role::Tab, "Problems");
+    harness.settle();
+    harness.click(Role::Button, "Check");
+    until(&mut harness, "probable duplicates: A | B");
+    harness.settle();
+    picture(&harness, "problem-duplicates");
+    calls(&client);
+    harness.click(Role::Button, "Look for duplicates");
+    assert_eq!(until_called(&client, &mut harness, "duplicates"), ["duplicates"]);
+    until(&mut harness, "Finds files with the same recording.");
+    picture(&harness, "duplicates-looked-for");
 }
 
 #[test]

@@ -16,6 +16,7 @@ impl Gui {
     pub(super) fn follow_remedies(&mut self, ui: &mut Ui<'_>) {
         self.follow_library(ui);
         self.follow_problem(ui);
+        self.follow_upkeep(ui);
         for (command, step) in
             [(Command::Songs, SONGS), (Command::Programs, PROGRAMS), (Command::Taste, TASTE)]
         {
@@ -44,10 +45,22 @@ impl Gui {
         if ui.action(Command::RestoreSettings) {
             shared.act(ui, args!["config", "restore"], "The last settings that worked are back");
         }
+    }
+
+    /// What is shown in Maintenance, and looked for now.
+    fn follow_upkeep(&mut self, ui: &mut Ui<'_>) {
         if ui.action(Command::Orphans) {
-            shared.preview(ui, "Songs in no playlist", orphans_command());
+            self.shared.preview(ui, "Songs in no playlist", orphans_command());
             self.page = Page::Upkeep;
             self.upkeep.show_problems();
+        }
+        if ui.action(Command::Duplicates) {
+            self.page = Page::Upkeep;
+            self.upkeep.show_duplicates();
+            let Model { shared, upkeep, .. } = &mut self.model;
+            if !upkeep.duplicates.loading {
+                shared.find_duplicates(ui, &mut upkeep.duplicates);
+            }
         }
     }
 

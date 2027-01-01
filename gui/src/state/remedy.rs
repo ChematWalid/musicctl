@@ -35,6 +35,8 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         Action::ChooseTaste => ("Choose what you like", Command::Taste),
         Action::NextSong => ("Next song", Command::Next),
         Action::RefreshPlayers => ("Update the players", Command::UpdatePlayers),
+        Action::FindDuplicates => ("Look for duplicates", Command::Duplicates),
+        Action::ShowActivity => ("Show what runs", Command::Activity),
         Action::PreviewSync | Action::PruneOrphans => ("Show what a sync would delete", Command::Orphans),
         Action::Undo | Action::Versions | Action::EarlierDays | Action::Nothing => {
             return None;

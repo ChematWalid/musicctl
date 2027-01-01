@@ -267,6 +267,8 @@ cpui::actions! {
         UpdatePlayers = "update-players",
         /// Shows what a sync would delete because no playlist has it.
         Orphans = "orphans",
+        /// Looks for songs that are there twice, and shows them.
+        Duplicates = "duplicates",
         /// Opens the web page about this version.
         News = "news",
         /// Shows the newer version of Tarab.

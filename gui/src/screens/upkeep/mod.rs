@@ -42,6 +42,10 @@ impl Upkeep {
         self.tab = Tab::Health;
     }
 
+    pub fn show_duplicates(&mut self) {
+        self.tab = Tab::Duplicates;
+    }
+
     pub fn show(
         &mut self,
         ui: &mut Ui<'_>,
