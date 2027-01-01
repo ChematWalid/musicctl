@@ -21,7 +21,8 @@ pub fn merge_form(
     let mut confirmed = false;
     ui.dialog(MERGE).title(format_args!("Add playlists to {target}")).children(|ui| {
         take_keys();
-        let about = "Their songs go to the end. The other playlists stay as they are.";
+        let about = "Their songs go to the top or the bottom, as Settings > Library says. \
+                     The other playlists stay as they are.";
         ui.text(about).muted().w_fill();
         ui.field("Playlists").children(|ui| {
             let none = "Choose playlists";

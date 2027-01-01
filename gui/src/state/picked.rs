@@ -74,7 +74,7 @@ impl Picked {
         self.songs.iter().map(|song| song.file.clone()).collect()
     }
 
-    /// Adds them to the end of a playlist; those that are there already are left out.
+    /// Adds them to a playlist, where the setting `library.add_to` says; those that are there already are left out.
     pub fn add(&self, ui: &mut Ui<'_>, shared: &mut Shared, target: Target) {
         match target {
             Target::Existing(name) => self.add_to(ui, shared, &name),

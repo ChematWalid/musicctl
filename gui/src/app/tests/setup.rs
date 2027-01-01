@@ -269,6 +269,8 @@ fn a_move_that_broke_off_goes_on_or_is_forgotten() {
 fn the_setup_can_run_again() {
     let (client, mut harness) = library(Value::Null);
     answer(&client, "setup", state(5));
+    harness.resize(1200, 1000);
+    harness.settle();
     harness.click(Role::Button, "Run the setup again");
     wait(&mut harness, |gui| gui.page == Page::Setup);
     next(&mut harness, 1);

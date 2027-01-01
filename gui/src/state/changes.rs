@@ -96,7 +96,8 @@ impl Shared {
         });
     }
 
-    /// Runs `args`, which add songs to the end of `playlist`, and says how many are new there.
+    /// Runs `args`, which add songs to `playlist` where the setting `library.add_to` says, and tells how many are
+    /// new there.
     ///
     /// When nothing was changed there is no Undo, which would take back an older change.
     pub fn add_songs(&mut self, ui: &Ui<'_>, playlist: &str, args: Vec<String>) {
