@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from typing import Any
 
 from ..services.collections import Album, Artist
 from ..smart.context import Candidate
 from .catalogue import Catalogue, Playlist
-from .ids import album_id, album_of, artist_id, artist_of, playlist_id, song_id
+from .ids import album_id, album_of, artist_id, artist_of, cover_id, playlist_id, song_id
 
 PICTURES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 KINDS = {
@@ -97,6 +97,7 @@ def artist_shape(artist: Artist) -> dict[str, Any]:
 def playlist_shape(playlist: Playlist, user: str) -> dict[str, Any]:
     """A playlist without its songs. It counts those that are there, which are all that an app gets."""
     info, songs = playlist.info, playlist.songs
+    of_songs = song_id(info.front[0]) if info.front else None
     return {
         "id": playlist_id(info.name),
         "name": info.name,
@@ -106,5 +107,5 @@ def playlist_shape(playlist: Playlist, user: str) -> dict[str, Any]:
         "duration": sum(song.duration for song in songs),
         "created": when(info.created),
         "changed": when(info.updated),
-        "coverArt": song_id(info.front[0]) if info.front else None,
+        "coverArt": cover_id(Path(info.cover)) if info.cover else of_songs,
     }

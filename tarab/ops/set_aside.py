@@ -14,6 +14,7 @@ from ..core.favourites import load_favourites
 from ..core.manifest import load_manifest, manifest_path, pin_row, save_manifest
 from ..core.merged import load_merged
 from ..core.models import PlaylistEntry
+from ..core.playlist_covers import load_images
 from ..core.snapshots import Snapshots
 from ..core.stamps import new_stamp
 from ..core.store import PlaylistStore
@@ -32,6 +33,7 @@ READERS: tuple[Callable[[Path], object], ...] = (
     daily_runs.read,
     load_unwanted,
     load_origins,
+    load_images,
 )
 """Each raises `DamagedFileError` for its file. That of the scrobbles is not here: without it all plays are sent again."""
 

@@ -25,6 +25,7 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_bytes, atomic_write_text
 from ..core.lock import library_lock
 from ..core.naming import AUDIO_EXTENSIONS
+from ..core.pictures import MAX_IMAGE_BYTES, SUFFIXES, image_suffix
 from ..errors import UsageError
 from ..platform.files import remove
 from ..platform.reading import read_text
@@ -34,11 +35,9 @@ log = logging.getLogger("tarab")
 FOLDER = "covers"
 INDEX = "index.json"
 LOCK_FILENAME = "covers.lock"
-MAX_IMAGE_BYTES = 20 * 1024**2
 MAX_CACHE_BYTES = 512 * 1024**2
 FULL = 0.9
 """How much of it stays when it is too much, so that the next pictures have room."""
-SUFFIXES = (".jpg", ".png", ".webp")
 FRONT = 3
 """The picture type "front cover", in ID3 and FLAC."""
 
@@ -54,15 +53,6 @@ class Known:
     mtime: int
     size: int
     image: str
-
-
-def image_suffix(data: bytes) -> str:
-    """`.jpg`, `.png` or `.webp` by the first bytes ("" for anything else)."""
-    if data.startswith(b"\xff\xd8\xff"):
-        return ".jpg"
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return ".png"
-    return ".webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else ""
 
 
 def _pictures(path: Path) -> Iterator[tuple[int, bytes]]:

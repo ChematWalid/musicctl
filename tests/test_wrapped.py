@@ -15,6 +15,7 @@ from tarab.app import open_app
 from tarab.cli import main
 from tarab.core.config import MusicConfig
 from tarab.core.manifest import load_manifest
+from tarab.core.playlist_covers import PlaylistCovers
 from tarab.history import Play, journal
 from tarab.history.mpris import MPRIS
 from tarab.services.wrapped import CHAPTERS, wrapped
@@ -178,7 +179,9 @@ def test_albums_and_genres_come_from_the_library_or_the_play(cfg: MusicConfig) -
 def test_playlists_are_those_that_were_started(cfg: MusicConfig) -> None:
     sources = ("playlist:Gym", "playlist:Gym", "artist:Mira Vale", "", "radio:new")
     plays = [play(at(2026, 1, day), source=source) for day, source in enumerate(sources, 1)]
+    PlaylistCovers(cfg.state_dir).choose(["Gym"], b"\xff\xd8\xff")
     chapter = review(cfg, plays)["chapters"]["playlists"]
+    assert chapter["data"]["top"][0]["cover"].endswith(".jpg")
     assert names(chapter["data"]["top"]) == [("Gym", 2)] and chapter["data"]["top"][0]["exists"] is False
     assert "2 of 5 plays" in chapter["note"]
 

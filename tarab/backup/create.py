@@ -11,8 +11,10 @@ from pathlib import Path
 
 from .. import __version__
 from ..core.config import MARK, MusicConfig
+from ..core.damaged import DamagedFileError
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS, sanitize_filename
+from ..core.playlist_covers import PlaylistCovers
 from ..core.progress import StepProgress, no_progress
 from ..core.rewriting import to_drive
 from ..core.secrets import SECRETS_PATH
@@ -31,6 +33,7 @@ from .layout import (
     CONFIG,
     FORMAT,
     MANIFEST,
+    PICTURES,
     THEMES,
     TRACK_SUFFIXES,
     is_state,
@@ -132,13 +135,23 @@ def _tracks(cfg: MusicConfig, audio: bool, report: BackupReport) -> dict[str, Pa
     return files
 
 
+def _pictures(cfg: MusicConfig) -> dict[str, Path]:
+    """Of the playlists. A damaged list of them is named by `_state`."""
+    try:
+        covers = PlaylistCovers(cfg.state_dir)
+    except DamagedFileError as exc:
+        log.debug("No pictures of playlists: %s", exc)
+        return {}
+    return {f"{PICTURES}/{path.name}": path for name in covers.images if (path := covers.of(name))}
+
+
 def _collect(cfg: MusicConfig, audio: bool, report: BackupReport) -> tuple[dict[str, str], dict[str, Path]]:
     """`(texts, files)` by archive name; what cannot be read goes to `report.problems`."""
     logins = [SECRETS_PATH.expanduser(), auth_file(cfg), session_path(cfg)]
     report.secrets_left_out = [str(p) for p in logins if p.is_file()]
     texts = _config(cfg, report) | _playlists(cfg, report) | _themes(cfg, report)
     texts |= _state(cfg, logins, report)
-    return texts, _tracks(cfg, audio, report)
+    return texts, _tracks(cfg, audio, report) | _pictures(cfg)
 
 
 def _write_archive(tmp: Path, texts: dict[str, str], files: dict[str, Path], progress: StepProgress) -> None:

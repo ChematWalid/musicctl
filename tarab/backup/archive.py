@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from ..core.models import PlaylistEntry
+from ..core.pictures import MAX_IMAGE_BYTES
+from ..core.playlist_covers import IMAGE, image_name
 from ..errors import TarabError
 from ..formats.m3u import M3U
 from ..themes.file import ENDING, MAX_BYTES, why_not
@@ -21,6 +23,7 @@ from .layout import (
     FORMAT,
     MANIFEST,
     MAX_TEXT_BYTES,
+    PICTURES,
     THEMES,
     TRACK_SUFFIXES,
     is_state,
@@ -38,6 +41,7 @@ class Contents:
     Attributes:
         themes_not_used: Why this version cannot read a theme, by the name of its file.
         tracks: Name of the file and its modification time.
+        pictures: Those of playlists, by the name of the file.
     """
 
     config_text: str | None = None
@@ -46,6 +50,7 @@ class Contents:
     themes: dict[str, str] = field(default_factory=dict)
     themes_not_used: dict[str, str] = field(default_factory=dict)
     tracks: dict[str, float] = field(default_factory=dict)
+    pictures: dict[str, bytes] = field(default_factory=dict)
 
 
 def _check_member(info: zipfile.ZipInfo) -> None:
@@ -56,6 +61,7 @@ def _check_member(info: zipfile.ZipInfo) -> None:
         "": name in (MANIFEST, CONFIG),
         "playlists": name.endswith(".m3u8") and not name_problem(name[: -len(".m3u8")]),
         THEMES: name.endswith(ENDING) and not name_problem(name[: -len(ENDING)]),
+        PICTURES: IMAGE.fullmatch(name) is not None and info.file_size <= MAX_IMAGE_BYTES,
         "state": is_state(name),
         "tracks": Path(name).suffix.lower() in TRACK_SUFFIXES,
     }
@@ -103,6 +109,12 @@ def _read_theme(name: str, data: bytes, contents: Contents) -> None:
         contents.themes_not_used[name] = why_not(exc)
 
 
+def _picture(name: str, data: bytes) -> bytes:
+    if image_name(data) != name:
+        raise ValueError(f"{name} is another picture")
+    return data
+
+
 def _read(zf: zipfile.ZipFile) -> Contents:
     listing = _check_listing(zf)
     contents = Contents()
@@ -116,6 +128,9 @@ def _read(zf: zipfile.ZipFile) -> Contents:
             continue
         if folder == THEMES:
             _read_theme(base, zf.read(name), contents)
+            continue
+        if folder == PICTURES:
+            contents.pictures[base] = _picture(base, zf.read(name))
             continue
         text = zf.read(name).decode("utf-8")
         if folder == "state":

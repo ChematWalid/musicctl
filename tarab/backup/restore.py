@@ -20,6 +20,7 @@ from ..core.fsutil import atomic_write_bytes, atomic_write_text
 from ..core.lock import library_lock
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS
+from ..core.playlist_covers import FOLDER as PICTURES
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..core.toml import dump_toml
@@ -172,6 +173,8 @@ def apply_restore(
                 for e in entries
             ]
             store.save(name, local)
+        for picture, data in plan.contents.pictures.items():
+            atomic_write_bytes(new.state_dir / PICTURES / picture, data, 0o600, lasting=True)
         write_state(new.state_dir, plan.contents)
     _write_themes(cfg, plan.contents.themes)
     if plan.new_config is not None and cfg.path is not None:

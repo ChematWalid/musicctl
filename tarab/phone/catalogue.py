@@ -17,7 +17,7 @@ from ..search import Found
 from ..services.collections import Album, Artist, albums, artists, artists_of, by_record, same
 from ..smart.context import Candidate, EvalContext
 from ..smart.engine import songs
-from .ids import album_id, album_of, artist_id, playlist_id, song_id
+from .ids import album_id, album_of, artist_id, cover_id, playlist_id, song_id
 from .refusal import NOT_FOUND, Refusal
 
 
@@ -85,12 +85,23 @@ class Catalogue:
             if any(name in map(same, artists_of(song)) for song in self.on_album[key])
         }
 
+    def _pictured(self, ident: str) -> Playlist | None:
+        """The playlist with this id, or the first whose own cover has it."""
+        own = (p for p in self.playlists.values() if p.info.cover and cover_id(Path(p.info.cover)) == ident)
+        return self.playlists.get(ident) or next(own, None)
+
+    def own_cover(self, ident: str) -> Path | None:
+        """The picture that was chosen for the playlist with this id, as long as it is there."""
+        playlist = self._pictured(ident)
+        path = Path(playlist.info.cover) if playlist and playlist.info.cover else None
+        return path if path and path.is_file() else None
+
     def picture_of(self, ident: str) -> str:
         """The file whose cover stands for the song, album, artist or playlist with this id. Raises `Refusal`."""
         if ident in self.songs:
             return self.songs[ident].filename
-        if ident in self.playlists:
-            return next(iter(self.playlists[ident].info.front), "")
+        if playlist := self._pictured(ident):
+            return next(iter(playlist.info.front), "")
         return _known({**self.albums, **self.artists}, ident).file
 
     def of_files(self, names: Iterable[str]) -> list[Candidate]:

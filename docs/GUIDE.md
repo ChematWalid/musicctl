@@ -312,6 +312,7 @@ tarab playlist rename "Road Trip" Driving          # links, pins, undo history a
 tarab playlist delete Driving                      # `tarab undo Driving` brings it back
 tarab playlist move Liked 12 13 --to 1             # positions as `tarab list Liked` shows them
 tarab playlist pin Driving Liked                   # at the top of the window's sidebar; `unpin` takes them down
+tarab playlist cover Driving --image car.jpg       # its own picture, only here; `--no-image`: those of the songs
 tarab playlist sort Liked title                    # for good; `tarab undo Liked` brings the old order back
 tarab playlist drop Liked 7                        # exactly this entry, even if the song is there twice
 ```
@@ -320,6 +321,9 @@ A playlist that comes from Spotify or YouTube Music returns under its old name a
 you rename or delete it only here; the renamed one stays and is yours. Rename it on the service too to
 keep it in sync. Nothing is deleted on a service, and config.toml is not edited: Tarab warns when it
 still uses the old name.
+
+A picture of your own works for every playlist, also for smart, daily and synced ones. Tarab keeps a copy, so the
+original may go, and never sends it to a service.
 
 `duplicates --merge` updates every playlist and never deletes: the replaced files are in
 `~/.local/state/tarab/trash/`. Live, remix and acoustic versions are kept apart. Install

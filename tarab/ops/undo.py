@@ -12,6 +12,7 @@ from ..core.snapshots import Snapshots
 from ..errors import UsageError
 from ..platform.reading import read_text
 from .days import bring_back
+from .playlist_covers import bring_back as bring_cover_back
 from .playlists import rename
 
 
@@ -68,6 +69,7 @@ def _restore(app: App, snaps: Snapshots, name: str, snapshot: Path, dry_run: boo
     entries = repoint(app.store.from_here(app.store.codec.loads(text)), merged)
     back = bring_back(app.cfg, name, (e.filename for e in entries), dry_run)
     if text:
+        bring_cover_back(app.store, snaps, name, dry_run)
         app.store.save(name, entries, dry_run=dry_run)
     else:
         app.store.delete(name, dry_run=dry_run)

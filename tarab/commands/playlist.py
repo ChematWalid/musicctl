@@ -1,11 +1,11 @@
-"""`tarab playlist`: create, rename, delete, pin or sort playlists, and move or drop tracks by position."""
+"""`tarab playlist`: create, rename, delete, pin, sort or illustrate playlists, and move or drop tracks by position."""
 
 from __future__ import annotations
 
 import argparse
 
 from ..errors import UsageError
-from ..ops import entries, playlists
+from ..ops import entries, playlist_covers, playlists
 from ..platform.programs import command_line
 from .args import add_no_refresh
 from .base import CommandSpec, Context, register
@@ -19,6 +19,7 @@ USAGE = {
     "sort": "sort NAME KEY [--reverse]",
     "pin": "pin NAME...",
     "unpin": "unpin NAME...",
+    "cover": "cover NAME... (--image FILE | --no-image)",
 }
 
 
@@ -38,6 +39,12 @@ def configure(p: argparse.ArgumentParser) -> None:
         "--to", metavar="POS", help="move: new position of the first moved song: start, end, 5, -1 (last)"
     )
     p.add_argument("--reverse", action="store_true", help="sort: the other way round")
+    p.add_argument(
+        "--image",
+        metavar="FILE",
+        help="cover: a JPEG, PNG or WebP that stands for the playlists; a copy is kept",
+    )
+    p.add_argument("--no-image", action="store_true", help="cover: show the covers of the songs again")
     add_no_refresh(p)
 
 
@@ -52,11 +59,12 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
     """Raises `UsageError` when the action cannot have these arguments."""
     action, (_name, *rest), to = args.action, args.playlists, args.to
     counts = {"create": not rest, "rename": len(rest) == 1, "sort": len(rest) == 1}
-    counts |= dict.fromkeys(("delete", "pin", "unpin"), True)
+    counts |= dict.fromkeys(("delete", "pin", "unpin", "cover"), True)
     if (
         not counts.get(action, bool(rest))
         or (to is not None) != (action == "move")
         or (args.reverse and action != "sort")
+        or (args.image is not None) + args.no_image != (action == "cover")
     ):
         raise UsageError(f"Usage: tarab playlist {USAGE[action]}")
     if action in ("move", "drop"):
@@ -87,6 +95,8 @@ def run(ctx: Context) -> int:
         names = playlists.keep_at_top(ctx.store, [name, *rest], action == "pin", ctx.dry_run)
         where = "at the top" if action == "pin" else "no longer at the top"
         ctx.out.emit({"playlists": names}, "\n".join(f"'{n}' is {where}." for n in names))
+    elif action == "cover":
+        _cover(ctx)
     elif action == "sort":
         name = ctx.store.resolve(name)
         entries.sort(ctx.app, name, rest[0], ctx.args.reverse, ctx.dry_run)
@@ -105,6 +115,18 @@ def run(ctx: Context) -> int:
     return 0
 
 
+def _cover(ctx: Context) -> None:
+    """Execute `playlist cover`."""
+    store, args = ctx.store, ctx.args
+    if args.no_image:
+        names = playlist_covers.clear(store, args.playlists, ctx.dry_run)
+        done = "shows the covers of its songs"
+    else:
+        names = playlist_covers.choose(store, args.playlists, args.image, ctx.dry_run)
+        done = "has its own cover"
+    ctx.out.emit(playlist_covers.told(store, names), "\n".join(f"'{n}' {done}." for n in names))
+
+
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run."""
     name, *rest = args.playlists
@@ -115,6 +137,7 @@ def title(args: argparse.Namespace) -> str:
         "move": f"Move songs in {name}",
         "drop": f"Remove songs from {name}",
         "pin": f"Pin {', '.join(args.playlists)} to the top",
+        "cover": f"Change the cover of {', '.join(args.playlists)}",
         "unpin": f"Unpin {', '.join(args.playlists)}",
         "sort": f"Sort {name} by {' '.join(rest).replace('_', ' ')}",
     }
@@ -124,7 +147,7 @@ def title(args: argparse.Namespace) -> str:
 COMMAND = register(
     CommandSpec(
         "playlist",
-        "Create, rename, delete, pin or sort playlists; move or drop songs by position",
+        "Create, rename, delete, pin or sort playlists, or give them a cover; move or drop songs by position",
         configure,
         run,
         check=check,

@@ -8,6 +8,7 @@ import sys
 from collections.abc import Collection, Sequence
 from typing import Any
 
+from ..core.playlist_covers import PlaylistCovers
 from ..errors import EXIT_PARTIAL, UsageError
 from ..language import expr
 from ..query.text import track_table
@@ -70,7 +71,7 @@ def _song_rows(hits: Sequence[SongHit], liked: Collection[str]) -> tuple[list[di
     return rows, text
 
 
-def _name_rows(names: Sequence[Named]) -> tuple[list[dict[str, Any]], str]:
+def _name_rows(names: Sequence[Named], covers: PlaylistCovers | None) -> tuple[list[dict[str, Any]], str]:
     rows = [
         {
             "name": it.name,
@@ -79,6 +80,7 @@ def _name_rows(names: Sequence[Named]) -> tuple[list[dict[str, Any]], str]:
             "tracks": it.tracks,
             "file": it.file,
         }
+        | ({"cover": covers.told(it.name)} if covers else {})
         for it in names
     ]
     lines = [
@@ -88,11 +90,11 @@ def _name_rows(names: Sequence[Named]) -> tuple[list[dict[str, Any]], str]:
     return rows, "\n".join(lines)
 
 
-def _group(group: Group, liked: Collection[str]) -> tuple[dict[str, Any], str]:
+def _group(group: Group, ctx: EvalContext) -> tuple[dict[str, Any], str]:
     hits = [it for it in group.items if isinstance(it, SongHit)]
-    rows, text = (
-        _song_rows(hits, liked) if hits else _name_rows([it for it in group.items if isinstance(it, Named)])
-    )
+    names = [it for it in group.items if isinstance(it, Named)]
+    covers = PlaylistCovers(ctx.store.cfg.state_dir) if group.kind == "playlists" else None
+    rows, text = _song_rows(hits, ctx.liked) if hits else _name_rows(names, covers)
     title = "In the lyrics" if group.kind == "lyrics" else group.kind.capitalize()
     return {"kind": group.kind, "total": group.total, "items": rows}, f"{title} ({group.total})\n{text}"
 
@@ -104,7 +106,7 @@ def run(ctx: Context) -> int:
     data: list[dict[str, Any]]
     if ctx.args.group:
         results = find_all(found, query, limit, keeps)
-        groups = [_group(group, found.liked) for group in results.found]
+        groups = [_group(group, found) for group in results.found]
         data, text, corrected = (
             [row for row, _ in groups],
             "\n\n".join(t for _, t in groups),

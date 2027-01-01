@@ -8,6 +8,7 @@ read out of it, and it is only ever looked up among those of the library: no req
 from __future__ import annotations
 
 import hashlib
+from pathlib import Path
 
 from ..services.collections import album_artist_of, artists_of, same
 from ..smart.context import Candidate
@@ -38,6 +39,11 @@ def artist_id(name: str) -> str:
 def playlist_id(name: str) -> str:
     """Of a playlist; one with a new name is a new one."""
     return _ident("p", name)
+
+
+def cover_id(file: Path) -> str:
+    """Of a picture that was chosen for a playlist; another one has another id, as apps keep what they got."""
+    return _ident("c", file.name)
 
 
 def album_of(song: Candidate) -> str | None:

@@ -18,7 +18,7 @@ log = logging.getLogger("tarab")
 
 SNAPSHOT_DIRNAME = "snapshots"
 KEEP_PER_PLAYLIST = 20
-SUFFIXES = (".m3u8", ".pins.json", ".renamed.json")
+SUFFIXES = (".m3u8", ".pins.json", ".renamed.json", ".cover.json")
 """The files of one snapshot."""
 
 
@@ -28,7 +28,8 @@ class Snapshots:
 
     An empty file means the playlist did not exist (an existing one has at least the M3U header).
     The pins of that moment are next to it in `<timestamp>.pins.json` (missing in snapshots of older
-    versions). After a rename, `<timestamp>.renamed.json` says what the playlist was called.
+    versions). After a rename, `<timestamp>.renamed.json` says what the playlist was called. When it was deleted,
+    `<timestamp>.cover.json` says which picture of its own it had.
     """
 
     def __init__(self, state_dir: Path) -> None:
@@ -95,6 +96,18 @@ class Snapshots:
         """Pins stored with `snapshot` (None if it has none on record)."""
         pins = read_json_if_there(snapshot.with_suffix(".pins.json"), None)
         return None if pins is None else list(pins)
+
+    def keep_cover(self, snapshot: Path, image: str) -> None:
+        """Note in `snapshot` which picture the playlist had."""
+        atomic_write_text(snapshot.with_suffix(".cover.json"), json.dumps(image), lasting=True)
+
+    def cover(self, snapshot: Path) -> str:
+        """The picture noted in `snapshot` ("": none)."""
+        return str(read_json_if_there(snapshot.with_suffix(".cover.json"), ""))
+
+    def covers(self) -> set[str]:
+        """The pictures noted in all snapshots."""
+        return {str(read_json_if_there(path, "")) for path in self.root.glob("*/*.cover.json")}
 
     def drop(self, snapshot: Path) -> None:
         """Delete one snapshot."""

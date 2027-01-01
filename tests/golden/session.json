@@ -555,7 +555,8 @@
           ],
           "plays": null,
           "last_played": null,
-          "sort_name": "batch"
+          "sort_name": "batch",
+          "cover": null
         },
         {
           "name": "Combined",
@@ -578,7 +579,8 @@
           ],
           "plays": null,
           "last_played": null,
-          "sort_name": "combined"
+          "sort_name": "combined",
+          "cover": null
         },
         {
           "name": "Default",
@@ -598,7 +600,8 @@
           ],
           "plays": null,
           "last_played": null,
-          "sort_name": "default"
+          "sort_name": "default",
+          "cover": null
         },
         {
           "name": "Ex",
@@ -619,7 +622,8 @@
           ],
           "plays": null,
           "last_played": null,
-          "sort_name": "ex"
+          "sort_name": "ex",
+          "cover": null
         },
         {
           "name": "Liked",
@@ -641,7 +645,8 @@
           ],
           "plays": null,
           "last_played": null,
-          "sort_name": "liked"
+          "sort_name": "liked",
+          "cover": null
         },
         {
           "name": "Rand",
@@ -662,7 +667,8 @@
           ],
           "plays": null,
           "last_played": null,
-          "sort_name": "rand"
+          "sort_name": "rand",
+          "cover": null
         },
         {
           "name": "Shuf",
@@ -685,7 +691,8 @@
           ],
           "plays": null,
           "last_played": null,
-          "sort_name": "shuf"
+          "sort_name": "shuf",
+          "cover": null
         },
         {
           "name": "Sub",
@@ -707,7 +714,8 @@
           ],
           "plays": null,
           "last_played": null,
-          "sort_name": "sub"
+          "sort_name": "sub",
+          "cover": null
         },
         {
           "name": "YA",
@@ -727,7 +735,8 @@
           ],
           "plays": null,
           "last_played": null,
-          "sort_name": "ya"
+          "sort_name": "ya",
+          "cover": null
         }
       ]
     },
