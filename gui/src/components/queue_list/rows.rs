@@ -41,14 +41,11 @@ fn heading(track: &QueueTrack, again: bool) -> String {
     }
 }
 
-/// The song in row `at`. A heading is passed over, away from the row `before`.
-pub fn song_at(rows: &[Row], at: usize, before: Option<usize>) -> Option<usize> {
+/// The row `at`, if it has a song. A heading is passed over, away from the row `before`.
+pub fn song_row(rows: &[Row], at: usize, before: Option<usize>) -> Option<usize> {
     let up = at > 0 && before.is_some_and(|before| before > at);
     let beside = if up { at - 1 } else { at + 1 };
-    [at, beside].into_iter().find_map(|at| match rows.get(at) {
-        Some(Row::Song(i)) => Some(*i),
-        _ => None,
-    })
+    [at, beside].into_iter().find(|&at| matches!(rows.get(at), Some(Row::Song(_))))
 }
 
 /// The order in which they play, between which others of them can be dropped.
@@ -120,8 +117,8 @@ mod tests {
     #[test]
     fn the_arrows_pass_over_a_heading() {
         let rows = [Row::Heading("Now".into()), Row::Song(0), Row::Heading("Next".into()), Row::Song(1)];
-        assert_eq!(song_at(&rows, 2, Some(1)), Some(1));
-        assert_eq!(song_at(&rows, 2, Some(3)), Some(0));
-        assert_eq!(song_at(&rows, 0, Some(1)), Some(0));
+        assert_eq!(song_row(&rows, 2, Some(1)), Some(3));
+        assert_eq!(song_row(&rows, 2, Some(3)), Some(1));
+        assert_eq!(song_row(&rows, 0, Some(1)), Some(1));
     }
 }

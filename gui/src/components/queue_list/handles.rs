@@ -10,7 +10,7 @@ pub fn remove_button(ui: &mut Ui<'_>, track: &QueueTrack, at: usize, pass: &mut 
     let remove = ui.button(format_args!("Remove {} from Up next", track.title)).icon(IconName::Close);
     let remove = remove.icon_only().large().ghost().tab_stop(false).tooltip("Remove from Up next").response();
     if remove.clicked() {
-        pass.event = Some(QueueEvent::Remove(track.id.clone()));
+        pass.event = Some(QueueEvent::Remove(vec![track.id.clone()]));
     }
     pass.on_button = remove.hovered().then_some(at).or(pass.on_button);
 }

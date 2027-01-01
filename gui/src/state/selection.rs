@@ -23,6 +23,13 @@ impl Selectable for Track {
     }
 }
 
+/// What already is a key, or something between them that has none.
+impl Selectable for Option<&str> {
+    fn key(&self) -> Option<&str> {
+        *self
+    }
+}
+
 impl<T: Selectable> Selectable for &T {
     fn key(&self) -> Option<&str> {
         (*self).key()

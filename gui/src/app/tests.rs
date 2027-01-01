@@ -45,6 +45,7 @@ mod plain_words;
 mod player;
 mod playing_now;
 mod push;
+mod queue_selection;
 mod reach;
 mod reading;
 mod refused;

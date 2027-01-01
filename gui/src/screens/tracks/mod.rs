@@ -22,7 +22,7 @@ use crate::components::loaded::loaded;
 use crate::components::menus::known::Known;
 use crate::components::menus::menu_on;
 use crate::components::reading::waiting;
-use crate::components::selection_bar::selection_bar;
+use crate::components::selection_bar::song_bar;
 use crate::components::track_actions::TrackAction;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::nav::{Command, Page};
@@ -228,7 +228,7 @@ impl Tracks {
         self.menu = menu.open;
         let mut action = menu.event;
         if browse.selection.has_bar() {
-            action = selection_bar(ui, &actions).or(action);
+            action = song_bar(ui, &actions).or(action);
         }
         action
     }

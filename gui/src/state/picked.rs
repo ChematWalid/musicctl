@@ -31,6 +31,8 @@ pub struct Picked {
     pub order: String,
     /// None: all of `source`.
     pub songs: Vec<Named>,
+    /// They have an order of their own, which is that of `songs`.
+    listed: bool,
 }
 
 impl From<&Track> for Named {
@@ -49,18 +51,23 @@ impl From<&Details> for Named {
 impl Picked {
     /// All of an artist, an album or a playlist.
     pub fn all(source: Source) -> Picked {
-        Picked { source, order: String::new(), songs: Vec::new() }
+        Picked { source, order: String::new(), songs: Vec::new(), listed: false }
     }
 
     /// These `tracks` of `source`, in this `order`. `None` without any, which would mean all.
     pub fn of<'a>(source: &Source, order: String, tracks: impl Iterator<Item = &'a Track>) -> Option<Picked> {
         let songs: Vec<_> = tracks.map(Named::from).collect();
-        (!songs.is_empty()).then(|| Picked { source: source.clone(), order, songs })
+        (!songs.is_empty()).then(|| Picked { order, songs, ..Picked::all(source.clone()) })
     }
 
     /// One song of the library.
     pub fn song(song: Named) -> Picked {
         Picked { songs: vec![song], ..Picked::all(Source::Library) }
+    }
+
+    /// Songs of the library in the order of something that is no playlist.
+    pub fn listed(songs: Vec<Named>) -> Picked {
+        Picked { listed: songs.len() > 1, songs, ..Picked::all(Source::Library) }
     }
 
     /// What people call them.
@@ -74,6 +81,10 @@ impl Picked {
 
     /// The pipeline that has them.
     pub fn pipeline(&self) -> String {
+        if self.listed {
+            let files: Vec<_> = self.songs.iter().map(|song| quote(&song.file)).collect();
+            return format!("files -- {}", files.join(" "));
+        }
         pick(&self.source, &self.files()) + &self.order
     }
 
