@@ -384,8 +384,8 @@ def test_drop_removes_one_of_several_copies_and_unpins_with_the_last(
     cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
     write(cfg, "Mix", A, B, A, C)
-    pin_track(cfg.state_dir, "Mix", A, "Alpha - One", 1)
-    pin_track(cfg.state_dir, "Mix", C, "Gamma - Three", 1)
+    pin_track(cfg.state_dir, "Mix", A, "Alpha - One", 1, position="end")
+    pin_track(cfg.state_dir, "Mix", C, "Gamma - Three", 1, position="end")
     assert call(cfg, capsys, "playlist", "drop", "Mix", "3")["data"] == {"playlist": "Mix", "removed": [A]}
     assert files(cfg, "Mix") == [A, B, C]
     assert {p["file"] for p in load_manifest(cfg.state_dir)["Mix"]} == {A, C}
@@ -517,7 +517,7 @@ def test_undo_takes_back_the_last_change_of_several_playlists(
 ) -> None:
     write(cfg, "Mix", A, B)
     write(cfg, "Gym", C)
-    pin_track(cfg.state_dir, "Gym", C, "Gamma - Three", 1)
+    pin_track(cfg.state_dir, "Gym", C, "Gamma - Three", 1, position="end")
     assert cli(cfg, "playlist", "delete", "Mix", "Gym") == 0
     assert cli(cfg, "-n", "undo", "Mix", "Gym") == 0 and names(cfg) == []
     undone = call(cfg, capsys, "undo", "--", "Mix", "Gym", "Mix")["data"]["undone"]
@@ -562,17 +562,17 @@ def test_move_into_another_playlist(cfg: MusicConfig, capsys: pytest.CaptureFixt
     write(cfg, "Mix", A, B, A, C)
     write(cfg, "Gym", D)
     for file in (A, C):
-        pin_track(cfg.state_dir, "Mix", file, file[:-4], 1)
+        pin_track(cfg.state_dir, "Mix", file, file[:-4], 1, position="end")
     data = call(cfg, capsys, "playlist", "move", "--into=gym", "--", "mix", "4", "1")["data"]
     assert data == {"playlist": "Mix", "into": "Gym", "moved": [A, C], "changed": ["Mix", "Gym"]}
-    assert files(cfg, "Mix") == [B, A] and files(cfg, "Gym") == [D, A, C]
+    assert files(cfg, "Mix") == [B, A] and files(cfg, "Gym") == [A, C, D]
     pinned = {name: [pin["file"] for pin in pins] for name, pins in load_manifest(cfg.state_dir).items()}
-    assert pinned == {"Mix": [A], "Gym": [A, C]}
+    assert pinned == {"Mix": [A], "Gym": [C, A]}
     assert cli(cfg, "undo", "--", *data["changed"]) == 0
     assert files(cfg, "Mix") == [A, B, A, C] and files(cfg, "Gym") == [D]
     assert {name: len(pins) for name, pins in load_manifest(cfg.state_dir).items()} == {"Mix": 2}
     assert cli(cfg, "undo", "--", *data["changed"]) == 0
-    assert files(cfg, "Mix") == [B, A] and files(cfg, "Gym") == [D, A, C]
+    assert files(cfg, "Mix") == [B, A] and files(cfg, "Gym") == [A, C, D]
 
 
 def test_what_the_other_playlist_has_only_leaves_this_one(

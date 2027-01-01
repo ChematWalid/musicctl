@@ -18,6 +18,7 @@ state_dir = "~/.local/state/tarab"
 # player = "mpv"                         # mpv | cliamp | vlc | audacious (default: the first one installed)
 
 [library]
+# add_to = "top"                         # top | bottom: where songs go that are added to a playlist
 # liked = "Liked"                        # the playlist of liked songs (default: Liked, Liked Songs or Favourites)
 
 [download]

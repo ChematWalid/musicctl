@@ -42,7 +42,7 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--into",
         metavar="PLAYLIST",
-        help="move: to the end of this playlist; what it has already is not added",
+        help="move: to this playlist, where `library.add_to` says; what it has already is not added",
     )
     p.add_argument("--reverse", action="store_true", help="sort: the other way round")
     add_no_refresh(p)

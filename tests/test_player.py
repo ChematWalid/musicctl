@@ -160,7 +160,10 @@ def players(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setenv("XDG_RUNTIME_DIR", runtime)
     monkeypatch.setenv("PATH", str(bindir))
     for name in ("Alpha - One", "Beta - Two"):
-        assert run(sandbox, "-q", "add", str(sandbox / "Tracks" / f"{name}.mp3"), "-p", "Mix") == 0
+        assert (
+            run(sandbox, "-q", "add", str(sandbox / "Tracks" / f"{name}.mp3"), "-p", "Mix", "--at", "end")
+            == 0
+        )
     yield bindir
     for player in started_players(cfg):
         player.terminate()

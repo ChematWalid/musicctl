@@ -41,11 +41,11 @@ def test_like_unlike_and_toggle(cfg: MusicConfig, do: Do) -> None:
     assert do("like", A, B, A) == {"playlist": "Liked", "liked": [A, B], "unliked": []}
     assert do("like", A) == {"playlist": "Liked", "liked": [], "unliked": []}
     assert do("like", "--toggle", B, C) == {"playlist": "Liked", "liked": [C], "unliked": [B]}
-    assert do("liked")["files"] == files(cfg, "Liked") == [A, C]
+    assert do("liked")["files"] == files(cfg, "Liked") == [C, A]
     assert [pin["file"] for pin in load_manifest(cfg.state_dir)["Liked"]] == [A, C], "a sync keeps them"
     assert do("unlike", A)["unliked"] == [A]
     do("undo", "Liked")
-    assert files(cfg, "Liked") == [A, C]
+    assert files(cfg, "Liked") == [C, A]
     assert "liked" not in (cfg.path or Path()).read_text(), "the usual name needs no setting"
 
 
@@ -75,7 +75,7 @@ def test_the_song_that_plays(cfg: MusicConfig, do: Do, monkeypatch: pytest.Monke
 def test_a_playlist_that_exists_is_taken_and_kept(cfg: MusicConfig, do: Do, name: str) -> None:
     write(cfg, name, B)
     assert do("like", A)["playlist"] == name
-    assert files(cfg, name) == [B, A]
+    assert files(cfg, name) == [A, B]
     write(cfg, "Liked", C)
     assert liked_name(fresh(cfg)) == name, "a later one does not take its place"
 
@@ -128,7 +128,7 @@ def test_a_like_survives_a_sync(cfg: MusicConfig, do: Do) -> None:
     run(cfg, source)
     do("like", B)
     run(cfg, source)
-    assert files(cfg, "Liked") == [A, B]
+    assert files(cfg, "Liked") == [B, A]
 
 
 def test_liked_songs_are_seeds_when_nothing_was_played(cfg: MusicConfig, do: Do) -> None:

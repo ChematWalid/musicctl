@@ -101,8 +101,9 @@ tarab like                                                # the song that plays;
 tarab unlike "Artist - Title.mp3"                         # `liked` lists them; config: [library] liked
 tarab reveal "Artist - Title.mp3"                         # its file in the file manager
 tarab add ~/Downloads/song.mp3 -p Liked                  # local file
-tarab add "Artist - Title" -p Liked Party --at start     # several playlists, at the top
+tarab add "Artist - Title" -p Liked Party --at end       # several playlists, at the bottom
 tarab add "..." -p Liked --at 5                          # position 5 (1-based); -1 = last
+tarab config set library.add_to bottom                   # where songs go without --at (default: top)
 tarab add "..." -p Liked --no-dupes | --force | --move   # duplicate handling
 tarab add --from-playlist Gym -p Liked --no-dupes        # whole playlist into another
 tarab add "..." -p Liked --yt                            # force YouTube search

@@ -182,7 +182,7 @@ def test_playing_begins_with_the_song_where_the_list_has_changed(
 
 def test_a_playlist_is_sorted_for_good_and_back(lib: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
     write(lib, "Mix", B, "Gone.mp3", A, C, A)
-    pin_track(lib.state_dir, "Mix", C, C[:-4], 1)
+    pin_track(lib.state_dir, "Mix", C, C[:-4], 1, position="end")
     data = call(lib, capsys, "playlist", "sort", "Mix", "title")["data"]
     assert data == {"playlist": "Mix", "sorted": "title"}
 

@@ -206,7 +206,7 @@ Add a single track (or `--from-playlist`) to one or more playlists.
 - `-a, --artist`, `-t, --title` — Explicit metadata
 - `--from-playlist SRC [SRC ...]` — Add all tracks from existing playlist(s)
 - `-p, --playlist, --into NAME [NAME ...]` — Target playlist(s) (required; created if missing)
-- `--at POS` — `start` / `0`, `end` (default), 1-based index (e.g. `5`), or negative index (e.g. `-1`)
+- `--at POS` — `start` / `0`, `end`, 1-based index (e.g. `5`), or negative index (e.g. `-1`). Default: `[library] add_to`, `"top"` (if not set) or `"bottom"`. Every way to add asks it: `add`, the stage `add`, `batch`, `merge`, `like`, `recommend -p` and `playlist move --into`. Several songs keep their order among each other. `sync`, `pull`, `import`, `recommend --save` and `--daily`, `slice` and smart playlists keep the order that they have
 - Duplicate policy: interactive prompt in TTY by default, or `--no-dupes` (skip), `--force` (allow), `--move` (reposition existing entry)
 - `--yt` — Search on YouTube only, not with `spotdl`
 - `--no-fallback-yt` — Search with `spotdl` only (not together with `--yt`)
@@ -217,7 +217,7 @@ Add a single track (or `--from-playlist`) to one or more playlists.
 Batch download and add from a `.csv` or `.json` file.
 - Positional: `file` (`.csv` or `.json`)
 - `-p, --playlist, --into NAME [...]` — Default target playlist(s)
-- `--at POS` — Default insert position
+- `--at POS` — Default insert position (else as in `add`). Rows that name no position, or the same one, go one behind the other, in the order of the file
 - `--no-dupes` / `--force` / `--move`, `--yt`, `--no-pin`, `--no-refresh`
 - A row with a wrong position fails like one that is not found; the others are added
 - `data.failed` lists the rows that were not added: `[{"row", "song", "why", "choices"}]`, with `choices` as in `add`
@@ -237,7 +237,7 @@ https://www.youtube.com/watch?v=...,Artist,Title,Liked;Party,start
 #### `tarab import`
 Create or extend playlists from playlist files: `.m3u`/`.m3u8`, `.pls`, `.xspf`, `.jspf`, `.csv`.
 Audio files among them are copied into `Tracks/`, and added to a playlist only if `-p` names one; a file whose name another song has is refused.
-- Positional: `FILE...`; `-p, --playlist, --into NAME` (default: file name), `--replace`, `--at POS`, `--no-dupes`/`--force`/`--move` (default: skip duplicates)
+- Positional: `FILE...`; `-p, --playlist, --into NAME` (default: file name), `--replace`, `--at POS` (default: `end`), `--no-dupes`/`--force`/`--move` (default: skip duplicates)
 - Each track is resolved in order: file already in `Tracks/` → same filename in `Tracks/` → artist+title match → local audio file outside the library (hardlinked/copied into `Tracks/`) → download (URL provider, or spotDL/yt-dlp search) unless `--no-download`. `--yt` searches with yt-dlp only.
 - A playlist file may be from somebody else, so nothing in it that is no audio file, or a link to something else, comes into the library, and no path on another computer (`\\host\share`) is opened. The same holds for `batch`. Audio files named on the command line may be on a network drive.
 - `--no-pin`, `--no-refresh`
@@ -332,7 +332,7 @@ Manage whole playlists, and edit one by position. Each command takes one snapsho
 - `create NAME`: an empty playlist. `rename OLD NEW`: a new name that is taken (in any case) is refused with exit `2`, nothing is overwritten; changing only the case works. Unsafe characters become `_`; a name may have 200 bytes.
 - `delete NAME...`: nothing is deleted unless all exist. `undo NAME` restores tracks and pins. In the folder of a playlist only links to songs are ever deleted, here and in every other change. A file of your own, or a link that has become the last copy of its song, stays, and `delete` names it.
 - `move NAME POSITION... --to POS`: the tracks keep their order and the first one ends up at `POS` (`start`, `end`, 1-based or negative, as in `add --at`). `drop NAME POSITION...` removes exactly these entries, also one of several identical ones; a file is unpinned when no entry of it remains. Positions are those of `list NAME`; a wrong one changes nothing.
-- `move NAME POSITION... --into=PLAYLIST` moves the entries to the end of another playlist, which is made if it is not there. A song that it has already, or that is moved twice, is there once and leaves NAME all the same. Added songs are pinned, as with `add`. PLAYLIST is written first, so a crash leaves songs in both and never in none; the same command then does the rest. A smart playlist, one of `recommend --daily` and NAME itself are refused (exit `2`). `changed` names the playlists that are different now: `undo` with these names takes it back.
+- `move NAME POSITION... --into=PLAYLIST` moves the entries to another playlist, to where `add` puts songs, which is made if it is not there. A song that it has already, or that is moved twice, is there once and leaves NAME all the same. Added songs are pinned, as with `add`. PLAYLIST is written first, so a crash leaves songs in both and never in none; the same command then does the rest. A smart playlist, one of `recommend --daily` and NAME itself are refused (exit `2`). `changed` names the playlists that are different now: `undo` with these names takes it back.
 - `sort NAME KEY [--reverse]` puts it in an order of `list --sort` for good; entries whose file is gone go last.
 - `pin NAME...` keeps playlists at the top of the list in the window, `unpin NAME...` no longer; no track changes, so `undo` has nothing to do. Nothing changes unless all exist. The names are in `favourites.json` in the state directory; they follow `rename` and go with `delete`. Pinned *tracks* are something else (`unpin PLAYLIST FILE`).
 - `--json`: `{"playlist"}`, `{"playlist", "from"}`, `{"deleted": [name]}`, `{"playlist", "moved": [file]}`, `{"playlist", "into", "moved": [file], "changed": [name]}` with `--into`, `{"playlist", "removed": [file]}`, `{"playlist", "sorted": key}`, `{"playlists": [name]}` for `pin` and `unpin`.

@@ -101,7 +101,7 @@ def test_a_playlist_is_counted(lib: MusicConfig, capsys: pytest.CaptureFixture[s
         "Mix",
         [PlaylistEntry(n, label, f"../Tracks/{files.get(label, label + '.mp3')}") for label, n in entries],
     )
-    pin_track(lib.state_dir, "Mix", A, "Alpha - One", 60)
+    pin_track(lib.state_dir, "Mix", A, "Alpha - One", 60, position="end")
     [mix] = [p for p in call(lib, capsys, "list")["data"] if p["name"] == "Mix"]
     assert {key: mix[key] for key in ("tracks", "pinned", "duration", "untimed", "artists", "missing")} == {
         "tracks": 4, "pinned": 1, "duration": 150, "untimed": 1, "artists": 2, "missing": 1,

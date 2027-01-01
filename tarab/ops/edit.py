@@ -18,10 +18,11 @@ def add_track(
     store: PlaylistStore,
     playlist: str,
     track: TrackResult,
-    position: str | int = "end",
+    position: str | int,
     on_duplicate: DuplicatePolicy = "skip",
     pin: bool = True,
     dry_run: bool = False,
+    after: str = "",
 ) -> tuple[AddStatus, int]:
     """
     Insert `track` into `playlist` at `position` (created if missing).
@@ -32,6 +33,8 @@ def add_track(
     Args:
         on_duplicate: `skip` leaves an existing entry alone, `move` repositions it,
             anything else inserts another copy.
+        after: The file that was added just before, which this one goes behind. It counts only for a `position`
+            from the start, where the later song would come first, and while the file is there.
         pin: Record the track in `local_additions.json` so spotify-sync keeps it.
 
     Returns:
@@ -50,12 +53,18 @@ def add_track(
             entries.pop(existing_idx)
 
     insert_at = resolve_insert_index(position, len(entries))
+    ahead_of = ""
+    from_start = resolve_insert_index(position, len(entries) + 1) == insert_at
+    before = next((i for i, e in enumerate(entries) if e.filename == after), None)
+    if from_start and before is not None:
+        position, ahead_of = (before + 2, "") if insert_at else ("start", after)
+        insert_at = before + 1
     entries.insert(insert_at, store.entry_for(track))
 
     store.save(name, entries, dry_run=dry_run, prune=False)
 
     if pin and not dry_run:
-        pin_track(store.cfg.state_dir, name, track.path.name, track.label, track.duration, position=position)
+        pin_track(store.cfg.state_dir, name, track.path.name, track.label, track.duration, position, ahead_of)
 
     status: AddStatus = "moved" if (existing_idx is not None and on_duplicate == "move") else "added"
     return (status, insert_at + 1)

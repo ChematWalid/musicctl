@@ -98,7 +98,7 @@ def test_a_new_computer_has_no_fault(tmp_path: Path) -> None:
 def test_a_try_changes_nothing(
     run: Run, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch, words: tuple[str, ...]
 ) -> None:
-    pin_track(cfg.state_dir, "Mix", "Alpha - One.mp3", "Alpha - One", 1)
+    pin_track(cfg.state_dir, "Mix", "Alpha - One.mp3", "Alpha - One", 1, position="end")
     monkeypatch.setenv("VISUAL", sys.executable)
     started: list[object] = []
     monkeypatch.setattr(subprocess, "run", lambda *args, **_: started.append(args))

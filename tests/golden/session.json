@@ -8,7 +8,7 @@
     "Playlists/Combined/Beta - Two.mp3": "<link ino=True>",
     "Playlists/Combined/Delta - Four.mp3": "<link ino=True>",
     "Playlists/Combined/Gamma - Three.mp3": "<link ino=True>",
-    "Playlists/Combined.m3u8": "#EXTM3U\n#EXTINF:0,Delta - Four\n../Tracks/Delta - Four.mp3\n#EXTINF:0,Beta - Two\n../Tracks/Beta - Two.mp3\n#EXTINF:0,Gamma - Three\n../Tracks/Gamma - Three.mp3\n#EXTINF:0,Alpha - One\n../Tracks/Alpha - One.mp3\n",
+    "Playlists/Combined.m3u8": "#EXTM3U\n#EXTINF:0,Delta - Four\n../Tracks/Delta - Four.mp3\n#EXTINF:0,Gamma - Three\n../Tracks/Gamma - Three.mp3\n#EXTINF:0,Beta - Two\n../Tracks/Beta - Two.mp3\n#EXTINF:0,Alpha - One\n../Tracks/Alpha - One.mp3\n",
     "Playlists/Default": "<dir>",
     "Playlists/Default/Gamma - Three.mp3": "<link ino=True>",
     "Playlists/Default.m3u8": "#EXTM3U\n#EXTINF:0,Gamma - Three\n../Tracks/Gamma - Three.mp3\n",
@@ -30,7 +30,7 @@
     "Playlists/Shuf/Beta - Two.mp3": "<link ino=True>",
     "Playlists/Shuf/Delta - Four.mp3": "<link ino=True>",
     "Playlists/Shuf/Gamma - Three.mp3": "<link ino=True>",
-    "Playlists/Shuf.m3u8": "#EXTM3U\n#EXTINF:0,Beta - Two\n../Tracks/Beta - Two.mp3\n#EXTINF:0,Gamma - Three\n../Tracks/Gamma - Three.mp3\n#EXTINF:0,Alpha - One\n../Tracks/Alpha - One.mp3\n#EXTINF:0,Delta - Four\n../Tracks/Delta - Four.mp3\n",
+    "Playlists/Shuf.m3u8": "#EXTM3U\n#EXTINF:0,Gamma - Three\n../Tracks/Gamma - Three.mp3\n#EXTINF:0,Beta - Two\n../Tracks/Beta - Two.mp3\n#EXTINF:0,Alpha - One\n../Tracks/Alpha - One.mp3\n#EXTINF:0,Delta - Four\n../Tracks/Delta - Four.mp3\n",
     "Playlists/Sub": "<dir>",
     "Playlists/Sub/Beta - Two.mp3": "<link ino=True>",
     "Playlists/Sub/Delta - Four.mp3": "<link ino=True>",
@@ -40,12 +40,12 @@
     "Playlists/YA/Gamma - Three.mp3": "<link ino=True>",
     "Playlists/YA.m3u8": "#EXTM3U\n#EXTINF:0,Gamma - Three\n../Tracks/Gamma - Three.mp3\n",
     "mpd/Batch.m3u": "#EXTM3U\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n",
-    "mpd/Combined.m3u": "#EXTM3U\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n#EXTINF:0,Beta - Two\nBeta - Two.mp3\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n#EXTINF:0,Alpha - One\nAlpha - One.mp3\n",
+    "mpd/Combined.m3u": "#EXTM3U\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n#EXTINF:0,Beta - Two\nBeta - Two.mp3\n#EXTINF:0,Alpha - One\nAlpha - One.mp3\n",
     "mpd/Default.m3u": "#EXTM3U\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n",
     "mpd/Ex.m3u": "#EXTM3U\n#EXTINF:0,Beta - Two\nBeta - Two.mp3\n#EXTINF:0,Alpha - One\nAlpha - One.mp3\n",
     "mpd/Liked.m3u": "#EXTM3U\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n#EXTINF:0,Alpha - One\nAlpha - One.mp3\n",
     "mpd/Rand.m3u": "#EXTM3U\n#EXTINF:0,Alpha - One\nAlpha - One.mp3\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n",
-    "mpd/Shuf.m3u": "#EXTM3U\n#EXTINF:0,Beta - Two\nBeta - Two.mp3\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n#EXTINF:0,Alpha - One\nAlpha - One.mp3\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n",
+    "mpd/Shuf.m3u": "#EXTM3U\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n#EXTINF:0,Beta - Two\nBeta - Two.mp3\n#EXTINF:0,Alpha - One\nAlpha - One.mp3\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n",
     "mpd/Sub.m3u": "#EXTM3U\n#EXTINF:0,Beta - Two\nBeta - Two.mp3\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n",
     "mpd/YA.m3u": "#EXTM3U\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n"
   },
@@ -55,7 +55,7 @@
         "file": "Alpha - One.mp3",
         "title": "Alpha - One",
         "duration": 0,
-        "position": "end"
+        "position": "start"
       },
       {
         "file": "Delta - Four.mp3",
@@ -75,7 +75,7 @@
         "file": "Gamma - Three.mp3",
         "title": "Gamma - Three",
         "duration": 0,
-        "position": "end"
+        "position": "start"
       }
     ],
     "Combined": [
@@ -83,13 +83,13 @@
         "file": "Beta - Two.mp3",
         "title": "Beta - Two",
         "duration": 0,
-        "position": "end"
+        "position": "start"
       },
       {
         "file": "Gamma - Three.mp3",
         "title": "Gamma - Three",
         "duration": 0,
-        "position": "end"
+        "position": "start"
       },
       {
         "file": "Delta - Four.mp3",
@@ -145,7 +145,7 @@
         "file": "Gamma - Three.mp3",
         "title": "Gamma - Three",
         "duration": 0,
-        "position": "end"
+        "position": "start"
       }
     ]
   },
@@ -216,7 +216,7 @@
           {
             "playlist": "Liked",
             "status": "added",
-            "position": 3
+            "position": 1
           },
           {
             "playlist": "YA",
@@ -272,7 +272,7 @@
           {
             "playlist": "Liked",
             "status": "added",
-            "position": 4
+            "position": 1
           }
         ],
         "refreshed": {
@@ -572,8 +572,8 @@
           "day": null,
           "front": [
             "Delta - Four.mp3",
-            "Beta - Two.mp3",
             "Gamma - Three.mp3",
+            "Beta - Two.mp3",
             "Alpha - One.mp3"
           ],
           "plays": null,
@@ -678,8 +678,8 @@
           "rule": null,
           "day": null,
           "front": [
-            "Beta - Two.mp3",
             "Gamma - Three.mp3",
+            "Beta - Two.mp3",
             "Alpha - One.mp3",
             "Delta - Four.mp3"
           ],

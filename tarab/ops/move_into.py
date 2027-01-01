@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from dataclasses import dataclass
 
+from ..core.adding import position_for_new
 from ..core.daily_names import is_daily
 from ..core.store import PlaylistStore
 from ..errors import UsageError
@@ -45,7 +46,7 @@ def move_into(
     store: PlaylistStore, playlist: str, positions: Collection[int], into: str, dry_run: bool = False
 ) -> Moved:
     """
-    Move the entries at 1-based `positions`, in playlist order, to the end of the playlist `into`.
+    Move the entries at 1-based `positions`, in playlist order, to where new songs go in the playlist `into`.
 
     A song that `into` has already only leaves `playlist`. `into` is written first: when it breaks off between the
     two, the songs are in both, and the same call again does the rest.
@@ -58,6 +59,7 @@ def move_into(
     chosen = [entries[i] for i in indexes(name, entries, positions)]
     check_targets(store, [into])
     _check_target(store, name, target)
-    added = insert_entries(store, target, chosen, dup_mode="skip", dry_run=dry_run)["added"]
+    place = position_for_new(store.cfg)
+    added = insert_entries(store, target, chosen, place, dup_mode="skip", dry_run=dry_run)["added"]
     files = drop(store, name, positions, dry_run)
     return Moved(name, target, files, [name, target] if added else [name])

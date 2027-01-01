@@ -82,7 +82,7 @@ def extend(sandbox: Path, extra: str) -> MusicConfig:
 def make(cfg: MusicConfig, name: str, *stems: str, pin: bool = False) -> None:
     store = open_app(cfg).store
     for stem in stems:
-        add_track(store, name, TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 1), pin=pin)
+        add_track(store, name, TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 1), pin=pin, position="end")
 
 
 def test_syncing_selected_playlists_never_deletes_the_others(cfg: MusicConfig) -> None:
@@ -851,7 +851,7 @@ def test_piped_tracks_keep_their_duration(
     assert cli(cfg, "add", "-p", "Mix") == 0
     monkeypatch.setattr("sys.stdin", io.StringIO("New - Song"))
     assert cli(cfg, "add", "-p", "Mix") == 0
-    assert [e.duration for e in store.load("Mix")] == [215, 3]
+    assert [e.duration for e in store.load("Mix")] == [3, 215]
 
 
 def test_labels_starting_with_a_bracket_are_tracks(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -173,7 +173,7 @@ def test_pipeline_and_nested_form_change_playlists(
     assert main([*cli, "library | where genre:rock | sort title | add Rock Mix2 --at start"]) == 0
     assert files(lib, "Rock") == files(lib, "Mix2") == ["Alpha - One", "Gamma - Three"]
     assert main([*cli, "add into Liked (list Rock | where title:three)"]) == 0
-    assert files(lib, "Liked") == ["Alpha - One", "Beta - Two", "Gamma - Three"]
+    assert files(lib, "Liked") == ["Gamma - Three", "Alpha - One", "Beta - Two"]
     assert main([*cli, "-n", "list Rock | remove from Liked"]) == 0
     assert len(files(lib, "Liked")) == 3
     assert main([*cli, "list Rock | remove from Liked | add Other"]) == 0

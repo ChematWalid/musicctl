@@ -90,7 +90,7 @@ def test_a_damaged_snapshot_is_passed_over(run: Run, state: Path) -> None:
     newest.write_text("{broken")
     (state / "local_additions.json").write_text("{broken")
     assert run("doctor", "--set-aside")[0] == 0
-    assert [pin["file"] for pin in load_manifest(state)["Liked"]] == LIKED
+    assert [pin["file"] for pin in load_manifest(state)["Liked"]] == [LIKED[0], LIKED[2], LIKED[1]]
 
 
 @pytest.fixture
@@ -106,7 +106,7 @@ def synced(cfg: MusicConfig) -> FakeSource:
 def add(cfg: MusicConfig, song: str) -> None:
     """The user adds `song` to Mix, once more if it is there."""
     track = TrackResult(cfg.tracks_dir / f"{song}.mp3", song, 100)
-    assert add_track(open_app(cfg).store, "Mix", track, on_duplicate="allow")[0] == "added"
+    assert add_track(open_app(cfg).store, "Mix", track, on_duplicate="allow", position="end")[0] == "added"
 
 
 def songs(cfg: MusicConfig) -> set[str]:
