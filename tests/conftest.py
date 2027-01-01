@@ -23,14 +23,16 @@ from typing import Any
 import pytest
 
 from tarab.cli import main
+from tarab.commands import sync
 from tarab.core import config as config_module
 from tarab.core.config import MusicConfig, load_config
 from tarab.errors import TarabError
 from tarab.platform import folders as places
 from tarab.platform.windows import programs as windows_programs
 from tarab.services.player import started_players
+from tests import HOME, REAL_HOME, of_home
 from tests.fakes import FakeServer
-from tests.no_system_programs import sitecustomize
+from tests.no_system_programs import network, sitecustomize
 
 if sys.platform == "win32":
     from tarab.platform.windows import timers as windows_timers
@@ -82,6 +84,11 @@ def on_linux(reason: str) -> pytest.MarkDecorator:
 def no_task_scheduler(*_: object) -> str:
     """No test may see or change the tasks of who runs it."""
     raise TarabError("There is no Task Scheduler in the tests.")
+
+
+def lyrics_if_asked_for(cfg: MusicConfig) -> bool:
+    """A sync looks for lyrics of its new songs on the internet unless it is told not to; in the tests only if it is."""
+    return bool(cfg.section("lyrics").get("after_sync", False))
 
 
 def read_time_zone() -> None:
@@ -145,8 +152,6 @@ def executable(script: Path) -> None:
         )
 
 
-REAL_HOME = Path.home()
-HOME = "USERPROFILE" if sys.platform == "win32" else "HOME"
 OF_THE_TESTS = tuple(
     folder.resolve() for folder in (Path(__file__).parents[1], Path(sys.prefix), Path(tempfile.gettempdir()))
 )
@@ -184,6 +189,7 @@ class Guard:
 
 GUARD = Guard()
 sys.addaudithook(lambda event, args: GUARD(event, args))
+sys.addaudithook(network.refuse)
 
 
 def pytest_collection_finish() -> None:
@@ -199,7 +205,7 @@ def pytest_sessionfinish() -> None:
 @pytest.fixture(autouse=True)
 def isolate_from_real_library(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
     """
-    Guarantee no test can touch the user's real library, state, or players.
+    Guarantee no test can touch the user's real library, state, or players, or asks the network.
 
     HOME points at an empty temp dir, the default config path is redirected there, and
     player binaries are hidden from PATH lookups. It is no `monkeypatch`, whose `undo` in a test would end it.
@@ -210,18 +216,19 @@ def isolate_from_real_library(tmp_path_factory: pytest.TempPathFactory) -> Itera
     bus.
     """
     fake_home = tmp_path_factory.mktemp("home")
+    attempts = fake_home.with_name(f"{fake_home.name}-asked-the-network")
     with pytest.MonkeyPatch.context() as isolation:
-        isolation.setenv("HOME", str(fake_home))
-        isolation.setenv("USERPROFILE", str(fake_home))
-        isolation.setenv("APPDATA", str(fake_home / "AppData/Roaming"))
-        isolation.setenv("LOCALAPPDATA", str(fake_home / "AppData/Local"))
+        for name, value in of_home(fake_home).items():
+            isolation.setenv(name, value)
+        isolation.setenv(network.ATTEMPTS, str(attempts))
+        isolation.setenv("PYTHONPATH", str(Path(sitecustomize.__file__).parent))
         isolation.setattr(config_module, "DEFAULT_CONFIG_PATH", fake_home / "missing-config.toml")
         isolation.setattr(config_module, "LEGACY_CONFIG_PATH", fake_home / "missing-legacy.toml")
         isolation.setenv("PATH", "/nonexistent")
+        isolation.setattr(sync, "lyrics_after_sync", lyrics_if_asked_for)
         isolation.setattr(windows_programs, "_registered", lambda key, name="": "")
         isolation.setattr(windows_programs, "FOLDERS", OF_THE_USER)
         if sys.platform == "win32":
-            isolation.setenv("PYTHONPATH", str(Path(sitecustomize.__file__).parent))
             isolation.setattr(places, "music", lambda: fake_home / "Music")
             isolation.setattr(places, "TRACKS", "~/Music/Tarab/Tracks")
             isolation.setattr(places, "PLAYLISTS", "~/Music/Tarab/Playlists")
@@ -231,6 +238,8 @@ def isolate_from_real_library(tmp_path_factory: pytest.TempPathFactory) -> Itera
             isolation.delenv(name, raising=False)
         isolation.setattr("sys.stdin", io.StringIO(""))
         yield
+    asked = attempts.read_text(encoding="utf-8") if attempts.exists() else ""
+    assert not asked, f"The test asked the network:\n{asked}"
 
 
 @pytest.fixture(autouse=True)

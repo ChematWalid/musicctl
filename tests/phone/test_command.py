@@ -29,7 +29,7 @@ from tarab.phone import running, transport
 from tarab.platform import timers as system_timers
 from tarab.server.service import Service
 from tarab.services import phone, timers
-from tests.conftest import on_linux
+from tests.conftest import on_linux, wait_for
 from tests.phone.asking import proof
 
 type Run = Callable[..., tuple[int, Any]]
@@ -363,7 +363,7 @@ def test_the_command_answers_until_it_is_stopped(here: MusicConfig, monkeypatch:
         text=True,
     )
     try:
-        until(lambda: timers.runs(here, "phone") and _listens(here))
+        wait_for(lambda: timers.runs(here, "phone") and _listens(here), lambda: server.poll() is None)
         monkeypatch.setattr(secrets, "SECRETS_PATH", home / ".config/tarab/secrets.toml")
         made = secrets.saved_secret(phone.PASSWORD)
         assert made and pinged(here, made) == "ok"
