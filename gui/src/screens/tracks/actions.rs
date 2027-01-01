@@ -11,12 +11,14 @@ use crate::state::dragging::Draggable;
 use crate::state::library::Source;
 use crate::state::shared::Shared;
 
-pub fn actions<'a>(browse: &Browse, shared: &'a Shared) -> TrackActions<'a> {
+pub fn actions<'a>(browse: &'a Browse, shared: &'a Shared) -> TrackActions<'a> {
     let selected = browse.selected();
     let liked = selected.iter().all(|t| shared.likes.has(&t.file));
     let songs = SongMenu::of(&selected, liked, shared.known_playlists());
     let lyrics = selected.iter().any(|t| shared.lyrics.wanted(&t.file));
+    let own = browse.source.playlist().filter(|_| browse.is_by_hand(shared));
     let entry = InPlaylist {
+        own: own.map(|own| (own, shared.known_playlists())),
         pinned: selected.iter().any(|t| t.pinned),
         sortable: browse.movable(shared).is_some(),
         gaps: browse.gaps(),
@@ -47,6 +49,7 @@ pub fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: Tr
         TrackAction::Entry(EntryAction::Remove) => browse.remove(ui, shared),
         TrackAction::Entry(EntryAction::Move(gap)) => browse.move_selected(ui, shared, gap),
         TrackAction::Entry(EntryAction::MoveTo) => browse.move_to_typed(ui, shared),
+        TrackAction::Entry(EntryAction::MoveInto(target)) => browse.move_selected_into(ui, shared, target),
         TrackAction::Entry(EntryAction::Unpin) => browse.unpin(ui, shared),
         TrackAction::Deselect => browse.selection.clear(),
     }

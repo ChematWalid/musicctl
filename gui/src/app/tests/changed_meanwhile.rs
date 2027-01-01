@@ -35,13 +35,13 @@ fn select(harness: &mut Harness<Gui>, rows: &[usize]) {
 #[test]
 fn what_changed_nothing_cannot_be_undone() {
     let (client, mut harness) = start();
-    harness.app.shared.undo = Some(Undo::Playlist("Other".into()));
+    harness.app.shared.undo = Some(Undo::Playlists(vec!["Other".into()]));
     answer(&client, "dedupe", json!({"Mix": {"before": 3, "after": 3, "removed": 0}}));
     harness.click(Role::Button, "More");
     harness.click(Role::MenuItem, "Remove duplicates");
     until(&mut harness, "Mix has no duplicates");
     assert!(harness.find(Role::Button, "Undo").is_none());
-    assert_eq!(harness.app.shared.undo, Some(Undo::Playlist("Other".into())), "that of before");
+    assert_eq!(harness.app.shared.undo, Some(Undo::Playlists(vec!["Other".into()])), "that of before");
 
     answer(&client, "merge", json!({"results": {"Mix": {"added": 0, "skipped": 2, "total": 3}}}));
     let merge = crate::state::playlists::Merge { playlists: args!["Other"], keep_duplicates: false };
@@ -116,7 +116,7 @@ fn a_renamed_playlist_keeps_its_order_and_an_undone_name_goes_everywhere() {
     assert!(!harness.app.browse.orders.contains_key("playlist:Mix"));
 
     answer(&client, "undo -- New", json!({"playlist": "Mix"}));
-    run(&mut harness, |model, ui| model.shared.undo_in(ui, "New".into(), "Redo"));
+    run(&mut harness, |model, ui| model.shared.undo_in(ui, vec!["New".into()], "Redo"));
     until(&mut harness, "Undid the last change of Mix");
     harness.settle();
     assert_eq!(harness.app.browse.orders.get("playlist:Mix"), Some(&by_title));

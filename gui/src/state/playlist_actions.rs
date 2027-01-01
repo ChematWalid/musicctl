@@ -103,7 +103,7 @@ impl Model {
                 self.on_rule_of(ui, name, &action);
             }
             PlaylistAction::Pin(pinned) => shared.pin_playlist(ui, name, pinned),
-            PlaylistAction::Undo => shared.undo_in(ui, name.to_owned(), "Redo"),
+            PlaylistAction::Undo => shared.undo_in(ui, vec![name.to_owned()], "Redo"),
             PlaylistAction::Versions => {
                 forms.playlist = name.to_owned();
                 self.show_versions(ui, name);

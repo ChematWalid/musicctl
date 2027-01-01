@@ -9,7 +9,10 @@ use crate::components::link_text::{Words, album_words, artist_words};
 use crate::nav::Command;
 use crate::state::asked::SongAction;
 use crate::state::library::{Playlist, Source, Track};
+use crate::state::playlists::Target;
 use crate::text::count_tracks;
+
+const ADD_TO: &str = "Add to";
 
 /// What decides what can be done with some songs.
 pub struct SongMenu<'a> {
@@ -84,7 +87,7 @@ impl<'a> SongMenu<'a> {
         queue_items(&mut menu, self.ready);
         menu.line();
         let targets = target_menu(self.playlists).map(&SongAction::Add);
-        menu.more("Add to", targets).icon(IconName::Plus).when(!self.locked && self.ready);
+        menu.more(ADD_TO, targets).icon(IconName::Plus).when(!self.locked && self.ready);
         menu.item(like_name(self.liked), SongAction::Like(!self.liked)).icon(IconName::Heart);
         menu.line();
         self.pages(&mut menu);
@@ -145,7 +148,7 @@ pub fn collection_menu(source: &Source, artist: &str, playlists: &[Playlist]) ->
     menu.item("Play", SongAction::Play).icon(IconName::Play);
     menu.item("Shuffle", SongAction::Shuffle).icon(IconName::Shuffle);
     queue_items(&mut menu, true);
-    menu.more("Add to", target_menu(playlists).map(&SongAction::Add)).icon(IconName::Plus);
+    menu.more(ADD_TO, target_menu(playlists).map(&SongAction::Add)).icon(IconName::Plus);
     menu.line();
     menu.item("Open", SongAction::Open(source.clone()));
     if !artist.is_empty() {
@@ -155,7 +158,9 @@ pub fn collection_menu(source: &Source, artist: &str, playlists: &[Playlist]) ->
 }
 
 /// What there is besides for songs in a list that can be changed.
-pub struct InPlaylist {
+pub struct InPlaylist<'a> {
+    /// Its name and all playlists, if songs can be moved to another one.
+    pub own: Option<(&'a str, &'a [Playlist])>,
     /// Whether one of them is pinned.
     pub pinned: bool,
     /// Whether the order can change now.
@@ -173,13 +178,23 @@ pub enum EntryAction {
     Move(usize),
     /// To a position that the user types.
     MoveTo,
+    /// To another playlist.
+    MoveInto(Target),
     Unpin,
     Remove,
 }
 
-impl InPlaylist {
+impl InPlaylist<'_> {
     /// Adds its items to `menu`; they are greyed while `locked`.
     pub fn add_to<E>(&self, menu: &mut Menu<E>, locked: bool, to: &impl Fn(EntryAction) -> E) {
+        if let Some((own, all)) = self.own {
+            let others = target_menu(all.iter().filter(|playlist| playlist.name != own));
+            let item =
+                menu.more_below(ADD_TO, "Move to", others.map(&|target| to(EntryAction::MoveInto(target))));
+            if let Some(item) = item {
+                item.when(!locked);
+            }
+        }
         menu.line();
         if self.sortable {
             menu.more("Move", self.moves().map(to)).when(!locked);
@@ -251,10 +266,27 @@ mod tests {
 
     #[test]
     fn entries_of_a_playlist_move_and_go_away() {
-        let entry = InPlaylist { pinned: true, sortable: true, gaps: (None, Some(3)), shown: 4 };
+        let entry = InPlaylist { own: None, pinned: true, sortable: true, gaps: (None, Some(3)), shown: 4 };
         let mut menu = Menu::default();
         entry.add_to(&mut menu, false, &|action| action);
         let moves = "(Move to the start), (Move up), Move down, Move to the end, Move to position…";
         assert_eq!(menu.outline(), format!("Move > [{moves}], Let a sync remove it, Remove"));
+    }
+
+    #[test]
+    fn entries_move_to_every_playlist_but_their_own() {
+        let list = |name: &str| Playlist { name: name.into(), ..Playlist::default() };
+        let all = [list("Gym"), list("Mix")];
+        let mut menu = SongMenu::one("A", &[], false, &all).menu().map(&|_| EntryAction::Remove);
+        let entry = InPlaylist {
+            own: Some(("Mix", &all)),
+            pinned: false,
+            sortable: false,
+            gaps: (None, None),
+            shown: 1,
+        };
+        entry.add_to(&mut menu, false, &|action| action);
+        let targets = "Add to > [New playlist…, -, Gym, Mix], Move to > [New playlist…, -, Gym], Like";
+        assert!(menu.outline().contains(targets), "{}", menu.outline());
     }
 }

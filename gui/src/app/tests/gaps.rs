@@ -66,7 +66,7 @@ fn a_message_that_comes_alone_is_seen_and_clicked() {
     calls(&client);
     let (sender, inbox) = std::sync::mpsc::channel::<Task>();
     let usual = std::mem::replace(&mut harness.app.inbox, inbox);
-    harness.app.shared.undo = Some(Undo::Playlist("Mix".into()));
+    harness.app.shared.undo = Some(Undo::Playlists(vec!["Mix".into()]));
     sender.send(Box::new(|_, ui| drop(message(ui, "Changed").action("Undo", Command::Undo)))).unwrap();
     harness.settle();
     harness.app.inbox = usual;

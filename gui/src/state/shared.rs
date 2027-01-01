@@ -41,7 +41,8 @@ pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
 /// What was changed last.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Undo {
-    Playlist(String),
+    /// Of one change.
+    Playlists(Vec<String>),
     /// Those of this file.
     Tags(String),
     /// What plays next.

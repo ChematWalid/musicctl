@@ -69,7 +69,7 @@ impl QueueOrder<'_> {
 impl DropTarget for QueueOrder<'_> {
     fn takes(&self, dragged: &Dragged, gap: Option<usize>) -> Option<Says> {
         let place = self.place(gap?).filter(|_| matches!(dragged.home, Some(Home::Queue(_))))?;
-        Some(Ok(Offer { says: "Move here".into(), deed: Deed::Reorder(place) }))
+        Some(Ok(Offer { says: "Move here".into(), hint: None, deed: Deed::Reorder(place) }))
     }
 
     /// Nothing goes before the one that plays.

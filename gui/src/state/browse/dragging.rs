@@ -5,11 +5,15 @@ use std::collections::BTreeSet;
 use cpui::Ui;
 
 use super::Browse;
+use crate::args;
 use crate::state::dragging::{Deed, Draggable, Dragged, DropTarget, Home, Offer, Says};
 use crate::state::library::Source;
+use crate::state::message::message;
+use crate::state::playlists::Target;
 use crate::state::selection::Selected;
 use crate::state::shared::Shared;
 use crate::state::sorting::SortKey;
+use crate::text::count_tracks;
 
 /// A list, and what is known of its playlist.
 pub struct Listed<'a> {
@@ -60,7 +64,7 @@ impl DropTarget for SongOrder {
     fn takes(&self, dragged: &Dragged, gap: Option<usize>) -> Option<Says> {
         let is_from_here = matches!(&dragged.home, Some(Home::Playlist(name, _)) if *name == self.playlist);
         let gap = gap.filter(|_| is_from_here)?;
-        let offer = Offer { says: "Move here".into(), deed: Deed::Reorder(gap) };
+        let offer = Offer { says: "Move here".into(), hint: None, deed: Deed::Reorder(gap) };
         Some(self.fixed.map_or(Ok(offer), |why| Err(why.into())))
     }
 }
@@ -74,10 +78,50 @@ impl Browse {
         (name, entries): (&str, &Selected),
         gap: usize,
     ) {
-        if matches!(&self.source, Source::Playlist(shown) if shown == name) {
-            let rows = entries.rows_in(self.shown());
-            let positions: Vec<_> = rows.iter().map(|&row| self.shown()[row].index).collect();
-            self.move_to_gap(ui, shared, &positions, gap);
+        self.move_to_gap(ui, shared, &self.positions_of(name, entries), gap);
+    }
+
+    /// Where these `entries` of the playlist `name` are in it, from 1; nowhere if another list is shown.
+    fn positions_of(&self, name: &str, entries: &Selected) -> Vec<usize> {
+        if !matches!(&self.source, Source::Playlist(shown) if shown == name) {
+            return Vec::new();
         }
+        entries.rows_in(self.shown()).iter().map(|&row| self.shown()[row].index).collect()
+    }
+
+    /// Moves these `entries` of the playlist `name` to another one.
+    pub fn move_into(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        (name, entries): (&str, &Selected),
+        target: Target,
+    ) {
+        let (name, entries) = (name.to_owned(), entries.clone());
+        match target {
+            Target::Existing(into) => self.move_away(ui, shared, (&name, &entries), &into),
+            Target::New => shared.prompt(ui, "New playlist", "Name", "", "Create", move |model, ui, into| {
+                model.browse.move_away(ui, &mut model.shared, (&name, &entries), &into);
+            }),
+        }
+    }
+
+    /// One Undo brings them back, and takes them out of the playlist `into`.
+    fn move_away(
+        &self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        (name, entries): (&str, &Selected),
+        into: &str,
+    ) {
+        let positions = self.positions_of(name, entries);
+        if positions.is_empty() || !self.is_settled(shared) {
+            message(ui, format_args!("{name} was just changed. Try it again.")).key("edit");
+            return;
+        }
+        let mut args = args!["playlist", "move", format!("--into={into}"), "--", name];
+        args.extend(positions.iter().map(ToString::to_string));
+        let done = format!("Moved {} from {name} to {into}", count_tracks(positions.len()));
+        shared.edit_then(ui, name, args, |_| done, self.deselect());
     }
 }

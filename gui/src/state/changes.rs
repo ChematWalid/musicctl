@@ -90,7 +90,7 @@ impl Shared {
         self.change(ui, args, move |model, ui, result| {
             let saved = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
             let saved = saved.unwrap_or(&playlist).to_owned();
-            if model.shared.edited(ui, saved.clone(), &done(&saved), "Undo", result) {
+            if model.shared.edited(ui, vec![saved.clone()], &done(&saved), "Undo", result) {
                 then(model, ui, saved);
             }
         });
@@ -116,7 +116,7 @@ impl Shared {
                     let songs = added.map_or("songs".to_owned(), |(added, _)| count_tracks(added));
                     shared.edited(
                         ui,
-                        playlist.clone(),
+                        vec![playlist.clone()],
                         &format!("Added {songs} to {playlist}"),
                         "Undo",
                         result,
@@ -129,7 +129,7 @@ impl Shared {
     /// Restores what was changed last; for a playlist, tags or the queue a second time, the change itself.
     pub fn undo(&mut self, ui: &mut Ui<'_>, queue: &mut Queue, suggestions: &Suggestions) {
         match self.undo.clone() {
-            Some(Undo::Playlist(playlist)) if !self.editing => self.undo_in(ui, playlist, "Redo"),
+            Some(Undo::Playlists(playlists)) if !self.editing => self.undo_in(ui, playlists, "Redo"),
             Some(Undo::Tags(file)) if !self.editing => self.undo_tags(ui, file),
             Some(Undo::Themes) if !self.editing => self.undo_themes(ui),
             Some(Undo::Queue) => queue.undo(ui, self),
@@ -138,18 +138,21 @@ impl Shared {
         }
     }
 
-    /// Restores `playlist` as it was before its last change.
-    pub fn undo_in(&mut self, ui: &mut Ui<'_>, playlist: String, next: &'static str) {
-        let args = args!["undo", "--", playlist.as_str()];
+    /// Restores all of these `playlists` as they were before their last change.
+    pub fn undo_in(&mut self, ui: &mut Ui<'_>, playlists: Vec<String>, next: &'static str) {
+        let args = [args!["undo", "--"], playlists.clone()].concat();
         self.change(ui, args, move |model, ui, result| {
-            let restored = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
-            let restored = restored.unwrap_or(&playlist).to_owned();
-            let done = format!("Undid the last change of {restored}");
-            if model.shared.edited(ui, restored.clone(), &done, next, result) && restored != playlist {
-                model.shared.renamed.push((playlist.clone(), restored.clone()));
-                if model.browse.source == Source::Playlist(playlist) {
-                    model.open(ui, Source::Playlist(restored));
-                }
+            let data = result.as_ref().map_or(&Value::Null, |envelope| &envelope.data);
+            let all = data["undone"].as_array().map_or(std::slice::from_ref(data), Vec::as_slice);
+            let name = |(i, before): (usize, &String)| {
+                let now = all.get(i).and_then(|undone| undone["playlist"].as_str());
+                now.unwrap_or(before).to_owned()
+            };
+            let restored: Vec<_> = playlists.iter().enumerate().map(name).collect();
+            let done = format!("Undid the last change of {}", restored.join(" and "));
+            if model.shared.edited(ui, restored.clone(), &done, next, result) {
+                let pairs = playlists.into_iter().zip(restored);
+                pairs.filter(|(before, now)| before != now).for_each(|pair| model.follow_name(ui, pair));
             }
         });
     }
@@ -157,7 +160,7 @@ impl Shared {
     /// Offers to undo a change that a job made to `playlist`.
     pub fn changed(&mut self, ui: &mut Ui<'_>, playlist: &str, done: &str) {
         self.stale = true;
-        self.undo = Some(Undo::Playlist(playlist.to_owned()));
+        self.undo = Some(Undo::Playlists(vec![playlist.to_owned()]));
         message(ui, done).success().action("Undo", Command::Undo).key("edit");
     }
 
@@ -168,7 +171,7 @@ impl Shared {
     fn edited(
         &mut self,
         ui: &mut Ui<'_>,
-        playlist: String,
+        playlists: Vec<String>,
         done: &str,
         next: &str,
         result: Result<Envelope, String>,
@@ -176,11 +179,12 @@ impl Shared {
         self.stale = true;
         match result.map_err(Problem::from).and_then(Envelope::worked) {
             Ok(envelope) => {
-                if let Some(why) = nothing_done(&envelope.data, &playlist) {
+                if let Some(why) = nothing_done(&envelope.data, &playlists[0]) {
                     message(ui, why).key("edit");
                     return true;
                 }
-                self.undo = Some(Undo::Playlist(playlist));
+                let changed = names(&envelope.data["changed"]);
+                self.undo = Some(Undo::Playlists(if changed.is_empty() { playlists } else { changed }));
                 let mut notes = envelope.meta.warnings.clone();
                 notes.extend(counts(&envelope.data));
                 let keep = !envelope.meta.warnings.is_empty();
@@ -197,6 +201,21 @@ impl Shared {
             }
         }
     }
+}
+
+impl Model {
+    /// A playlist has the name again that it had `before`, or another one.
+    fn follow_name(&mut self, ui: &mut Ui<'_>, (before, now): (String, String)) {
+        self.shared.renamed.push((before.clone(), now.clone()));
+        if self.browse.source == Source::Playlist(before) {
+            self.open(ui, Source::Playlist(now));
+        }
+    }
+}
+
+/// A list of names in an answer.
+fn names(data: &Value) -> Vec<String> {
+    data.as_array().into_iter().flatten().filter_map(|name| name.as_str().map(str::to_owned)).collect()
 }
 
 /// Says how saving the playlist `name` went; a part of it may be missing.

@@ -17,6 +17,8 @@ use super::shared::Shared;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Deed {
     Add(Target),
+    /// The same, and out of the playlist that they are from.
+    MoveInto(Target),
     /// After all that was added to what plays next.
     Enqueue,
     /// Before this place of the list that it is from, counted from 0.
@@ -27,6 +29,8 @@ pub enum Deed {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Offer {
     pub says: String,
+    /// What a key would change about it.
+    pub hint: Option<&'static str>,
     pub deed: Deed,
 }
 
@@ -69,6 +73,8 @@ pub struct Dragged {
     /// `None` if the library has none of it.
     pub picked: Option<Picked>,
     pub home: Option<Home>,
+    /// Shift is held: what is let go now leaves where it was.
+    pub moves: bool,
     /// Written while the window is drawn, by what is under the pointer. It lights up if it is an area.
     over: RefCell<Option<(Option<Rect>, Says)>>,
 }
@@ -80,7 +86,7 @@ impl Dragged {
 
     /// Something that only its own list knows.
     pub fn named(name: String) -> Dragged {
-        Dragged { name, picked: None, home: None, over: RefCell::default() }
+        Dragged { name, picked: None, home: None, moves: false, over: RefCell::default() }
     }
 
     pub fn from(self, home: Home) -> Dragged {
@@ -97,6 +103,23 @@ impl Dragged {
         self.over.take()
     }
 
+    /// Whether it is from the playlist `name`.
+    fn is_from(&self, name: &str) -> bool {
+        let source = self.picked.as_ref().map(|picked| &picked.source);
+        matches!(source, Some(Source::Playlist(source)) if source == name)
+    }
+
+    /// What `target`, which people call `name`, says to it.
+    fn into_playlist(&self, target: Target, name: &str) -> Says {
+        let can_leave = matches!(self.home, Some(Home::Playlist(..)));
+        if can_leave && self.moves {
+            let deed = Deed::MoveInto(target);
+            return Ok(Offer { says: format!("Move to {name}"), hint: None, deed });
+        }
+        let hint = can_leave.then_some("Hold Shift to move");
+        self.if_known(|| Offer { says: format!("Add to {name}"), hint, deed: Deed::Add(target) })
+    }
+
     /// `offer`, for what takes only songs of the library.
     fn if_known(&self, offer: impl FnOnce() -> Offer) -> Says {
         self.picked.as_ref().map(|_| offer()).ok_or_else(|| "It is not in your library".into())
@@ -105,16 +128,12 @@ impl Dragged {
 
 impl DropTarget for Playlist {
     fn takes(&self, dragged: &Dragged, _: Option<usize>) -> Option<Says> {
-        let source = dragged.picked.as_ref().map(|picked| &picked.source);
-        if matches!(source, Some(Source::Playlist(name)) if *name == self.name) {
-            return None;
-        }
-        Some(match self.refusal() {
-            Some(why) => Err(why.to_owned()),
-            None => dragged.if_known(|| Offer {
-                says: format!("Add to {}", self.name),
-                deed: Deed::Add(Target::Existing(self.name.clone())),
-            }),
+        Some(if dragged.is_from(&self.name) {
+            Err(format!("Already in {}", self.name))
+        } else if let Some(why) = self.refusal() {
+            Err(why.to_owned())
+        } else {
+            dragged.into_playlist(Target::Existing(self.name.clone()), &self.name)
         })
     }
 }
@@ -124,8 +143,7 @@ pub struct NewPlaylist;
 
 impl DropTarget for NewPlaylist {
     fn takes(&self, dragged: &Dragged, _: Option<usize>) -> Option<Says> {
-        let offer = || Offer { says: "Add to a new playlist".into(), deed: Deed::Add(Target::New) };
-        Some(dragged.if_known(offer))
+        Some(dragged.into_playlist(Target::New, "a new playlist"))
     }
 }
 
@@ -137,7 +155,7 @@ pub struct UpNext {
 
 impl DropTarget for UpNext {
     fn takes(&self, dragged: &Dragged, _: Option<usize>) -> Option<Says> {
-        let offer = || Offer { says: "Add to the queue".into(), deed: Deed::Enqueue };
+        let offer = || Offer { says: "Add to the queue".into(), hint: None, deed: Deed::Enqueue };
         Some(if self.runs { dragged.if_known(offer) } else { Err("Nothing is playing".into()) })
     }
 }
@@ -157,9 +175,16 @@ impl Model {
             Deed::Add(target) => SongAction::Add(target),
             Deed::Enqueue => SongAction::Queue,
             Deed::Reorder(gap) => return self.reorder(ui, dragged, gap),
+            Deed::MoveInto(target) => return self.move_into(ui, dragged, target),
         };
         if let Some(picked) = &dragged.picked {
             self.on_songs(ui, picked, action);
+        }
+    }
+
+    fn move_into(&mut self, ui: &mut Ui<'_>, dragged: &Dragged, target: Target) {
+        if let Some(Home::Playlist(name, entries)) = &dragged.home {
+            self.browse.move_into(ui, &mut self.shared, (name, entries), target);
         }
     }
 
@@ -179,14 +204,50 @@ mod tests {
     use super::*;
     use crate::state::library::Kind;
 
+    fn list(name: &str, kind: Kind) -> Playlist {
+        Playlist { name: name.into(), kind, ..Playlist::default() }
+    }
+
+    fn says(to: &impl DropTarget, dragged: &Dragged) -> String {
+        match to.takes(dragged, None) {
+            Some(Ok(Offer { says, hint: Some(hint), .. })) => format!("{says}. {hint}"),
+            Some(Ok(Offer { says, .. })) => says,
+            Some(Err(why)) => format!("No: {why}"),
+            None => String::new(),
+        }
+    }
+
+    /// What is dragged, and what a playlist, the plus and what plays next say to it.
     #[test]
-    fn a_playlist_takes_songs_of_others_unless_tarab_fills_it() {
-        let dragged = Dragged::new(Picked::all(Source::Playlist("Gym".into())));
-        let list = |name: &str, kind| Playlist { name: name.into(), kind, ..Playlist::default() };
-        assert_eq!(list("Gym", Kind::Own).takes(&dragged, None), None);
-        let offer = list("Mix", Kind::Own).takes(&dragged, None).unwrap().unwrap();
-        assert_eq!(offer.says, "Add to Mix");
-        assert_eq!(offer.deed, Deed::Add(Target::Existing("Mix".into())));
-        assert!(matches!(list("Best", Kind::Smart).takes(&dragged, None), Some(Err(_))));
+    fn each_target_says_what_it_does_or_why_not() {
+        let from = |source| Dragged::new(Picked::all(source));
+        let gym = || Source::Playlist("Gym".into());
+        let entry = || from(gym()).from(Home::Playlist("Gym".into(), Selected::default()));
+        let moved = Dragged { moves: true, ..entry() };
+        let to = [list("Gym", Kind::Own), list("Mix", Kind::Own), list("Best", Kind::Smart)];
+        let all = |dragged: &Dragged| {
+            let lists = to.iter().map(|to| says(to, dragged));
+            lists
+                .chain([says(&NewPlaylist, dragged), says(&UpNext { runs: true }, dragged)])
+                .collect::<Vec<_>>()
+        };
+        let filled = "No: Its rule fills this playlist";
+        let (own, queue) = ("No: Already in Gym", "Add to the queue");
+        assert_eq!(
+            all(&entry()),
+            [
+                own,
+                "Add to Mix. Hold Shift to move",
+                filled,
+                "Add to a new playlist. Hold Shift to move",
+                queue
+            ]
+        );
+        assert_eq!(all(&moved), [own, "Move to Mix", filled, "Move to a new playlist", queue]);
+        let library = Dragged { moves: true, ..from(Source::Library) };
+        assert_eq!(all(&library), ["Add to Gym", "Add to Mix", filled, "Add to a new playlist", queue]);
+        let unknown = "No: It is not in your library";
+        assert_eq!(all(&Dragged::named("Radio".into())), [unknown, unknown, filled, unknown, unknown]);
+        assert_eq!(says(&UpNext { runs: false }, &entry()), "No: Nothing is playing");
     }
 }

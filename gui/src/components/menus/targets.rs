@@ -10,13 +10,17 @@ use crate::state::playlists::Target;
 const SEARCH_FROM: usize = 12;
 
 /// A new playlist, or one of those that are filled by hand.
-pub fn target_menu(playlists: &[Playlist]) -> Menu<Target> {
+pub fn target_menu<'a>(playlists: impl IntoIterator<Item = &'a Playlist>) -> Menu<Target> {
     let mut menu = Menu::default();
     menu.item("New playlist…", Target::New).icon(IconName::Plus);
     menu.line();
-    for playlist in playlists.iter().filter(|playlist| playlist.refusal().is_none()) {
-        menu.item(&playlist.name, Target::Existing(playlist.name.clone()));
+    let mut count = 0;
+    for playlist in playlists {
+        count += 1;
+        if playlist.refusal().is_none() {
+            menu.item(&playlist.name, Target::Existing(playlist.name.clone()));
+        }
     }
-    menu.searchable = playlists.len() >= SEARCH_FROM;
+    menu.searchable = count >= SEARCH_FROM;
     menu
 }
