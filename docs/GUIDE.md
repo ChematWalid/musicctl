@@ -14,6 +14,7 @@ On Windows, begin with [WINDOWS.md](WINDOWS.md): the installer, and the programs
 and how to install them here. Everything can be answered again later.
 
 The window asks the same when it starts without a library, and again with **Settings, Library, Run the setup again**.
+**Show the programs** beside it lists the other programs at any time, without the questions.
 
 ```sh
 # shell completion: commands, flags, and what they take: songs, artists, genres, playlists, settings, filters...

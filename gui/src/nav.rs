@@ -141,13 +141,13 @@ cpui::actions! {
         Days = "days",
         /// Shows what can be synced.
         Services = "services",
-        /// Shows the folders of the library, and where songs are added from another one.
+        /// Shows the folders of the library.
         Folders = "folders",
-        /// Shows the page of the guide about programs.
+        /// Shows the other programs that Tarab uses.
         Programs = "programs",
-        /// Shows the page of the guide that adds songs.
+        /// Shows where songs are added from a folder.
         Songs = "songs",
-        /// Shows the page of the guide about what the user likes.
+        /// Shows what the user likes.
         Taste = "taste",
         /// Shows the smart playlists and rules to begin with.
         Rules = "rules",

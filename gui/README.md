@@ -148,7 +148,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   which genres and artists you like (recommendations start from them, so that there is music without a single play), and
   what may be counted or sent. Closed in the middle, it goes on there the next time. Each question can be skipped, and every answer is kept at once. The programs are looked for again when you come back from the
   terminal; music that could not play without one has a button there. “Run the setup again” is
-  in Settings, Library. When the folder of the library is missing (a disk that is not connected), Home says so and
+  in Settings, Library. Everything else has its own place and never opens the guide: **Show the programs** (there, and
+  beside a job that lacks one) opens the page **Programs**, and songs and what you like are added in Settings. When the folder of the library is missing (a disk that is not connected), Home says so and
   never begins an empty one in its place.
 - **Settings, Library**: where songs and playlists are, how much room they take, and moving them to another folder. A
   move first says what it does; one that broke off can go on. Songs of any folder can be added: copied, moved or left
@@ -327,7 +328,8 @@ tooltips and the help read. `dragging.rs` holds the songs on the pointer, and `c
 `components/card.rs` is what all cards share (keys, buttons on the cover, menu), and `shelf.rs` a row of them that
 scrolls sideways.
 
-The guide is the table `STEPS` in `screens/setup.rs`: for another question, add a line. What `tarab setup` and
+The guide is the table `STEPS` in `screens/setup.rs`: for another question, add a line. Only the first start and “Run the
+setup again” open it. `screens/programs.rs` draws the programs for the guide and for the page of their own. What `tarab setup` and
 `tarab library` say is in `state/setup.rs`.
 
 A new page is an entry in `Page` (`nav/page.rs`) and in one of the tables of `nav.rs`, and its place in `app/layout.rs`. It

@@ -29,12 +29,14 @@ pub enum Page {
     Settings,
     /// The guide for a new library.
     Setup,
+    /// The other programs that Tarab uses.
+    Programs,
     Activity,
 }
 
 impl Page {
     #[cfg(test)]
-    pub const ALL: [Page; 16] = [
+    pub const ALL: [Page; 17] = [
         Page::Home,
         Page::Tracks,
         Page::Playlists,
@@ -50,6 +52,7 @@ impl Page {
         Page::Upkeep,
         Page::Settings,
         Page::Setup,
+        Page::Programs,
         Page::Activity,
     ];
 
@@ -59,7 +62,7 @@ impl Page {
             Page::Playing => None,
             Page::Smart => Some(Page::Playlists),
             Page::Year => Some(Page::Stats),
-            Page::Setup => Some(Page::Settings),
+            Page::Setup | Page::Programs => Some(Page::Settings),
             Page::Artists | Page::Albums => Some(Page::Tracks),
             page => Some(page),
         }
@@ -92,6 +95,7 @@ impl Page {
             | Page::Upkeep
             | Page::Settings
             | Page::Setup
+            | Page::Programs
             | Page::Activity => false,
         }
     }
@@ -103,6 +107,7 @@ impl Page {
             Page::Smart => "Smart playlists",
             Page::Year => "Your year",
             Page::Setup => "Setup",
+            Page::Programs => "Programs",
             Page::Artists => "Artists",
             Page::Albums => "Albums",
             page => {

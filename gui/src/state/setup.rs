@@ -12,6 +12,7 @@ use super::taste::{Liking, Taste};
 use super::trash::Trash;
 use super::wanted::Wanted;
 use crate::args;
+use crate::nav::Page;
 use crate::platform::browser;
 
 /// A folder of the library.
@@ -201,6 +202,12 @@ impl Model {
     pub fn library_is_another(&mut self) {
         self.config_changed();
         self.library_changed();
+    }
+
+    /// Opens the page about the other programs, and looks for them again.
+    pub fn show_programs(&mut self) {
+        self.setup.now.reload();
+        self.page = Page::Programs;
     }
 
     /// Gives `options` to the setup, which then tells how everything is.

@@ -18,6 +18,7 @@ use crate::screens::discover::Found;
 use crate::screens::home;
 use crate::screens::playing::Music;
 use crate::screens::playlists::dialogs;
+use crate::screens::programs;
 use crate::screens::refused::Listening;
 use crate::screens::setup;
 use crate::screens::tracks::Songs;
@@ -127,7 +128,7 @@ impl Gui {
                 let Model { suggestions, player, upkeep, .. } = model;
                 self.upkeep.show(ui, shared, upkeep, &mut Listening { suggestions, now: &player.now });
             }
-            Page::Settings | Page::Setup | Page::Activity => self.page_of_tarab(ui, width),
+            Page::Settings | Page::Setup | Page::Programs | Page::Activity => self.page_of_tarab(ui, width),
         }
     }
 
@@ -141,6 +142,7 @@ impl Gui {
         let shared = &mut model.shared;
         match model.page {
             Page::Setup => setup::show(ui, shared, &mut model.setup, &mut model.settings.accounts),
+            Page::Programs => programs::show(ui, shared, &mut model.setup),
             Page::Activity => {
                 let Model { suggestions, player, window, .. } = model;
                 let mut listening = Listening { suggestions, now: &player.now };

@@ -10,6 +10,7 @@ pub mod home;
 pub mod playing;
 pub mod playlists;
 pub mod previews;
+pub mod programs;
 pub mod query;
 pub mod refused;
 pub mod services;

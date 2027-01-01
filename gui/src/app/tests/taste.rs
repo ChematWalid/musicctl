@@ -73,7 +73,7 @@ fn a_new_user_comes_from_genres_and_artists_to_music() {
 #[test]
 fn an_artist_is_typed_and_taken_back() {
     let (client, mut harness) = start_empty(likes(&[], &[]));
-    harness.app.model.setup.step = crate::screens::setup::TASTE;
+    harness.app.model.setup.step = super::setup::TASTE;
     harness.app.page = Page::Setup;
     harness.settle();
     calls(&client);
@@ -96,7 +96,7 @@ fn an_artist_is_typed_and_taken_back() {
 #[test]
 fn a_name_that_is_typed_twice_stays() {
     let (client, mut harness) = start_empty(likes(&[], &["Mira Vale"]));
-    harness.app.model.setup.step = crate::screens::setup::TASTE;
+    harness.app.model.setup.step = super::setup::TASTE;
     harness.app.page = Page::Setup;
     harness.app.model.setup.now.value.as_mut().unwrap().taste.known_artists = vec!["Juno Reed".into()];
     harness.settle();
@@ -118,7 +118,7 @@ fn a_name_that_is_typed_twice_stays() {
 #[test]
 fn quick_clicks_all_count() {
     let (client, mut harness) = start_empty(likes(&[], &[]));
-    harness.app.model.setup.step = crate::screens::setup::TASTE;
+    harness.app.model.setup.step = super::setup::TASTE;
     harness.app.page = Page::Setup;
     harness.settle();
     calls(&client);
@@ -151,7 +151,9 @@ fn without_anything_the_page_is_offered_and_nothing_is_red() {
     picture(&harness, "taste-nothing");
     assert!(harness.find(Role::Alert, nothing).is_none());
     harness.click(Role::Button, "Choose what you like");
-    draw_until(&mut harness, "the page", |harness| shows(harness, "What do you like?"));
+    draw_until(&mut harness, "what the user likes", |harness| {
+        super::settings::is_open(harness, "Recommendations")
+    });
 }
 
 /// Home has something for somebody who only said what they like, and still the ways to music of their own.
@@ -207,7 +209,7 @@ fn an_empty_library_leads_to_the_songs_of_a_folder() {
     harness.settle();
     picture(&harness, "library-empty");
     harness.click(Role::Button, "Add songs from a folder");
-    until(&mut harness, "Do you have songs already?");
+    draw_until(&mut harness, "where songs are added", |harness| super::settings::is_open(harness, "Library"));
 }
 
 /// Each name can be clicked and “Next” is in the window, however large the text and small the window.
@@ -224,7 +226,7 @@ fn the_page_fits_in_every_window() {
             harness.ctx.set_theme(theme(Default::default()));
             harness.ctx.set_system_text_scale(text);
             harness.resize(w, h);
-            for step in [crate::screens::setup::TASTE, crate::screens::setup::LAST] {
+            for step in [super::setup::TASTE, crate::screens::setup::LAST] {
                 harness.app.model.setup.step = step;
                 harness.app.page = Page::Setup;
                 harness.settle();

@@ -65,7 +65,7 @@ fn the_guide_says_why_and_keeps_its_other_choices() {
     answer(&client, "setup", state(5));
     leave_out_timers(&client, &mut harness);
     harness.app.page = Page::Setup;
-    harness.app.model.setup.step = crate::screens::setup::TASTE + 1;
+    harness.app.model.setup.step = super::setup::TASTE + 1;
     until(&mut harness, "All of this is off until you turn it on.");
     harness.settle();
     only_says_why(&harness);

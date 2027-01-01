@@ -23,6 +23,14 @@ use crate::theme::{self, motion, size, space};
 /// The sidebar over the page of a narrow window.
 pub(super) const OVER: &str = "sidebar";
 
+/// What of Settings these show.
+const IN_SETTINGS: [(Command, &str); 4] = [
+    (Command::Accounts, "logins"),
+    (Command::Days, "recommend.daily_days"),
+    (Command::Songs, "add_songs"),
+    (Command::Taste, "recommend.genres"),
+];
+
 /// As wide as the user made it, or as the names of the pages need with the text size and the font.
 fn sidebar_width(ui: &Ui<'_>, wish: &SidebarState) -> f32 {
     if wish.width != size::SIDEBAR {
@@ -202,11 +210,10 @@ impl Gui {
     fn follow_messages(&mut self, ui: &mut Ui<'_>) {
         self.follow_remedies(ui);
         self.follow_update_buttons(ui);
-        if ui.action(Command::Accounts) {
-            self.model.show_setting("logins");
-        }
-        if ui.action(Command::Days) {
-            self.model.show_setting("recommend.daily_days");
+        for (command, item) in IN_SETTINGS {
+            if ui.action(command) {
+                self.model.show_setting(item);
+            }
         }
         if ui.action(Command::Services) {
             self.page = Page::Services;
