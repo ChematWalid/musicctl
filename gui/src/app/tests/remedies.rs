@@ -27,9 +27,8 @@ fn an_action_leads_to_its_page() {
         (Action::EditSettings, Page::Settings),
         (Action::CreateConfig, Page::Settings),
         (Action::SmartStarters, Page::Smart),
-        (Action::InstallPrograms, Page::Setup),
-        (Action::UpdatePrograms, Page::Setup),
-        (Action::ChooseTaste, Page::Setup),
+        (Action::InstallPrograms, Page::Programs),
+        (Action::UpdatePrograms, Page::Programs),
         (Action::AddSong, Page::Discover),
         (Action::FindDuplicates, Page::Upkeep),
         (Action::ShowActivity, Page::Activity),
@@ -42,6 +41,7 @@ fn an_action_leads_to_its_page() {
         (Action::LoginLastfm, "Accounts"),
         (Action::ShowLibrary, "Library"),
         (Action::AddSongs, "Library"),
+        (Action::ChooseTaste, "Recommendations"),
     ] {
         assert!(is_open(&used(action).1, name), "{action:?}");
     }
@@ -75,7 +75,12 @@ fn a_problem_of_the_library_has_its_button() {
     until(&mut harness, "mpv is missing");
     harness.settle();
     harness.click(Role::Button, "Show the programs");
-    draw_until(&mut harness, "the guide", |harness| harness.app.page == Page::Setup);
+    draw_until(&mut harness, "the programs", |harness| harness.app.page == Page::Programs);
+    harness.settle();
+    harness.click(Role::Button, "Back");
+    harness.settle();
+    assert_eq!(harness.app.page, Page::Upkeep);
+    assert!(shows(&harness, "mpv is missing"), "the same tab");
 }
 
 #[test]

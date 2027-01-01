@@ -4,7 +4,7 @@ mod editor;
 
 use cpui::{IconName, Ui};
 
-use self::editor::{EditorEvent, editor};
+use self::editor::editor;
 use crate::components::empty::empty_with;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
@@ -27,19 +27,22 @@ impl Smart {
         if let Some(draft) = &mut data.draft {
             let rules = data.rules.value.as_deref().unwrap_or_default();
             let key = ("editor", draft.began_as().to_owned());
-            match ui.key(key, |ui| editor(ui, shared, draft, rules)) {
-                Some(EditorEvent::Close) => data.put_aside(),
-                Some(EditorEvent::Save) => shared.save_smart(ui, draft),
-                None => {}
+            if ui.key(key, |ui| editor(ui, shared, draft, rules)) {
+                shared.save_smart(ui, draft);
             }
             return;
         }
         data.read_starters(ui, shared);
-        header(ui, "Smart playlists", "They fill themselves by your rules, e.g. “played most this month”.");
+        header(
+            ui,
+            shared.here.back.as_deref(),
+            "Smart playlists",
+            "They fill themselves by your rules, e.g. “played most this month”.",
+        );
         let rules = data.rules.value.as_deref().unwrap_or_default();
         let mut begin = if rules.is_empty() { None } else { toolbar(ui, shared, rules, &data.starters) };
         let mut chosen = None;
-        ui.scroll().fill().gap(space::SMALL).children(|ui| {
+        let ((), area) = ui.scroll().fill().gap(space::SMALL).children_with_response(|ui| {
             loaded(ui, &data.rules, |ui, rules| {
                 chosen = cards(ui, shared, rules);
                 if rules.is_empty() {
@@ -47,6 +50,9 @@ impl Smart {
                 }
             });
         });
+        if data.rules.value.is_some() {
+            shared.here.scrolled.keep(ui, &area);
+        }
         if let Some((rule, event)) = chosen {
             self.on_rule(ui, shared, data, rule, event);
         }

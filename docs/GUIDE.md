@@ -14,6 +14,7 @@ On Windows, begin with [WINDOWS.md](WINDOWS.md): the installer, and the programs
 and how to install them here. Everything can be answered again later.
 
 The window asks the same when it starts without a library, and again with **Settings, Library, Run the setup again**.
+**Show the programs** beside it lists the other programs at any time, without the questions.
 
 ```sh
 # shell completion: commands, flags, and what they take: songs, artists, genres, playlists, settings, filters...
@@ -788,7 +789,9 @@ tarab config set update.mode auto   # or ask (default), or off
 GitHub is asked for the newest release and its files, and is told nothing about you or your music. Each file is compared
 with two checksums before it is used. Songs, playlists, settings, themes and logins are not touched.
 
-The command and the GUI are always of the same version. The new one is made and tried beside the old one first; if
+The command and the GUI are always of the same version. If only the GUI is older than the newest release, as after a
+`git pull` in a clone, `tarab update` and the GUI offer the update too, and it replaces the GUI alone (on Windows the
+installer replaces both). The new one is made and tried beside the old one first; if
 anything fails, or the computer goes off meanwhile, the old version is there as before. Then `tarab update check` says
 why. What runs all the time, such as counting what you play, starts again with the new version.
 
@@ -1250,15 +1253,17 @@ To change one, `tarab serve` has a method of its own. `command` and `start` refu
 `tarab --json update check`, and what `update get`, `skip` and `seen` return:
 
 ```json
-{"installed": "0.4.0", "newest": "0.5.0", "is_newer": true, "skipped": false, "notes": "...",
+{"installed": "0.4.0", "newest": "0.5.0", "is_newer": true, "only_gui": false, "skipped": false, "notes": "...",
  "installed_notes": "...",
  "url": "https://github.com/ChematWalid/musicctl/releases/tag/v0.5.0", "published": "2027-01-10T08:00:00Z",
  "size": 17785009, "ready": false, "kind": "uv", "possible": true, "why_not": "",
  "checked": "2027-01-10T09:00:00+00:00", "looked": true, "mode": "ask", "failed": ""}
 ```
 
+- `installed` is the version of the command or of the GUI, whichever is older, and `is_newer` compares with that.
+  `only_gui`: the command needs no update, and the GUI does.
 - `notes` is plain text of at most 20 KB. `size` is in bytes, of all files that this computer needs.
-- `installed_notes`: the same for the version that runs now, also without a network and when a newer one is known; `""`
+- `installed_notes`: the same for the `installed` version, also without a network and when a newer one is known; `""`
   when it is not known.
 - `ready`: `update get` was here, and `update install` needs no download any more.
 - `kind` is `windows`, `uv`, `checkout` or `other`. When it is not `possible`, `why_not` says what to do.

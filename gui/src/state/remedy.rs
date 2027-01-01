@@ -22,7 +22,7 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         }
         Action::FullDisk => ("Show what takes the space", Command::Folders),
         Action::KeepLibrary => ("Use the empty folder…", Command::KeepLibrary),
-        Action::AddSongs => ("Add songs from a folder", Command::Folders),
+        Action::AddSongs => ("Add songs from a folder", Command::Songs),
         Action::AddSong => ("Add a song", Command::AddSong),
         Action::InstallPrograms | Action::UpdatePrograms => ("Show the programs", Command::Programs),
         Action::EditSettings | Action::CreateConfig => ("Open Settings", Command::Settings),

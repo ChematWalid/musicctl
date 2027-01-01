@@ -34,7 +34,12 @@ pub struct Settings {
 impl Settings {
     /// `width` is that of the page.
     pub fn show(&mut self, ui: &mut Ui<'_>, model: &mut Model, width: f32) {
-        header(ui, "Settings", "Changes are saved at once. What has a button “Save” waits for it.");
+        header(
+            ui,
+            model.shared.here.back.as_deref(),
+            "Settings",
+            "Changes are saved at once. What has a button “Save” waits for it.",
+        );
         loaded(ui, &model.shared.options, |_, _| {});
         let Some(options) = &model.shared.options.value else { return };
         open_sought(&mut model.settings.shown, options);
@@ -83,10 +88,11 @@ impl Settings {
                 });
                 return;
             }
-            ui.scroll().fill().gap(space::LARGE).children(|ui| {
+            let ((), area) = ui.scroll().fill().gap(space::LARGE).children_with_response(|ui| {
                 wrong_elsewhere(ui, model, &group);
                 options::show(ui, model, &mut self.time, &group);
             });
+            model.shared.here.scrolled.keep(ui, &area);
         });
     }
 }

@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
+from ...core.same_song import SECONDS, Recording, difference
 from ...registry import Registry
 from ..lrc import LyricLine
 from ..words import WordLine
@@ -17,6 +18,13 @@ class TrackQuery:
     artist: str
     title: str
     duration: int = 0
+
+    def is_song(self, title: str, artists: tuple[str, ...], seconds: float, leeway: float = SECONDS) -> bool:
+        """Whether a search hit is this track: a service also gives what only resembles the words."""
+        if self.artist and not artists:
+            return False
+        wanted = Recording(self.title, (self.artist,) if self.artist else (), self.duration)
+        return not difference(wanted, Recording(title, artists, seconds), leeway)
 
 
 @dataclass(frozen=True)

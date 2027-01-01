@@ -7,6 +7,7 @@ use super::problem::problem;
 use super::remedy::remedies;
 use crate::nav::Command;
 use crate::state::accounts::{Account, Connection, Login};
+use crate::state::dismiss::Dismissible;
 use crate::state::remedy::remedy;
 use crate::theme::{grown, size, space};
 
@@ -88,7 +89,7 @@ impl AccountCard<'_> {
         ui.text(self.about).muted().w_fill();
     }
 
-    /// To log in and out. Sets `asking` once the user wants to log out.
+    /// To log in and out. `asking` is whether the question about that is open.
     fn buttons(
         &self,
         ui: &mut Ui<'_>,
@@ -110,8 +111,10 @@ impl AccountCard<'_> {
             event = Some(AccountEvent::LogIn);
         }
         if account.is_saved() {
-            let button = ui.button("Log out").icon(IconName::LogOut).ghost().disabled(busy || *asking);
-            *asking |= button.aria_label(format_args!("Log out of {}", self.name)).clicked();
+            let button = ui.button("Log out").icon(IconName::LogOut).ghost().disabled(busy);
+            if button.aria_label(format_args!("Log out of {}", self.name)).clicked() {
+                asking.activate(ui);
+            }
         }
         event
     }

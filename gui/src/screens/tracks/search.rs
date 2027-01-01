@@ -34,7 +34,7 @@ impl Tracks {
         let mut event = None;
         ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
             if browse.source != Source::Library {
-                back_button(ui, self.back.as_deref());
+                back_button(ui, shared.here.back.as_deref());
             }
             let playlist = browse.source.playlist().map(|name| (name, &mut search.everywhere));
             let focus = std::mem::take(&mut self.focus_search);
@@ -112,7 +112,7 @@ impl Tracks {
                 },
             )
         });
-        shared.scrolled.keep(ui, &area);
+        shared.here.scrolled.keep(ui, &area);
         self.menu = opened;
         if to_songs && let Some(first) = &results.first {
             ui.focus(first);

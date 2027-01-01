@@ -167,6 +167,10 @@ class Computer:
         )
         (self.environment / "uv-receipt.toml").write_text(text, encoding="utf-8")
 
+    def gui_is(self, version: str) -> None:
+        """Another GUI is installed."""
+        script(self.gui, f"#!/bin/sh\necho tarab-gui {version}\n")
+
     @property
     def uv_was_told(self) -> list[str]:
         """The words after `uv`."""

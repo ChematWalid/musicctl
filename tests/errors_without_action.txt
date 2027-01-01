@@ -586,7 +586,7 @@ updates/forward.py go 1
 updates/gui.py unpack 3
 updates/installing.py _restart_services 1
 updates/programs.py needed 1
-updates/programs.py run 2
+updates/programs.py run 3
 updates/release.py _asked 1
 updates/source.py _told 1
 updates/source.py read 1
@@ -595,5 +595,5 @@ updates/swap.py written_for 1
 updates/with_setup.py put 1
 updates/with_uv.py make_environment 1
 updates/with_uv.py starts_as 1
-updates/with_uv.py put_gui 1
+updates/gui.py put 1
 updates/with_uv.py receipt 1

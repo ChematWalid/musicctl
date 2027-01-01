@@ -2,13 +2,13 @@
 
 use cpui::{IconName, Ui};
 
-use crate::nav::Command;
+use crate::nav::{Command, with_key};
 
-/// `to` is the name of that page; without one there is nothing to go back to.
+/// `to` is the name of that page; without one there is nothing to go back to, and no button.
 pub fn back_button(ui: &mut Ui<'_>, to: Option<&str>) {
-    let tip = to.map_or("Back".to_owned(), |to| format!("Back to {to} (Alt+Left)"));
-    let button = ui.button("Back").icon(IconName::ChevronLeft).icon_only().ghost().disabled(to.is_none());
-    if button.tooltip(tip).clicked() {
+    let Some(to) = to else { return };
+    let button = ui.button("Back").icon(IconName::ChevronLeft).icon_only().ghost();
+    if button.tooltip(with_key(&format!("Back to {to}"), Command::Back)).clicked() {
         ui.trigger(Command::Back);
     }
 }

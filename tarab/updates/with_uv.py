@@ -78,9 +78,7 @@ def unpack_gui(folder: Path, version: str) -> None:
 def put_gui(version: str) -> None:
     """The GUI of `unpack_gui` takes the place of the installed one. Raises `TarabError`."""
     for archive in gui.archives(version):
-        gui.put(swap.stage() / archive.removesuffix(".tar.gz"))
-        if not gui.is_version(version):
-            raise TarabError(f"The GUI is not {version} after it was installed.")
+        gui.put(swap.stage() / archive.removesuffix(".tar.gz"), version)
 
 
 def starts_as(version: str) -> None:

@@ -16,21 +16,23 @@ use crate::nav::{Command, Page};
 use crate::screens::all_playlists::{self, Around};
 use crate::screens::discover::Found;
 use crate::screens::home;
-use crate::screens::playing::{Beside, Music};
+use crate::screens::playing::Music;
 use crate::screens::playlists::dialogs;
+use crate::screens::programs;
 use crate::screens::refused::Listening;
 use crate::screens::setup;
 use crate::screens::tracks::Songs;
 use crate::state::asked::SongAction;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
+use crate::state::dismiss::{Dismissible, PlayingView};
 use crate::state::message::{hide_toasts, message};
 use crate::state::model::Model;
 use crate::state::picked::copy;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::secrets::SECRET;
 use crate::state::sidebar::SidebarState;
-use crate::state::trail::Place;
+use crate::state::tabs::Beside;
 use crate::state::waiting::{Came, PROGRAM};
 use crate::theme::{self, Tint, size, space};
 
@@ -40,7 +42,7 @@ impl Gui {
     /// Pages with colours of their own have them up to their edges. While somebody searches, the song that is
     /// selected in the list is not seen.
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
-        self.name_back();
+        self.model.shared.here.back = self.model.back_name();
         self.model.shared.follow_dialog(ui);
         hide_toasts(ui);
         self.window_buttons(ui, false);
@@ -75,13 +77,6 @@ impl Gui {
         dialogs(ui, shared, smart, forms, versions);
         shortcut_list(ui);
         self.window_buttons(ui, true);
-    }
-
-    /// Tells the pages with links where Back leads to.
-    fn name_back(&mut self) {
-        let back = self.trail.last().map(Place::name);
-        self.tracks.back.clone_from(&back);
-        self.lists.back = back;
     }
 
     /// Leads to new music that somebody wants.
@@ -134,7 +129,7 @@ impl Gui {
                 let Model { suggestions, player, upkeep, .. } = model;
                 self.upkeep.show(ui, shared, upkeep, &mut Listening { suggestions, now: &player.now });
             }
-            Page::Settings | Page::Setup | Page::Activity => self.page_of_tarab(ui, width),
+            Page::Settings | Page::Setup | Page::Programs | Page::Activity => self.page_of_tarab(ui, width),
         }
     }
 
@@ -148,6 +143,7 @@ impl Gui {
         let shared = &mut model.shared;
         match model.page {
             Page::Setup => setup::show(ui, shared, &mut model.setup, &mut model.settings.accounts),
+            Page::Programs => programs::show(ui, shared, &mut model.setup),
             Page::Activity => {
                 let Model { suggestions, player, window, .. } = model;
                 let mut listening = Listening { suggestions, now: &player.now };
@@ -159,7 +155,7 @@ impl Gui {
 
     /// A deleted playlist goes on playing, but there is nothing to open.
     fn player_bar(&mut self, ui: &mut Ui<'_>) {
-        let Model { shared, player, suggestions, .. } = &mut self.model;
+        let Model { shared, player, suggestions, page, .. } = &mut self.model;
         let position = player.position(ui);
         let now = &player.now;
         let picture = now.url.as_ref().and_then(|url| suggestions.get(url)?.cover.as_deref());
@@ -180,6 +176,7 @@ impl Gui {
             dragged: shared.dragged.as_ref(),
             shelf: theme::shelf(&shared.look, &ui.theme()),
             starting: shared.starting.is_some(),
+            open: (*page == Page::Playing).then_some(shared.here.tabs.beside),
         };
         if let Some(event) = bar.show(ui) {
             self.on_player(ui, event);
@@ -206,14 +203,14 @@ impl Gui {
             PlayerEvent::Mute(muted) => player.mute(ui, shared, muted),
             PlayerEvent::Shuffle(mode) => player.set_shuffle(ui, shared, mode),
             PlayerEvent::Repeat(mode) => player.set_repeat(ui, shared, mode),
-            PlayerEvent::Lyrics => self.show_playing(Beside::Lyrics),
-            PlayerEvent::UpNext => self.show_playing(Beside::UpNext),
+            PlayerEvent::Lyrics => self.show_playing(ui, Beside::Lyrics),
+            PlayerEvent::UpNext => self.show_playing(ui, Beside::UpNext),
         }
     }
 
-    fn show_playing(&mut self, beside: Beside) {
-        self.page = Page::Playing;
-        self.playing.beside = beside;
+    /// Used again, it leads back to where it was opened.
+    pub(super) fn show_playing(&mut self, ui: &mut Ui<'_>, beside: Beside) {
+        PlayingView { model: &mut self.model, beside }.activate(ui);
     }
 
     /// The open dialog of [`Shared::ask`](crate::state::shared::Shared::ask) or

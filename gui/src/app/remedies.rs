@@ -5,11 +5,11 @@ use cpui::{Action as _, Ui};
 use super::Gui;
 use crate::args;
 use crate::nav::{Command, Page};
-use crate::screens::setup::{PROGRAMS, SONGS, TASTE};
 use crate::state::config::Wrong;
 use crate::state::model::Model;
 use crate::state::news;
 use crate::state::problem::{Action, Lead};
+use crate::state::tabs::UpkeepTab;
 use crate::state::upkeep::orphans_command;
 
 impl Gui {
@@ -17,14 +17,9 @@ impl Gui {
         self.follow_library(ui);
         self.follow_problem(ui);
         self.follow_upkeep(ui);
-        for (command, step) in
-            [(Command::Songs, SONGS), (Command::Programs, PROGRAMS), (Command::Taste, TASTE)]
-        {
-            if ui.action(command) {
-                self.model.setup.step = step;
-                self.model.setup.now.reload();
-                self.page = Page::Setup;
-            }
+        if ui.action(Command::Programs) {
+            self.model.setup.now.reload();
+            self.page = Page::Programs;
         }
         if ui.action(Command::News) {
             self.shared.open_url(ui, news::page());
@@ -52,11 +47,11 @@ impl Gui {
         if ui.action(Command::Orphans) {
             self.shared.preview(ui, "Songs in no playlist", orphans_command());
             self.page = Page::Upkeep;
-            self.upkeep.show_problems();
+            self.shared.here.tabs.upkeep = UpkeepTab::Health;
         }
         if ui.action(Command::Duplicates) {
             self.page = Page::Upkeep;
-            self.upkeep.show_duplicates();
+            self.shared.here.tabs.upkeep = UpkeepTab::Duplicates;
             let Model { shared, upkeep, .. } = &mut self.model;
             if !upkeep.duplicates.loading {
                 shared.find_duplicates(ui, &mut upkeep.duplicates);

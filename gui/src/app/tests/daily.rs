@@ -138,7 +138,9 @@ fn with_nothing_to_start_from_it_leads_to_what_the_user_likes() {
     assert!(calls(&client).is_empty(), "not again by itself");
     picture(&harness, "daily-nothing-yet");
     harness.click(Role::Button, "Choose what you like");
-    draw_until(&mut harness, "the page", |harness| shows(harness, "What do you like?"));
+    draw_until(&mut harness, "what the user likes", |harness| {
+        super::settings::is_open(harness, "Recommendations")
+    });
 }
 
 #[test]
