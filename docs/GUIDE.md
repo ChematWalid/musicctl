@@ -111,6 +111,7 @@ tarab rm Liked 3                 # remove song #3
 tarab rm Liked "harbour"         # remove every song matching text
 tarab rm "harbour" -p Liked Party  # same, in several playlists
 tarab undo                       # revert the last playlist change (again = redo)
+tarab undo Liked Gym             # the last change of each; if one has none, nothing changes
 tarab undo Liked --list          # how it was before each of its last 20 changes; a list of songs is one
 tarab undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
 ```

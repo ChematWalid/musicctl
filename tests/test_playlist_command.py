@@ -37,7 +37,7 @@ def write(cfg: MusicConfig, name: str, *names: str) -> None:
 
 def call(cfg: MusicConfig, capsys: pytest.CaptureFixture[str], *argv: str, code: int = 0) -> dict[str, Any]:
     capsys.readouterr()
-    assert cli(cfg, *argv, "--json") == code
+    assert cli(cfg, "--json", *argv) == code
     envelope: dict[str, Any] = json.loads(capsys.readouterr().out)
     return envelope
 
@@ -499,3 +499,48 @@ def test_a_damaged_list_of_pins_is_not_overwritten(cfg: MusicConfig, text: str) 
     for args in (("pin", "Mix"), ("rename", "Mix", "Gym"), ("delete", "Mix")):
         assert cli(cfg, "playlist", *args) != 0
     assert path.read_text() == text and names(cfg) == ["Mix"]
+
+
+def test_undo_takes_back_the_last_change_of_several_playlists(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(cfg, "Mix", A, B)
+    write(cfg, "Gym", C)
+    pin_track(cfg.state_dir, "Gym", C, "Gamma - Three", 1)
+    assert cli(cfg, "playlist", "delete", "Mix", "Gym") == 0
+    assert cli(cfg, "-n", "undo", "Mix", "Gym") == 0 and names(cfg) == []
+    undone = call(cfg, capsys, "undo", "--", "Mix", "Gym", "Mix")["data"]["undone"]
+    assert [(it["playlist"], it["tracks"]) for it in undone] == [("Mix", 2), ("Gym", 1)]
+    assert files(cfg, "Mix") == [A, B] and files(cfg, "Gym") == [C]
+    assert [pin["file"] for pin in load_manifest(cfg.state_dir)["Gym"]] == [C]
+    assert cli(cfg, "undo", "Mix", "Gym") == 0
+    assert names(cfg) == [], "again, it is done again"
+
+
+def test_undo_restores_none_when_one_cannot_be(cfg: MusicConfig) -> None:
+    write(cfg, "Mix", A)
+    write(cfg, "Old", B)
+    write(cfg, "Mix", A, B)
+    assert cli(cfg, "playlist", "rename", "Old", "New") == 0
+    write(cfg, "Old", C)
+    before = tree(cfg.tracks_dir.parent)
+    for wanted in (["Mix", "Nope"], ["Mix", "New"]):
+        assert cli(cfg, "undo", *wanted) == 2
+        assert tree(cfg.tracks_dir.parent) == before
+
+
+def test_undo_gives_one_name_to_one_playlist_only(cfg: MusicConfig) -> None:
+    write(cfg, "Old", A)
+    assert cli(cfg, "playlist", "rename", "Old", "First") == 0
+    write(cfg, "Old", B)
+    assert cli(cfg, "playlist", "rename", "Old", "Second") == 0
+    before = tree(cfg.tracks_dir.parent)
+    assert cli(cfg, "undo", "First", "Second") == 2
+    assert tree(cfg.tracks_dir.parent) == before
+
+
+def test_earlier_versions_are_those_of_one_playlist(cfg: MusicConfig) -> None:
+    write(cfg, "Mix", A)
+    write(cfg, "Gym", B)
+    assert cli(cfg, "undo", "Mix", "Gym", "--list") == 2
+    assert cli(cfg, "undo", "Mix", "Gym", "--to", "x") == 2

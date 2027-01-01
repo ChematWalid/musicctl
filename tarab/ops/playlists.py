@@ -46,7 +46,7 @@ def check_targets(store: PlaylistStore, names: Iterable[str]) -> None:
             usable_name(name)
 
 
-def _free_name(store: PlaylistStore, raw: str, renaming: str = "") -> str:
+def free_name(store: PlaylistStore, raw: str, renaming: str = "") -> str:
     """`raw` as a playlist name that nothing uses yet, except the playlist `renaming` itself."""
     name = usable_name(raw)
     if name == renaming:
@@ -128,7 +128,7 @@ def create(store: PlaylistStore, raw_name: str, dry_run: bool = False) -> str:
         UsageError: If the name is taken (in any case) or unusable.
     """
     cfg = store.cfg
-    name = _free_name(store, raw_name)
+    name = free_name(store, raw_name)
     _warn_overwritten(cfg, name)
     store.save(name, [], dry_run=dry_run, prune=False)
     if not dry_run:
@@ -161,7 +161,7 @@ def rename(
     store, cfg, state_dir = app.store, app.cfg, app.cfg.state_dir
     old = store.resolve(raw_old)
     entries = store.load_required(old)
-    new = _free_name(store, raw_new, renaming=old)
+    new = free_name(store, raw_new, renaming=old)
     was_liked = old == liked_name(store)
     synced, pins = SyncedPlaylists(state_dir), load_manifest(state_dir).get(old, [])
     if sources := synced.sources_of(old):

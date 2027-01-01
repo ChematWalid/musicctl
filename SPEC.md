@@ -584,8 +584,10 @@ Health checks (one module each in `health/`): missing external programs (those t
 #### `tarab plugins`
 Shows the plugin directory and, per file, what it registered or why it was not loaded. Exit `1` when something was refused or failed.
 
-#### `tarab undo [PLAYLIST] [--list | --to VERSION]`, `tarab undo --batch ID`, `tarab undo --tags FILE`, `tarab undo --theme`
+#### `tarab undo [PLAYLIST...] [--list | --to VERSION]`, `tarab undo --batch ID`, `tarab undo --tags FILE`, `tarab undo --theme`
 A list of songs (`batch`) counts as one change, unless something else changes the playlist in between. Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. `--no-refresh` skips reloading players. Undoing a rename gives the old name back. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
+- Several names: each goes back by its own last change, and nothing changes unless all can (exit `2`). `--list` and `--to` take one name.
+- `--json`: `{"playlist", "from" (only after a rename), "tracks", "removed", "songs_back": [file]}`; for several names `{"undone": [...]}` with one of these for each, in the order given.
 - `--list`: `{"playlist", "snapshots": [id], "versions": [{"id", "until" (when it was changed, ISO 8601), "tracks", "change" (what was done then, in words)}]}`, the newest version first; without the times when the playlist did not exist.
 - `--to VERSION` (an `id`) makes PLAYLIST what it was then, pins included, under its present name. The present songs become a version, so `undo` takes that back; the version stays in the list.
 - `--batch ID` brings back the songs that went with one day of `recommend --daily` (`batch` in the activity log), with their lyrics, however long ago and whatever happened to that playlist since. No playlist that is there changes: the day comes back as "Recommendations DATE", with " (2)" and so on if that is taken, and has all songs that it had when it went. What came back never goes again. Broken off, the same call does the rest, in the same playlist.
