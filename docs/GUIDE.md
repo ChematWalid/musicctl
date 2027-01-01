@@ -714,6 +714,7 @@ tarab lyrics fix "Harbour"   # only this song, also when nothing was found for i
 tarab lyrics plugin     # install the cliamp "Lyrics" visualizer, then in cliamp: v (V = fullscreen)
 tarab lyrics            # same view in its own terminal (q quits, +/- fix timing)
 tarab lyrics check      # counts: ready / fixable / machine / plain / missing
+tarab lyrics read "Harbour"    # the lyrics, and who they are from
 ```
 
 - **Alt+y** shows/hides a floating lyrics window (i3 scratchpad: it keeps running while hidden, so it reappears instantly; `q` inside quits).
@@ -721,6 +722,17 @@ tarab lyrics check      # counts: ready / fixable / machine / plain / missing
 - Arabic is joined and right-to-left in both views (the sweep goes right to left). The plugin of cliamp 3 cannot see which terminal it runs in, so tell it under `[plugins.lyrics]` in cliamp's config: `rtl = "kitty"` in kitty (which shapes Arabic itself), `rtl = false` in Konsole and other terminals with full bidi; the default, `"visual"`, suits Alacritty. The plugin of cliamp 2 finds kitty by itself.
 - After updating Tarab, run `tarab lyrics plugin` again and restart cliamp.
 - New downloads get all of this automatically after each sync.
+
+### Correct or remove lyrics
+
+```sh
+tarab lyrics edit "Harbour" --from harbour.lrc   # your version: a .lrc, or a text without times
+tarab lyrics remove "Harbour"                    # the song stays
+tarab undo --lyrics "Juno Reed - Harbour.mp3"    # as it was before (again: redo)
+```
+
+It does not matter who the lyrics were from. What you edited is never overwritten, and what you removed stays away
+until you take it back or look for the lyrics of this one song again (`tarab lyrics fix "Harbour"`).
 
 ### No lyrics anywhere? Speech-to-text
 
@@ -736,7 +748,9 @@ tarab list Liked --where has_lyrics:no | tarab lyrics transcribe
 - The result is a guess. With the small `base` model only about half of the words of a clear English
   song were right, and almost none of an Egyptian Arabic one: use `small` or larger, above all for Arabic.
 - Real lyrics are never overwritten, and `lyrics fix` replaces a guess when it finds real ones.
-- After correcting a `.lrc` by hand, delete its first line (`[by:Tarab speech-to-text...]`) so it counts as yours.
+- To let Whisper try again: `tarab lyrics transcribe "harbour" --force --no-fetch`. It only replaces its own lyrics.
+- After correcting a `.lrc` in an editor, delete its first line (`[by:Tarab speech-to-text...]`) so it counts as yours,
+  or save it with `tarab lyrics edit`, which does that.
 
 ## 10. Maintenance
 

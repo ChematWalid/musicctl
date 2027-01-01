@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import Any
 
 from ..errors import TarabError, UsageError
-from ..lyrics.files import read, read_words
+from ..lyrics.files import read
+from ..lyrics.told import timed
 from ..query.base import Run
 from ..query.sources import library
 from ..services.collections import album_artist_of, artists_of
@@ -19,23 +19,6 @@ def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `show`."""
     p.add_argument("track", help="Filename in Tracks/, or part of the name")
     p.add_argument("--lines", type=int, default=12, help="Lyric lines to show (default: 12)")
-
-
-def _timed(path: Path) -> list[dict[str, Any]]:
-    """
-    The lyric lines with their times in seconds.
-
-    Only measured times are told: a guess for each word would look like a fact.
-    """
-    return [
-        {
-            "start": line.ms / 1000,
-            "end": line.end / 1000,
-            "text": line.text,
-            "words": [] if line.estimated else [{"start": w.ms / 1000, "text": w.text} for w in line.words],
-        }
-        for line in read_words(path)
-    ]
 
 
 def _editable(path: Path) -> Values | None:
@@ -82,7 +65,7 @@ def run(ctx: Context) -> int:
     }
     text = [f"{k:<10} {', '.join(v) if isinstance(v, list) else v}" for k, v in row.items() if v]
     ctx.out.emit(
-        row | extra | {"lyrics": lyrics, "timed": _timed(path) if lyrics else []},
+        row | extra | {"lyrics": lyrics, "timed": timed(path) if lyrics else []},
         "\n".join([*text, "", *lyrics.splitlines()[: ctx.args.lines or None]]).rstrip(),
     )
     return 0

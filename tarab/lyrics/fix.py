@@ -6,7 +6,7 @@ The lyrics pipeline: small steps run per track, in order.
 3. words  - tracks without `.words.lrc` get word timing from the word sources
 
 Sources come from `[lyrics] line_sources` / `word_sources` (registry names, in order).
-Lookups that found nothing are remembered for 30 days.
+Lookups that found nothing are remembered for 30 days. Lyrics that somebody edited or removed stay so, see `origins`.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import logging
 from collections import Counter
 from collections.abc import Callable
 from contextlib import nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ..core.config import MusicConfig
@@ -26,6 +26,7 @@ from ..errors import TarabError
 from ..smart.tags import read_tags
 from .cache import MissCache
 from .files import embed, read, words_path, write, write_words
+from .origins import Origins
 from .sources import LYRIC_SOURCES, FetchedLyrics, LyricSource, TrackQuery
 
 log = logging.getLogger("tarab")
@@ -42,6 +43,7 @@ class LyricsReport:
 
     Attributes:
         songs: File name -> the state before.
+        by_hand: Songs that were left alone, since somebody edited or removed their lyrics.
     """
 
     states: Counter[str] = field(default_factory=Counter)
@@ -51,6 +53,7 @@ class LyricsReport:
     not_found: list[str] = field(default_factory=list)
     failed: int = 0
     songs: dict[str, str] = field(default_factory=dict)
+    by_hand: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -59,12 +62,14 @@ class FixOptions:
 
     Attributes:
         again: Also ask for what was not found in the last 30 days.
+        removed_too: Also bring lyrics to a song whose lyrics were removed.
     """
 
     fetch_lines: bool = True
     fetch_words: bool = True
     dry_run: bool = False
     again: bool = False
+    removed_too: bool = False
     line_sources: tuple[str, ...] = DEFAULT_LINE_SOURCES
     word_sources: tuple[str, ...] = DEFAULT_WORD_SOURCES
 
@@ -129,7 +134,7 @@ def _ask(sources: list[LyricSource], query: TrackQuery, want_words: bool) -> Fet
             unreachable.append(source.name)
             continue
         if (want_words and found.words) or (not want_words and found.lines):
-            return found
+            return replace(found, source=source.name)
     if unreachable:
         raise TarabError(f"{', '.join(unreachable)} unavailable; will retry next run")
     return FetchedLyrics()
@@ -141,6 +146,8 @@ class Pipeline:
     def __init__(self, cfg: MusicConfig, options: FixOptions, changing: Changing) -> None:
         self.options = options
         self.changing = changing
+        self.state_dir = cfg.state_dir
+        self.origins = Origins(cfg.state_dir)
         self.playlists = cfg.playlists_dir
         self.line_sources = [LYRIC_SOURCES.get(n) for n in options.line_sources]
         self.word_sources = [LYRIC_SOURCES.get(n) for n in options.word_sources]
@@ -157,10 +164,18 @@ class Pipeline:
         if self.options.dry_run:
             return True
         with self.changing():
-            if not (path.is_file() and still_wanted()):
+            self.origins = Origins(self.state_dir)
+            if not path.is_file() or self._left_alone(path) or not still_wanted():
                 return False
             change()
         return True
+
+    def _left_alone(self, path: Path) -> bool:
+        return bool(self.origins.refuses(path, asked=self.options.removed_too))
+
+    def _write(self, path: Path, found: FetchedLyrics) -> None:
+        write(path, found.lines, self.playlists)
+        self.origins.note(path.name, found.source)
 
     def embed(self, path: Path, state: str) -> None:
         """Step 1: put timed lines where players read them."""
@@ -186,7 +201,7 @@ class Pipeline:
             return
         self.line_misses.hit(path.name)
         self.report.fetched += self._change(
-            path, lambda: state_of(path) in TO_FETCH, lambda: write(path, found.lines, self.playlists)
+            path, lambda: state_of(path) in TO_FETCH, lambda: self._write(path, found)
         )
 
     def words(self, path: Path) -> None:
@@ -215,6 +230,9 @@ class Pipeline:
                     state = state_of(path)
                     self.report.states[state] += 1
                     self.report.songs[path.name] = state
+                    if self._left_alone(path):
+                        self.report.by_hand.append(path.name)
+                        continue
                     self.embed(path, state)
                     self.lines(path, state)
                     self.words(path)

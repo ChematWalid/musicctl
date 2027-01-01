@@ -106,7 +106,7 @@ def edit(cfg: MusicConfig, file: str, values: Mapping[str, list[str]], dry_run: 
     Returns:
         What was different before.
     """
-    wanted, path = checked(values), _song(cfg, file)
+    wanted, path = checked(values), song_of(cfg, file)
     said = read_values(path)
     before = {name: said[name] for name in wanted if said[name] != wanted[name]}
     if before and not dry_run:
@@ -122,7 +122,7 @@ def undo_edit(cfg: MusicConfig, file: str, dry_run: bool = False) -> Values:
     Returns:
         What the tags say now.
     """
-    path, edits = _song(cfg, file), TagEdits(cfg.state_dir)
+    path, edits = song_of(cfg, file), TagEdits(cfg.state_dir)
     said = read_values(path)
     last = edits.last(file, said)
     if not _says(said, last["after"]):
@@ -132,7 +132,8 @@ def undo_edit(cfg: MusicConfig, file: str, dry_run: bool = False) -> Values:
     return last["before"]
 
 
-def _song(cfg: MusicConfig, file: str) -> Path:
+def song_of(cfg: MusicConfig, file: str) -> Path:
+    """The song of the library that is called `file`. Raises `UsageError`."""
     path = cfg.tracks_dir / file
     if Path(file).name != file or not path.is_file():
         raise UsageError(f"There is no such song: {file}")

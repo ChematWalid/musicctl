@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -26,10 +27,10 @@ from ..errors import SettingError, TarabError
 from ..platform.files import read_bytes
 from ..platform.processes import low_priority
 from ..platform.programs import find_program
-from ..platform.reading import read_if_there
 from .files import MACHINE_TAG, sidecar, words_path
 from .fix import state_of
 from .lrc import LyricLine, render
+from .origins import Origins
 
 log = logging.getLogger("tarab")
 
@@ -155,18 +156,18 @@ def _key(text: str) -> str:
     return " ".join(re.findall(r"\w+", fold(text)))
 
 
-def skip_reason(path: Path, force: bool) -> str:
+def skip_reason(path: Path, force: bool, origins: Origins, asked: bool = False) -> str:
     """
     Why `path` must not be transcribed ("" when it may be); `force` only redoes machine-made lyrics.
 
-    Lyrics without times count too, which `state_of` does not see.
+    For `asked` see `Origins.refuses`.
     """
+    if why := origins.refuses(path, asked):
+        return why
     state = state_of(path)
     if state == "machine":
         return "" if force else "already transcribed (--force redoes it)"
-    lrc = sidecar(path)
-    untimed = (read_if_there(lrc, "replace") or "").strip()
-    return "has lyrics" if state != "missing" or untimed or words_path(path).is_file() else ""
+    return "has lyrics" if state != "missing" or words_path(path).is_file() else ""
 
 
 @dataclass
@@ -184,14 +185,15 @@ def transcribe_all(
     whisper: Whisper,
     files: list[Path],
     report: TranscribeReport,
-    force: bool = False,
+    why_not: Callable[[Path], str],
     lock_timeout: float = 10.0,
     progress: StepProgress = no_progress,
 ) -> None:
     """
     Transcribe `files` one by one into `report`; the library is locked only while a result is written.
 
-    Each file is looked at again then, since a sync may have found real lyrics meanwhile.
+    Each file is looked at again then with `why_not` (see `skip_reason`), since a sync may have found real lyrics
+    meanwhile.
     """
     for done, path in enumerate(files):
         progress(done, len(files), f"Transcribing: {path.name}")
@@ -201,7 +203,7 @@ def transcribe_all(
                 report.no_speech.append(path.name)
                 continue
             with library_lock(cfg.state_dir, timeout=lock_timeout):
-                if reason := skip_reason(path, force):
+                if reason := why_not(path):
                     report.skipped[path.name] = reason
                     continue
                 atomic_write_text(sidecar(path), f"{MACHINE_TAG}\n{render(lines)}")

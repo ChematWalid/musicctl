@@ -17,6 +17,7 @@ from ..core.models import PlaylistEntry
 from ..core.snapshots import Snapshots
 from ..core.stamps import new_stamp
 from ..core.store import PlaylistStore
+from ..lyrics.origins import load_origins
 from ..platform.files import read_bytes, replace
 from ..platform.reading import read_if_there
 from ..platform.writing import atomic_write_bytes
@@ -30,6 +31,7 @@ READERS: tuple[Callable[[Path], object], ...] = (
     load_merged,
     daily_runs.read,
     load_unwanted,
+    load_origins,
 )
 """Each raises `DamagedFileError` for its file. That of the scrobbles is not here: without it all plays are sent again."""
 

@@ -21,10 +21,11 @@ class TrackQuery:
 
 @dataclass(frozen=True)
 class FetchedLyrics:
-    """A source's answer (either list may be empty)."""
+    """A source's answer (either list may be empty); `source` is its name in the registry, set by who asks it."""
 
     lines: list[LyricLine] = field(default_factory=list)
     words: list[WordLine] = field(default_factory=list)
+    source: str = ""
 
 
 @runtime_checkable

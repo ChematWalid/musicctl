@@ -251,3 +251,24 @@ def test_clean_drops_only_known_inventions(heard: list[str], kept: list[str]) ->
 
 def test_marker_is_not_a_lyric_line() -> None:
     assert parse(f"{MACHINE_TAG}\n[00:01.00]Hi\n") == [LyricLine(1000, "Hi")]
+
+
+def test_only_a_transcript_is_transcribed_again(lib: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Neither lyrics that somebody edited, nor those of several songs of which one had its lyrics removed."""
+    song = lib / "Tracks" / "Alpha - One.mp3"
+    again = ("transcribe", song.name, "--force", "--no-fetch")
+    run(lib, capsys, "transcribe", song.name)
+    song.with_suffix(".lrc").write_text(f"{MACHINE_TAG}\n[00:00.00]Old guess\n", encoding="utf-8")
+    assert run(lib, capsys, "read", song.name)[1]["data"]["can_transcribe_again"] is True
+    assert run(lib, capsys, *again)[1]["data"]["written"] == [song.name]
+    assert read(song).lines[0].text == "Hello darkness"
+
+    run(lib, capsys, "edit", song.name, "--lines", '[{"start": 1, "text": "Hello, darkness"}]')
+    assert run(lib, capsys, "read", song.name)[1]["data"]["can_transcribe_again"] is False
+    skipped = run(lib, capsys, *again)[1]["data"]["skipped"]
+    assert skipped == {song.name: "its lyrics were edited by hand"}
+
+    run(lib, capsys, "remove", song.name)
+    skipped = run(lib, capsys, "transcribe", "Gamma - Three.mp3", *again[1:])[1]["data"]["skipped"]
+    assert skipped == {song.name: "its lyrics were removed by hand"}
+    assert run(lib, capsys, *again)[1]["data"]["written"] == [song.name]

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from .lrc import LyricLine
 
 _LINE = re.compile(r"^\[(\d{1,3}):(\d{1,2}(?:\.\d{1,3})?)\](.*)$")
-_WORD = re.compile(r"<(\d{1,3}):(\d{1,2}(?:\.\d{1,3})?)>([^<]*)")
+_WORD = re.compile(r"<(\d{1,3}):(\d{1,2}(?:\.\d{1,3})?)>(.*?)(?=<\d{1,3}:\d|$)")
 _VOWELS = re.compile(r"[aeiouyàâäéèêëîïôöùûüœæ]+|[؀-ۿ]{2}|[^\x00-\x7F]", re.IGNORECASE)
 LAST_LINE_MS = 4000
 MAX_LINE_MS = 10_000

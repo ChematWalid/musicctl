@@ -23,6 +23,7 @@ from ...core.naming import AUDIO_EXTENSIONS, file_stem, name_key, sanitize_filen
 from ...core.progress import StepProgress, no_progress
 from ...download.local import TrackIndex
 from ...errors import TarabError, UsageError
+from ...lyrics.origins import Origins
 from ...platform.drives import same_drive
 from ...platform.files import remove, settle_folder
 from ...services import daily_runs
@@ -101,6 +102,7 @@ class _Library:
     def __init__(self, cfg: MusicConfig) -> None:
         self.folder = cfg.tracks_dir
         self.sources = _Sources(cfg.tracks_dir)
+        self.origins = Origins(cfg.state_dir)
         names = os.listdir(self.folder) if self.folder.is_dir() else []
         self._index = TrackIndex(names, merged_files(cfg))
         self._taken = {name.casefold(): self.folder / name for name in names}
@@ -237,7 +239,8 @@ def _add_one(song: Path, library: _Library, how: How, dry_run: bool, report: Add
         library.known.add(twin.name)
         report.doubles.append(str(song))
         if how == "move" and not dry_run:
-            report.lyrics += _bring_lyrics(song, twin, how, meter, library.sources)
+            if not library.origins.refuses(twin):
+                report.lyrics += _bring_lyrics(song, twin, how, meter, library.sources)
             _drop_double(song, twin, library.sources)
         return
     if not dry_run:
