@@ -41,6 +41,9 @@ from tests.test_sync_engine import FakeSource, remote
 
 SECRET = "AQDsecretsecret"
 
+NO_PROCESS = "0"
+"""The number that no process has."""
+
 
 def tarab(sandbox: Path, *args: str) -> int:
     return main(["-c", str(sandbox / "config.toml"), *args])
@@ -353,7 +356,7 @@ def test_origin_is_who_asked(
 ) -> None:
     """
     On Windows, `test_windows_timers.py` has it. A terminal that systemd started has `SYSTEMD_EXEC_PID`
-    too.
+    too, with the number of another process: not 1, which is the parent of tests whose own one has ended.
     """
     body = {"jsonrpc": "2.0", "id": 1, "method": "command", "params": {"args": ["playlist", "create", "A"]}}
     post(rpc, body, {"X-Tarab-Client": "gui"})
@@ -367,7 +370,7 @@ def test_origin_is_who_asked(
         monkeypatch.setenv("SYSTEMD_EXEC_PID", str(os.getpid()))
         tarab(sandbox, "playlist", "create", "D")
         assert log_of(cfg)[0]["origin"] == "timer"
-    monkeypatch.setenv("SYSTEMD_EXEC_PID", "1")
+    monkeypatch.setenv("SYSTEMD_EXEC_PID", NO_PROCESS)
     tarab(sandbox, "playlist", "create", "E")
     found = {e["title"][-1]: e["origin"] for e in log_of(cfg) if e["origin"] != "timer"}
     assert found == {"A": "gui", "B": "serve", "C": "gui", "E": "terminal"}
