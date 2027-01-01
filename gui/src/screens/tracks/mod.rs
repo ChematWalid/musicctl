@@ -43,8 +43,6 @@ pub struct Tracks {
     focus_table: bool,
     /// The same for the first of the results.
     focus_results: bool,
-    /// Whether rows were selected with Ctrl or Shift: then also one gets the bar for a selection.
-    marking: bool,
     /// Whether the tracks' menu was open in the last pass.
     menu: bool,
     /// Whether the details are open.
@@ -100,11 +98,6 @@ impl Tracks {
             search.typed.clear();
             self.leave_results(ui, shared, browse);
         }
-    }
-
-    pub fn select_all(&mut self, browse: &mut Browse) {
-        browse.selection = (0..browse.shown().len()).collect();
-        self.marking = true;
     }
 
     /// Opens or closes the details of the selected song. Nothing else does: the table would become
@@ -187,7 +180,7 @@ impl Tracks {
         let key = format!("{:?}", browse.source);
         ui.key(key, |ui| {
             let covers = &mut shared.covers;
-            table.show(ui, &mut browse.selection, &mut browse.cursor, player.current(), |ui, file| {
+            table.show(ui, &mut browse.selection, player.current(), |ui, file| {
                 covers.track(ui, file, size::COVER_ROW)
             })
         })
@@ -203,8 +196,6 @@ impl Tracks {
     ) {
         use_songs(ui, shared, browse, events);
         if events.selected {
-            let input = ui.input();
-            self.marking = input.command || input.shift;
             self.inspect(ui, shared, browse);
         }
         if let Some((positions, gap)) = &events.moved {
@@ -234,8 +225,7 @@ impl Tracks {
         let menu = menu_on(ui, events.spot(), || actions.menu());
         self.menu = menu.open;
         let mut action = menu.event;
-        let selected = browse.selection.len();
-        if selected > 1 || (selected == 1 && self.marking) {
+        if browse.selection.has_bar() {
             action = selection_bar(ui, &actions).or(action);
         }
         action

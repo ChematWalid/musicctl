@@ -58,6 +58,7 @@ pub mod refused;
 pub mod remedy;
 pub mod search;
 pub mod secrets;
+pub mod selection;
 pub mod server;
 pub mod set_aside;
 pub mod setting_groups;

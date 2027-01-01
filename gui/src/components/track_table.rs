@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use cpui::{Rect, Response, TableResponse, TableRow, Ui};
+use cpui::{Rect, Response, TableRow, Ui};
 
 use super::bare_table::{bare, row_place};
 use super::column_names::column_names;
@@ -13,15 +13,15 @@ use super::drop_target::drop_between;
 use super::like_button::LikeButton;
 use super::link_text::{Look, Words, album_words, artist_words, link_text};
 use super::menus::Spot;
-use super::menus::rows::choose_row;
+use super::menus::rows::{is_for_menu, select_rows};
 use super::playing_mark::playing_mark;
 use super::row_hover::RowHover;
 use super::song_names::title_and_artists;
 use super::track_columns::{Cell, Column, columns};
-use crate::nav::Command;
 use crate::state::covers::Art;
 use crate::state::library::{Source, Track};
 use crate::state::likes::Likes;
+use crate::state::selection::Selection;
 use crate::state::sorting::{Order, SortKey};
 use crate::theme::{size, space, track_row};
 
@@ -95,8 +95,7 @@ impl TrackTable<'_> {
     pub fn show(
         &self,
         ui: &mut Ui<'_>,
-        selection: &mut BTreeSet<usize>,
-        cursor: &mut Option<usize>,
+        selection: &mut Selection,
         current: Option<(&str, bool)>,
         mut art: impl FnMut(&Ui<'_>, &str) -> Art,
     ) -> TrackTableEvents {
@@ -105,9 +104,10 @@ impl TrackTable<'_> {
         let declared: Vec<_> = shown.iter().map(|column| column.name.declare(&ui.theme())).collect();
         let mut rowing = Rowing::new(ui, self, &before, current);
         let mut moved = None;
+        let Selection { rows: selected, cursor, .. } = &mut *selection;
         let mut rows = |ui: &mut Ui<'_>| {
             let table = ui.table(&declared, self.tracks.len()).row_height(height);
-            let table = table.selection(selection).selected(cursor).h_fill().show(|row, i| {
+            let table = table.selection(selected).selected(cursor).h_fill().show(|row, i| {
                 rowing.cells(row, i, &shown, (self.sortable, &mut art));
             });
             if self.sortable {
@@ -118,51 +118,22 @@ impl TrackTable<'_> {
         let (sorted, table) = ui.column().fill().children(|ui| (self.names(ui, &shown), bare(ui, &mut rows)));
         rowing.hover.keep(ui, &table);
         let started = drag_started(ui, rowing.hover.now(&table)).filter(|_| !self.menu_open);
-        let dragged = started.map(|row| if before.contains(&row) { before.clone() } else { [row].into() });
+        let dragged =
+            started.map(|row| if before.contains(&row) { before.rows.clone() } else { [row].into() });
         let Rowing { played, opened, liked, .. } = rowing;
         let moved = moved.map(|(Rows(positions), gap)| (positions, gap));
-        let (selected, activated, place) = self.settle(ui, &table, (selection, cursor), &before);
+        let selected = select_rows(ui, &table, self.tracks, (selection, &before), self.menu_open);
         let response = table.response();
-        let activated = activated.or(played);
+        let row = selection.cursor.or(selection.first().copied()).unwrap_or_default();
+        let place = row_place(ui, &response, row);
+        let activated = table.activated().filter(|_| !is_for_menu(ui, self.menu_open)).or(played);
         TrackTableEvents { selected, sorted, activated, opened, liked, moved, dragged, place, response }
-    }
-
-    /// Selects what a menu is asked for, and leaves the selection as it was `before` while one is open. Returns
-    /// whether it changed, the row that was activated, and where a menu opens.
-    fn settle(
-        &self,
-        ui: &Ui<'_>,
-        table: &TableResponse,
-        (selection, cursor): (&mut BTreeSet<usize>, &mut Option<usize>),
-        before: &BTreeSet<usize>,
-    ) -> (bool, Option<usize>, Rect) {
-        let area = table.response();
-        choose_row(ui, &area, self.tracks.len(), (selection, cursor));
-        if area.focused()
-            && ui.action(Command::Mark)
-            && let Some(row) = *cursor
-            && !selection.remove(&row)
-        {
-            selection.insert(row);
-        }
-        let menu = self.is_for_menu(ui);
-        if menu {
-            selection.clone_from(before);
-        }
-        let place = row_place(ui, &area, cursor.or(selection.first().copied()).unwrap_or_default());
-        (table.changed() && !menu, table.activated().filter(|_| !menu), place)
     }
 
     /// The names of the columns, where there is room. Returns the one that was clicked.
     fn names(&self, ui: &mut Ui<'_>, shown: &[&Column]) -> Option<SortKey> {
         let order = self.order.filter(|_| self.has_room(size::COLUMNS_FROM))?;
         column_names(ui, shown.iter().map(|column| column.name), order)
-    }
-
-    /// Whether what the table takes for a selection was meant for the menu over it.
-    fn is_for_menu(&self, ui: &Ui<'_>) -> bool {
-        let input = ui.input();
-        self.menu_open && !input.pressed && !input.secondary
     }
 
     /// Whether it is a list with an order, in a window that is at least `width` wide.

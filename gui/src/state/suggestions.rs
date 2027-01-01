@@ -14,6 +14,7 @@ use super::loaded::{Loaded, answer};
 use super::message::message;
 use super::model::Model;
 use super::playlists::Target;
+use super::selection::Selectable;
 use super::shared::{Shared, Undo};
 use crate::args;
 use crate::nav::Command;
@@ -35,6 +36,12 @@ pub struct Suggestion {
     pub file: Option<String>,
     /// A picture on this computer.
     pub cover: Option<PathBuf>,
+}
+
+impl Selectable for Suggestion {
+    fn key(&self) -> Option<&str> {
+        Some(&self.url)
+    }
 }
 
 impl Suggestion {

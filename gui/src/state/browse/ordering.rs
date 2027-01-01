@@ -49,12 +49,12 @@ impl Browse {
     fn sort_again(&mut self) {
         let index = |row: &usize| self.shown().get(*row).map(|t| t.index);
         let selected: HashSet<usize> = self.selection.iter().filter_map(index).collect();
-        let cursor = self.cursor.as_ref().and_then(index);
+        let cursor = self.selection.cursor.as_ref().and_then(index);
         self.sort();
         let rows = || self.shown().iter().enumerate();
         let selection = rows().filter(|(_, t)| selected.contains(&t.index)).map(|(row, _)| row).collect();
         let cursor = rows().find(|(_, t)| Some(t.index) == cursor).map(|(row, _)| row);
-        (self.selection, self.cursor) = (selection, cursor);
+        (self.selection.rows, self.selection.cursor) = (selection, cursor);
     }
 
     pub(super) fn sort(&mut self) {

@@ -2,8 +2,6 @@
 
 mod examples;
 
-use std::collections::BTreeSet;
-
 use cpui::{IconName, Key, Ui};
 
 use self::examples::{EXAMPLES, examples};
@@ -23,6 +21,7 @@ use crate::state::library::{Source, Track};
 use crate::state::picked::{Named, Picked};
 use crate::state::player::Player;
 use crate::state::query::{self, Answer};
+use crate::state::selection::Selection;
 use crate::state::shared::Shared;
 use crate::text::count_tracks;
 use crate::theme::{size, space};
@@ -32,8 +31,7 @@ pub struct Query {
     text: String,
     /// What was in the text box before an example took its place.
     typed: Option<String>,
-    selection: BTreeSet<usize>,
-    cursor: Option<usize>,
+    selection: Selection,
     /// Whether the menu of the songs was open in the last pass.
     menu: bool,
     is_answered: bool,
@@ -120,8 +118,7 @@ impl Query {
     }
 
     fn run(&mut self, ui: &Ui<'_>, shared: &mut Shared, query: &mut query::Query) {
-        self.selection.clear();
-        self.cursor = None;
+        self.selection = Selection::default();
         query.run(ui, shared, &self.text);
     }
 
@@ -225,7 +222,7 @@ impl Query {
             width: 0.0,
         };
         let covers = &mut shared.covers;
-        let events = table.show(ui, &mut self.selection, &mut self.cursor, player.current(), |ui, file| {
+        let events = table.show(ui, &mut self.selection, player.current(), |ui, file| {
             if file.is_empty() { Art::None } else { covers.track(ui, file, size::COVER_ROW) }
         });
         self.songs_menu(ui, shared, &events, tracks);

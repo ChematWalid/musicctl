@@ -1,7 +1,5 @@
 //! The search above the songs, and what it finds while somebody types.
 
-use std::collections::BTreeSet;
-
 use cpui::accesskit::Role;
 use cpui::{Response, Theme, Ui};
 
@@ -24,6 +22,7 @@ use crate::state::picked::Picked;
 use crate::state::player::Player;
 use crate::state::reading::Progress;
 use crate::state::search::{Found, Kind};
+use crate::state::selection::Selection;
 use crate::state::shared::Shared;
 use crate::theme::{size, space, track_row};
 
@@ -211,7 +210,7 @@ fn song_rows(
     let t = ui.theme();
     let ringless = Theme { ring: t.ring.alpha(0.0), ..t };
     let events = ui.with_theme(ringless, |ui| {
-        table.show(ui, &mut hits.selection, &mut hits.cursor, player.current(), |ui, file| {
+        table.show(ui, &mut hits.selection, player.current(), |ui, file| {
             covers.track(ui, file, size::COVER_ROW)
         })
     });
@@ -231,9 +230,9 @@ fn song_rows(
 /// Of all lists, only the one with the keyboard has a selected row, and a ring around it.
 fn follow_focus(ui: &mut Ui<'_>, hits: &mut Browse, focused: bool, menu: bool) {
     if focused {
-        let row = *hits.cursor.get_or_insert(0);
+        let row = *hits.selection.cursor.get_or_insert(0);
         if hits.selection.is_empty() {
-            hits.selection.insert(row);
+            hits.selection.rows.insert(row);
         }
         let (t, out) = (ui.theme(), -space::MEDIUM);
         let height = track_row(&t);
@@ -241,7 +240,7 @@ fn follow_focus(ui: &mut Ui<'_>, hits: &mut Browse, focused: bool, menu: bool) {
         let ring = ring.h(height).rounded(t.radius).border(space::HAIR, t.ring);
         ring.children(|_| {});
     } else if !menu {
-        (hits.cursor, hits.selection) = (None, BTreeSet::new());
+        hits.selection = Selection::default();
     }
 }
 

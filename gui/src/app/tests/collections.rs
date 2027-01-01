@@ -65,7 +65,7 @@ fn names_lead_to_their_pages_and_back_restores_the_place() {
     harness.scroll_at(number, 0.0, 700.0);
     harness.settle();
     assert_eq!(source(&harness), Source::Playlist("Mix".into()), "the click is on no link");
-    let (place, chosen) = (harness.app.shared.here.scrolled, harness.app.browse.selection.clone());
+    let (place, chosen) = (harness.app.shared.here.scrolled, harness.app.browse.selection.rows.clone());
     assert_ne!(place, crate::state::trail::Scrolled::default());
     follow(&mut harness, "Juno");
     assert_eq!(source(&harness), juno());
@@ -78,7 +78,7 @@ fn names_lead_to_their_pages_and_back_restores_the_place() {
     harness.click(Role::Button, "Back");
     wait(&mut harness, idle);
     assert_eq!(source(&harness), Source::Playlist("Mix".into()));
-    assert_eq!(harness.app.browse.selection, chosen);
+    assert_eq!(harness.app.browse.selection.rows, chosen);
     assert_eq!(harness.app.shared.here.scrolled, place);
 }
 
