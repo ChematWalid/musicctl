@@ -80,6 +80,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
                 Some(Done::All(names, action)) => {
                     shared.later(ui, move |model, ui| model.on_playlists(ui, names, action));
                 }
+                Some(Done::Lifted(dragged)) => shared.dragged = dragged,
                 Some(Done::Drop(deed)) => shared.let_go(ui, deed),
                 Some(Done::Daily(event)) => carry_out(ui, shared, daily, Some(event)),
                 None => {}

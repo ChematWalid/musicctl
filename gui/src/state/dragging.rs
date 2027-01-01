@@ -143,6 +143,16 @@ impl Dragged {
     }
 }
 
+/// Playlists in a list of them: what is carried are their songs.
+impl Draggable for [&Playlist] {
+    fn carries(&self, rows: &BTreeSet<usize>) -> Option<Dragged> {
+        let chosen = rows.iter().filter_map(|&row| self.get(row)).filter(|playlist| playlist.tracks > 0);
+        let names: Vec<_> = chosen.map(|playlist| playlist.name.clone()).collect();
+        let picked = (!names.is_empty()).then(|| Picked::playlists(names))?;
+        Some(Dragged { name: format!("The songs of {}", picked.name()), ..Dragged::new(picked) })
+    }
+}
+
 impl DropTarget for Playlist {
     fn takes(&self, dragged: &Dragged, _: Option<usize>) -> Option<Says> {
         Some(if dragged.is_from(&self.name) {

@@ -13,7 +13,7 @@ use crate::components::selection_bar::{Barred, playlist_bar};
 use crate::state::asked::PlaylistsAction;
 use crate::state::covers::Covers;
 use crate::state::daily::{Daily, Today};
-use crate::state::dragging::{Deed, Dragged};
+use crate::state::dragging::{Deed, Draggable, Dragged};
 use crate::state::library::{Playlist, Source};
 use crate::state::overview::{Overview, View, daily_first};
 use crate::state::player::Player;
@@ -26,6 +26,8 @@ use crate::theme::size;
 pub enum Done {
     One(String, CardEvent),
     All(Vec<String>, PlaylistsAction),
+    /// The pointer carries this from now on.
+    Lifted(Option<Dragged>),
     Drop(Deed),
     Daily(DailyEvent),
 }
@@ -108,6 +110,7 @@ impl Shown<'_> {
             }
             TableEvent::Card(name, event) => GridEvent::Card(name, event),
             TableEvent::Selected(action) => GridEvent::Selected(action),
+            TableEvent::Dragged(row) => GridEvent::Dragged(row),
             TableEvent::Drop(deed) => GridEvent::Drop(deed),
         })
     }
@@ -140,6 +143,7 @@ fn bar(
 fn name(all: &[&Playlist], overview: &mut Overview, event: GridEvent) -> Done {
     match event {
         GridEvent::Card(name, event) => Done::One(name, event),
+        GridEvent::Dragged(row) => Done::Lifted(all.lift(row, &overview.selection)),
         GridEvent::Drop(deed) => Done::Drop(deed),
         GridEvent::Daily(event) => Done::Daily(event),
         GridEvent::Selected(action) => {

@@ -6,6 +6,7 @@ use super::bare_table::{bare, row_at, row_place};
 use super::column_names::{ColumnName, column_names};
 use super::cover::cover_with;
 use super::cover_button::CoverButton;
+use super::draggable::drag_started;
 use super::drop_target::drop_on;
 use super::link_text::{Look, Words};
 use super::menus::playlist::PlaylistMenu;
@@ -49,6 +50,8 @@ pub enum TableEvent {
     Selected(PlaylistsAction),
     /// The name of the column with this was clicked.
     Sorted(PlaylistKey),
+    /// The pointer carries this row from now on.
+    Dragged(usize),
     /// What was dragged was dropped on a playlist.
     Drop(Deed),
 }
@@ -149,11 +152,20 @@ impl PlaylistTable<'_> {
         }
         let played = rowing.played.map(|i| self.of(i, CardEvent::Play));
         let event = self.used(ui, &table, (selection, &before));
-        sorted.map(TableEvent::Sorted).or(played).or(event).or_else(|| self.dropped(ui, &table.response()))
+        sorted
+            .map(TableEvent::Sorted)
+            .or(played)
+            .or(event)
+            .or_else(|| self.dragged_or_dropped(ui, &table.response()))
     }
 
-    fn dropped(&self, ui: &Ui<'_>, table: &Response) -> Option<TableEvent> {
-        let row = row_at(ui, table, self.playlists.len()).filter(|_| self.dragged.is_some())?;
+    /// A row that the pointer carries away, or what it let go on one.
+    fn dragged_or_dropped(&self, ui: &mut Ui<'_>, table: &Response) -> Option<TableEvent> {
+        let row = row_at(ui, table, self.playlists.len());
+        if let Some(row) = drag_started(ui, row) {
+            return Some(TableEvent::Dragged(row));
+        }
+        let row = row.filter(|_| self.dragged.is_some())?;
         drop_on(ui, self.dragged, row_place(ui, table, row), self.playlists[row]).map(TableEvent::Drop)
     }
 

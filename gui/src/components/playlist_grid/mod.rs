@@ -48,6 +48,8 @@ pub enum GridEvent {
     Card(String, CardEvent),
     /// Something was asked of all that are selected.
     Selected(PlaylistsAction),
+    /// The pointer carries this card from now on.
+    Dragged(usize),
     /// What was dragged was dropped on a playlist.
     Drop(Deed),
     /// The same to what is offered for today.
@@ -117,6 +119,7 @@ impl PlaylistGrid<'_> {
                 CardEvent::Selected(action) => GridEvent::Selected(action),
                 event => GridEvent::Card(playlist.name.clone(), event),
             });
+            let event = event.or(used.dragged.then_some(GridEvent::Dragged(i)));
             done.event = event.or(asked).or(done.event.take());
             under = under.or(is_over(ui, self.dragged, area.rect()).then_some((playlist, area.rect())));
             if let Some(next) = step(ui, &area, &lines, i) {

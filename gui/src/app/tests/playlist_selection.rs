@@ -3,6 +3,7 @@
 use cpui::{Key, Shortcut};
 
 use super::all_playlists::{are_there, open};
+use super::dragging::{carry, target};
 use super::features::{answer, until_called};
 use super::*;
 use crate::state::overview::View;
@@ -207,4 +208,44 @@ fn the_check_mark_of_a_card_selects_it_too() {
     assert_eq!(selected(&harness), ["Ant", "Cat"]);
     let card = harness.get(Role::Button, "Ant");
     assert!(card.node.description().is_some_and(|about| about.starts_with("Selected. ")));
+}
+
+#[test]
+fn playlists_are_dragged_together_and_give_their_songs() {
+    both(|client, harness, view| {
+        click(harness, view, "Ant");
+        with_ctrl(harness, view, "Cat");
+        let (from, own) = (place(harness, view, "Cat"), place(harness, view, "Ant"));
+        carry(harness, from, own);
+        assert!(shows(harness, "The songs of 2 playlists") && shows(harness, "Already in Ant"));
+        harness.release_at(own);
+        harness.settle();
+        assert!(harness.app.shared.dragged.is_none());
+        assert_eq!(selected(harness), ["Ant", "Cat"], "carrying selects nothing");
+        let places = [place(harness, view, "Dog"), target(harness, "Dog")];
+        for to in places {
+            calls(client);
+            let from = place(harness, view, "Cat");
+            carry(harness, from, to);
+            assert!(shows(harness, "Add to Dog"));
+            harness.release_at(to);
+            let line = until_called(client, harness, "query").pop().unwrap();
+            assert_eq!(line, r#"query -- list --repeats -- "Ant" "Cat" | add -- "Dog""#);
+            wait(harness, idle);
+        }
+    });
+}
+
+#[test]
+fn one_that_is_not_selected_goes_alone() {
+    both(|client, harness, view| {
+        click(harness, view, "Ant");
+        let (from, to) = (place(harness, view, "Elk"), target(harness, "Dog"));
+        calls(client);
+        carry(harness, from, to);
+        assert!(shows(harness, "The songs of Elk"));
+        harness.release_at(to);
+        let line = until_called(client, harness, "query").pop().unwrap();
+        assert_eq!(line, r#"query -- list --repeats -- "Elk" | add -- "Dog""#);
+    });
 }
