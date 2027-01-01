@@ -2,6 +2,7 @@
 
 use cpui::{Key, Shortcut};
 
+use super::clickable::tab_to;
 use super::features::{answer, until, until_called};
 use super::fetch_lyrics::two;
 use super::gallery::look_in_sizes;
@@ -270,4 +271,33 @@ fn now_playing_and_the_details_lead_to_it() {
     harness.click(Role::RadioButton, "Up next");
     harness.settle();
     assert!(harness.find(Role::Button, EDIT).is_none() && !shows(&harness, WHISPER));
+}
+
+#[test]
+fn the_keyboard_goes_through_the_dialog_and_back_to_what_opened_it() {
+    let (client, mut harness) = start();
+    answer(&client, "show", two(&["First words"]));
+    answer(&client, "lyrics read", read(WHISPER, true, TEXT));
+    report(&client, &mut harness, json!({"state": "paused"}));
+    harness.click(Role::Button, "Now playing");
+    until(&mut harness, "First words");
+    harness.settle();
+    tab_to(&mut harness, EDIT);
+    calls(&client);
+    harness.key(Key::Enter);
+    until_called(&client, &mut harness, "lyrics read");
+    harness.settle();
+    let focused = |harness: &Harness<Gui>| harness.focused().and_then(|it| it.name().map(str::to_owned));
+    let mut order = Vec::new();
+    for _ in 0..7 {
+        order.extend(focused(&harness));
+        harness.key(Key::Tab);
+        harness.settle();
+    }
+    let all = ["Lyrics", "Play", "Set the time of this line", "Remove lyrics", AGAIN, "Cancel", "Lyrics"];
+    assert_eq!(order, all, "Save is greyed, and nothing behind the dialog is reached");
+    harness.key(Key::Escape);
+    harness.settle();
+    assert!(!is_open(&harness));
+    assert_eq!(focused(&harness).as_deref(), Some(EDIT));
 }
