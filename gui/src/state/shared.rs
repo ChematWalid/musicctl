@@ -29,7 +29,7 @@ use super::questions::Questions;
 use super::reading::Reading;
 use super::refused::Refusals;
 use super::smart::Unsaved;
-use super::trail::Scrolled;
+use super::trail::Here;
 use super::waiting::Waiting;
 use crate::fonts::Worn;
 use crate::look::Look;
@@ -106,8 +106,7 @@ pub struct Shared {
     pub dragged: Option<Dragged>,
     /// What the GUI wears now, also while a theme is made.
     pub look: Look,
-    /// How far the page is scrolled.
-    pub scrolled: Scrolled,
+    pub here: Here,
     pub opened: Opened,
 }
 
@@ -156,7 +155,7 @@ impl Shared {
             reading: Reading::default(),
             dragged: None,
             look: Look::default(),
-            scrolled: Scrolled::default(),
+            here: Here::default(),
             opened: Opened::default(),
         };
         (shared, inbox)

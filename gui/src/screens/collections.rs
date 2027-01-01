@@ -18,8 +18,6 @@ use crate::theme::{grown, size, space};
 
 #[derive(Default)]
 pub struct Lists {
-    /// The name of the place that Back leads to.
-    pub back: Option<String>,
     /// The row that the keyboard is on, of the artists and of the albums.
     artist: Option<usize>,
     album: Option<usize>,
@@ -28,7 +26,7 @@ pub struct Lists {
 impl Lists {
     pub fn artists(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, known: &mut Collections) {
         known.read_artists(ui, shared);
-        if top(ui, shared, (Page::Artists, self.back.as_deref()), &mut known.artists, ARTIST_ORDERS) {
+        if top(ui, shared, Page::Artists, &mut known.artists, ARTIST_ORDERS) {
             self.artist = None;
         }
         list(ui, shared, &known.artists, &mut self.artist, |artist: &Artist| Entry {
@@ -48,7 +46,7 @@ impl Lists {
 
     pub fn albums(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, known: &mut Collections) {
         known.read_albums(ui, shared);
-        if top(ui, shared, (Page::Albums, self.back.as_deref()), &mut known.albums, ALBUM_ORDERS) {
+        if top(ui, shared, Page::Albums, &mut known.albums, ALBUM_ORDERS) {
             self.album = None;
         }
         list(ui, shared, &known.albums, &mut self.album, |album: &Album| Entry {
@@ -64,13 +62,7 @@ impl Lists {
 }
 
 /// The way back, the switch to the songs, and the order. Returns whether another order was chosen.
-fn top<T>(
-    ui: &mut Ui<'_>,
-    shared: &Shared,
-    (page, back): (Page, Option<&str>),
-    list: &mut List<T>,
-    orders: &[Order],
-) -> bool {
+fn top<T>(ui: &mut Ui<'_>, shared: &Shared, page: Page, list: &mut List<T>, orders: &[Order]) -> bool {
     let mut sorted = false;
     let order = |ui: &mut Ui<'_>| {
         ui.row().gap(space::MEDIUM).items_center().children(|ui| {
@@ -84,7 +76,7 @@ fn top<T>(
             }
         });
     };
-    if let Some(page) = library_tabs(ui, page, back, order) {
+    if let Some(page) = library_tabs(ui, page, shared.here.back.as_deref(), order) {
         shared.later(ui, move |model, ui| model.show_library(ui, page));
     }
     sorted
@@ -114,7 +106,7 @@ fn list<T>(
         let (asked, area) = ui.key(*order, |ui| {
             collection_table(ui, rows.len(), (cursor, playlists), |i| entry(&rows[i]), art)
         });
-        shared.scrolled.keep(ui, &area);
+        shared.here.scrolled.keep(ui, &area);
         event = asked;
     });
     match event {

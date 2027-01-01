@@ -14,7 +14,6 @@ use crate::nav::{Command, Page};
 use crate::screens::all_playlists::on_card;
 use crate::screens::discover::{daily, on_suggestion};
 use crate::screens::settings::library::choose_library;
-use crate::screens::setup::SONGS;
 use crate::state::asked::SongAction;
 use crate::state::dragging::Dragged;
 use crate::state::home::{Home, Items};
@@ -84,7 +83,7 @@ impl Asked {
             Asked::Open(source) => open(ui, shared, source),
             Asked::PlayAll(source) => shared.play_source(ui, &source),
             Asked::More(items) => more(ui, shared, &items),
-            Asked::First(step) => first(ui, shared, step),
+            Asked::First(step) => first(ui, step),
             Asked::SetUp(step) => set_up(ui, shared, step),
             Asked::Missing(MissingLibrary::Choose) => choose_library(ui, shared),
             Asked::Missing(MissingLibrary::TryAgain) => {
@@ -111,11 +110,11 @@ fn more(ui: &mut Ui<'_>, shared: &Shared, items: &Items) {
     });
 }
 
-fn first(ui: &mut Ui<'_>, shared: &mut Shared, step: FirstStep) {
+fn first(ui: &mut Ui<'_>, step: FirstStep) {
     match step {
         FirstStep::Connect => ui.trigger(Command::Accounts),
         FirstStep::Link => ui.trigger(Command::AddSong),
-        FirstStep::Folder => set_up(ui, shared, SONGS),
+        FirstStep::Folder => ui.trigger(Command::Songs),
     }
 }
 

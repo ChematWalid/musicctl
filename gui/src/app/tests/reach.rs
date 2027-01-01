@@ -8,7 +8,7 @@ use super::features::{answer, recent};
 use super::home::{page as home_page, songs};
 use super::*;
 
-const PAGES: [Page; 12] = [
+const PAGES: [Page; 13] = [
     Page::Home,
     Page::Tracks,
     Page::Playlists,
@@ -21,6 +21,7 @@ const PAGES: [Page; 12] = [
     Page::Query,
     Page::Services,
     Page::Upkeep,
+    Page::Programs,
 ];
 
 const CONTROLS: [Role; 11] = [

@@ -4,18 +4,18 @@
 use cpui::{Button, Element, FileDialog, IconName, Ui};
 
 use crate::args;
+use crate::components::back_button::back_button;
 use crate::components::loaded::loaded;
 use crate::components::notice_line::notice_line;
 use crate::components::setup::add_songs::{AddSongs, add_songs};
 use crate::components::setup::choices::{choices, is_on};
 use crate::components::setup::folders::WAITS;
 use crate::components::setup::likes::{LikeEvent, likes};
-use crate::components::setup::programs::{ProgramEvent, programs};
 use crate::nav::{Command, Page};
+use crate::screens::programs;
 use crate::screens::settings::accounts;
 use crate::state::accounts::Accounts;
 use crate::state::asked::Wish;
-use crate::state::picked::copy;
 use crate::state::setup::{ADD, Found, LOOK, Setup};
 use crate::state::shared::Shared;
 use crate::state::taste::{FIND_ARTIST, add_artist, toggle};
@@ -44,13 +44,7 @@ const STEPS: [(&str, Draw); 8] = [
 ];
 
 /// The page about programs.
-pub const PROGRAMS: usize = 3;
-
-/// The page that adds songs.
-pub const SONGS: usize = 2;
-
-/// The page about what the user likes.
-pub const TASTE: usize = 5;
+const PROGRAMS: usize = 3;
 
 /// The page at the end.
 pub const LAST: usize = STEPS.len() - 1;
@@ -64,7 +58,10 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, accounts: &
     let quiet = step == PROGRAMS && setup.can_play_wanted();
     ui.row().fill().justify_center().children(|ui| {
         ui.column().fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
-            ui.text(format_args!("Step {} of {}", step + 1, STEPS.len())).muted().text_sm();
+            ui.row().gap(space::SMALL).items_center().children(|ui| {
+                back_button(ui, shared.here.back.as_deref());
+                ui.text(format_args!("Step {} of {}", step + 1, STEPS.len())).muted().text_sm();
+            });
             ui.title(title).font(DISPLAY).font_bold().text_size(text::DISPLAY_SMALL);
             ui.key(step, |ui| {
                 ui.scroll().fill().gap(space::LARGE).pr(space::MEDIUM).children(|ui| {
@@ -98,7 +95,7 @@ fn steps(ui: &mut Ui<'_>, place: &mut usize, step: usize, quiet: bool) -> bool {
         }
         if step == 0 {
             alone = ui.button("I will do it myself").ghost().large().clicked();
-        } else if ui.button("Back").ghost().large().clicked() {
+        } else if ui.button("Previous step").ghost().large().clicked() {
             *place = step - 1;
         }
     });
@@ -167,38 +164,8 @@ pub fn show_adding(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, foun
     }
 }
 
-/// What a program is for that is installed from the guide.
-const SETTING_UP: &str = "Setting up Tarab";
-
 fn needs(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: &Found) {
-    let mut missing = found.programs.iter().filter(|program| !program.found).peekable();
-    let about = if missing.peek().is_none() {
-        "All programs that Tarab uses are here."
-    } else if missing.all(|program| program.installs) {
-        "Some things need other programs, which you can install here. All the rest works without them."
-    } else {
-        "Some things need other programs. Run their commands one after the other, each in a new terminal, then \
-         check again. All the rest works without them."
-    };
-    ui.text(about).w_fill();
-    around.setup.follow_programs(ui);
-    if around.setup.can_play_wanted()
-        && ui.button("Play what you chose").icon(IconName::Play).primary().large().clicked()
-    {
-        shared.later(ui, |model, ui| model.play_wanted(ui));
-    }
-    let installing = shared.waiting.holds(SETTING_UP);
-    match programs(ui, &found.programs, around.setup.now.loading, installing) {
-        Some(ProgramEvent::Install(name)) => shared.later(ui, |model, ui| {
-            model.wait_for_program(ui, name, SETTING_UP.into(), Vec::new(), |model, _, _, _| {
-                model.setup.now.reload();
-            });
-        }),
-        Some(ProgramEvent::Copy(command)) => copy(ui, &command, "Copied the command"),
-        Some(ProgramEvent::OpenPage(page)) => shared.open_url(ui, page),
-        Some(ProgramEvent::CheckAgain) => shared.later(ui, |model, ui| model.check_programs(ui)),
-        None => {}
-    }
+    programs::content(ui, shared, around.setup, found);
 }
 
 fn playlists(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, _: &Found) {

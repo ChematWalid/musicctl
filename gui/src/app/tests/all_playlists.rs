@@ -364,12 +364,12 @@ fn back_leads_to_the_same_place_among_the_cards_and_in_the_table() {
         harness.settle();
         harness.scroll_at((700.0, 500.0), 0.0, 1500.0);
         harness.settle();
-        let place = harness.app.shared.scrolled;
+        let place = harness.app.shared.here.scrolled;
         assert_ne!(place, crate::state::trail::Scrolled::default());
         harness.click(Role::Link, "Settings");
         harness.settle();
         harness.shortcut(cpui::Shortcut::parse("alt-left").unwrap());
         harness.settle();
-        assert_eq!((harness.app.page, harness.app.shared.scrolled), (Page::Playlists, place), "{view}");
+        assert_eq!((harness.app.page, harness.app.shared.here.scrolled), (Page::Playlists, place), "{view}");
     }
 }

@@ -2,17 +2,24 @@
 
 from __future__ import annotations
 
+import logging
 import shutil
 import tarfile
+from functools import lru_cache
 from pathlib import Path
 
 from ..errors import TarabError
-from ..platform.files import replace
+from ..platform.files import replace, settle_folder
 from ..platform.release import GUI_ARCHIVE, gui
 from .programs import needed, run
+from .versions import is_version as is_a_version
+
+log = logging.getLogger("tarab")
 
 MOST_UNPACKED = 1024 * 1024 * 1024
 SAVED = "tarab-gui.before"
+LONGEST_ANSWER = 10.0
+"""Seconds for a GUI to say its version."""
 
 
 def archives(version: str) -> list[str]:
@@ -26,7 +33,28 @@ def files() -> list[Path]:
 
 
 def _version_of(program: Path) -> str:
-    return run([program, "--version"], "The GUI does not start").split()[-1]
+    said = run([program, "--version"], "The GUI does not start", longest=LONGEST_ANSWER).split()
+    return said[-1] if said else ""
+
+
+def version() -> str:
+    """That of the installed GUI ("": there is none, or it does not say)."""
+    program = gui()
+    if not program.is_file():
+        return ""
+    about = program.stat()
+    return _said_by(program, about.st_ino, about.st_mtime_ns)
+
+
+@lru_cache(maxsize=1)
+def _said_by(program: Path, _file: int, _changed: int) -> str:
+    """The same file is started only once to ask it."""
+    try:
+        said = _version_of(program)
+    except TarabError as exc:
+        log.debug("The version of the GUI is not known: %s", exc)
+        return ""
+    return said if is_a_version(said) else ""
 
 
 def is_version(version: str) -> bool:
@@ -66,9 +94,18 @@ def save(stage: Path) -> None:
         _copy(gui(), stage / SAVED)
 
 
-def put(unpacked: Path) -> None:
-    """Install the GUI of `unpack`. Raises `TarabError`."""
+def put(unpacked: Path, version: str) -> None:
+    """Install the GUI of `unpack`, which has to be `version` then. Raises `TarabError`."""
     run([needed("sh"), unpacked / "install.sh"], "The GUI could not be installed", folder=unpacked)
+    if not is_version(version):
+        raise TarabError(f"The GUI is not {version} after it was installed.")
+
+
+def settle() -> None:
+    """The installed GUI is on the drive, whatever happens to the computer."""
+    for file in files():
+        settle_folder(file)
+        settle_folder(file.parent)
 
 
 def put_back(stage: Path) -> None:

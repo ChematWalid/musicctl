@@ -3,6 +3,9 @@
 use super::features::{answer, until, until_called};
 use super::*;
 
+/// The step about what the user likes.
+pub const TASTE: usize = 5;
+
 fn place(path: &str, items: usize, problem: &str) -> Value {
     json!({"path": path, "exists": problem.is_empty(), "items": items, "size": 3_u64 << 30,
            "free": 200_u64 << 30, "problem": problem})
@@ -192,7 +195,7 @@ fn who_does_without_the_guide_is_not_asked_again() {
     assert!(harness.app.window.state.without_guide);
     harness.click(Role::Button, "Add songs from a folder");
     harness.settle();
-    assert_eq!((harness.app.page, harness.app.model.setup.step), (Page::Setup, 2));
+    assert!(settings::is_open(&harness, "Library"), "the guide is over");
 }
 
 #[test]

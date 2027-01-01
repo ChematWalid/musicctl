@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..platform.release import GUI_ARCHIVE
-from . import clone, gui, receipt, with_setup, with_uv
+from . import clone, gui, gui_alone, installed, receipt, with_setup, with_uv
 from .mark import environment
 from .release import Release
 
@@ -22,6 +22,10 @@ BY_UV_ELSEWHERE = (
 
 def _nothing() -> str:
     return ""
+
+
+def _nothing_to_prepare(folder: Path, version: str) -> None:
+    """All of it is done in one step."""
 
 
 @dataclass(frozen=True)
@@ -43,7 +47,7 @@ class Kind:
     lasting_problem: Callable[[], str] = _nothing
     problem: Callable[[], str] = _nothing
     files: Callable[[Release], list[str]] = lambda release: []
-    prepare: Callable[[Path, str], None] = lambda folder, version: None
+    prepare: Callable[[Path, str], None] = _nothing_to_prepare
     put: Callable[[Path, str, Sequence[str]], str] = lambda folder, version, open_gui: ""
     gui_may_be_open: bool = False
 
@@ -86,3 +90,13 @@ def present() -> Kind:
     if not GUI_ARCHIVE:
         return _other(BY_UV_ELSEWHERE)
     return CHECKOUT if found.clone else UV
+
+
+def to_update(new: Release | None) -> Kind:
+    """What an update to `new` is here: that of the whole Tarab, or of the GUI alone when only that is older."""
+    found = present()
+    if new is None or found is WINDOWS or not installed.only_the_gui_is_older_than(new.version):
+        return found
+    return replace(
+        found, problem=_nothing, files=gui_alone.files, prepare=_nothing_to_prepare, put=gui_alone.put
+    )

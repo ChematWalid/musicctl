@@ -8,28 +8,26 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
-from .. import __version__
 from ..core.config import MusicConfig
 from ..errors import TarabError
-from . import files, memory, release
-from .kinds import Kind, present
+from . import files, installed, memory, release
+from .kinds import Kind, to_update
 from .memory import Known, Own
 from .mode import OFF, mode
 from .release import Release
 from .source import NotReachedError, page
-from .versions import is_newer
 
 log = logging.getLogger("tarab")
 
 
 def look(cfg: MusicConfig, dry_run: bool = False, by_hand: bool = True) -> Known:
     """Ask GitHub, and remember the answer. Raises `NotReachedError`, or `TarabError` for a strange answer."""
-    found, now = release.newest(), _now()
+    found, now, own_version = release.newest(), _now(), installed.oldest()
 
     def with_answer(known: Known) -> Known:
         before, own = known.release, known.own
-        if before and before.version == __version__ != found.version:
-            own = Own(__version__, before.notes, known.checked)
+        if before and before.version == own_version != found.version:
+            own = Own(own_version, before.notes, known.checked)
         return replace(known, release=found, checked=now, own=own)
 
     known = _remembered(cfg, memory.load(cfg.state_dir), with_answer, dry_run)
@@ -60,20 +58,21 @@ def _remembered(cfg: MusicConfig, known: Known, work: Callable[[Known], Known], 
 
 def _with_own_notes(cfg: MusicConfig, known: Known, dry_run: bool, by_hand: bool) -> Known:
     """Ask GitHub for the notes of this Tarab if they are not known. They are no reason for an error."""
-    if known.notes_of(__version__) or not (by_hand or known.may_ask_for_notes_of(__version__)):
+    version = installed.oldest()
+    if known.notes_of(version) or not (by_hand or known.may_ask_for_notes_of(version)):
         return known
     try:
-        notes = release.notes_of(__version__)
+        notes = release.notes_of(version)
     except TarabError as exc:
-        log.debug("What is new in Tarab %s is not known: %s", __version__, exc)
+        log.debug("What is new in Tarab %s is not known: %s", version, exc)
         notes = ""
-    own = Own(__version__, notes, _now())
+    own = Own(version, notes, _now())
     return _remembered(cfg, known, lambda now: replace(now, own=own), dry_run)
 
 
 def is_new(known: Known) -> bool:
-    """Whether the newest release is newer than this Tarab."""
-    return known.release is not None and is_newer(known.release.version, than=__version__)
+    """Whether the newest release is newer than the command or the GUI."""
+    return known.release is not None and installed.is_older_than(known.release.version)
 
 
 def _lacks(kind: Kind, new: Release) -> str:
@@ -89,17 +88,19 @@ def why_not(kind: Kind, known: Known) -> str:
 
 def described(cfg: MusicConfig, known: Known, looked: bool) -> dict[str, Any]:
     """All of it as JSON; docs/GUIDE.md describes it."""
-    kind, new = present(), known.release
+    new, version = known.release, installed.oldest()
+    kind = to_update(new)
     why = why_not(kind, known)
     names = kind.files(new) if new else []
     return {
-        "installed": __version__,
-        "newest": new.version if new else __version__,
+        "installed": version,
+        "newest": new.version if new else version,
         "is_newer": is_new(known),
+        "only_gui": new is not None and installed.only_the_gui_is_older_than(new.version),
         "skipped": new is not None and known.skipped == new.version,
         "notes": new.notes if new else "",
-        "installed_notes": known.notes_of(__version__),
-        "url": page(new.version if new else __version__),
+        "installed_notes": known.notes_of(version),
+        "url": page(new.version if new else version),
         "published": new.published if new else "",
         "size": sum(new.files[name].size for name in names if name in new.files) if new else 0,
         "ready": is_new(known) and new is not None and files.are_here(cfg.state_dir, new, names),
@@ -109,5 +110,5 @@ def described(cfg: MusicConfig, known: Known, looked: bool) -> dict[str, Any]:
         "checked": known.checked,
         "looked": looked,
         "mode": mode(cfg),
-        "failed": memory.failure(cfg.state_dir, known, __version__),
+        "failed": memory.failure(cfg.state_dir, known, version),
     }

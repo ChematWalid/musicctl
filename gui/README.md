@@ -55,11 +55,11 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   songs** ask first: to find them, the names of songs that you play, and the genres and artists that you like, go to YouTube Music, about once a day; you can
   change that in Settings → Recommendations. Without a network the last ones stay, with their date. In a terminal:
   `tarab home`, and `tarab query 'home on_repeat | play'`.
-- **Player bar** (always there): the song (a click opens **Now playing**) and the list it comes from (a click on “from …” opens it), shuffle, previous, play or pause,
+- **Player bar** (always there): the song (a click opens **Now playing**, and another one leads back) and the list it comes from (a click on “from …” opens it), shuffle, previous, play or pause,
   next, repeat, position, **Up next**, mute and volume. A click on shuffle or repeat goes to its next mode, a
   right click shows all of them; a dot below the icon says that it is on, and a “1” that this song repeats.
   Both stay on for the next list. Smart shuffle prefers songs you have not heard lately and needs mpv.
-  The mouse wheel over the volume changes it by 5. A right click on the bar has **Stop**. When nothing plays it shows the last song: Play goes on where it stopped.
+  Used again, **Up next** leads back to where you were. The mouse wheel over the volume changes it by 5. A right click on the bar has **Stop**. When nothing plays it shows the last song: Play goes on where it stopped.
   The media keys of the keyboard work too, also while the music plays on without the window ([which player gets them](../README.md#media-keys)).
 - **What plays** has a glow and moving bars on its cover in the sidebar and among the playlists, and “Pause” instead
   of “Play” at the top of its list, also when `tarab play` started it in a terminal. Previews and music of other
@@ -83,8 +83,10 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Artists and albums**: a click on the name of an artist or album, wherever it is, opens its page: an artist
   has the albums and the most played songs above all songs (a low window has the albums in a menu).
   The menu of a song has “Go to artist” and “Go to album”. The play button on a cover plays it. The library
-  shows its songs, artists or albums. “Back” (Alt+←, or the button of the mouse) leads to the place before, with
-  its filter, selection and position. In a terminal: `tarab artist NAME`, `album NAME`, `artists`, `albums`.
+  shows its songs, artists or albums. In a terminal: `tarab artist NAME`, `album NAME`, `artists`, `albums`.
+- **Back** (at the top left of every page, Alt+←, or the button of the mouse) leads to the place before, with its
+  filter, selection, position and open tab. Without a place before, it leads to the page that this one belongs to, such
+  as from a playlist to all playlists.
 - **Covers and names** always do something if there is something to play or a page: the cover of a song plays it, that
   of a playlist or album opens it, and the name of an artist, album or playlist is a link. On **Now playing** the cover
   and the title open the album (without one, the list that plays), and a click on **Next** plays that song now. What
@@ -146,7 +148,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   which genres and artists you like (recommendations start from them, so that there is music without a single play), and
   what may be counted or sent. Closed in the middle, it goes on there the next time. Each question can be skipped, and every answer is kept at once. The programs are looked for again when you come back from the
   terminal; music that could not play without one has a button there. “Run the setup again” is
-  in Settings, Library. When the folder of the library is missing (a disk that is not connected), Home says so and
+  in Settings, Library. Everything else has its own place and never opens the guide: **Show the programs** (there, and
+  beside a job that lacks one) opens the page **Programs**, and songs and what you like are added in Settings. When the folder of the library is missing (a disk that is not connected), Home says so and
   never begins an empty one in its place.
 - **Settings, Library**: where songs and playlists are, how much room they take, and moving them to another folder. A
   move first says what it does; one that broke off can go on. Songs of any folder can be added: copied, moved or left
@@ -326,10 +329,14 @@ on an area or between the rows of a list (`drop_between`).
 `components/card.rs` is what all cards share (keys, buttons on the cover, menu), and `shelf.rs` a row of them that
 scrolls sideways.
 
-The guide is the table `STEPS` in `screens/setup.rs`: for another question, add a line. What `tarab setup` and
+The guide is the table `STEPS` in `screens/setup.rs`: for another question, add a line. Only the first start and “Run the
+setup again” open it. `screens/programs.rs` draws the programs for the guide and for the page of their own. What `tarab setup` and
 `tarab library` say is in `state/setup.rs`.
 
-A new page is an entry in `Page` and in one of the tables of `nav.rs`, and its place in `app/layout.rs`.
+A new page is an entry in `Page` (`nav/page.rs`) and in one of the tables of `nav.rs`, and its place in `app/layout.rs`. It
+draws the way back with `components/header.rs`, and gives its main scroll area to `shared.here.scrolled.keep`.
+What a control opens and closes again is a `Dismissible` (`state/dismiss.rs`): a panel, a dialog, or
+what plays. Its control calls `activate`. `state/trail.rs` is the one history of places; a new tab or filter that Back has to restore goes into `state/tabs.rs`.
 
 Library logic belongs in Tarab, not here. Tests use a fake `Client` and CPUI's test harness.
 
