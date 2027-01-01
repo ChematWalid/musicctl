@@ -43,10 +43,16 @@ def _check_target(store: PlaylistStore, name: str, into: str) -> None:
 
 
 def move_into(
-    store: PlaylistStore, playlist: str, positions: Collection[int], into: str, dry_run: bool = False
+    store: PlaylistStore,
+    playlist: str,
+    positions: Collection[int],
+    into: str,
+    at: str | None = None,
+    dry_run: bool = False,
 ) -> Moved:
     """
-    Move the entries at 1-based `positions`, in playlist order, to where new songs go in the playlist `into`.
+    Move the entries at 1-based `positions`, in playlist order, to `at` in the playlist `into`: by default to
+    where new songs go.
 
     A song that `into` has already only leaves `playlist`. `into` is written first: when it breaks off between the
     two, the songs are in both, and the same call again does the rest.
@@ -59,7 +65,7 @@ def move_into(
     chosen = [entries[i] for i in indexes(name, entries, positions)]
     check_targets(store, [into])
     _check_target(store, name, target)
-    place = position_for_new(store.cfg)
+    place = position_for_new(store.cfg, at)
     added = insert_entries(store, target, chosen, place, dup_mode="skip", dry_run=dry_run)["added"]
     files = drop(store, name, positions, dry_run)
     return Moved(name, target, files, [name, target] if added else [name])

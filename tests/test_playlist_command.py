@@ -152,6 +152,8 @@ def test_wrong_arguments_are_refused(cfg: MusicConfig) -> None:
         ["move", "Mix", "1", "--into", "..."],
         ["move", "Mix", "1", "--into", "Monday Recommendation"],
         ["move", "Mix", "1", "--to", "1", "--into", "New"],
+        ["move", "Mix", "1", "--to", "1", "--at", "1"],
+        ["drop", "Mix", "1", "--at", "1"],
         ["drop", "Mix", "1", "--into", "New"],
         ["create", "New", "--to", "1", "--into", "Mix"],
         ["drop", "Mix"],
@@ -573,6 +575,21 @@ def test_move_into_another_playlist(cfg: MusicConfig, capsys: pytest.CaptureFixt
     assert {name: len(pins) for name, pins in load_manifest(cfg.state_dir).items()} == {"Mix": 2}
     assert cli(cfg, "undo", "--", *data["changed"]) == 0
     assert files(cfg, "Mix") == [B, A] and files(cfg, "Gym") == [A, C, D]
+
+
+@pytest.mark.parametrize(
+    ("place", "expected"), [("start", [A, C, B, D]), ("end", [B, D, A, C]), ("2", [B, A, C, D])]
+)
+def test_move_to_a_place_in_another_playlist(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str], place: str, expected: list[str]
+) -> None:
+    """They stay together, and one undo takes both back."""
+    write(cfg, "Mix", A, C)
+    write(cfg, "Gym", B, D)
+    data = call(cfg, capsys, "playlist", "move", "--into=Gym", f"--at={place}", "--", "Mix", "1", "2")["data"]
+    assert files(cfg, "Gym") == expected and files(cfg, "Mix") == []
+    assert cli(cfg, "undo", "--", *data["changed"]) == 0
+    assert files(cfg, "Gym") == [B, D] and files(cfg, "Mix") == [A, C]
 
 
 def test_what_the_other_playlist_has_only_leaves_this_one(

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import asdict
 
+from ..core.positions import position
 from ..errors import UsageError
 from ..ops import entries, playlists
 from ..ops.move_into import move_into
@@ -16,7 +17,7 @@ USAGE = {
     "create": "create NAME",
     "rename": "rename OLD NEW",
     "delete": "delete NAME...",
-    "move": "move NAME POSITION... --to POS | --into=PLAYLIST",
+    "move": "move NAME POSITION... --to POS | --into=PLAYLIST [--at POS]",
     "drop": "drop NAME POSITION...",
     "sort": "sort NAME KEY [--reverse]",
     "pin": "pin NAME...",
@@ -42,7 +43,13 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--into",
         metavar="PLAYLIST",
-        help="move: to this playlist, where `library.add_to` says; what it has already is not added",
+        help="move: to this playlist; what it has already is not added",
+    )
+    p.add_argument(
+        "--at",
+        type=position,
+        metavar="POS",
+        help="move --into: start, end or a 1-based index there (default: as the setting library.add_to says)",
     )
     p.add_argument("--reverse", action="store_true", help="sort: the other way round")
     add_no_refresh(p)
@@ -64,6 +71,7 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
         not counts.get(action, bool(rest))
         or [to, args.into].count(None) != (1 if action == "move" else 2)
         or (args.reverse and action != "sort")
+        or (args.at is not None and args.into is None)
     ):
         raise UsageError(f"Usage: tarab playlist {USAGE[action]}")
     if action in ("move", "drop"):
@@ -73,7 +81,7 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
 def _by_position(ctx: Context, name: str, positions: list[int]) -> None:
     """`move` and `drop`."""
     if ctx.args.into is not None:
-        done = move_into(ctx.store, name, positions, ctx.args.into, ctx.dry_run)
+        done = move_into(ctx.store, name, positions, ctx.args.into, ctx.args.at, ctx.dry_run)
         ctx.refresh(done.changed)
         ctx.out.emit(asdict(done), f"Moved from '{name}' to '{done.into}': {', '.join(done.moved)}")
         return
