@@ -4,6 +4,7 @@ use cpui::{IconName, Ui};
 
 use super::play_cover::play_cover;
 use super::suggestion_row::{SuggestionEvent, listen};
+use crate::nav::Command;
 use crate::state::covers::Art;
 use crate::state::refused::{Choice, Refused};
 use crate::state::suggestions::{Progress, Suggestion};
@@ -72,7 +73,7 @@ fn one(
         });
         let choices = song.choices();
         if choices.is_empty() && !song.skipped && !song.later {
-            ui.text("Nothing close to it was found.").muted().text_sm();
+            nothing_close(ui, &song.song);
         }
         for (i, choice) in choices.iter().enumerate() {
             let (progress, art) = look(ui, &choice.suggestion());
@@ -80,6 +81,16 @@ fn one(
         }
     });
     event
+}
+
+/// The user may know better.
+fn nothing_close(ui: &mut Ui<'_>, song: &str) {
+    let says = "Nothing close to it was found. If you know its link, you can add it yourself.";
+    ui.text(says).muted().text_sm().w_fill();
+    let add = ui.button("Add a song").outline().small();
+    if add.aria_label(format_args!("Add a song: {song}")).clicked() {
+        ui.trigger(Command::AddSong);
+    }
 }
 
 /// A choice without an address can only be told.

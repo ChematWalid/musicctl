@@ -6,6 +6,7 @@ use super::Gui;
 use crate::args;
 use crate::nav::{Command, Page};
 use crate::state::config::Wrong;
+use crate::state::filter::Filter;
 use crate::state::model::Model;
 use crate::state::news;
 use crate::state::problem::{Action, Lead};
@@ -48,6 +49,9 @@ impl Gui {
             self.shared.preview(ui, "Songs in no playlist", orphans_command());
             self.page = Page::Upkeep;
             self.shared.here.tabs.upkeep = UpkeepTab::Health;
+        }
+        if ui.action(Command::InNoPlaylist) {
+            self.model.open_filtered(ui, Filter { in_no_playlist: true, ..Filter::default() });
         }
         if ui.action(Command::Duplicates) {
             self.page = Page::Upkeep;

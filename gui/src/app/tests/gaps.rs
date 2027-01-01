@@ -184,7 +184,7 @@ fn repairs_and_merges_have_a_preview() {
     let finding = json!({"severity": "warning", "message": "Mix: 1 missing file", "fixable": true});
     answer(&client, "doctor", json!({"findings": [finding]}));
     harness.click(Role::Button, "Check");
-    until(&mut harness, "Fix 1…");
+    until(&mut harness, "Fix 1 problem…");
     previews(
         &client,
         "--dry-run doctor",

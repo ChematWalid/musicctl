@@ -33,7 +33,8 @@ class DuplicatesCheck(NoFix):
             Finding(
                 self.name,
                 "warning",
-                "probable duplicates: " + " | ".join(sorted(names)),
+                f"These files may be the same song: {' | '.join(sorted(names))}",
+                " | ".join(sorted(names)),
                 action="find_duplicates",
                 advice=ADVICE,
             )

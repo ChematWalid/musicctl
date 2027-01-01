@@ -171,7 +171,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   and a chapter as a PNG picture. The last page adds plays of earlier years from the file that Spotify sends.
 - **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
   **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins). Songs that a sync could not download are under
-  Problems until they are there, with the closest result to add. “Preview” beside a button that changes much
+  Problems until they are there, with the closest result to add. What can be repaired comes first there, with one button
+  that says what it will do before it does it; “Needs you” has the rest, each with the button for its next step. “Preview” beside a button that changes much
   lists what it would download, add, remove or delete, and changes nothing. A playlist that is new on YouTube Music
   is private, unless you choose otherwise. “Preview” in the question before a push also lists which videos are
   corrected. “Details” after it, or **Show the last push** here, has for each playlist how many songs were pushed and

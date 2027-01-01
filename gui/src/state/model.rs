@@ -157,10 +157,9 @@ impl Model {
     }
 
     /// Shows the songs of the library that pass `filter`.
-    pub fn open_filtered(&mut self, ui: &Ui<'_>, filter: String) {
+    pub fn open_filtered(&mut self, ui: &Ui<'_>, filter: Filter) {
         self.page = Page::Tracks;
         self.search.follow(&Source::Library);
-        let filter = Filter::written(filter);
         self.browse.open_as(ui, &self.shared, Source::Library, filter, None);
     }
 }

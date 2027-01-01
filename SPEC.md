@@ -303,7 +303,7 @@ Remove duplicate tracks from playlist(s).
 
 #### `tarab duplicates [--merge]`
 Find the same song stored in several audio files, and merge them. Without `--merge` (or with `--dry-run`) nothing changes.
-- **Match:** same primary artist and title without download noise (tags and filename), at most 3 s apart, and the same version words: live, remix, acoustic, slowed... never merge with the plain song. If `fpcalc` (Chromaprint) is installed, the sound must match too; pairs that only look alike are listed and left alone.
+- **Match:** same primary artist and title without download noise (tags and filename), at most 3 s apart, and the same version words: live, remix, acoustic, slowed... never merge with the plain song. If `fpcalc` (Chromaprint) is installed, the sound must match too; pairs that only look alike are listed and left alone (`different_audio`). `by_sound` says whether the sound was compared.
 - **Kept file:** lossless first, then bitrate (Opus, AAC and Vorbis count for more than MP3), then the most complete tags.
 - **Merge:** playlists (undoable), link folders, pins, `tracks_index.json`, YouTube Music ids and lyrics offsets point to the kept file. It also gets the other file's `.lrc`/`.words.lrc` if it has none, unless its lyrics were removed by hand. Then the other files move to `<state_dir>/trash/<time>/`. Nothing is deleted.
 - `--no-refresh` skips reloading players.

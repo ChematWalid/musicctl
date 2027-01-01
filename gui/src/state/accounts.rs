@@ -9,8 +9,8 @@ use serde_json::Value;
 use super::envelope::Envelope;
 use super::loaded::{Answer, Loaded, answer};
 use super::message::message;
-use super::problem::Action;
-use super::problem::Problem;
+use super::problem::{Action, Problem};
+use super::remedy::HasRemedy;
 use super::shared::Shared;
 use super::waiting::Came;
 use crate::args;
@@ -46,6 +46,12 @@ pub enum Connection {
     Unconfigured,
 }
 
+impl HasRemedy for Account {
+    fn problem(&self) -> Problem {
+        Problem { action: self.action, ..Problem::default() }
+    }
+}
+
 impl Account {
     /// Whether there is a saved login, good or not.
     pub fn is_saved(&self) -> bool {
@@ -61,7 +67,7 @@ pub struct Login {
     /// What the user pasted. Secret.
     pub code: String,
     /// Why it could not be finished.
-    pub error: Option<String>,
+    pub error: Option<Problem>,
 }
 
 #[derive(Default)]
@@ -163,7 +169,7 @@ impl Shared {
                 Ok(_) => {
                     message(ui, done).success();
                 }
-                Err(error) => accounts.logins.entry(service).or_default().error = Some(error.text),
+                Err(error) => accounts.logins.entry(service).or_default().error = Some(error),
             }
         });
     }

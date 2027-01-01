@@ -5,43 +5,61 @@ use super::problem::{Action, Lead, Problem};
 use super::shared::Shared;
 use crate::nav::Command;
 
-/// The first button when the disk of the library is not there.
-pub const LOOK_AGAIN: (&str, Command) = ("Look again", Command::LookAgain);
+/// The name of a button, and what it asks for.
+pub type Way = (&'static str, Command);
 
-/// The name of a button for `action`, and what it asks for. `None` where only the place of the message knows what
-/// it is about, such as which playlist.
-pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
-    Some(match action {
+const LOOK_AGAIN: Way = ("Look again", Command::LookAgain);
+const PREVIEW_ORPHANS: Way = ("Show what a sync would delete", Command::Orphans);
+
+/// What is wrong somewhere, and may lead to what helps.
+pub trait HasRemedy {
+    /// What a button for it is about.
+    fn problem(&self) -> Problem;
+}
+
+impl HasRemedy for Problem {
+    fn problem(&self) -> Problem {
+        self.clone()
+    }
+}
+
+/// The buttons for `action`, the best first. None where only the place of the message knows what it is about, such as
+/// which playlist.
+pub fn ways(action: Action) -> &'static [Way] {
+    match action {
         Action::LoginSpotify
         | Action::LoginYtmusic
         | Action::LoginLastfm
         | Action::Accounts
-        | Action::SetSecret => ("Open Accounts", Command::Accounts),
-        Action::MoveLibrary | Action::ShowLibrary | Action::ConnectDisk => {
-            ("Show the folders", Command::Folders)
-        }
-        Action::FullDisk => ("Show what takes the space", Command::Folders),
-        Action::KeepLibrary => ("Use the empty folder…", Command::KeepLibrary),
-        Action::AddSongs => ("Add songs from a folder", Command::Songs),
-        Action::AddSong => ("Add a song", Command::AddSong),
-        Action::InstallPrograms | Action::UpdatePrograms => ("Show the programs", Command::Programs),
-        Action::EditSettings | Action::CreateConfig => ("Open Settings", Command::Settings),
-        Action::RestoreConfig => ("Use the last settings that worked", Command::RestoreSettings),
-        Action::SetAside => ("Go on without it…", Command::SetAside),
-        Action::SmartStarters => ("Choose a rule", Command::Rules),
-        Action::EditRules => ("Show the rules", Command::Rules),
-        Action::CountPlays => ("Count what I listen to", Command::CountPlays),
-        Action::ImportHistory => ("Choose the file from Spotify", Command::ImportPlays),
-        Action::ChooseTaste => ("Choose what you like", Command::Taste),
-        Action::NextSong => ("Next song", Command::Next),
-        Action::RefreshPlayers => ("Update the players", Command::UpdatePlayers),
-        Action::FindDuplicates => ("Look for duplicates", Command::Duplicates),
-        Action::ShowActivity => ("Show what runs", Command::Activity),
-        Action::PreviewSync | Action::PruneOrphans => ("Show what a sync would delete", Command::Orphans),
-        Action::Undo | Action::Versions | Action::EarlierDays | Action::Nothing => {
-            return None;
-        }
-    })
+        | Action::SetSecret => &[("Open Accounts", Command::Accounts)],
+        Action::MoveLibrary | Action::ShowLibrary => &[("Show the folders", Command::Folders)],
+        Action::ConnectDisk => &[LOOK_AGAIN, ("Show the folders", Command::Folders)],
+        Action::KeepLibrary => &[LOOK_AGAIN, ("Use the empty folder…", Command::KeepLibrary)],
+        Action::FullDisk => &[("Show what takes the space", Command::Folders)],
+        Action::AddSongs => &[("Add songs from a folder", Command::Songs)],
+        Action::AddSong => &[("Add a song", Command::AddSong)],
+        Action::InstallPrograms | Action::UpdatePrograms => &[("Show the programs", Command::Programs)],
+        Action::EditSettings | Action::CreateConfig => &[("Open Settings", Command::Settings)],
+        Action::RestoreConfig => &[("Use the last settings that worked", Command::RestoreSettings)],
+        Action::SetAside => &[("Go on without it…", Command::SetAside)],
+        Action::SmartStarters => &[("Choose a rule", Command::Rules)],
+        Action::EditRules => &[("Show the rules", Command::Rules)],
+        Action::CountPlays => &[("Count what I listen to", Command::CountPlays)],
+        Action::ImportHistory => &[("Choose the file from Spotify", Command::ImportPlays)],
+        Action::ChooseTaste => &[("Choose what you like", Command::Taste)],
+        Action::NextSong => &[("Next song", Command::Next)],
+        Action::RefreshPlayers => &[("Update the players", Command::UpdatePlayers)],
+        Action::FindDuplicates => &[("Look for duplicates", Command::Duplicates)],
+        Action::ShowActivity => &[("Show what runs", Command::Activity)],
+        Action::PreviewSync => &[PREVIEW_ORPHANS],
+        Action::PruneOrphans => &[("Show these songs", Command::InNoPlaylist), PREVIEW_ORPHANS],
+        Action::Undo | Action::Versions | Action::EarlierDays | Action::Nothing => &[],
+    }
+}
+
+/// The best of them.
+pub fn remedy(action: Action) -> Option<Way> {
+    ways(action).first().copied()
 }
 
 /// The name of the button for what only `why` itself knows: which setting, or which folder.
@@ -66,10 +84,7 @@ impl Shared {
     }
 
     /// The one for a message that has room for one, and nothing that the system here cannot do.
-    pub fn remedy(&self, action: Action) -> Option<(&'static str, Command)> {
-        if action.is_missing_disk() {
-            return Some(LOOK_AGAIN);
-        }
+    pub fn remedy(&self, action: Action) -> Option<Way> {
         remedy(action).filter(|(_, command)| *command != Command::CountPlays || !self.without_timers)
     }
 }

@@ -67,10 +67,12 @@ class DuplicateReport:
     Attributes:
         groups: Files that can be merged.
         different_audio: `[file, file]` pairs that look equal by name but sound different.
+        by_sound: Whether the audio was compared, not only names and lengths.
     """
 
     groups: list[DuplicateGroup] = field(default_factory=list)
     different_audio: list[list[str]] = field(default_factory=list)
+    by_sound: bool = False
 
 
 @dataclass
@@ -167,7 +169,7 @@ def find_duplicates(
     suspects = {name for names in by_key.values() if len(names) > 1 for name in names}
     ranked = sorted(suspects, key=lambda n: _quality(tracks_dir / n, tags[n]))
     fingerprints = Fingerprints()
-    report = DuplicateReport()
+    report = DuplicateReport(by_sound=bool(fingerprints.binary))
     taken: set[str] = set()
     for done, keep in enumerate(ranked, start=1):
         progress(done, len(ranked), f"Comparing {keep}")

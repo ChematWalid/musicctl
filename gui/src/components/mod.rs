@@ -32,6 +32,7 @@ pub mod facts;
 pub mod fade_edge;
 pub mod filter_menu;
 pub mod filter_notice;
+pub mod findings;
 pub mod first_steps;
 pub mod font_choice;
 pub mod header;

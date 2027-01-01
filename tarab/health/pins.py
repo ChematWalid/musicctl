@@ -24,7 +24,7 @@ class PinsCheck:
             Finding(
                 self.name,
                 "warning",
-                f"{playlist}: pinned file missing: {entry.get('file')}",
+                f"{playlist} keeps a song whose file is gone: {entry.get('file')}",
                 f"{playlist}\0{entry.get('file')}",
                 True,
                 advice=REPAIR,

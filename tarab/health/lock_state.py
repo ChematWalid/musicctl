@@ -20,8 +20,9 @@ class LockCheck(NoFix):
             with library_lock(app.cfg.state_dir, timeout=0):
                 return []
         except LibraryBusyError:
-            pid = read_text(app.cfg.state_dir / LOCK_FILENAME).strip() or "?"
-            text = f"library lock held by pid {pid} (something is changing it)"
+            pid = read_text(app.cfg.state_dir / LOCK_FILENAME).strip()
+            who = f" (process {pid})" if pid else ""
+            text = f"Something is changing the library now{who}. Check again when it is done."
             return [Finding(self.name, "info", text, action="show_activity")]
 
 

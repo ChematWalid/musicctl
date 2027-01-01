@@ -822,4 +822,4 @@ def test_doctor_names_only_songs_that_a_sync_may_delete(
     capsys.readouterr()
     main(["-c", str(cfg.path), "--json", "doctor", "--only", "orphans"])
     [found] = json.loads(capsys.readouterr().out)["data"]["findings"]
-    assert found["message"] == "2 songs in no playlist: Delta - Four.mp3, Gamma - Three.mp3"
+    assert found["message"] == "2 songs are in no playlist: Delta - Four.mp3, Gamma - Three.mp3"

@@ -18,6 +18,7 @@ use crate::components::stats::{Rank, StatsEvent, finding, ranking, records_shelf
 use crate::state::collections::Album;
 use crate::state::covers::Covers;
 use crate::state::dragging::Dragged;
+use crate::state::filter::Filter;
 use crate::state::library::Source;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
@@ -112,7 +113,9 @@ fn played(ui: &mut Ui<'_>, shared: &mut Shared, stats: &Statistics) -> Option<St
 pub fn on_stats(ui: &mut Ui<'_>, shared: &mut Shared, event: StatsEvent) {
     match event {
         StatsEvent::Open(source) => shared.later(ui, |model, ui| model.open(ui, source)),
-        StatsEvent::Filter(filter) => shared.later(ui, |model, ui| model.open_filtered(ui, filter)),
+        StatsEvent::Filter(filter) => {
+            shared.later(ui, |model, ui| model.open_filtered(ui, Filter::written(filter)))
+        }
         StatsEvent::Play(file) => shared.play_song(ui, &file),
         StatsEvent::Drag(picked) => shared.dragged = Some(Dragged::new(picked)),
         StatsEvent::Songs(picked, action) => {

@@ -245,7 +245,9 @@ def test_fingerprints_decide_when_available(lib: MusicConfig, monkeypatch: pytes
     assert groups(lib) == [(KEPT, [OLD])] or groups(lib) == [(OLD, [KEPT])]
     song(lib.tracks_dir / OLD, seconds=20, rate=16000, notes=5)
     found = find_duplicates(lib.tracks_dir, TagCache(lib.state_dir).scan(lib.tracks_dir))
-    assert found.groups == [] and len(found.different_audio) == 1
+    assert found.groups == [] and len(found.different_audio) == 1 and found.by_sound
+    monkeypatch.setenv("PATH", "")
+    assert not find_duplicates(lib.tracks_dir, {}).by_sound
 
 
 def test_backup_rejects_unsafe_merged_names() -> None:

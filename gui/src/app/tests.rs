@@ -20,6 +20,7 @@ mod dragging;
 mod edit_lyrics;
 mod features;
 mod fetch_lyrics;
+mod findings;
 mod fonts;
 mod gallery;
 mod gaps;

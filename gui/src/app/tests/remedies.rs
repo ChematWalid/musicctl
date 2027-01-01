@@ -5,7 +5,7 @@ use super::gallery::look_in_sizes;
 use super::settings::is_open;
 use super::*;
 use crate::state::problem::{Action, Problem};
-use crate::state::remedy::remedy;
+use crate::state::remedy::ways;
 
 /// The app after the button for `action` in the message of an error was used.
 fn used(action: Action) -> (Arc<Fake>, Harness<Gui>) {
@@ -17,7 +17,7 @@ fn used(action: Action) -> (Arc<Fake>, Harness<Gui>) {
     until(&mut harness, "It is not so.");
     harness.settle();
     harness.frame();
-    harness.click(Role::Button, remedy(action).unwrap().0);
+    harness.click(Role::Button, ways(action)[0].0);
     harness.settle();
     (client, harness)
 }
@@ -54,7 +54,7 @@ fn an_action_that_is_a_command_runs_it() {
         (Action::CountPlays, "timer enable watch"),
         (Action::RefreshPlayers, "players sync"),
         (Action::RestoreConfig, "config restore"),
-        (Action::PruneOrphans, "--dry-run sync --prune-orphans"),
+        (Action::PreviewSync, "--dry-run sync --prune-orphans"),
         (Action::FindDuplicates, "duplicates"),
     ] {
         let (client, mut harness) = used(action);

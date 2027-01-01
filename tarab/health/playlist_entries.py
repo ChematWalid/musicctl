@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..app import App
 from ..core.fsutil import is_gone
 from ..ops.library import folders
-from ..ui.plural import count
+from ..ui.plural import some
 from .base import CHECKS, Finding
 
 REPAIR = "The repair takes these songs off the playlist, which can be undone."
@@ -28,12 +28,14 @@ class PlaylistEntriesCheck:
         for name in app.store.names():
             missing = [e.filename for e in app.store.load(name) if is_gone(app.cfg.tracks_dir / e.filename)]
             if missing:
-                preview = ", ".join(missing[:3]) + ("..." if len(missing) > 3 else "")
+                gone = (
+                    "1 song whose file is" if len(missing) == 1 else f"{len(missing)} songs whose files are"
+                )
                 findings.append(
                     Finding(
                         self.name,
                         "error",
-                        f"{name}: {count(len(missing), 'missing file')}: {preview}",
+                        f"{name} has {gone} gone: {some(missing)}",
                         name,
                         True,
                         advice=REPAIR,
