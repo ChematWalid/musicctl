@@ -18,8 +18,15 @@ def _synced(item: dict[str, Any] | None) -> list[LyricLine]:
     return parse(str(item.get("syncedLyrics") or "")) if item else []
 
 
-def fetch(artist: str, title: str, duration: int) -> list[LyricLine]:
-    """Timed lyrics for a track: exact match first, then a search filtered by duration."""
+def _is_song(item: dict[str, Any], query: TrackQuery) -> bool:
+    artist, seconds = str(item.get("artistName") or ""), float(item.get("duration") or 0)
+    artists = (artist,) if artist else ()
+    return query.is_song(str(item.get("trackName") or ""), artists, seconds, DURATION_TOLERANCE)
+
+
+def fetch(query: TrackQuery) -> list[LyricLine]:
+    """Timed lyrics for a track: exact match first, then the first hit of a search that is the same song."""
+    artist, title, duration = query.artist, query.title, query.duration
     headers = {"User-Agent": USER_AGENT}
     params = [("artist_name", artist), ("track_name", title)] + (
         [("duration", str(duration))] if duration else []
@@ -39,8 +46,7 @@ def fetch(artist: str, title: str, duration: int) -> list[LyricLine]:
         or []
     )
     for item in results:
-        close = not duration or abs(int(item.get("duration") or 0) - duration) <= DURATION_TOLERANCE
-        if close and item.get("syncedLyrics"):
+        if item.get("syncedLyrics") and _is_song(item, query):
             return _synced(item)
     return []
 
@@ -53,7 +59,7 @@ class LRCLib:
 
     def fetch(self, query: TrackQuery) -> FetchedLyrics:
         """Timed lines for the track."""
-        return FetchedLyrics(lines=fetch(query.artist, query.title, query.duration))
+        return FetchedLyrics(lines=fetch(query))
 
 
 LYRIC_SOURCES.register("lrclib", LRCLib())

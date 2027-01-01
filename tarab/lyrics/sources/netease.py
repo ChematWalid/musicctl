@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ...core.same_song import Recording, difference
 from ...sinks.http import build_url, request_json
 from ..lrc import parse
 from ..words import Word, WordLine
@@ -35,13 +34,10 @@ def parse_yrc(text: str) -> list[WordLine]:
 
 def best_song(songs: list[dict[str, Any]], query: TrackQuery) -> dict[str, Any] | None:
     """The first search hit that is the song of the query."""
-    wanted = Recording(query.title, (query.artist,) if query.artist else (), query.duration)
     for song in songs:
         artists = tuple(str(a.get("name", "")) for a in song.get("artists") or song.get("ar") or [])
         length = int(song.get("duration") or song.get("dt") or 0) / 1000
-        if (artists or not query.artist) and not difference(
-            wanted, Recording(str(song.get("name", "")), artists, length)
-        ):
+        if query.is_song(str(song.get("name", "")), artists, length):
             return song
     return None
 
