@@ -69,7 +69,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   shows everything that can be done (“Play only this” stops after the song; “Play next” and “Add to the queue”
   leave the music on). Several selected songs get
   a bar below the list, and play alone. “Play” and “Shuffle” at the top always mean the whole list; “Shuffle” also turns the mode on. Drag a row by its
-  handle to move it. “More” has undo, earlier versions (a list with what
+  handle to move it: it goes to where the line is, wherever on the list you let it go. “More” has undo, earlier versions (a list with what
   changed, and “Go back to this”), rename, a lasting shuffle, remove duplicates, add other playlists, a new
   playlist from a part, export and delete. “+” beside Playlists creates, imports and exports all.
   A pin before the number marks a song that you added by hand, so a sync keeps it.
@@ -120,7 +120,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   “Clear” ends it, and so does opening another list. In a terminal: `tarab list --where 'genre:rap plays>3'`.
 - **Now playing**: the cover, the next song, and beside them the lyrics or **Up next**: the list of the
   player (mpv), also when it was started in a terminal. Double-click or Enter plays a song of it now; drag it by its
-  handle, or Alt+U and Alt+D, to move it; Delete or the cross takes it out. The lyrics follow the song, word by word when their times are known.
+  handle to where the line is, or Alt+U and Alt+D, to move it; Delete or the cross takes it out. The lyrics follow the song, word by word when their times are known.
   Scroll to read elsewhere: they come back after 5 s, or at once with **Follow the song**.
 - **Fetch lyrics**: in the menu of one or several songs, and as a button on Now playing and in the details of a song
   that has none, or none with times. What is found shows at once, also for the song that plays. If nobody has them,
@@ -320,7 +320,8 @@ nothing: `tests/test_architecture.py` lists the places that may have one, each w
 `components/menus/` has one menu for each kind of thing, as data: the right click, the keyboard and the “…” all draw it
 (`panel.rs`, as CPUI opens such menus only with the mouse). `state/asked.rs` names what they ask for, and
 `picked.rs` and `playlist_actions.rs` do it. Every key is a line of the table in `nav/keys.rs`, which the keymap, the
-tooltips and the help read. `dragging.rs` holds the songs on the pointer, and `components/drop_target.rs` lets go of them.
+tooltips and the help read. `dragging.rs` holds the songs on the pointer, and `components/drop_target.rs` lets go of them,
+on an area or between the rows of a list (`drop_between`).
 
 `components/card.rs` is what all cards share (keys, buttons on the cover, menu), and `shelf.rs` a row of them that
 scrolls sideways.

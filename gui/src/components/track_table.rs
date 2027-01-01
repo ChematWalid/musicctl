@@ -8,7 +8,8 @@ use super::bare_table::{bare, row_place};
 use super::column_names::column_names;
 use super::cover::cover_with;
 use super::cover_button::play_button;
-use super::drag_rows::{Rows, drag_started, drop_cell, grip, is_dragging};
+use super::drag_rows::{Rows, drag_started, grip};
+use super::drop_target::drop_between;
 use super::like_button::LikeButton;
 use super::link_text::{Look, Words, album_words, artist_words, link_text};
 use super::menus::Spot;
@@ -79,9 +80,8 @@ struct Rowing<'a> {
     selection: &'a BTreeSet<usize>,
     current: Option<(&'a str, bool)>,
     hover: RowHover,
-    /// Cells take drops only then: such a cell also takes clicks, which would not select its row.
-    droppable: bool,
-    dropped: Option<(Rows, usize)>,
+    /// Rows are dragged by a handle now: covers show no button then.
+    dragging: bool,
     played: Option<usize>,
     opened: Option<Source>,
     likes: Option<&'a Likes>,
@@ -104,18 +104,23 @@ impl TrackTable<'_> {
         let shown = columns(self);
         let declared: Vec<_> = shown.iter().map(|column| column.name.declare(&ui.theme())).collect();
         let mut rowing = Rowing::new(ui, self, &before, current);
+        let mut moved = None;
         let mut rows = |ui: &mut Ui<'_>| {
             let table = ui.table(&declared, self.tracks.len()).row_height(height);
-            table.selection(selection).selected(cursor).h_fill().show(|row, i| {
+            let table = table.selection(selection).selected(cursor).h_fill().show(|row, i| {
                 rowing.cells(row, i, &shown, (self.sortable, &mut art));
-            })
+            });
+            if self.sortable {
+                moved = drop_between(ui, &table.response(), self.tracks.len(), |_, gap| Some(gap));
+            }
+            table
         };
         let (sorted, table) = ui.column().fill().children(|ui| (self.names(ui, &shown), bare(ui, &mut rows)));
         rowing.hover.keep(ui, &table);
         let started = drag_started(ui, rowing.hover.now(&table)).filter(|_| !self.menu_open);
         let dragged = started.map(|row| if before.contains(&row) { before.clone() } else { [row].into() });
-        let Rowing { dropped, played, opened, liked, .. } = rowing;
-        let moved = dropped.map(|(Rows(positions), gap)| (positions, gap));
+        let Rowing { played, opened, liked, .. } = rowing;
+        let moved = moved.map(|(Rows(positions), gap)| (positions, gap));
         let (selected, activated, place) = self.settle(ui, &table, (selection, cursor), &before);
         let response = table.response();
         let activated = activated.or(played);
@@ -178,8 +183,7 @@ impl<'a> Rowing<'a> {
             selection,
             current,
             hover: RowHover::new(ui),
-            droppable: table.sortable && is_dragging(ui),
-            dropped: None,
+            dragging: ui.is_dragging(),
             played: None,
             opened: None,
             likes: table.likes,
@@ -209,25 +213,22 @@ impl<'a> Rowing<'a> {
 
     /// The handle of row `i`, which is quiet until the pointer is on the row.
     fn grip(&mut self, ui: &mut Ui<'_>, i: usize) {
-        let (tracks, selection, lit) = (self.tracks, self.selection, self.hover.is_on(i));
-        self.droppable(ui, i, |_, ui| grip(ui, tracks, selection, i, lit));
+        grip(ui, self.tracks, self.selection, i, self.hover.is_on(i));
     }
 
     /// Cover, title and artist of row `i`.
     fn song(&mut self, ui: &mut Ui<'_>, i: usize, art: &mut impl FnMut(&Ui<'_>, &str) -> Art) {
         let track = &self.tracks[i];
         let current = self.current.filter(|(file, _)| *file == track.file);
-        self.droppable(ui, i, |this, ui| {
-            ui.row().fill().gap(space::MEDIUM).items_center().children(|ui| {
-                let art = art(ui, &track.file);
-                cover_with(ui, &art, &track.file, size::COVER_ROW, "", |ui| {
-                    this.on_cover(ui, i, current.map(|(_, playing)| playing));
-                });
-                let artists = credits(track);
-                let look = Look::small(ui).in_row();
-                let (opened, area) = title_and_artists(ui, &track.title, &artists, look, current.is_some());
-                this.on_link(i, opened, area);
+        ui.row().fill().gap(space::MEDIUM).items_center().children(|ui| {
+            let art = art(ui, &track.file);
+            cover_with(ui, &art, &track.file, size::COVER_ROW, "", |ui| {
+                self.on_cover(ui, i, current.map(|(_, playing)| playing));
             });
+            let artists = credits(track);
+            let look = Look::small(ui).in_row();
+            let (opened, area) = title_and_artists(ui, &track.title, &artists, look, current.is_some());
+            self.on_link(i, opened, area);
         });
     }
 
@@ -269,21 +270,12 @@ impl<'a> Rowing<'a> {
     /// The button is the same before and after its cover is loaded.
     fn on_cover(&mut self, ui: &mut Ui<'_>, i: usize, playing: Option<bool>) {
         let only = playing.is_none() && self.selection.iter().eq([&i]);
-        if (self.hover.is_on(i) || only) && !self.droppable {
+        if (self.hover.is_on(i) || only) && !self.dragging {
             let play = ui.key("play", |ui| play_button(ui, &self.tracks[i].title));
             self.played = play.clicked().then_some(i).or(self.played);
             self.hover.note_button(i, &play);
         } else if let Some(playing) = playing {
             playing_mark(ui, size::COVER_ROW, playing);
-        }
-    }
-
-    /// Draws `content` in a cell of row `i`, which takes dragged rows while there are some.
-    fn droppable(&mut self, ui: &mut Ui<'_>, i: usize, content: impl FnOnce(&mut Self, &mut Ui<'_>)) {
-        if !self.droppable {
-            content(self, ui);
-        } else if let Some(drop) = drop_cell(ui, i, |ui| content(self, ui)) {
-            self.dropped = Some(drop);
         }
     }
 }

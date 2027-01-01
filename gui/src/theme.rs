@@ -295,14 +295,15 @@ pub fn stage(look: &Look, theme: Theme, tint: Tint) -> Stage {
     let (lights, most) = if dark { ([0.36, 0.25], [0.075, 0.05]) } else { ([0.87, 0.94], [0.065, 0.035]) };
     let [top, bottom] =
         [0, 1].map(|i| Lab::lch(lights[i], tint.stage.chroma().min(most[i]), tint.stage.hue()).color());
-    let backs = [top, top.mix(bottom, 0.5), bottom];
+    let background = top.mix(bottom, 0.5);
+    let backs = [top, background, bottom];
     let ink = |l: f32, least: f32| readable(Lab { l, ..Lab::of(top) }, &backs, least, dark);
     let foreground = ink(if dark { 0.97 } else { 0.2 }, 7.0);
     let theme = Theme {
-        background: top.mix(bottom, 0.5),
+        background,
         foreground,
         muted_foreground: ink(if dark { 0.74 } else { 0.5 }, READABLE),
-        muted: foreground.alpha(0.1),
+        muted: background.mix(foreground, 0.1),
         border: foreground.alpha(0.16),
         border_strong: foreground.alpha(0.3),
         ..theme
@@ -744,6 +745,7 @@ mod tests {
                 }
             }
             let t = &stage.theme;
+            assert_readable("a song under the pointer", t.foreground, t.muted.alpha(1.0), tint);
             for back in stage.colours {
                 for text in [t.accent, t.foreground, t.muted_foreground] {
                     assert_readable("Now playing", text, back, tint);

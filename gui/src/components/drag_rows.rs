@@ -10,13 +10,6 @@ use crate::theme::size;
 /// Dragged rows of a playlist: their positions, from 1.
 pub struct Rows(pub Vec<usize>);
 
-/// Whether rows are dragged now, or were in the last pass: in the frame of the drop the drag is over
-/// already, but the cells that take it must still be there.
-pub fn is_dragging(ui: &mut Ui<'_>) -> bool {
-    let dragging = ui.is_dragging();
-    ui.local_mut("dragging", || false, |before| std::mem::replace(before, dragging)) || dragging
-}
-
 /// The row that is dragged from now on: the pointer was pressed on it and then moved. `row` is the one under the
 /// pointer. True once for each press.
 pub fn drag_started(ui: &mut Ui<'_>, row: Option<usize>) -> Option<usize> {
@@ -58,32 +51,4 @@ pub fn handle<T: 'static>(ui: &mut Ui<'_>, title: &str, lit: bool, carries: impl
         let grip = grip.icon_only().ghost().small().tab_stop(false).tooltip("Drag to move").response();
         ui.drag_source(&grip, carries);
     });
-}
-
-/// `content` that dragged rows can be dropped on; returns them and the gap they go to.
-///
-/// The target needs the cell's response, which its contents depend on, so the side is that of the last frame.
-pub fn drop_cell<T: 'static>(
-    ui: &mut Ui<'_>,
-    row: usize,
-    content: impl FnOnce(&mut Ui<'_>),
-) -> Option<(T, usize)> {
-    let side = ui.local("side", || None::<bool>);
-    let accent = ui.theme().accent;
-    let ((), cell) = ui.stack().fill().children_with_response(|ui| {
-        content(ui);
-        if let Some(after) = side {
-            ui.column().fill().when(after, |c| c.justify_end()).children(|ui| {
-                ui.column().w_fill().h(size::DROP_LINE).bg(accent).children(|_| {});
-            });
-        }
-    });
-    let mut target = ui.drop_target::<T>(&cell);
-    let after = target.pointer_relative().map(|(_, y)| y > 0.5);
-    let dropped = target.drop();
-    if after != side {
-        ui.local_mut("side", || None, |side| *side = after);
-        ui.request_repaint();
-    }
-    Some((dropped?, row + usize::from(after.or(side).unwrap_or(false))))
 }

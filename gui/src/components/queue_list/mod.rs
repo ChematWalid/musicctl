@@ -10,11 +10,12 @@ use cpui::{Align, IconName, TableColumn, TableResponse, TableRow, Theme, Ui};
 pub use self::actions::{Direction, MoveKeys, queue_menu};
 use self::handles::{grip, remove_button};
 use self::pass::{Carried, Pass};
-use self::rows::{NOW_ROWS, Row, rows, song_at};
+use self::rows::{NOW_ROWS, Row, gap_for, place_of, rows, song_at};
 use super::bare_table::{bare, row_place};
 use super::cover::cover_with;
 use super::cover_button::play_button;
 use super::drag_rows::drag_started;
+use super::drop_target::drop_between;
 use super::link_text::{Look, queue_artists};
 use super::menus::known::Known;
 use super::menus::rows::hold_cursor;
@@ -71,9 +72,7 @@ impl QueueList<'_> {
         if alone { nothing_comes(ui).or(event) } else { event }
     }
 
-    /// As in the table of songs, cells that take drops also take the clicks on their row, and in the frame of
-    /// the drop the drag is over already. The chosen one is kept by its id: it stays the same song when the
-    /// list changes.
+    /// The chosen one is kept by its id: it stays the same song when the list changes.
     fn table(
         &self,
         ui: &mut Ui<'_>,
@@ -81,14 +80,12 @@ impl QueueList<'_> {
         current: usize,
         art: &mut impl FnMut(&Ui<'_>, Option<&str>) -> Art,
     ) -> Option<QueueEvent> {
-        let dragging = ui.is_dragging();
-        let dragged = ui.local_mut("dragging", || false, |before| std::mem::replace(before, dragging));
         let id = ui.local("chosen", || None::<String>);
         let is_chosen = |row: &Row| matches!(row, Row::Song(i) if Some(&self.tracks[*i].id) == id.as_ref());
         let mut pass = Pass {
             hovered: ui.local("hovered", || None),
             chosen: rows.iter().position(is_chosen),
-            dragging: dragging || dragged,
+            dragging: ui.is_dragging(),
             ..Pass::default()
         };
         let columns = columns(&ui.theme());
@@ -96,25 +93,31 @@ impl QueueList<'_> {
         let table = bare(ui, |ui| {
             let height = track_row(&ui.theme());
             let table = ui.table(&columns, rows.len()).row_height(height).selected(&mut selected);
-            table.h_fill().show(|row, at| match &rows[at] {
+            let table = table.h_fill().show(|row, at| match &rows[at] {
                 Row::Heading(text) => heading(row, text, at, rows.len(), &mut pass),
                 Row::Song(i) => self.song(row, *i, at, &mut pass, art),
-            })
+            });
+            let takes = |over, gap| gap_for(rows, over, gap);
+            let dropped = drop_between(ui, &table.response(), rows.len(), takes);
+            pass.dropped = dropped.and_then(|(Carried(id), gap)| Some((id, place_of(rows, gap)?)));
+            table
         });
         self.drag_preview(ui);
         let event = self.settle(ui, &table, rows, (selected, current), pass);
         if let Some(QueueEvent::Remove(id)) = &event {
-            let next = self.beside(id);
-            ui.local_mut(
-                "chosen",
-                || None,
-                |kept| kept.take_if(|kept| kept == id).map_or((), |_| *kept = next),
-            );
+            self.choose_beside(ui, id);
         }
         event
     }
 
-    /// The song after the one that goes, else the one before it: the keyboard stays there.
+    /// When the chosen song `id` goes, the keyboard stays beside it.
+    fn choose_beside(&self, ui: &mut Ui<'_>, id: &str) {
+        let next = self.beside(id);
+        let choose = |kept: &mut Option<String>| kept.take_if(|kept| kept == id).map_or((), |_| *kept = next);
+        ui.local_mut("chosen", || None, choose);
+    }
+
+    /// The song after the one that goes, else the one before it.
     fn beside(&self, id: &str) -> Option<String> {
         let at = self.tracks.iter().position(|track| track.id == id)?;
         let next = self.tracks.get(at + 1).or_else(|| self.tracks.get(at.checked_sub(1)?));
@@ -177,19 +180,17 @@ impl QueueList<'_> {
         let shown = pass.is_shown(at);
         row.cell(|ui| {
             if !track.current {
-                pass.droppable(ui, i, false, |ui, _| grip(ui, track, shown));
+                grip(ui, track, shown);
             }
         });
         row.cell(|ui| {
-            pass.droppable(ui, i, track.current, |ui, pass| {
-                let of = track.file.as_deref();
-                let art = art(ui, of);
-                ui.row().fill().gap(space::MEDIUM).items_center().children(|ui| {
-                    cover_with(ui, &art, of.unwrap_or(&track.label), size::COVER_ROW, "", |ui| {
-                        self.on_cover(ui, track, at, pass);
-                    });
-                    names(ui, track, at, pass);
+            let of = track.file.as_deref();
+            let art = art(ui, of);
+            ui.row().fill().gap(space::MEDIUM).items_center().children(|ui| {
+                cover_with(ui, &art, of.unwrap_or(&track.label), size::COVER_ROW, "", |ui| {
+                    self.on_cover(ui, track, at, pass);
                 });
+                names(ui, track, at, pass);
             });
         });
         let length = (track.duration > 0).then(|| clock(f64::from(track.duration)));
