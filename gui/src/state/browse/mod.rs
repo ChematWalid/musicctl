@@ -14,7 +14,7 @@ pub use self::ordering::list_key;
 pub use self::selected::Selected;
 use super::collections::About;
 use super::filter::{Facets, Filter};
-use super::library::{self, Amount, Details, Listing, Plays, Source, Track};
+use super::library::{self, Amount, Details, Listing, Playlist, Plays, Source, Track};
 use super::loaded::Loaded;
 use super::problem::Problem;
 use super::shared::Shared;
@@ -234,7 +234,7 @@ impl Browse {
         self.selection.iter().filter_map(|&i| self.shown().get(i)).collect()
     }
 
-    /// The playlist whose order the table shows, and so can change.
+    /// The playlist whose order the table shows.
     pub fn sortable(&self) -> Option<&str> {
         match &self.source {
             Source::Playlist(name) if self.applied_filter.is_empty() && self.order().key == SortKey::Own => {
@@ -242,6 +242,18 @@ impl Browse {
             }
             _ => None,
         }
+    }
+
+    /// The same, if nothing but the user gives it its order.
+    pub fn movable(&self, shared: &Shared) -> Option<&str> {
+        self.sortable().filter(|_| self.is_by_hand(shared))
+    }
+
+    /// Whether it is a playlist that nothing but the user fills.
+    pub fn is_by_hand(&self, shared: &Shared) -> bool {
+        let Source::Playlist(name) = &self.source else { return false };
+        let filled = |playlist: &Playlist| playlist.name == *name && playlist.refusal().is_some();
+        !shared.known_playlists().iter().any(filled)
     }
 
     /// The filter that is on, also while another one is being written.

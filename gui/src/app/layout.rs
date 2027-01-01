@@ -23,7 +23,6 @@ use crate::screens::refused::Listening;
 use crate::screens::setup;
 use crate::screens::tracks::Songs;
 use crate::state::asked::SongAction;
-use crate::state::browse::Browse;
 use crate::state::covers::Art;
 use crate::state::dismiss::{Dismissible, PlayingView};
 use crate::state::message::{hide_toasts, message};
@@ -59,7 +58,7 @@ impl Gui {
                         self.content(ui, width, tint);
                     });
                     self.error(ui);
-                    say_why_fixed(ui, &self.model.browse, &mut self.tracks.drag_refused);
+                    say_why_fixed(ui, &self.model, &mut self.tracks.drag_refused);
                     messages(ui, self.shared.questions.in_front);
                 });
                 self.follow_wish(ui);
@@ -281,9 +280,9 @@ fn move_keys(ui: &Ui<'_>) -> MoveKeys {
 }
 
 /// Says it once after somebody tried to drag a song of a sorted playlist, which `refused` notes.
-fn say_why_fixed(ui: &mut Ui<'_>, browse: &Browse, refused: &mut bool) {
+fn say_why_fixed(ui: &mut Ui<'_>, model: &Model, refused: &mut bool) {
     if std::mem::take(refused)
-        && let Some(why) = browse.why_fixed()
+        && let Some(why) = model.browse.why_fixed(&model.shared)
     {
         message(ui, why).action("Own order", Command::OwnOrder).key("order");
     }

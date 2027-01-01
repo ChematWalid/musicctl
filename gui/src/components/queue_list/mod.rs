@@ -97,8 +97,7 @@ impl QueueList<'_> {
                 Row::Heading(text) => heading(row, text, at, rows.len(), &mut pass),
                 Row::Song(i) => self.song(row, *i, at, &mut pass, art),
             });
-            let takes = |over, gap| gap_for(rows, over, gap);
-            let dropped = drop_between(ui, &table.response(), rows.len(), takes);
+            let dropped = drop_between(ui, &table.response(), rows.len(), gap_for);
             pass.dropped = dropped.and_then(|(Carried(id), gap)| Some((id, place_of(rows, gap)?)));
             table
         });

@@ -111,7 +111,7 @@ impl TrackTable<'_> {
                 rowing.cells(row, i, &shown, (self.sortable, &mut art));
             });
             if self.sortable {
-                moved = drop_between(ui, &table.response(), self.tracks.len(), |_, gap| Some(gap));
+                moved = drop_between(ui, &table.response(), self.tracks.len(), |gap| gap);
             }
             table
         };

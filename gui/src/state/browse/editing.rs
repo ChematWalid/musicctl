@@ -80,7 +80,7 @@ impl Browse {
     }
 
     fn move_to(&mut self, ui: &Ui<'_>, shared: &mut Shared, positions: &[usize], to: usize) {
-        let Some(name) = self.sortable().map(str::to_owned) else { return };
+        let Some(name) = self.movable(shared).map(str::to_owned) else { return };
         let is_there = positions.iter().enumerate().all(|(i, &position)| position == to + i);
         if is_there || !self.is_settled(shared) {
             return;

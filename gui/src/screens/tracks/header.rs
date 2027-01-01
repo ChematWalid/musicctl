@@ -130,7 +130,7 @@ fn toolbar(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, daily: boo
             let name = name.clone();
             shared.later(ui, move |model, ui| model.on_playlist(ui, &name, event));
         }
-        order_menu(ui, browse);
+        order_menu(ui, shared, browse);
         let albums = browse.about.as_ref().map_or(&[][..], |about| &about.albums);
         if let Some(source) = albums_menu(ui, albums) {
             shared.later(ui, |model, ui| model.open(ui, source));

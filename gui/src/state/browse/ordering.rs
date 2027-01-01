@@ -18,9 +18,9 @@ impl Browse {
     }
 
     /// Why the songs of a sorted playlist cannot be dragged.
-    pub fn why_fixed(&self) -> Option<String> {
+    pub fn why_fixed(&self, shared: &Shared) -> Option<String> {
         let key = self.order().key;
-        let movable = matches!(self.source, Source::Playlist(_)) && self.applied_filter.is_empty();
+        let movable = self.is_by_hand(shared) && self.applied_filter.is_empty();
         let by = key.name(&self.source).to_lowercase();
         (movable && key != SortKey::Own)
             .then(|| format!("Sorted by {by}. Switch to own order to move songs."))

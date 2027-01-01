@@ -2,7 +2,7 @@
 
 use cpui::{Rect, Response, Ui};
 
-use super::bare_table::{gap_top, nearest_gap, row_at};
+use super::bare_table::{gap_top, nearest_gap};
 use crate::state::dragging::{Dragged, Says};
 use crate::theme::size;
 
@@ -29,20 +29,19 @@ pub fn drop_target(
 /// Lets a dragged `T` be dropped between the `count` rows of a [`bare`](super::bare_table::bare) `table`, wherever the
 /// pointer is on it; returns it and the gap it goes to. It is called where the table is drawn, directly after it.
 ///
-/// `takes` is asked with the row under the pointer, if there is one, and the gap nearest to the pointer. It tells the gap
-/// that the drop goes to, which a line shows, or `None` where nothing can be dropped.
+/// `takes` tells the gap that the drop goes to, which a line shows, for the one nearest to the pointer.
 pub fn drop_between<T: 'static>(
     ui: &mut Ui<'_>,
     table: &Response,
     count: usize,
-    takes: impl FnOnce(Option<usize>, usize) -> Option<usize>,
+    takes: impl FnOnce(usize) -> usize,
 ) -> Option<(T, usize)> {
     let mut target = ui.drop_target::<T>(table);
     if !target.hovered() {
         return None;
     }
     let dropped = target.drop();
-    let gap = takes(row_at(ui, table, count), nearest_gap(ui, table, count)?)?;
+    let gap = takes(nearest_gap(ui, table, count)?);
     if dropped.is_none() {
         let (top, accent) = (gap_top(ui, table, gap, size::DROP_LINE), ui.theme().accent);
         let line = ui.column().absolute().top(top).left(0).right(0).h(size::DROP_LINE);

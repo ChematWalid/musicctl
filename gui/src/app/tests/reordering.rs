@@ -154,7 +154,7 @@ fn a_list_that_is_scrolled_takes_a_song_where_it_is_let_go() {
     check(&client, &mut harness, "Song 13", &places);
 }
 
-/// The rows 0, 2 and 4 are headings. A heading takes nothing, and nothing goes before the song that plays.
+/// The rows 0, 2 and 4 are headings: there a song goes to the nearest gap. Nothing goes before the song that plays.
 #[test]
 fn the_queue_takes_a_song_on_its_whole_rows() {
     let (client, mut harness) = up_next();
@@ -177,9 +177,10 @@ fn the_queue_takes_a_song_on_its_whole_rows() {
         ("plays, upper half", (title, rows[1].y + over.h * 0.3), plays),
         ("plays, lower edge", (title, rows[1].bottom() - NEAR), plays),
         ("plays, length", (length, rows[1].y + over.h * 0.3), plays),
-        ("first heading", (title, middle(0)), ""),
-        ("second heading", (title, middle(2)), ""),
-        ("third heading", (title, middle(4)), ""),
+        ("first heading", (title, middle(0)), plays),
+        ("second heading", (title, middle(2)), plays),
+        ("third heading, upper half", (title, rows[4].y + NEAR), "player queue move 7-7 4"),
+        ("third heading, lower half", (title, rows[4].bottom() - NEAR), "player queue move 7-7 4"),
     ];
     check(&client, &mut harness, "Seven", &places);
     let below = (title, rows.last().unwrap().bottom() + NEAR);
@@ -263,4 +264,28 @@ fn a_list_in_another_order_and_the_library_take_no_song() {
     harness.app.shared.stale = true;
     wait(&mut harness, |gui| idle(gui) && gui.browse.shown().len() == MANY);
     no_song_moves(&mut harness);
+}
+
+/// A rule or a new day fills it again, in an order of its own.
+#[test]
+fn a_playlist_that_tarab_fills_keeps_its_order() {
+    for kind in ["smart", "daily"] {
+        let (client, mut harness) = start();
+        answer(&client, "list", json!([{"name": "Mix", "tracks": 5, "kind": kind}]));
+        answer(&client, "list ", songs(5));
+        harness.app.shared.stale = true;
+        wait(&mut harness, |gui| idle(gui) && gui.browse.shown().len() == 5);
+        assert!(harness.find(Role::Button, "Drag Song 1").is_none(), "{kind}: it has a handle");
+        harness.secondary_click_at(harness.all(Role::Row)[1].center());
+        harness.settle();
+        assert!(harness.find(Role::MenuItem, "Remove").is_some());
+        assert!(harness.find(Role::MenuItem, "Move").is_none(), "{kind}: the menu moves it");
+        harness.key(cpui::Key::Escape);
+        harness.settle();
+        calls(&client);
+        harness.app.browse.select([1]);
+        harness.shortcut(cpui::Shortcut::parse("alt-d").unwrap());
+        harness.settle();
+        assert!(calls(&client).iter().all(|line| !line.contains(" move ")), "{kind}: a key moves it");
+    }
 }

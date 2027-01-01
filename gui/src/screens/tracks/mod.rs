@@ -179,7 +179,7 @@ impl Tracks {
             numbered: matches!(browse.source, Source::Playlist(_)),
             likes: Some(&shared.likes),
             lyrics: browse.source.words().is_some(),
-            sortable: browse.sortable().is_some() && !shared.editing,
+            sortable: browse.movable(shared).is_some() && !shared.editing,
             menu_open: self.menu,
             order: Some(browse.order()),
             width,
@@ -212,7 +212,7 @@ impl Tracks {
         }
         self.drag_refused |= ui.input().released
             && is_over(ui, shared.dragged.as_ref(), events.response.rect())
-            && browse.sortable().is_none();
+            && browse.movable(shared).is_none();
         if let Some(key) = events.sorted {
             browse.set_order(browse.order().clicked(key));
         }

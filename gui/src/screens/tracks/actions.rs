@@ -18,7 +18,7 @@ pub fn actions<'a>(browse: &Browse, shared: &'a Shared) -> TrackActions<'a> {
     let lyrics = selected.iter().any(|t| shared.lyrics.wanted(&t.file));
     let entry = InPlaylist {
         pinned: selected.iter().any(|t| t.pinned),
-        sortable: browse.sortable().is_some(),
+        sortable: browse.movable(shared).is_some(),
         gaps: browse.gaps(),
         shown: browse.shown().len(),
     };

@@ -5,16 +5,16 @@ use cpui::Ui;
 use crate::components::problem::problem_with_help;
 use crate::components::sort_menu::{SortOption, sort_menu};
 use crate::state::browse::Browse;
-use crate::state::library::Source;
+use crate::state::shared::Shared;
 use crate::state::sorting::{Key, Order, SortKey};
 
-pub fn order_menu(ui: &mut Ui<'_>, browse: &mut Browse) {
+pub fn order_menu(ui: &mut Ui<'_>, shared: &Shared, browse: &mut Browse) {
     let order = browse.order();
-    let is_playlist = matches!(browse.source, Source::Playlist(_));
+    let movable = browse.is_by_hand(shared);
     let option = |key: SortKey| SortOption {
         key,
         name: key.name(&browse.source),
-        about: (is_playlist && key == SortKey::Own).then_some("To move songs"),
+        about: (movable && key == SortKey::Own).then_some("To move songs"),
         directions: key.directions(),
     };
     let options: Vec<_> = SortKey::all().map(option).collect();

@@ -50,14 +50,13 @@ pub fn song_at(rows: &[Row], at: usize, before: Option<usize>) -> Option<usize> 
     })
 }
 
-/// The gap between rows for a song that is let go on the row `over`, nearest to `gap`. A heading takes none, and nothing
-/// goes before the song that plays.
-pub fn gap_for(rows: &[Row], over: Option<usize>, gap: usize) -> Option<usize> {
-    let on_heading = over.is_some_and(|at| matches!(rows[at], Row::Heading(_)));
-    (!on_heading).then_some(gap.max(NOW_ROWS))
+/// The gap nearest to `gap` that takes a song: nothing goes before the one that plays.
+pub fn gap_for(gap: usize) -> usize {
+    gap.max(NOW_ROWS)
 }
 
-/// The place in the player's list, from 0, that the gap before row `gap` stands for.
+/// The place in the player's list, from 0, that the gap before row `gap` stands for. Above a heading it is
+/// behind the song before, and below it before the one after.
 pub fn place_of(rows: &[Row], gap: usize) -> Option<usize> {
     match (rows.get(gap.checked_sub(1)?), rows.get(gap)) {
         (Some(Row::Song(before)), _) => Some(before + 1),
@@ -100,11 +99,8 @@ mod tests {
     fn a_song_goes_behind_the_one_before_it_also_where_the_list_starts_again() {
         let heading = || Row::Heading(String::new());
         let rows = [heading(), Row::Song(2), heading(), Row::Song(3), heading(), Row::Song(0), Row::Song(1)];
-        let place = |over, gap| gap_for(&rows, over, gap).and_then(|gap| place_of(&rows, gap));
-        assert_eq!([place(Some(1), 1), place(Some(1), 2)], [Some(3); 2], "on the one that plays");
-        assert_eq!([place(Some(3), 3), place(Some(3), 4)], [Some(3), Some(4)]);
-        assert_eq!([place(Some(5), 5), place(Some(5), 6), place(None, 7)], [Some(0), Some(1), Some(2)]);
-        assert_eq!([place(Some(0), 0), place(Some(2), 3), place(Some(4), 4)], [None; 3], "on a heading");
+        let places: Vec<_> = (0..=rows.len()).map(|gap| place_of(&rows, gap_for(gap))).collect();
+        assert_eq!(places, [3, 3, 3, 3, 4, 0, 1, 2].map(Some));
     }
 
     #[test]
