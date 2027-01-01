@@ -22,7 +22,6 @@ use crate::screens::programs;
 use crate::screens::refused::Listening;
 use crate::screens::setup;
 use crate::screens::tracks::Songs;
-use crate::state::asked::SongAction;
 use crate::state::covers::Art;
 use crate::state::dismiss::{Dismissible, PlayingView};
 use crate::state::message::{hide_toasts, message};
@@ -192,7 +191,7 @@ impl Gui {
             PlayerEvent::Like => self.like_playing(ui),
             PlayerEvent::Song(action) => self.on_playing(ui, action),
             PlayerEvent::Open(source) => self.open(ui, source),
-            PlayerEvent::Drop => shared.drop_on(ui, SongAction::Queue),
+            PlayerEvent::Drop(deed) => shared.let_go(ui, deed),
             PlayerEvent::Previous => shared.control(ui, args!["previous"]),
             PlayerEvent::Toggle => player.toggle(ui, shared),
             PlayerEvent::Next => shared.control(ui, args!["next"]),

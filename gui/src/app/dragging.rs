@@ -10,7 +10,7 @@ use crate::components::cover::cover;
 use crate::components::sidebar::SidebarForm;
 use crate::nav::Page;
 use crate::state::covers::Art;
-use crate::state::dragging::Says;
+use crate::state::dragging::{Offer, Says};
 use crate::theme::{motion, size, space};
 
 /// What opens when songs are held over it.
@@ -142,7 +142,7 @@ fn label(ui: &mut Ui<'_>, (art, file): (&Art, &str), name: &str, says: Option<Sa
             cover(ui, art, file, size::COVER_ROW);
             ui.column().max_w(size::DRAG_LABEL).children(|ui| {
                 ui.text(name).truncate().font_medium();
-                if let Some(Ok(text) | Err(text)) = says {
+                if let Some(Ok(Offer { says: text, .. }) | Err(text)) = says {
                     ui.text(text).muted().text_sm().truncate();
                 }
             });

@@ -6,14 +6,13 @@ use cpui::{IconName, Rect, Ui};
 use super::nav_item::{Badge, Line};
 use super::playlist_row::PlaylistRow;
 use super::{NavEvent, SidebarEvent, SidebarForm, SidebarProps};
-use crate::components::drop_target::{drop_target, is_over};
+use crate::components::drop_target::{drop_on, is_over};
 use crate::components::fade_edge::{Edge, fade_edge};
 use crate::components::menus::playlist::{PlaylistMenu, library_menu};
 use crate::components::menus::{Spot, menu_on};
 use crate::nav::Page;
 use crate::state::covers::Art;
 use crate::state::library::Playlist;
-use crate::state::playlists::Target;
 use crate::theme::space;
 
 /// Where it is `roomy` they scroll by themselves.
@@ -39,9 +38,9 @@ pub(super) fn playlists(
         (event, under) = rows(ui, props, art);
     }
     if let Some((playlist, area)) = under
-        && drop_target(ui, props.dragged, area, |dragged| dragged.to(playlist))
+        && let Some(deed) = drop_on(ui, props.dragged, area, playlist)
     {
-        event = Some(SidebarEvent::Drop(Target::Existing(playlist.name.clone())));
+        event = Some(SidebarEvent::Drop(deed));
     }
     event
 }

@@ -17,13 +17,12 @@ use crate::components::problem::problem_with_help;
 use crate::components::reading::waiting;
 use crate::components::sort_menu::{SortOption, sort_menu};
 use crate::nav::{Command, Page};
-use crate::state::asked::{LibraryAction, SongAction};
+use crate::state::asked::LibraryAction;
 use crate::state::daily::{Daily, Today};
 use crate::state::library::{Kind, Playlist, Source};
 use crate::state::overview::{Overview, View, daily_first};
 use crate::state::player::Player;
 use crate::state::playlist_order::PlaylistKey;
-use crate::state::playlists::Target;
 use crate::state::shared::Shared;
 use crate::state::smart::Smart;
 use crate::state::sorting::{Key, Order};
@@ -76,9 +75,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
             toolbar(ui, overview);
             match playlists(ui, shared, overview, daily, player, width) {
                 Some(GridEvent::Card(name, event)) => on_card(ui, shared, name, event),
-                Some(GridEvent::Drop(name)) => {
-                    shared.drop_on(ui, SongAction::Add(Target::Existing(name)));
-                }
+                Some(GridEvent::Drop(deed)) => shared.let_go(ui, deed),
                 Some(GridEvent::Daily(event)) => carry_out(ui, shared, daily, Some(event)),
                 None => {}
             }
@@ -225,7 +222,7 @@ fn on_table(overview: &mut Overview, event: Option<TableEvent>) -> Option<GridEv
             None
         }
         TableEvent::Card(name, event) => Some(GridEvent::Card(name, event)),
-        TableEvent::Drop(name) => Some(GridEvent::Drop(name)),
+        TableEvent::Drop(deed) => Some(GridEvent::Drop(deed)),
     }
 }
 
