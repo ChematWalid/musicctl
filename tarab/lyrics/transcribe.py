@@ -18,7 +18,6 @@ from tempfile import TemporaryDirectory
 
 from ..core import jobs
 from ..core.config import MusicConfig
-from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
 from ..core.naming import fold
 from ..core.progress import StepProgress, no_progress
@@ -27,7 +26,8 @@ from ..errors import SettingError, TarabError
 from ..platform.files import read_bytes
 from ..platform.processes import low_priority
 from ..platform.programs import find_program
-from .files import MACHINE_TAG, sidecar, words_path
+from .by_hand import write_down
+from .files import MACHINE_TAG, words_path
 from .fix import state_of
 from .lrc import LyricLine, render
 from .origins import Origins
@@ -206,7 +206,7 @@ def transcribe_all(
                 if reason := why_not(path):
                     report.skipped[path.name] = reason
                     continue
-                atomic_write_text(sidecar(path), f"{MACHINE_TAG}\n{render(lines)}")
+                write_down(cfg, path, f"{MACHINE_TAG}\n{render(lines)}")
             report.written.append(path.name)
         except (TarabError, OSError, ValueError, KeyError, TypeError) as exc:
             log.warning("Transcribing %s failed: %s", path.name, exc)

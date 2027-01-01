@@ -752,7 +752,8 @@ tarab list Liked --where has_lyrics:no | tarab lyrics transcribe
 - The result is a guess. With the small `base` model only about half of the words of a clear English
   song were right, and almost none of an Egyptian Arabic one: use `small` or larger, above all for Arabic.
 - Real lyrics are never overwritten, and `lyrics fix` replaces a guess when it finds real ones.
-- To let Whisper try again: `tarab lyrics transcribe "harbour" --force --no-fetch`. It only replaces its own lyrics.
+- To let Whisper try again: `tarab lyrics transcribe "harbour" --force --no-fetch`. It only replaces its own lyrics,
+  and `tarab undo --lyrics FILE` brings the ones before back.
 - After correcting a `.lrc` in an editor, delete its first line (`[by:Tarab speech-to-text...]`) so it counts as yours,
   or save it with `tarab lyrics edit`, which does that.
 

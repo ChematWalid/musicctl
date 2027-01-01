@@ -1,4 +1,4 @@
-"""Editing and removing the lyrics of a song, wherever they are from, and taking that back."""
+"""Changing the lyrics of a song because somebody asked for it, wherever they are from, and taking that back."""
 
 from __future__ import annotations
 
@@ -32,15 +32,24 @@ def remove(cfg: MusicConfig, song: Path, dry_run: bool = False) -> None:
     _replace(cfg, song, Saved(REMOVED, None, None, []), dry_run)
 
 
+def write_down(cfg: MusicConfig, song: Path, text: str) -> None:
+    """Put what was heard in `song` into its `.lrc`. Its tags and the times of its words stay."""
+    _replace(cfg, song, Saved("", _packed(text), _kept(words_path(song)), embedded(song)), dry_run=False)
+
+
 def undo(cfg: MusicConfig, song: Path, dry_run: bool = False) -> None:
     """
-    Take back the last change of the lyrics of `song` by hand; a second time does it again.
+    Take back the last edit or removal of the lyrics of `song`, or that they were written down by listening.
+
+    A second time does it again.
 
     What came since is not lost either: it is what the second time brings back.
     """
     noted = Origins(cfg.state_dir).songs.get(song.name)
     if noted is None or noted.before is None:
-        raise UsageError(f"The lyrics of '{song.name}' were neither edited nor removed.")
+        raise UsageError(
+            f"The lyrics of '{song.name}' were neither edited nor removed, nor written down by listening."
+        )
     _replace(cfg, song, noted.before, dry_run)
 
 

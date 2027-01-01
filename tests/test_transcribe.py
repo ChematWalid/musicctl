@@ -272,3 +272,19 @@ def test_only_a_transcript_is_transcribed_again(lib: Path, capsys: pytest.Captur
     skipped = run(lib, capsys, "transcribe", "Gamma - Three.mp3", *again[1:])[1]["data"]["skipped"]
     assert skipped == {song.name: "its lyrics were removed by hand"}
     assert run(lib, capsys, *again)[1]["data"]["written"] == [song.name]
+
+
+def test_writing_down_again_can_be_taken_back(lib: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A second time it is the new transcript again. The first transcript can be taken back in the same way."""
+    song = lib / "Tracks" / "Alpha - One.mp3"
+    lrc, old = song.with_suffix(".lrc"), f"{MACHINE_TAG}\n[00:00.00]Old guess\n"
+    undo = ["-c", str(lib / "config.toml"), "undo", "--lyrics", song.name]
+    run(lib, capsys, "transcribe", song.name)
+    assert run(lib, capsys, "read", song.name)[1]["data"]["can_undo"] is True
+    assert main(undo) == 0 and not lrc.exists()
+    lrc.write_text(old, encoding="utf-8")
+    run(lib, capsys, "transcribe", song.name, "--force", "--no-fetch")
+    new = lrc.read_text(encoding="utf-8")
+    assert "Hello darkness" in new
+    assert main(undo) == 0 and lrc.read_text(encoding="utf-8") == old
+    assert main(undo) == 0 and lrc.read_text(encoding="utf-8") == new and read(song).machine

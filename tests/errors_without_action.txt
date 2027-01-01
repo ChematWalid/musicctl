@@ -270,6 +270,7 @@ lyrics/told.py _ms 2
 lyrics/told.py _text 1
 lyrics/told.py checked 3
 lyrics/told.py from_json 1
+lyrics/told.py from_lrc 2
 commands/phone.py _password 1
 commands/phone.py _serve 1
 commands/phone.py check 1

@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from ..errors import UsageError
 from .files import read, read_words
-from .lrc import LyricLine, is_synced, parse, render
+from .lrc import LyricLine, is_synced, parse, render, stamp, unreadable
 from .words import Word, WordLine, parse_enhanced
 
 STEP_MS = 10
@@ -51,6 +51,14 @@ def lines_of(path: Path) -> list[dict[str, Any]]:
     return timed(path) or [{"start": None, "end": None, "text": text, "words": []} for text in plain]
 
 
+def as_text(lines: Iterable[dict[str, Any]]) -> str:
+    """`lines_of` for somebody who edits them: one line each, with its time in front if it has one."""
+    return "\n".join(
+        line["text"] if line["start"] is None else f"[{stamp(_ms(line['start']))}] {line['text']}".rstrip()
+        for line in lines
+    )
+
+
 def from_json(text: str) -> list[Line]:
     """Lines as `lines_of` tells them; `end` and everything else is left out. Raises `UsageError`."""
     try:
@@ -75,15 +83,50 @@ def _ms(seconds: object) -> int:
         raise TypeError(f"no number of seconds: {seconds!r}")
     if not math.isfinite(seconds) or seconds < 0:
         raise ValueError(f"no time in a song: {seconds}")
-    return round(seconds * 1000 / STEP_MS) * STEP_MS
+    return _step(seconds * 1000)
+
+
+def _step(ms: float) -> int:
+    return round(ms / STEP_MS) * STEP_MS
 
 
 def from_lrc(text: str) -> list[Line]:
-    """Lines of a `.lrc`, with the times of the words if it has any, or of a text without times."""
+    """
+    Lines of a `.lrc`, with the times of the words if it has any, or of a text without times.
+
+    Raises `UsageError` with the number of a line that would not come along. Heads such as `[ar:…]` are no lyrics.
+    """
     if not is_synced(text):
         return [Line(None, line) for line in text.strip().splitlines()]
+    if lost := unreadable(text):
+        number, line = lost
+        if is_synced(line):
+            raise UsageError(f"Line {number} has a time behind other words. Times go in front of the line.")
+        raise UsageError(
+            f"Line {number} has no time, but others have one. Put one in front, such as [00:21.00], "
+            "or take all times away."
+        )
     words = {line.ms: line.words for line in parse_enhanced(text)}
-    return [Line(line.ms, line.text, words.get(line.ms, ())) for line in parse(text)]
+    return [Line(_step(line.ms), line.text, words.get(line.ms, ())) for line in parse(text)]
+
+
+def from_edited(text: str, before: list[WordLine]) -> list[Line]:
+    """
+    The lines of `as_text` after somebody edited it, in the same way.
+
+    The text shows no times of words: a line that is still the same one of `before` keeps them, and takes them along
+    when it was moved. Of several with one text, such as a chorus, it is the nearest.
+    """
+    measured = [line for line in before if not line.estimated]
+
+    def known(line: Line) -> Line:
+        same = [it for it in measured if it.text.split() == line.text.split()]
+        if line.words or line.ms is None or not same:
+            return line
+        ms = line.ms
+        return replace(line, words=min(same, key=lambda it: abs(it.ms - ms)).words)
+
+    return [known(line) for line in from_lrc(text)]
 
 
 def checked(lines: Iterable[Line], before: list[WordLine]) -> list[Line]:

@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .lrc import LyricLine
+from .lrc import LyricLine, stamp
 
 _LINE = re.compile(r"^\[(\d{1,3}):(\d{1,2}(?:\.\d{1,3})?)\](.*)$")
 _WORD = re.compile(r"<(\d{1,3}):(\d{1,2}(?:\.\d{1,3})?)>(.*?)(?=<\d{1,3}:\d|$)")
@@ -49,11 +49,6 @@ class WordLine:
 
 def _ms(minutes: str, seconds: str) -> int:
     return round((int(minutes) * 60 + float(seconds)) * 1000)
-
-
-def _stamp(ms: int) -> str:
-    minutes, rest = divmod(ms, 60_000)
-    return f"{minutes:02d}:{rest / 1000:05.2f}"
 
 
 def syllables(word: str) -> int:
@@ -98,8 +93,7 @@ def render_enhanced(lines: list[WordLine]) -> str:
     """Enhanced LRC text."""
     return (
         "\n".join(
-            f"[{_stamp(line.ms)}]" + "".join(f"<{_stamp(w.ms)}>{w.text}" for w in line.words)
-            for line in lines
+            f"[{stamp(line.ms)}]" + "".join(f"<{stamp(w.ms)}>{w.text}" for w in line.words) for line in lines
         )
         + "\n"
     )

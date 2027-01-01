@@ -34,6 +34,7 @@ NOTHING = {
             "list filter field lyrics",
             "lyrics language",
             "lyrics lines",
+            "lyrics text",
             "play url",
         ),
         *("recommend tag", "recommend keep_as", "serve host", "setup find_artist", "slice range_spec"),

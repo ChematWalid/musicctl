@@ -335,3 +335,66 @@ def test_a_damaged_note_is_no_empty_one(cfg: MusicConfig, run: Run) -> None:
     (cfg.state_dir / FILENAME).write_text('{"Alpha - One.mp3": {"name": "edited"}}', encoding="utf-8")
     assert "is damaged" in run("lyrics", "fix", code=1)
     assert read(song).kind == "none"
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("[ar:x]\n\n[00:01.00]a\nno time here\n[00:03.00]b", "Line 4 has no time"),
+        ("[00:01.00]a\n[Chorus]\n[00:03.00]b", "Line 2 has no time"),
+        ("[00:01.00]a\nbefore [00:02.00]after", "Line 2 has a time behind"),
+        ("[00:01.00]one [00:02.00]two", "Line 1 has a time behind"),
+    ],
+)
+def test_a_line_that_would_be_lost_is_named(
+    cfg: MusicConfig, run: Run, tmp_path: Path, text: str, said: str
+) -> None:
+    song = mp3(cfg.tracks_dir, NAME)
+    write(song, [LyricLine(1000, "Before")], cfg.playlists_dir)
+    before, file = everything(song), tmp_path / "new.lrc"
+    file.write_text(text, encoding="utf-8")
+    assert said in run("lyrics", "edit", NAME, "--from", str(file), code=2)
+    assert said in run("lyrics", "edit", NAME, "--text", text, code=2)
+    assert everything(song) == before
+
+
+def test_heads_empty_lines_repeats_and_thousandths_are_no_mistakes(cfg: MusicConfig) -> None:
+    song = mp3(cfg.tracks_dir, NAME)
+    by_hand.edit(
+        cfg,
+        song,
+        from_lrc("\ufeff[ar:x]\n[#:y]\n\n[00:12.345]One\n[00:01.00] [00:20.00]Chorus\n[00:30.00]\n"),
+    )
+    assert read(song).lines == [
+        LyricLine(1000, "Chorus"),
+        LyricLine(12340, "One"),
+        LyricLine(20000, "Chorus"),
+        LyricLine(30000, ""),
+    ]
+
+
+def test_an_edited_text_keeps_the_times_of_the_words_that_are_the_same(cfg: MusicConfig, run: Run) -> None:
+    """The first line is moved by a second, the second is another one now, and of the chorus each has its own."""
+    song = mp3(cfg.tracks_dir, NAME)
+    timed = ((1000, "Put it "), (3000, "Bad "), (5000, "La "), (9000, "La "))
+    words_path(song).write_text(
+        "".join(
+            f"[00:0{ms // 1000}.00]<00:0{ms // 1000}.00>{word}<00:0{ms // 1000}.50>on\n" for ms, word in timed
+        )
+    )
+    write(song, [LyricLine(ms, f"{word}on") for ms, word in timed], cfg.playlists_dir)
+    told = run("lyrics", "read", NAME)
+    assert told["text"] == "[00:01.00] Put it on\n[00:03.00] Bad on\n[00:05.00] La on\n[00:09.00] La on"
+    run("lyrics", "edit", NAME, "--text", told["text"])
+    assert run("lyrics", "read", NAME)["lines"][:3] == told["lines"][:3]
+    text = told["text"].replace("[00:01.00]", "[00:02.00]").replace("Bad", "Good")
+    run("lyrics", "edit", NAME, "--text", text)
+    starts = [[word["start"] for word in line["words"]] for line in run("lyrics", "read", NAME)["lines"]]
+    assert starts == [[2.0, 2.5], [3.0], [5.0, 5.5], [9.0, 9.5]]
+
+
+def test_a_text_without_times_comes_back_as_it_is(cfg: MusicConfig, run: Run) -> None:
+    mp3(cfg.tracks_dir, NAME)
+    run("lyrics", "edit", NAME, "--text", "One\n\nTwo")
+    assert run("lyrics", "read", NAME)["text"] == "One\n\nTwo"
+    run("lyrics", "edit", NAME, "--text", "One", "--lines", "[]", code=2)

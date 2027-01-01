@@ -7,9 +7,10 @@ from pathlib import Path
 
 from ..errors import UsageError
 from ..lyrics.by_hand import edit, remove
+from ..lyrics.files import read_words
 from ..lyrics.fix import state_of
 from ..lyrics.origins import SPEECH, Origins, in_words
-from ..lyrics.told import Line, from_json, from_lrc, lines_of
+from ..lyrics.told import Line, as_text, from_edited, from_json, from_lrc, lines_of
 from ..platform.reading import read_text
 from .base import Context
 
@@ -34,6 +35,7 @@ def read_song(ctx: Context, songs: list[Path]) -> int:
         "origin_in_words": in_words(origin),
         "can_transcribe_again": origin == SPEECH,
         "can_undo": bool(noted and noted.before),
+        "text": as_text(lines),
         "lines": lines,
     }
     texts = [line["text"] for line in lines]
@@ -41,11 +43,15 @@ def read_song(ctx: Context, songs: list[Path]) -> int:
     return 0
 
 
-def _given(ctx: Context) -> list[Line]:
+def _given(ctx: Context, song: Path) -> list[Line]:
     """The lyrics that came with the command."""
-    lines, source = ctx.args.lines, ctx.args.from_file
-    if (lines is None) == (source is None):
-        raise UsageError("`lyrics edit` takes the new lyrics from --from FILE or from --lines JSON.")
+    text, lines, source = ctx.args.text, ctx.args.lines, ctx.args.from_file
+    if [text, lines, source].count(None) != 2:
+        raise UsageError(
+            "`lyrics edit` takes the new lyrics from one of --from FILE, --text TEXT and --lines JSON."
+        )
+    if text is not None:
+        return from_edited(text, read_words(song))
     if lines is not None:
         return from_json(lines)
     try:
@@ -58,7 +64,8 @@ def _given(ctx: Context) -> list[Line]:
 
 def edit_song(ctx: Context, songs: list[Path]) -> int:
     """Execute `lyrics edit`."""
-    song, lines = _only(songs), _given(ctx)
+    song = _only(songs)
+    lines = _given(ctx, song)
     with ctx.changing():
         edit(ctx.cfg, song, lines, ctx.dry_run)
     verb = "Would save" if ctx.dry_run else "Saved"

@@ -32,7 +32,9 @@ def configure(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--tags", metavar="FILE", help="Take back the last `tag edit` of this song")
     p.add_argument(
-        "--lyrics", metavar="FILE", help="Take back the last `lyrics edit` or `remove` of this song"
+        "--lyrics",
+        metavar="FILE",
+        help="Take back the last `lyrics edit`, `remove` or `transcribe` of this song",
     )
     p.add_argument("--theme", action="store_true", help="Take back the last change of the themes of the GUI")
     p.add_argument("--no-refresh", action="store_true", help="Skip refreshing players")

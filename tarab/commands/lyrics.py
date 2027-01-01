@@ -71,6 +71,9 @@ def configure(p: argparse.ArgumentParser) -> None:
         help="edit: a .lrc or a text with the new lyrics (- is stdin)",
     )
     p.add_argument(
+        "--text", help="edit: the new lyrics, as `text` of `read --json`: [mm:ss.cc] in front of each line"
+    )
+    p.add_argument(
         "--lines", metavar="JSON", help='edit: the new lyrics as `read --json` has them: [{"start", "text"}]'
     )
 
@@ -255,8 +258,8 @@ TAKES_SONGS = ("check", "fix", "transcribe", *BY_HAND)
 def run(ctx: Context) -> int:
     """Execute `lyrics`."""
     action = ctx.args.action
-    if action != "edit" and (ctx.args.from_file is not None or ctx.args.lines is not None):
-        raise UsageError("--from and --lines go with `lyrics edit`.")
+    if action != "edit" and any(it is not None for it in (ctx.args.from_file, ctx.args.text, ctx.args.lines)):
+        raise UsageError("--from, --text and --lines go with `lyrics edit`.")
     if ctx.args.tracks and action not in TAKES_SONGS:
         raise UsageError(f"`lyrics {action}` takes no song names; only {', '.join(TAKES_SONGS)} do.")
     return ACTIONS[action](ctx)
