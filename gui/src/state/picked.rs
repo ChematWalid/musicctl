@@ -51,6 +51,12 @@ impl Picked {
         Picked { source, order: String::new(), songs: Vec::new() }
     }
 
+    /// These `tracks` of `source`, in this `order`. `None` without any, which would mean all.
+    pub fn of<'a>(source: &Source, order: String, tracks: impl Iterator<Item = &'a Track>) -> Option<Picked> {
+        let songs: Vec<_> = tracks.map(Named::from).collect();
+        (!songs.is_empty()).then(|| Picked { source: source.clone(), order, songs })
+    }
+
     /// One song of the library.
     pub fn song(song: Named) -> Picked {
         Picked { songs: vec![song], ..Picked::all(Source::Library) }

@@ -9,7 +9,6 @@ use super::client::Client;
 use super::collections::{self, About};
 use super::filter::Facets;
 use super::problem::Problem;
-use super::selection::Selectable;
 pub use super::source::Source;
 use crate::args;
 
@@ -47,18 +46,6 @@ pub struct Playlist {
     pub last_played: Option<f64>,
     /// The name as it is compared: without case, accents and a leading "The".
     pub sort_name: String,
-}
-
-impl Selectable for Playlist {
-    fn key(&self) -> Option<&str> {
-        Some(&self.name)
-    }
-}
-
-impl Selectable for Track {
-    fn key(&self) -> Option<&str> {
-        Some(&self.file)
-    }
 }
 
 impl Playlist {

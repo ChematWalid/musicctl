@@ -2,6 +2,8 @@
 
 mod examples;
 
+use std::collections::BTreeSet;
+
 use cpui::{IconName, Key, Ui};
 
 use self::examples::{EXAMPLES, examples};
@@ -16,9 +18,9 @@ use crate::components::query_reference::query_reference;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::nav::Command;
 use crate::state::covers::Art;
-use crate::state::dragging::Dragged;
+use crate::state::dragging::{Draggable, Dragged};
 use crate::state::library::{Source, Track};
-use crate::state::picked::{Named, Picked};
+use crate::state::picked::Picked;
 use crate::state::player::Player;
 use crate::state::query::{self, Answer};
 use crate::state::selection::Selection;
@@ -65,8 +67,16 @@ fn has_file(track: &Track) -> bool {
 
 /// Those of `tracks` that the library has; `None` if it has none of them.
 fn pick<'a>(tracks: impl Iterator<Item = &'a Track>) -> Option<Picked> {
-    let songs: Vec<_> = tracks.filter(|track| track.is_there()).map(Named::from).collect();
-    (!songs.is_empty()).then(|| Picked { songs, ..Picked::all(Source::Library) })
+    Picked::of(&Source::Library, String::new(), tracks.filter(|track| track.is_there()))
+}
+
+/// The songs that a query found.
+struct Found<'a>(&'a [Track]);
+
+impl Draggable for Found<'_> {
+    fn carries(&self, rows: &BTreeSet<usize>) -> Option<Dragged> {
+        pick(rows.iter().filter_map(|&row| self.0.get(row))).map(Dragged::new)
+    }
 }
 
 impl Query {
@@ -216,7 +226,8 @@ impl Query {
             numbered: false,
             lyrics: false,
             likes: None,
-            sortable: false,
+            place: None,
+            dragged: shared.dragged.as_ref(),
             menu_open: self.menu,
             order: None,
             width: 0.0,
@@ -226,9 +237,8 @@ impl Query {
             if file.is_empty() { Art::None } else { covers.track(ui, file, size::COVER_ROW) }
         });
         self.songs_menu(ui, shared, &events, tracks);
-        if let Some(rows) = &events.dragged {
-            let songs = rows.iter().filter_map(|&row| tracks.get(row));
-            shared.dragged = pick(songs).map(Dragged::new);
+        if let Some(row) = events.dragged {
+            shared.dragged = Found(tracks).lift(row, &self.selection);
         }
         if let Some(source) = events.opened {
             shared.later(ui, |model, ui| model.open(ui, source));

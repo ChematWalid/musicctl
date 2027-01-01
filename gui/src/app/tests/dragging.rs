@@ -84,7 +84,7 @@ fn escape_the_own_playlist_and_a_place_that_takes_nothing_change_nothing() {
     assert!(!shows(&harness, "Add to Other"));
     harness.release_at(other);
     nothing_happens(&client, &mut harness);
-    for to in [own, (700.0, 30.0), row(&harness, 2)] {
+    for to in [own, (700.0, 30.0)] {
         carry(&mut harness, from, to);
         harness.release_at(to);
         nothing_happens(&client, &mut harness);

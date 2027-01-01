@@ -6,8 +6,8 @@ use crate::components::menus::song::{EntryAction, InPlaylist, SongMenu};
 use crate::components::track_actions::{TrackAction, TrackActions};
 use crate::components::track_table::TrackTableEvents;
 use crate::state::asked::SongAction;
-use crate::state::browse::Browse;
-use crate::state::dragging::Dragged;
+use crate::state::browse::{Browse, Listed};
+use crate::state::dragging::Draggable;
 use crate::state::library::Source;
 use crate::state::shared::Shared;
 
@@ -60,8 +60,8 @@ pub fn use_songs(ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse, events: 
     if let Some(source) = events.opened.clone() {
         shared.later(ui, |model, ui| model.open(ui, source));
     }
-    if let Some(rows) = &events.dragged {
-        shared.dragged = browse.pick(rows).map(Dragged::new);
+    if let Some(row) = events.dragged {
+        shared.dragged = Listed { browse, shared }.lift(row, &browse.selection);
     }
     if let Some((row, like)) = events.liked
         && let Some(track) = browse.shown().get(row)

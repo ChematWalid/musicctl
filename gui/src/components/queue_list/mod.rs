@@ -8,13 +8,13 @@ mod rows;
 use cpui::{Align, IconName, TableColumn, TableResponse, TableRow, Theme, Ui};
 
 pub use self::actions::{Direction, MoveKeys, queue_menu};
-use self::handles::{grip, remove_button};
-use self::pass::{Carried, Pass};
-use self::rows::{NOW_ROWS, Row, gap_for, place_of, rows, song_at};
+use self::handles::{handle, remove_button};
+use self::pass::Pass;
+use self::rows::{NOW_ROWS, QueueOrder, Row, rows, song_at};
 use super::bare_table::{bare, row_place};
 use super::cover::cover_with;
 use super::cover_button::play_button;
-use super::drag_rows::drag_started;
+use super::draggable::drag_started;
 use super::drop_target::drop_between;
 use super::link_text::{Look, queue_artists};
 use super::menus::known::Known;
@@ -24,6 +24,7 @@ use super::song_names::title_and_artists;
 use crate::state::asked::SongAction;
 use crate::state::client::Repeat;
 use crate::state::covers::Art;
+use crate::state::dragging::{Deed, Dragged};
 use crate::state::picked::Named;
 use crate::state::queue::QueueTrack;
 use crate::text::clock;
@@ -42,8 +43,10 @@ pub enum QueueEvent {
     PlayLibrary,
     /// Something asked of this song.
     Song(Named, SongAction),
-    /// This one is dragged from now on.
-    Dragged(Named),
+    /// The one at this place of the whole list is dragged from now on.
+    Dragged(usize),
+    /// What was dragged was dropped between the songs.
+    Drop(Deed),
 }
 
 pub struct QueueList<'a> {
@@ -53,6 +56,7 @@ pub struct QueueList<'a> {
     pub playing: bool,
     pub keys: MoveKeys,
     pub known: Known<'a>,
+    pub dragged: Option<&'a Dragged>,
 }
 
 impl QueueList<'_> {
@@ -85,7 +89,7 @@ impl QueueList<'_> {
         let mut pass = Pass {
             hovered: ui.local("hovered", || None),
             chosen: rows.iter().position(is_chosen),
-            dragging: ui.is_dragging(),
+            dragging: self.dragged.is_some(),
             ..Pass::default()
         };
         let columns = columns(&ui.theme());
@@ -97,11 +101,9 @@ impl QueueList<'_> {
                 Row::Heading(text) => heading(row, text, at, rows.len(), &mut pass),
                 Row::Song(i) => self.song(row, *i, at, &mut pass, art),
             });
-            let dropped = drop_between(ui, &table.response(), rows.len(), gap_for);
-            pass.dropped = dropped.and_then(|(Carried(id), gap)| Some((id, place_of(rows, gap)?)));
+            pass.dropped = drop_between(ui, self.dragged, &table.response(), rows.len(), &QueueOrder(rows));
             table
         });
-        self.drag_preview(ui);
         let event = self.settle(ui, &table, rows, (selected, current), pass);
         if let Some(QueueEvent::Remove(id)) = &event {
             self.choose_beside(ui, id);
@@ -136,16 +138,16 @@ impl QueueList<'_> {
         pass: Pass,
     ) -> Option<QueueEvent> {
         let hovered = pass.on_button.or(table.hovered());
-        let dragged = drag_started(ui, hovered).and_then(|at| self.named(&rows[at]));
+        let dragged = drag_started(ui, hovered).or(pass.held).and_then(|at| match rows[at] {
+            Row::Song(i) => Some(QueueEvent::Dragged(i)),
+            Row::Heading(_) => None,
+        });
         if hovered != pass.hovered {
             ui.local_mut("hovered", || None, |kept| *kept = hovered);
             ui.request_repaint();
         }
         let id = |i: usize| self.tracks[i].id.clone();
-        let mut event = dragged.map(QueueEvent::Dragged).or(pass.event);
-        if let Some((id, gap)) = pass.dropped {
-            event = Some(QueueEvent::Move(id, gap));
-        }
+        let mut event = pass.dropped.map(QueueEvent::Drop).or(dragged).or(pass.event);
         let area = table.response();
         let in_menu = hold_cursor(ui, &area, rows.len(), (&mut selected, pass.chosen));
         let song = selected.and_then(|at| song_at(rows, at, pass.chosen));
@@ -179,7 +181,7 @@ impl QueueList<'_> {
         let shown = pass.is_shown(at);
         row.cell(|ui| {
             if !track.current {
-                grip(ui, track, shown);
+                handle(ui, track, at, pass);
             }
         });
         row.cell(|ui| {
@@ -213,20 +215,6 @@ impl QueueList<'_> {
             pass.on_button = play.hovered().then_some(at).or(pass.on_button);
         }
     }
-
-    /// The song of a row, if the library has it.
-    fn named(&self, row: &Row) -> Option<Named> {
-        let Row::Song(i) = row else { return None };
-        named(&self.tracks[*i])
-    }
-
-    /// The window shows songs of the library that are dragged; this is for the others.
-    fn drag_preview(&self, ui: &mut Ui<'_>) {
-        let carried = ui.drag_payload::<Carried>();
-        let song = carried.and_then(|Carried(id)| self.tracks.iter().find(|track| track.id == *id));
-        let Some(song) = song.filter(|song| song.file.is_none()) else { return };
-        ui.drag_preview(|ui| drop(ui.text(format_args!("Move “{}”", song.title))));
-    }
 }
 
 fn columns(theme: &Theme) -> [TableColumn<'static>; 4] {
@@ -243,16 +231,10 @@ fn columns(theme: &Theme) -> [TableColumn<'static>; 4] {
 fn names(ui: &mut Ui<'_>, track: &QueueTrack, at: usize, pass: &mut Pass) {
     let look = Look::small(ui).in_row();
     let (opened, area) = title_and_artists(ui, &track.title, &queue_artists(track), look, track.current);
-    if let Some((source, song)) = opened.zip(named(track)) {
+    if let Some((source, song)) = opened.zip(track.named()) {
         pass.event = Some(QueueEvent::Song(song, SongAction::Open(source)));
     }
     pass.on_button = area.filter(|area| area.hovered()).map(|_| at).or(pass.on_button);
-}
-
-/// It as a song of the library, if it is one.
-fn named(track: &QueueTrack) -> Option<Named> {
-    let QueueTrack { file, label, title, .. } = track;
-    Some(Named { file: file.clone()?, label: label.clone(), title: title.clone() })
 }
 
 fn heading(row: &mut TableRow<'_, '_>, text: &str, at: usize, count: usize, pass: &mut Pass) {

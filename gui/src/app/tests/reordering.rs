@@ -1,7 +1,7 @@
 //! A song that is dragged by its handle can be let go anywhere in its list.
 
 use super::dragging::{Point, carry};
-use super::features::answer;
+use super::features::{answer, until_called};
 use super::player::{queue, report};
 use super::*;
 use crate::state::sorting::{Order, SortKey};
@@ -248,22 +248,24 @@ fn a_list_in_another_order_and_the_library_take_no_song() {
     let (client, mut harness) = playlist(MANY);
     harness.app.browse.set_order(Order { key: SortKey::Title, ..Order::default() });
     wait(&mut harness, idle);
-    let no_song_moves = |harness: &mut Harness<Gui>| {
+    let no_song_moves = |harness: &mut Harness<Gui>, says: bool| {
         assert!(harness.find(Role::Button, "Drag Song 1").is_none());
         let rows = harness.all(Role::Row);
         let (from, over) = (rows[1].center(), rows[4].rect());
         calls(&client);
         carry(harness, from, (from.0, over.y + NEAR));
+        assert!(!shows(harness, "Move here"));
+        assert!(!says || shows(harness, "Switch to own order to move songs"));
         harness.release_at((from.0, over.y + NEAR));
         std::thread::sleep(Duration::from_millis(60));
         wait(harness, idle);
         assert!(calls(&client).is_empty());
     };
-    no_song_moves(&mut harness);
+    no_song_moves(&mut harness, true);
     harness.app.browse.source = Source::Library;
     harness.app.shared.stale = true;
     wait(&mut harness, |gui| idle(gui) && gui.browse.shown().len() == MANY);
-    no_song_moves(&mut harness);
+    no_song_moves(&mut harness, false);
 }
 
 /// A rule or a new day fills it again, in an order of its own.
@@ -288,4 +290,55 @@ fn a_playlist_that_tarab_fills_keeps_its_order() {
         harness.settle();
         assert!(calls(&client).iter().all(|line| !line.contains(" move ")), "{kind}: a key moves it");
     }
+}
+
+/// Not only by its handle, and with all that are selected.
+#[test]
+fn the_selected_songs_move_together_by_any_part_of_a_row() {
+    for by_handle in [false, true] {
+        let (client, mut harness) = playlist(MANY);
+        harness.app.browse.select([1, 3]);
+        harness.settle();
+        let (title, handle) = (column(&harness, "Title"), grip(&harness, "Song 3"));
+        let from = if by_handle { handle } else { (title, handle.1) };
+        let to = (title, row(&harness, "Song 6").y + NEAR);
+        calls(&client);
+        carry(&mut harness, from, to);
+        assert!(shows(&harness, "2 songs") && shows(&harness, "Move here"), "by its handle: {by_handle}");
+        harness.release_at(to);
+        let lines = until_called(&client, &mut harness, "playlist move");
+        assert_eq!(lines, ["playlist move --to=5 -- Mix 2 4"]);
+    }
+}
+
+#[test]
+fn a_list_scrolls_while_a_song_is_held_at_its_edge() {
+    let (client, mut harness) = playlist(MANY);
+    let (from, title) = (grip(&harness, "Song 1"), column(&harness, "Title"));
+    let list = harness.all(Role::Table)[0].rect();
+    let edge = (title, list.bottom() - NEAR);
+    carry(&mut harness, from, edge);
+    for _ in 0..20 {
+        harness.advance(Duration::from_millis(200));
+    }
+    harness.release_at(edge);
+    let lines = until_called(&client, &mut harness, "playlist move");
+    assert_eq!(lines, ["playlist move --to=40 -- Mix 2"], "it went to the end");
+}
+
+#[test]
+fn a_finger_drags_a_song_by_its_handle_after_it_rested_there() {
+    let (client, mut harness) = playlist(MANY);
+    let (from, over) = (grip(&harness, "Song 1"), row(&harness, "Song 5"));
+    let to = (from.0, over.y + NEAR);
+    harness.move_to(from);
+    let input = &mut harness.ctx.input;
+    (input.touch, input.secondary, input.down) = (true, true, true);
+    harness.frame();
+    harness.ctx.input.touch = true;
+    harness.move_to(to);
+    assert!(shows(&harness, "Move here") && harness.find(Role::MenuItem, "Play").is_none());
+    harness.release_at(to);
+    let lines = until_called(&client, &mut harness, "playlist move");
+    assert_eq!(lines, ["playlist move --to=5 -- Mix 2"]);
 }

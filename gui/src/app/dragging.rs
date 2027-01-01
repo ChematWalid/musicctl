@@ -1,4 +1,4 @@
-//! Songs on the pointer, and files that are dropped on the window.
+//! What is on the pointer, and files that are dropped on the window.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -10,7 +10,7 @@ use crate::components::cover::cover;
 use crate::components::sidebar::SidebarForm;
 use crate::nav::Page;
 use crate::state::covers::Art;
-use crate::state::dragging::{Offer, Says};
+use crate::state::dragging::{Deed, Offer, Says};
 use crate::theme::{motion, size, space};
 
 /// What opens when songs are held over it.
@@ -61,16 +61,18 @@ impl Gui {
             return;
         }
         ui.set_cursor(match &over {
+            Some((_, Ok(Offer { deed: Deed::Reorder(_), .. }))) => CursorIcon::Move,
             Some((_, Ok(_))) => CursorIcon::Copy,
             Some((_, Err(_))) => CursorIcon::NotAllowed,
             None => CursorIcon::Grabbing,
         });
-        if let Some((area, says)) = &over {
+        if let Some((Some(area), says)) = &over {
             light_up(ui, *area, says);
         }
-        let file = dragged.picked.songs.first().map(|song| song.file.clone()).unwrap_or_default();
+        let first = dragged.picked.as_ref().and_then(|picked| picked.songs.first());
+        let file = first.map(|song| song.file.clone()).unwrap_or_default();
         let art = shared.covers.track(ui, &file, size::COVER_ROW);
-        label(ui, (&art, &file), &dragged.picked.name(), over.map(|(_, says)| says));
+        label(ui, (&art, &file), &dragged.name, over.map(|(_, says)| says));
     }
 
     /// Opens what the songs were held over for a moment.

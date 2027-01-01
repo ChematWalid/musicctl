@@ -24,7 +24,7 @@ pub mod cut_text;
 pub mod daily_row;
 pub mod daily_settings;
 pub mod dialogs;
-pub mod drag_rows;
+pub mod draggable;
 pub mod drop_target;
 pub mod empty;
 pub mod empty_playlist;

@@ -5,7 +5,7 @@ use cpui::accesskit::Role;
 use cpui::{IconName, Key, Response, Sizing, Ui};
 
 use super::cover_button::CoverButton;
-use super::drag_rows::drag_started;
+use super::draggable::drag_started;
 use super::menus::{Menu, Spot, menu_button, menu_on};
 use super::playing_glow::playing_glow;
 use super::playing_mark::playing_mark;

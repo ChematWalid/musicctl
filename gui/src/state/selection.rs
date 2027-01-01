@@ -3,10 +3,24 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Deref;
 
+use super::library::{Playlist, Track};
+
 /// Something that can be selected in a list.
 pub trait Selectable {
     /// What it is known by when the list changes around it; `None` if it cannot be selected.
     fn key(&self) -> Option<&str>;
+}
+
+impl Selectable for Playlist {
+    fn key(&self) -> Option<&str> {
+        Some(&self.name)
+    }
+}
+
+impl Selectable for Track {
+    fn key(&self) -> Option<&str> {
+        Some(&self.file)
+    }
 }
 
 impl<T: Selectable> Selectable for &T {

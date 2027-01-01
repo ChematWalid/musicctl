@@ -28,7 +28,7 @@ use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::nav::{Command, Page};
 use crate::screens::stats::on_stats;
 use crate::state::asked::Wish;
-use crate::state::browse::Browse;
+use crate::state::browse::{Browse, SongOrder};
 use crate::state::daily::Daily;
 use crate::state::library::Source;
 use crate::state::player::Player;
@@ -167,12 +167,14 @@ impl Tracks {
         player: &Player,
         width: f32,
     ) -> TrackTableEvents {
+        let place = SongOrder::of(browse, shared).filter(|_| !shared.editing);
         let table = TrackTable {
             tracks: browse.tracks.value.as_deref().unwrap_or_default(),
             numbered: matches!(browse.source, Source::Playlist(_)),
             likes: Some(&shared.likes),
             lyrics: browse.source.words().is_some(),
-            sortable: browse.movable(shared).is_some() && !shared.editing,
+            place: place.as_ref(),
+            dragged: shared.dragged.as_ref(),
             menu_open: self.menu,
             order: Some(browse.order()),
             width,
@@ -194,16 +196,16 @@ impl Tracks {
         browse: &mut Browse,
         events: &TrackTableEvents,
     ) {
+        self.drag_refused |= ui.input().released
+            && is_over(ui, shared.dragged.as_ref(), events.response.rect())
+            && browse.movable(shared).is_none();
         use_songs(ui, shared, browse, events);
         if events.selected {
             self.inspect(ui, shared, browse);
         }
-        if let Some((positions, gap)) = &events.moved {
-            browse.move_to_gap(ui, shared, positions, *gap);
+        if let Some(deed) = events.dropped.clone() {
+            shared.let_go(ui, deed);
         }
-        self.drag_refused |= ui.input().released
-            && is_over(ui, shared.dragged.as_ref(), events.response.rect())
-            && browse.movable(shared).is_none();
         if let Some(key) = events.sorted {
             browse.set_order(browse.order().clicked(key));
         }

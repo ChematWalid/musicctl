@@ -5,7 +5,7 @@ use cpui::{Font, FontWeight, Rect, Response, Sizing, Theme, Ui};
 use super::album_card::AlbumCard;
 use super::cover::cover;
 use super::cut_text::{cut_text, is_cut};
-use super::drag_rows::drag_started;
+use super::draggable::drag_started;
 use super::link_text::{Look, Words, link_paragraph, link_text};
 use super::menus::known::{Known, Thing};
 use super::menus::{Spot, menu_on};

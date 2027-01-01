@@ -1,5 +1,6 @@
 //! The tracks that are shown and those that are selected.
 
+mod dragging;
 mod editing;
 mod ordering;
 mod playing;
@@ -9,6 +10,7 @@ use std::sync::Arc;
 
 use cpui::Ui;
 
+pub use self::dragging::{Listed, SongOrder};
 pub use self::ordering::list_key;
 use super::collections::About;
 use super::filter::{Facets, Filter};
