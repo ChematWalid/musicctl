@@ -7,6 +7,7 @@ kitty flips the letters of each piece itself: the piece on the right is sung fir
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -16,10 +17,16 @@ import pytest
 
 from tarab.lyrics.plugin import WASM_SOURCE
 from tarab.ui.rtl import visual_line
+from tests import HOME, REAL_HOME
 from tests.test_cliamp_plugin import ACCENT, PARITY_LINES, TEXT
 
 HARNESS = Path(__file__).parent / "wasm" / "harness.mjs"
-NODE = shutil.which("node") and subprocess.check_output(["node", "-p", "process.execPath"], text=True).strip()
+NODE = (
+    shutil.which("node")
+    and subprocess.check_output(
+        ["node", "-p", "process.execPath"], text=True, env=os.environ | {HOME: str(REAL_HOME)}
+    ).strip()
+)
 """The real binary: the shim of a version manager needs the PATH and HOME that the tests hide."""
 pytestmark = pytest.mark.skipif(NODE is None, reason="needs node")
 

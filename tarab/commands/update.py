@@ -13,7 +13,7 @@ from ..core.progress import StepProgress
 from ..errors import UsageError
 from ..ui.prompt import confirm
 from ..updates import files, idle, installing, looking, memory
-from ..updates.kinds import present
+from ..updates.kinds import to_update
 from ..updates.memory import Known
 from ..updates.mode import AUTO, keep_together, mode
 from ..updates.versions import is_version
@@ -81,7 +81,8 @@ def describe(now: dict[str, Any], notes: bool = True) -> str:
             lines[-1] = f"This is Tarab {now['installed']}. Nobody has looked for a newer version yet."
         return "\n".join(lines)
     skipped = " (skipped)" if now["skipped"] else ""
-    lines.append(f"Tarab {now['newest']} is available{skipped}. This is {now['installed']}.")
+    here = "The command is up to date, but the GUI is" if now["only_gui"] else "This is"
+    lines.append(f"Tarab {now['newest']} is available{skipped}. {here} {now['installed']}.")
     if notes and now["notes"]:
         lines += ["", now["notes"], ""]
     lines += [now["url"], now["why_not"] or "`tarab update` puts it in place."]
@@ -146,7 +147,7 @@ def _known_or_looked(ctx: Context) -> Known:
     """What `update get` got, also without a network; else the newest version."""
     known = memory.load(ctx.cfg.state_dir)
     if looking.is_new(known) and known.release:
-        names = present().files(known.release)
+        names = to_update(known.release).files(known.release)
         if files.are_here(ctx.cfg.state_dir, known.release, names):
             return known
     return _look(ctx)
@@ -157,7 +158,7 @@ def _why_not_by_itself(ctx: Context, known: Known) -> str:
     if new is None or not looking.is_new(known) or new.version == known.skipped:
         return f"There is nothing newer than {__version__} to install."
     return (
-        looking.why_not(present(), known)
+        looking.why_not(to_update(new), known)
         or memory.why_not_again(known, new.version)
         or (installing.ANOTHER if installing.another_goes_on(ctx.cfg) else "")
         or idle.why_not_idle(ctx.cfg)
@@ -200,7 +201,7 @@ def _now(ctx: Context) -> None:
     if ctx.dry_run or not (now["is_newer"] and now["possible"]):
         ctx.out.emit(now, describe(now))
         return
-    installing.refuse_if_busy(ctx.cfg, present())
+    installing.refuse_if_busy(ctx.cfg, to_update(known.release))
     if not (ctx.args.yes or ctx.out.json_mode):
         ctx.out.emit(now, describe(now))
         confirm(

@@ -20,7 +20,7 @@ from ..platform.release import gui
 from ..services import timers
 from . import files, memory, swap
 from .idle import gui_is_open, what_runs
-from .kinds import Kind, present
+from .kinds import Kind, to_update
 from .looking import is_new, why_not
 from .memory import Attempt, Known
 from .release import Release
@@ -53,7 +53,7 @@ def _new(kind: Kind, known: Known) -> Release:
 
 def get(cfg: MusicConfig, known: Known, progress: StepProgress) -> None:
     """Have the files of the newest version here, checked. Raises `TarabError`."""
-    kind = present()
+    kind = to_update(known.release)
     new = _new(kind, known)
     with library_lock(cfg.state_dir, timeout=0, filename=LOCK_FILENAME):
         files.get(cfg.state_dir, new, kind.files(new), progress)
@@ -77,7 +77,7 @@ def install(cfg: MusicConfig, known: Known, progress: StepProgress, open_gui: Se
     Raises:
         TarabError: If it does not work. Then the command and the GUI are as before.
     """
-    kind = present()
+    kind = to_update(known.release)
     alone = library_lock(cfg.state_dir, timeout=0, filename=LOCK_FILENAME)
     with alone, remembered(cfg), swap.no_stage_after_an_error():
         if another_goes_on(cfg):

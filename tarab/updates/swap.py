@@ -192,7 +192,8 @@ def _add_scripts() -> None:
 
 
 def _finish() -> None:
-    _settle(environment().parent, *(it for file in gui.files() for it in (file, file.parent)))
+    _settle(environment().parent)
+    gui.settle()
     remove(environment() / MARK)
     remove_tree(stage(), ignore_errors=True)
 

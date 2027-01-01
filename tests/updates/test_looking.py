@@ -21,7 +21,7 @@ from tests.updates.releases import GUI, NEW, SETUP, WHEEL, Computer, GitHub
 
 FIELDS = {
     *("installed", "newest", "is_newer", "skipped", "notes", "url", "published", "size", "ready", "kind"),
-    *("possible", "why_not", "checked", "looked", "mode", "failed", "installed_notes"),
+    *("possible", "why_not", "checked", "looked", "mode", "failed", "installed_notes", "only_gui"),
 }
 
 
@@ -78,7 +78,7 @@ def test_the_notes_of_the_version_that_runs_are_kept_when_there_is_a_newer_one(
 ) -> None:
     """As after an update: the newest release was {NEW}, and now that is what runs."""
     update("check")
-    monkeypatch.setattr("tarab.updates.looking.__version__", NEW)
+    monkeypatch.setattr("tarab.updates.installed.__version__", NEW)
     brought = "## New\n\n- A **song**[31m"
     assert update("check", "--if-due")["data"]["installed_notes"] == brought
     github.about |= {"tag_name": "v99.0.1", "body": "Newer"}
