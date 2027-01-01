@@ -6,6 +6,12 @@ use cpui::{Sizing, Ui};
 use crate::state::model::Model;
 use crate::theme::space;
 
+/// Whether something leads to one of `items` now, which has to be in sight for it.
+pub fn is_coming(model: &Model, items: &[&str]) -> bool {
+    let sought = model.settings.shown.sought.as_ref();
+    sought.is_some_and(|sought| !sought.is_seen && items.contains(&&*sought.item))
+}
+
 /// Draws `content`, which shows `items`: keys of settings and names of parts.
 pub fn place(
     ui: &mut Ui<'_>,

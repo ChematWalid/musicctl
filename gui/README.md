@@ -174,7 +174,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   hard to see is drawn a little lighter or darker, which the GUI says once; **Keep my colours** leaves them. In the
   editor the GUI itself shows each change at once, on every page. Close it and the theme from before is back, and what
   you changed waits as a draft. Ctrl+Z there undoes the last field. Drop a theme file on the GUI to import it. Ctrl+Shift+T brings the usual look back.
-  Above the themes are the **fonts**: one for all texts and one for titles, whatever theme is on. Type to find one of those that
+  Above the themes are the **fonts**, folded: the line says which are chosen, and a click opens the choice of one for all
+  texts and one for titles, whatever theme is on. It is open when a search leads there or a font has a problem. Type to find one of those that
   are installed; a line below shows how it looks. The GUI has it from its next start on: **Restart now** does that, and the music goes on.
 - **Settings**: groups at the left, or a choice of them where a small window has no room, and a field that finds a
   setting by words, also by those that people use for it. A result opens the group at the setting. The groups come from

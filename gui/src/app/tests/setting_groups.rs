@@ -87,6 +87,10 @@ fn every_setting_and_part_has_its_place_in_its_group() {
     let mut left = Vec::new();
     for group in &known.groups {
         open_group(&mut harness, &group.name);
+        if group.name == "Appearance" {
+            harness.click(Role::Button, "Fonts: the usual ones");
+            harness.settle();
+        }
         for item in group.sections.iter().flat_map(|section| &section.items) {
             let Some(setting) = known.get(item) else { continue };
             assert!(known.wanted(item).is_some(), "{item}");

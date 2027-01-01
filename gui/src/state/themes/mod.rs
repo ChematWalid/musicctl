@@ -185,6 +185,8 @@ pub struct Themes {
     usual_waits: bool,
     arriving: Arriving,
     pub samples: Samples,
+    /// Whether the user wants to see the choice of fonts; `None` for only when one has a problem.
+    pub fonts_open: Option<bool>,
 }
 
 impl Themes {
