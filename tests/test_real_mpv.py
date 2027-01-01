@@ -422,6 +422,17 @@ def test_the_queue_is_changed_while_music_plays(
     assert shown(cfg) == "One Two +One [+Four]" and status(cfg).has_next is False
 
 
+def test_several_songs_of_the_queue_move_with_one_undo(mix: Path, cfg: MusicConfig) -> None:
+    assert run(mix, "-q", "play", "Mix", "--background", "--start", "1") == 0
+    assert run(mix, "-q", "search one | play --background --queue") == 0
+    assert shown(cfg) == "[One] +One Two Three"
+    assert run(mix, "-q", "player", "queue", "move", "4", "3", "2") == 0
+    assert shown(cfg) == "[One] +Two +Three +One"
+    assert run(mix, "player", "queue", "move", "2", "9", "1") == 2
+    assert run(mix, "-q", "player", "queue", "undo") == 0
+    assert shown(cfg) == "[One] +One Two Three"
+
+
 def test_music_of_tarab_is_counted_once_with_or_without_the_plugin(
     mix: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:

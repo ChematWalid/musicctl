@@ -217,6 +217,7 @@ query/checker.py step 1
 query/checker.py steps 5
 query/playing.py _start 1
 query/playing.py check_options 2
+query/sources.py _files 1
 query/sources.py _from 1
 query/text.py _rows 1
 query/text.py read_tracks 2

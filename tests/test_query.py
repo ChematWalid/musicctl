@@ -16,6 +16,7 @@ from tarab.app import open_app
 from tarab.cli import expand_pipeline, main
 from tarab.core.config import MusicConfig, load_config
 from tarab.core.lock import library_lock
+from tarab.core.merged import record_merged
 from tarab.core.models import PlaylistEntry
 from tarab.errors import TarabError, UsageError
 from tarab.language import expr
@@ -363,3 +364,19 @@ def test_the_stages_have_one_order_whatever_is_imported_first() -> None:
     names = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
     assert names.split()[:1] + names.split()[-1:] == ["list", "export"]
     assert names.index("where") < names.index("duplicates") < names.index("add")
+
+
+def test_files_are_taken_in_the_order_given(lib: MusicConfig, sandbox: Path) -> None:
+    """Also one that is there twice, and one under the name that it had before it was merged."""
+    assert titles(lib, 'files "Gamma - Three.mp3" "Alpha - One.mp3" "Gamma - Three.mp3"') == [
+        "Three",
+        "One",
+        "Three",
+    ]
+    record_merged(lib.state_dir, {"Old - Name.mp3": "Beta - Two.mp3"})
+    assert titles(lib, 'files "Old - Name.mp3" "Alpha - One.mp3"') == ["Two", "One"]
+    with pytest.raises(UsageError, match=r"does not have gone\.mp3"):
+        titles(lib, 'files "Alpha - One.mp3" gone.mp3')
+    line = ["-c", str(sandbox / "config.toml"), "query", "--"]
+    assert main([*line, 'files -- "Gamma - Three.mp3" "Alpha - One.mp3" | add -- New']) == 0
+    assert files(lib, "New") == ["Gamma - Three", "Alpha - One"]

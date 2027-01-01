@@ -52,13 +52,13 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
             raise UsageError(f"`player {action}` is {', '.join(MODES[action])}.")
     elif action == "queue":
         verb, *rest = values or [""]
-        wanted = {"": 0, "jump": 1, "move": 2, "clear": 0, "undo": 0}.get(verb, len(rest))
+        wanted = {"": 0, "jump": 1, "clear": 0, "undo": 0}.get(verb, len(rest))
         if verb and verb not in queue.CHANGES:
             raise UsageError(f"`player queue` can {', '.join(queue.CHANGES)}, not {verb!r}.")
         if (
             len(rest) != wanted
             or (verb == "remove" and not rest)
-            or (verb == "move" and not rest[1].isdecimal())
+            or (verb == "move" and (len(rest) < 2 or not rest[-1].isdecimal()))
         ):
             raise UsageError(f"Use `player queue {f'{verb} {queue.CHANGES.get(verb, str())}'.strip()}`.")
     else:
@@ -142,7 +142,7 @@ def _change_queue(ctx: Context, verb: str, values: list[str]) -> tuple[Status, s
     if verb == "remove":
         return queue.remove(ctx.cfg, values), f"Removed {count(len(set(values)), 'song')} from the queue."
     if verb == "move":
-        return queue.move(ctx.cfg, values[0], int(values[1])), f"Moved to position {values[1]}."
+        return queue.move(ctx.cfg, values[:-1], int(values[-1])), f"Moved to position {values[-1]}."
     if verb == "clear":
         return queue.clear(ctx.cfg), "Nothing comes after this song now."
     if verb == "undo":

@@ -127,6 +127,23 @@ def _library(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> lis
     return library(run)
 
 
+def _file_names(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "files", nargs="+", metavar="FILE", help="Its name in Tracks/, such as the `file` of `list`"
+    )
+
+
+@stage("files", "source", "These songs of the library, in this order", _file_names)
+def _files(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    """A song that is named twice is there twice. One that was merged meanwhile is the one that stayed."""
+    by_name = {track.filename: track for track in library(run)}
+    merged = merged_files(run.cfg)
+    names = [merged.get(file, file) for file in args.files]
+    if missing := [name for name in names if name not in by_name]:
+        raise UsageError(f"The library does not have {', '.join(missing)}.")
+    return [by_name[name] for name in names]
+
+
 def _section_name(p: argparse.ArgumentParser) -> None:
     p.add_argument("section", metavar="SECTION", help="Its id in `tarab home --json`, such as on_repeat")
 

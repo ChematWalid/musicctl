@@ -517,6 +517,7 @@ def test_a_player_that_ignores_a_command_is_an_error(
         ("queue", "x"),
         ("queue", "jump"),
         ("queue", "move", "1", "x"),
+        ("queue", "move", "1"),
         ("queue", "remove"),
     ],
 )

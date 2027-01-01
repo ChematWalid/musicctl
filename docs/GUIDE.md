@@ -205,7 +205,7 @@ tarab player volume 60          # 0 to 100; also: player mute
 tarab player shuffle smart      # or on, off; also: player repeat all|one|off
 tarab play Gym --next           # after this song, without a break (--queue: after all that was added)
 tarab play Best --source "artist:Juno Reed"  # shown as what plays, instead of the playlist
-tarab player queue              # what comes; also: jump 5, remove 3 4, move 7 2, clear, undo
+tarab player queue              # what comes; also: jump 5, remove 3 4, move 7 8 2 (7 and 8 to 2), clear, undo
 
 tarab search kettle on the hob  # title, artist, album, genre AND lyrics ("..." = phrase)
 tarab search ketle              # No results for "ketle". Showing "kettle".
