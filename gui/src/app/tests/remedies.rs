@@ -1,6 +1,7 @@
 //! What helps, as a button beside a message.
 
 use super::features::{answer, until, until_called};
+use super::gallery::look_in_sizes;
 use super::settings::is_open;
 use super::*;
 use crate::state::problem::{Action, Problem};
@@ -84,11 +85,13 @@ fn a_problem_of_the_library_has_its_button() {
 }
 
 #[test]
-fn songs_that_may_be_there_twice_lead_to_the_search_for_them() {
+fn findings_lead_to_the_search_for_duplicates_and_to_what_runs() {
     let (client, mut harness) = start();
     let finding = json!({"severity": "warning", "message": "probable duplicates: A | B", "fixable": false,
         "song": null, "action": "find_duplicates"});
-    answer(&client, "doctor", json!({"findings": [finding]}));
+    let busy = json!({"severity": "warning", "message": "the library is busy: tarab sync", "fixable": false,
+        "song": null, "action": "show_activity"});
+    answer(&client, "doctor", json!({"findings": [finding, busy]}));
     answer(&client, "duplicates", json!({"groups": [], "merged": {}, "trash": "", "failed": []}));
     open_tool(&mut harness, "Maintenance");
     harness.click(Role::Tab, "Problems");
@@ -96,12 +99,17 @@ fn songs_that_may_be_there_twice_lead_to_the_search_for_them() {
     harness.click(Role::Button, "Check");
     until(&mut harness, "probable duplicates: A | B");
     harness.settle();
-    picture(&harness, "problem-duplicates");
+    look_in_sizes(&mut harness, "problems");
     calls(&client);
     harness.click(Role::Button, "Look for duplicates");
     assert_eq!(until_called(&client, &mut harness, "duplicates"), ["duplicates"]);
     until(&mut harness, "Finds files with the same recording.");
-    picture(&harness, "duplicates-looked-for");
+    look_in_sizes(&mut harness, "duplicates");
+    harness.click(Role::Tab, "Problems");
+    harness.settle();
+    harness.click(Role::Button, "Show what runs");
+    draw_until(&mut harness, "the activity", |harness| harness.app.page == Page::Activity);
+    look_in_sizes(&mut harness, "activity");
 }
 
 #[test]
