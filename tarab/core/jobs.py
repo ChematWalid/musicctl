@@ -156,7 +156,11 @@ class Popen(subprocess.Popen[str]):
 
 
 def run(
-    cmd: list[str], input: str | None = None, capture_output: bool = False, **options: Any
+    cmd: list[str],
+    input: str | None = None,
+    capture_output: bool = False,
+    timeout: float | None = None,
+    **options: Any,
 ) -> subprocess.CompletedProcess[str]:
     """`subprocess.run` in text mode for programs that may take long, see `Popen`."""
     if input is not None:
@@ -165,7 +169,7 @@ def run(
         options |= {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
     with Popen(cmd, **options) as proc:
         try:
-            out, err = proc.communicate(input)
+            out, err = proc.communicate(input, timeout)
         except BaseException:
             proc.kill()
             raise
