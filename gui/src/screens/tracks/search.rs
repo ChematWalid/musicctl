@@ -106,7 +106,10 @@ impl Tracks {
                 ui,
                 &mut found.groups,
                 (search.only, &playlists),
-                |ui, file| cell.borrow_mut().covers.track(ui, file, size::COVER_ROW),
+                |ui, kind, named| match kind {
+                    Kind::Playlists => cell.borrow_mut().playlist_cover(ui, &named.name, size::COVER_ROW),
+                    _ => cell.borrow_mut().covers.track(ui, &named.file, size::COVER_ROW),
+                },
                 |ui, hits| {
                     song_rows(ui, &mut cell.borrow_mut(), hits, (player, *width, menu_open), &mut opened)
                 },

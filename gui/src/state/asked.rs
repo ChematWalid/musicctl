@@ -53,6 +53,8 @@ pub enum PlaylistAction {
     /// Keep the order that is shown now.
     SaveOrder,
     Rename,
+    /// Change the picture that stands for it.
+    Cover(CoverAction),
     /// Make the playlist of a day one like any other.
     Keep,
     /// Change the order of its songs at random.
@@ -69,6 +71,15 @@ pub enum PlaylistAction {
     /// Save it as a file.
     Export,
     Delete,
+}
+
+/// Of the picture of a playlist.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CoverAction {
+    /// Take one from a file.
+    Choose,
+    /// Show the covers of its songs again.
+    Clear,
 }
 
 /// Of the playlists as a whole.

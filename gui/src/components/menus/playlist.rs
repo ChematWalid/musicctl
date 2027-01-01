@@ -5,7 +5,7 @@ use cpui::{IconName, Ui};
 use super::song::queue_items;
 use super::{Menu, menu_button};
 use crate::nav::Command;
-use crate::state::asked::{LibraryAction, PlaylistAction, SongAction};
+use crate::state::asked::{CoverAction, LibraryAction, PlaylistAction, SongAction};
 use crate::state::library::{Kind, Playlist, Source};
 use crate::state::playlist_order::PlaylistKey;
 use crate::state::sorting::{Key, Order};
@@ -50,6 +50,8 @@ pub struct PlaylistMenu {
     pub daily: bool,
     /// It is at the top.
     pub pinned: bool,
+    /// It has a picture that the user chose.
+    pub own_cover: bool,
     pub empty: bool,
 }
 
@@ -63,6 +65,7 @@ impl PlaylistMenu {
             smart: playlist.rule.is_some(),
             daily: playlist.kind == Kind::Daily,
             pinned: playlist.favourite,
+            own_cover: playlist.cover.is_some(),
             empty: playlist.tracks == 0,
         }
     }
@@ -112,8 +115,12 @@ impl PlaylistMenu {
         if self.sorted {
             menu.item("Save this order", PlaylistAction::SaveOrder).icon(IconName::Check).when(ready);
         }
+        let rename = menu.item("Rename…", PlaylistAction::Rename).icon(IconName::Edit).when(ready);
+        if self.page.is_none() {
+            rename.key(Command::Rename);
+        }
+        menu.more("Cover", self.covers().map(&PlaylistAction::Cover)).icon(IconName::Image);
         for (text, icon, chosen) in [
-            ("Rename…", IconName::Edit, PlaylistAction::Rename),
             ("Shuffle the order", IconName::Shuffle, PlaylistAction::ShuffleOrder),
             ("Add other playlists…", IconName::GitMerge, PlaylistAction::Merge),
             ("New playlist from this…", IconName::Scissors, PlaylistAction::Slice),
@@ -121,12 +128,16 @@ impl PlaylistMenu {
             ("Undo last change", IconName::Undo, PlaylistAction::Undo),
             ("Earlier versions…", IconName::History, PlaylistAction::Versions),
         ] {
-            let key = (chosen == PlaylistAction::Rename && self.page.is_none()).then_some(Command::Rename);
-            let item = menu.item(text, chosen).icon(icon).when(ready);
-            if let Some(key) = key {
-                item.key(key);
-            }
+            menu.item(text, chosen).icon(icon).when(ready);
         }
+    }
+
+    fn covers(&self) -> Menu<CoverAction> {
+        let mut menu = Menu::default();
+        menu.item("Choose a picture…", CoverAction::Choose).when(!self.locked);
+        let clear = menu.item("Use the covers of the songs…", CoverAction::Clear);
+        clear.when(self.own_cover && !self.locked);
+        menu
     }
 }
 
@@ -152,6 +163,16 @@ mod tests {
         for item in ["Update now, Edit rule…", "Delete rule…, Delete"] {
             assert!(outline.contains(item), "{item} in {outline}");
         }
+    }
+
+    #[test]
+    fn only_a_picture_that_was_chosen_can_be_given_up() {
+        let list = Playlist { name: "Gym".into(), ..Playlist::default() };
+        let outline = PlaylistMenu::of(&list, false).menu().outline();
+        assert!(outline.contains("(Use the covers of the songs…)"), "{outline}");
+        let list = Playlist { cover: Some("car.jpg".into()), ..list };
+        let outline = PlaylistMenu::of(&list, false).menu().outline();
+        assert!(!outline.contains("(Use the covers"), "{outline}");
     }
 
     #[test]

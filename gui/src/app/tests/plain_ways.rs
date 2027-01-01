@@ -48,6 +48,9 @@ fn a_playlist_is_deleted_at_once_and_undo_brings_it_back() {
     let (client, mut harness) = start();
     calls(&client);
     harness.click(Role::Button, "More");
+    harness.settle();
+    harness.scroll_at(harness.get(Role::MenuItem, "Export…").center(), 0.0, 400.0);
+    harness.settle();
     harness.click(Role::MenuItem, "Delete");
     assert_eq!(until_called(&client, &mut harness, "playlist delete")[0], "playlist delete -- Mix");
     until(&mut harness, "Deleted Mix");

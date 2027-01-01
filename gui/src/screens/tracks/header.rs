@@ -93,11 +93,15 @@ fn amount(amount: Amount) -> String {
     }
 }
 
-/// Covers of the list; `None` while they are not known.
+/// Covers of the list; `None` while they are not known. Those of a playlist are the same as on its card, whatever
+/// the filter and the order show.
 ///
 /// The covers have one size for every window, as they are kept by size.
 fn art(ui: &Ui<'_>, shared: &mut Shared, browse: &Browse) -> Option<Vec<Art>> {
     browse.tracks.value.as_ref()?;
+    if let Source::Playlist(name) = &browse.source {
+        return shared.playlist_mosaic(ui, name, size::COVER_HEADER);
+    }
     let files = browse.shown().iter().map(|track| track.file.as_str());
     shared.covers.mosaic(ui, files, size::COVER_HEADER)
 }

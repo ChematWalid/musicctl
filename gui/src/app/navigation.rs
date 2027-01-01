@@ -139,7 +139,7 @@ impl Gui {
             order: overview.look.order,
             dragged: dragged.as_ref(),
         };
-        sidebar(ui, &props, |ui, playlist| covers.playlist(ui, &playlist.front, size::COVER_SIDEBAR))
+        sidebar(ui, &props, |ui, playlist| covers.of_playlist(ui, playlist, size::COVER_SIDEBAR))
     }
 
     /// Makes the sidebar a rail or wide again; in a narrow window, opens it over the page.

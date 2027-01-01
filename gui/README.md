@@ -80,6 +80,9 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   playlists that fill themselves. Double-click or Enter opens one, its play button or its menu plays it, a right
   click or “…” has its menu, the arrows go from card to card. In a terminal:
   `tarab list --playlists --sort last_played --kind smart`.
+- **The cover of a playlist**: “Cover” in its menu takes a picture of yours (JPEG, PNG or WebP), which stands for it on every
+  page, or gives it up again for the covers of its songs; that asks first, as it cannot be undone. Nothing changes at the
+  service that a playlist comes from. In a terminal: `tarab playlist cover NAME --image FILE`.
 - **Artists and albums**: a click on the name of an artist or album, wherever it is, opens its page: an artist
   has the albums and the most played songs above all songs (a low window has the albums in a menu).
   The menu of a song has “Go to artist” and “Go to album”. The play button on a cover plays it. The library
@@ -314,6 +317,7 @@ a release. `window.rs` is what the window remembers: a new choice is one more fi
 of `WindowState`, which `app/remember.rs` fills in.
 `covers/` gives the cover of a song as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.
+`covers/of_playlists.rs` is the one place that knows what stands for a playlist: each page asks it with the `Playlist`.
 
 `state/year/parts.rs` says which kinds of content (a number, a ranking, a chart…) each chapter of the year has, by its
 id: for a new chapter, add a line. One that is not there shows its headline. `screens/stats/year/parts.rs` draws the

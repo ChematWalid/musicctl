@@ -45,6 +45,7 @@ pub mod picture;
 pub mod pipeline;
 pub mod player;
 pub mod playlist_actions;
+pub mod playlist_cover;
 pub mod playlist_order;
 pub mod playlists;
 pub mod preview;

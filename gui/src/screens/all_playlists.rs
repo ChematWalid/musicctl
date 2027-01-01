@@ -201,15 +201,13 @@ fn playlists(
             let (key, today, locked) = (overview.look.order.key, Date::today(), *editing);
             let grid =
                 PlaylistGrid { daily: &daily, others: &others, key, today, offer, width, locked, dragged };
-            let art = |ui: &Ui<'_>, playlist: &Playlist| {
-                covers.mosaic(ui, playlist.front.iter().map(String::as_str), size::COVER_CARD)
-            };
+            let art = |ui: &Ui<'_>, playlist: &Playlist| covers.mosaic_of(ui, playlist, size::COVER_CARD);
             grid.show(ui, &mut here.scrolled, art, playing)
         }
         View::Table => {
             let (order, locked) = (overview.look.order, *editing);
             let table = PlaylistTable { playlists: &shown, order, locked, width, dragged };
-            let art = |ui: &Ui<'_>, it: &Playlist| covers.playlist(ui, &it.front, size::COVER_ROW);
+            let art = |ui: &Ui<'_>, it: &Playlist| covers.of_playlist(ui, it, size::COVER_ROW);
             on_table(overview, table.show(ui, &mut here.scrolled, art, playing))
         }
     };

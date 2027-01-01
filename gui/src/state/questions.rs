@@ -53,6 +53,12 @@ pub struct Questions {
 }
 
 impl Questions {
+    /// What waits for files, as no test has a file dialog.
+    #[cfg(test)]
+    pub fn take_files(&mut self) -> Option<UseFiles> {
+        self.files.take()
+    }
+
     pub fn refused(&self, dialog: &str) -> Option<&str> {
         self.refused.as_ref().filter(|(refused, _)| *refused == dialog).map(|(_, why)| why.as_str())
     }

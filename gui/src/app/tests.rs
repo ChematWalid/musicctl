@@ -43,6 +43,7 @@ mod plain_ways;
 mod plain_words;
 mod player;
 mod playing_now;
+mod playlist_cover;
 mod push;
 mod reach;
 mod reading;

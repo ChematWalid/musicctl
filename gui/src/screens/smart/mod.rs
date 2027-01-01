@@ -112,7 +112,7 @@ fn cards(ui: &mut Ui<'_>, shared: &mut Shared, rules: &[Rule]) -> Option<(Rule, 
         let busy = shared.jobs.runs(&rebuild_title(&rule.name)) || shared.jobs.runs(REBUILD_ALL);
         let filled = shared.filled_by(&rule.name).cloned();
         let art = match &filled {
-            Some(playlist) => shared.covers.playlist(ui, &playlist.front, size::COVER_ROW),
+            Some(playlist) => shared.covers.of_playlist(ui, playlist, size::COVER_ROW),
             None => Art::None,
         };
         if let Some(event) = ui.key(&rule.name, |ui| smart_rule_card(ui, rule, filled.as_ref(), &art, busy)) {

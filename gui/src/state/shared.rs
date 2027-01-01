@@ -254,7 +254,13 @@ impl Shared {
     /// The cover of the playlist `name`, `side` wide.
     pub fn playlist_cover(&mut self, ui: &Ui<'_>, name: &str, side: f32) -> Art {
         let known = self.playlists.value.iter().flatten().find(|playlist| playlist.name == name);
-        known.map_or(Art::None, |playlist| self.covers.playlist(ui, &playlist.front, side))
+        known.map_or(Art::None, |playlist| self.covers.of_playlist(ui, playlist, side))
+    }
+
+    /// The covers of the playlist `name` for a large picture; `None` while they are not known.
+    pub fn playlist_mosaic(&mut self, ui: &Ui<'_>, name: &str, side: f32) -> Option<Vec<Art>> {
+        let known = self.playlists.value.iter().flatten().find(|playlist| playlist.name == name);
+        self.covers.mosaic_of(ui, known?, side)
     }
 
     pub fn playlist_names(&self) -> Vec<String> {

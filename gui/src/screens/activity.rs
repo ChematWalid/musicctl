@@ -208,7 +208,7 @@ fn about(
         Subject::Playlist(name) => {
             let playlist = playlists.iter().find(|playlist| playlist.name == name);
             let art =
-                playlist.map_or(Art::None, |playlist| covers.playlist(ui, &playlist.front, size::COVER_ROW));
+                playlist.map_or(Art::None, |playlist| covers.of_playlist(ui, playlist, size::COVER_ROW));
             let does = playlist.map(|_| (CoverUse::Open, format!("Open {name}")));
             (RunCover { art, does }, playlist.map(|_| About::Playlist(name.to_owned())))
         }

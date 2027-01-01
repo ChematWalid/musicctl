@@ -51,7 +51,7 @@ impl Drawer<'_> {
             |ui| offered = above(ui),
             |ui, i, tab_stop| {
                 let playlist = &playlists[i];
-                let art = covers.mosaic(ui, playlist.front.iter().map(String::as_str), size::COVER_CARD);
+                let art = covers.mosaic_of(ui, playlist, size::COVER_CARD);
                 let wide = playlist.is_of(today);
                 let card = PlaylistCard {
                     playing: player.plays(&Source::Playlist(playlist.name.clone())),
