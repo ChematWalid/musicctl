@@ -17,6 +17,7 @@ use crate::state::model::Model;
 use crate::state::push::AFTER;
 use crate::state::shared::Shared;
 use crate::state::sidebar::SidebarState;
+use crate::state::tabs::UpkeepTab;
 use crate::theme::{self, motion, size, space};
 
 /// The sidebar over the page of a narrow window.
@@ -218,7 +219,7 @@ impl Gui {
         }
         if ui.action(Command::Problems) {
             self.page = Page::Upkeep;
-            self.upkeep.show_problems();
+            self.shared.here.tabs.upkeep = UpkeepTab::Health;
             let Model { shared, upkeep, .. } = &mut self.model;
             shared.check_health(ui, &mut upkeep.health);
         }

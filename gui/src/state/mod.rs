@@ -69,6 +69,7 @@ pub mod sorting;
 pub mod source;
 pub mod statistics;
 pub mod suggestions;
+pub mod tabs;
 pub mod tags;
 pub mod taste;
 pub mod themes;

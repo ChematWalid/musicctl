@@ -1,5 +1,6 @@
 //! The track that plays: its cover, what comes next, and its lyrics in time with it.
 
+mod above;
 mod measures;
 mod up_next;
 mod wordless;
@@ -8,6 +9,7 @@ use std::time::Duration;
 
 use cpui::{Gradient, IconName, Response, Sizing, Ui};
 
+use self::above::{above, choice_height, way_back};
 use self::measures::Measures;
 use self::up_next::{on_next, up_next};
 use self::wordless::{Used, is_wordless, untimed, without_words};
@@ -33,15 +35,8 @@ use crate::state::picked::{Named, copy};
 use crate::state::player::Player;
 use crate::state::queue::{Queue, QueueTrack};
 use crate::state::shared::Shared;
+use crate::state::tabs::Beside;
 use crate::theme::{self, Stage, Tint, growth, size, space};
-
-/// What is beside the cover.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Beside {
-    #[default]
-    Lyrics,
-    UpNext,
-}
 
 /// What plays, and what comes.
 pub struct Music<'a> {
@@ -55,7 +50,6 @@ pub struct Music<'a> {
 
 #[derive(Default)]
 pub struct Playing {
-    pub beside: Beside,
     /// File whose lyrics are loaded.
     file: Option<String>,
     lyrics: Lyrics,
@@ -78,6 +72,7 @@ impl Playing {
         if !now.has_song() {
             let hint = "Play something from the library. Its cover and lyrics appear here.";
             let mut open = false;
+            way_back(ui, shared);
             ui.column().fill().justify_center().children(|ui| {
                 empty_with(ui, IconName::Music, "Nothing is playing", hint, |ui| {
                     ui.row().w_fill().justify_center().children(|ui| {
@@ -103,7 +98,7 @@ impl Playing {
     fn stage(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, mut music: Music<'_>, colours: &Stage) {
         let now = &music.player.now;
         let next = music.queue.next(now.repeat).cloned();
-        let wordless = self.beside == Beside::Lyrics && is_wordless(music.words, now);
+        let wordless = shared.here.tabs.beside == Beside::Lyrics && is_wordless(music.words, now);
         let measures =
             Measures::of((music.width, ui.window_size().1), growth(&ui.theme()), wordless, next.is_some());
         let art = art_of(ui, shared, now.file.as_deref(), measures.side);
@@ -117,7 +112,7 @@ impl Playing {
             let step = now.file.as_deref().and_then(|file| shared.lyrics.step(file));
             let (used, song) = without_words(ui, &stage, &measures, step);
             self.on_stage(ui, shared, &mut music, next.as_ref(), (used, &song));
-            self.choice(ui, shared.top());
+            above(ui, shared);
             return;
         }
         ui.row().fill().px(space::WIDE).gap(space::WIDE).children(|ui| {
@@ -131,7 +126,7 @@ impl Playing {
             self.on_stage(ui, shared, &mut music, next.as_ref(), (used, &song));
             self.beside(ui, shared, music, (measures.lyric, colours));
         });
-        self.choice(ui, shared.top());
+        above(ui, shared);
     }
 
     /// The lyrics, or what plays next. A word that is longer than the page is wide breaks, and pushes nothing
@@ -141,7 +136,7 @@ impl Playing {
             ui.column().w(Sizing::Percent(1.0)).h_fill().children(|ui| {
                 let height = choice_height(ui, shared.top());
                 ui.row().w_fill().h(height).children(|_| {});
-                match self.beside {
+                match shared.here.tabs.beside {
                     Beside::Lyrics => self.words(ui, shared, &music, look),
                     Beside::UpNext => up_next(ui, shared, music),
                 }
@@ -171,32 +166,17 @@ impl Playing {
     }
 
     /// The menu of what plays, for a right click on its cover and names.
-    fn menu(&mut self, ui: &mut Ui<'_>, shared: &Shared, player: &Player, spot: Spot<'_>) {
+    fn menu(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, player: &Player, spot: Spot<'_>) {
         let (now, from) = (&player.now, player.source().filter(|source| shared.has(source)));
         let liked = now.file.as_deref().is_some_and(|file| shared.likes.has(file));
         let lyrics = now.file.as_deref().is_some_and(|file| shared.lyrics.wanted(file));
         let playlists = shared.known_playlists();
         let menu = PlayingMenu { now, liked, lyrics, from: from.as_ref(), playlists };
         match menu_on(ui, spot, || menu.menu()).event {
-            Some(PlayerEvent::UpNext) => self.beside = Beside::UpNext,
+            Some(PlayerEvent::UpNext) => shared.here.tabs.beside = Beside::UpNext,
             Some(event) => shared.later(ui, |model, ui| on_menu(model, ui, event)),
             None => {}
         }
-    }
-
-    /// It lies above the rest.
-    fn choice(&mut self, ui: &mut Ui<'_>, top: f32) {
-        let height = choice_height(ui, top);
-        let place = |ui: &mut Ui<'_>| {
-            let row = ui.row().absolute().top(0).right(space::WIDE).h(height).items_end();
-            row.children(|ui| {
-                ui.segmented(&mut self.beside).aria_label("Beside the cover").children(|g| {
-                    g.item(Beside::Lyrics, "Lyrics");
-                    g.item(Beside::UpNext, "Up next");
-                });
-            });
-        };
-        ui.key("choice", place);
     }
 
     /// The lyrics, as far as they are read.
@@ -259,16 +239,6 @@ impl Playing {
             }
             seek
         })
-    }
-}
-
-/// The room above the lyrics, which has the choice at its end. Where that begins `top` lower, it does so with large
-/// text too.
-fn choice_height(ui: &Ui<'_>, top: f32) -> f32 {
-    if top > 0.0 {
-        top + size::STAGE_CHOICE.max(ui.theme().control_height + space::PAGE)
-    } else {
-        size::STAGE_CHOICE
     }
 }
 

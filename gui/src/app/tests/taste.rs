@@ -52,7 +52,7 @@ fn a_new_user_comes_from_genres_and_artists_to_music() {
     picture(&harness, "taste");
 
     next(&mut harness, 1);
-    harness.click(Role::Button, "Back");
+    harness.click(Role::Button, "Previous step");
     harness.settle();
     assert!(is_pressed(&harness, "Jazz") && is_pressed(&harness, "Mira Vale"), "the answers are still there");
 
@@ -233,7 +233,7 @@ fn the_page_fits_in_every_window() {
                     let place = button.rect();
                     assert!(place.x + place.w <= w as f32, "{size}: {:?} {place:?}", button.name());
                 }
-                let back = harness.get(Role::Button, "Back").rect();
+                let back = harness.get(Role::Button, "Previous step").rect();
                 assert!(back.y + back.h <= h as f32, "{size}: {back:?}");
             }
         }

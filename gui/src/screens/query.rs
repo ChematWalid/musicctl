@@ -80,7 +80,12 @@ impl Query {
 
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, query: &mut query::Query, player: &Player) {
         self.is_answered = query.result.value.is_some();
-        header(ui, "Query", "Ask your library questions and change many songs at once.");
+        header(
+            ui,
+            shared.here.back.as_deref(),
+            "Query",
+            "Ask your library questions and change many songs at once.",
+        );
         if self.editor(ui, query.result.loading) {
             self.run(ui, shared, query);
         }
@@ -98,7 +103,7 @@ impl Query {
                 }
             }
         } else if !query.result.loading {
-            ui.scroll().fill().gap(space::LARGE).children(|ui| {
+            let ((), area) = ui.scroll().fill().gap(space::LARGE).children_with_response(|ui| {
                 if let Some(example) = examples(ui) {
                     self.write(example.text);
                     if example.harmless {
@@ -108,6 +113,9 @@ impl Query {
                 ui.text("Write steps with “|” between them, and whole queries with “;”.").muted().w_fill();
                 loaded(ui, &query.help, query_reference);
             });
+            if query.help.value.is_some() {
+                shared.here.scrolled.keep(ui, &area);
+            }
         }
     }
 

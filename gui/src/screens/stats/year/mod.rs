@@ -9,6 +9,7 @@ use cpui::{Color, Gradient, IconName, Key, Motion, Shortcut, Ui};
 use self::earlier::earlier;
 use self::picture::{Card, save_picture};
 use super::on_stats;
+use crate::components::back_button::back_button;
 use crate::components::chapter_line::chapter_line;
 use crate::components::loaded::loaded_from_library;
 use crate::components::menus::known::Known;
@@ -119,6 +120,7 @@ fn head(
     let mut year = review.year;
     let narrow = ui.window_size().0 / spread(&ui.theme()) < size::YEAR_WIDE_FROM;
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
+        back_button(ui, shared.here.back.as_deref());
         ui.title("Your year").font(DISPLAY).font_bold();
         let mut years: Vec<_> = review.years.iter().rev().map(|&year| (year, year.to_string())).collect();
         if !review.years.contains(&review.year) {

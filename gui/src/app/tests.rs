@@ -75,6 +75,7 @@ mod tours;
 mod updated;
 mod updates;
 mod waiting;
+mod way_back;
 mod ways;
 mod year;
 

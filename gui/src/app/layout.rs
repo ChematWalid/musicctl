@@ -16,7 +16,7 @@ use crate::nav::{Command, Page};
 use crate::screens::all_playlists::{self, Around};
 use crate::screens::discover::Found;
 use crate::screens::home;
-use crate::screens::playing::{Beside, Music};
+use crate::screens::playing::Music;
 use crate::screens::playlists::dialogs;
 use crate::screens::refused::Listening;
 use crate::screens::setup;
@@ -30,7 +30,7 @@ use crate::state::picked::copy;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::secrets::SECRET;
 use crate::state::sidebar::SidebarState;
-use crate::state::trail::Place;
+use crate::state::tabs::Beside;
 use crate::state::waiting::{Came, PROGRAM};
 use crate::theme::{self, Tint, size, space};
 
@@ -40,7 +40,7 @@ impl Gui {
     /// Pages with colours of their own have them up to their edges. While somebody searches, the song that is
     /// selected in the list is not seen.
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
-        self.name_back();
+        self.model.shared.here.back = self.model.back_name();
         self.model.shared.follow_dialog(ui);
         hide_toasts(ui);
         self.window_buttons(ui, false);
@@ -75,13 +75,6 @@ impl Gui {
         dialogs(ui, shared, smart, forms, versions);
         shortcut_list(ui);
         self.window_buttons(ui, true);
-    }
-
-    /// Tells the pages with links where Back leads to.
-    fn name_back(&mut self) {
-        let back = self.trail.last().map(Place::name);
-        self.tracks.back.clone_from(&back);
-        self.lists.back = back;
     }
 
     /// Leads to new music that somebody wants.
@@ -213,7 +206,7 @@ impl Gui {
 
     fn show_playing(&mut self, beside: Beside) {
         self.page = Page::Playing;
-        self.playing.beside = beside;
+        self.shared.here.tabs.beside = beside;
     }
 
     /// The open dialog of [`Shared::ask`](crate::state::shared::Shared::ask) or

@@ -22,27 +22,17 @@ use crate::state::library::Source;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
 use crate::state::statistics::{History, Overview, Play, Statistics};
+use crate::state::tabs::StatsTab as Tab;
 use crate::text::{bytes, count_plays, count_tracks, mebibytes};
 use crate::theme::{size, space};
 
 #[derive(Default)]
-pub struct Stats {
-    tab: Tab,
-}
-
-#[derive(Clone, Copy, Default, PartialEq)]
-enum Tab {
-    #[default]
-    Overview,
-    Habits,
-    Library,
-    History,
-}
+pub struct Stats;
 
 impl Stats {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, stats: &mut Statistics) {
         ui.row().w_fill().gap(space::SMALL).items_start().children(|ui| {
-            ui.column().w_fill().children(|ui| header(ui, "Statistics", ""));
+            ui.column().w_fill().children(|ui| header(ui, shared.here.back.as_deref(), "Statistics", ""));
             if ui.button("Your year").icon(IconName::Sparkle).outline().clicked() {
                 shared.later(ui, |model, _| model.open_year(None));
             }
@@ -56,8 +46,8 @@ impl Stats {
             (Tab::Library, "Library"),
             (Tab::History, "Recently played"),
         ];
-        ui.tabs(&mut self.tab, &tabs).line();
-        match self.tab {
+        ui.tabs(&mut shared.here.tabs.stats, &tabs).line();
+        match shared.here.tabs.stats {
             Tab::Overview => stats.read_overview(ui, shared),
             Tab::Habits | Tab::Library => stats.read_sections(ui, shared),
             Tab::History => stats.read_history(ui, shared),
@@ -68,15 +58,15 @@ impl Stats {
     }
 
     fn tab(&self, ui: &mut Ui<'_>, shared: &mut Shared, stats: &Statistics) -> Option<StatsEvent> {
-        if self.tab == Tab::History {
+        if shared.here.tabs.stats == Tab::History {
             return played(ui, shared, stats);
         }
         let reading = shared.reading.now(ui);
-        let Shared { covers, playlists, likes, lyrics, scrolled, .. } = shared;
+        let Shared { covers, playlists, likes, lyrics, here, .. } = shared;
         let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes, lyrics };
         let mut event = None;
-        ui.key(self.tab as u8, |ui| {
-            let (there, area) = shelves(ui, space::WIDE, |ui| match self.tab {
+        ui.key(here.tabs.stats as u8, |ui| {
+            let (there, area) = shelves(ui, space::WIDE, |ui| match here.tabs.stats {
                 Tab::Overview => {
                     loaded_from_library(ui, &stats.overview, reading, |ui, overview| {
                         event = most_played(ui, (covers, known), overview, &stats.albums);
@@ -95,7 +85,7 @@ impl Stats {
                 }
             });
             if there {
-                scrolled.keep(ui, &area);
+                here.scrolled.keep(ui, &area);
             }
         });
         event
@@ -107,12 +97,12 @@ fn played(ui: &mut Ui<'_>, shared: &mut Shared, stats: &Statistics) -> Option<St
     let mut event = None;
     let reading = shared.reading.now(ui);
     loaded_from_library(ui, &stats.history, reading, |ui, history| {
-        let Shared { covers, playlists, likes, lyrics, scrolled, .. } = &mut *shared;
+        let Shared { covers, playlists, likes, lyrics, here, .. } = &mut *shared;
         let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes, lyrics };
         let (asked, area) = recent(ui, (covers, known), history);
         event = asked;
         if let Some(area) = area {
-            scrolled.keep(ui, &area);
+            here.scrolled.keep(ui, &area);
         }
     });
     event

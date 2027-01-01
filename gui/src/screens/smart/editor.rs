@@ -2,6 +2,7 @@
 
 use cpui::{IconName, Ui};
 
+use crate::components::back_button::back_button;
 use crate::components::menus::known::Known;
 use crate::components::problem::problem_with_help;
 use crate::components::smart_rule_form::{Choices, rule_preview, smart_rule_form};
@@ -12,22 +13,12 @@ use crate::state::shared::Shared;
 use crate::state::smart::{Draft, Rule};
 use crate::theme::{DISPLAY, size, space};
 
-pub enum EditorEvent {
-    Close,
-    Save,
-}
-
-/// Shows `draft`; `rules` are the saved ones.
-pub fn editor(
-    ui: &mut Ui<'_>,
-    shared: &mut Shared,
-    draft: &mut Draft,
-    rules: &[Rule],
-) -> Option<EditorEvent> {
+/// Shows `draft`; `rules` are the saved ones. Returns whether to save it.
+pub fn editor(ui: &mut Ui<'_>, shared: &mut Shared, draft: &mut Draft, rules: &[Rule]) -> bool {
     draft.read_choices(ui, shared);
     draft.look(ui, shared);
     let taken = draft.taken(shared.known_playlists(), rules);
-    let event = head(ui, draft, taken.is_empty() && !shared.editing);
+    let saves = head(ui, shared.here.back.as_deref(), draft, taken.is_empty() && !shared.editing);
     if let Some(error) = &draft.error {
         problem_with_help(ui, error);
     }
@@ -53,7 +44,7 @@ pub fn editor(
             preview(ui, shared, draft);
         });
     });
-    event
+    saves
 }
 
 /// What the rule finds now.
@@ -69,22 +60,19 @@ fn preview(ui: &mut Ui<'_>, shared: &mut Shared, draft: &Draft) {
 }
 
 /// The title and the buttons beside it; `free` when the rule can be saved under its name.
-fn head(ui: &mut Ui<'_>, draft: &mut Draft, free: bool) -> Option<EditorEvent> {
-    let mut event = None;
+fn head(ui: &mut Ui<'_>, back: Option<&str>, draft: &mut Draft, free: bool) -> bool {
+    let mut saves = false;
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-        let back = ui.button("Back").icon(IconName::ArrowLeft).icon_only().ghost().tooltip("Back");
-        if back.clicked() {
-            event = Some(EditorEvent::Close);
-        }
+        back_button(ui, back);
         let title = if draft.is_new { "New smart playlist" } else { &draft.rule.name };
         let whole = ui.title(title).font(DISPLAY).font_bold().truncate().w_fill();
         whole.tooltip(title);
         let ready = free && !draft.rule.name.trim().is_empty();
         let save = ui.button("Save and build").icon(IconName::Check).primary().disabled(!ready);
-        if save.clicked() {
-            event = Some(EditorEvent::Save);
+        saves = save.clicked();
+        if saves {
             draft.error = None;
         }
     });
-    event
+    saves
 }

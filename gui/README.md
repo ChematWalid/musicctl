@@ -83,8 +83,10 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Artists and albums**: a click on the name of an artist or album, wherever it is, opens its page: an artist
   has the albums and the most played songs above all songs (a low window has the albums in a menu).
   The menu of a song has “Go to artist” and “Go to album”. The play button on a cover plays it. The library
-  shows its songs, artists or albums. “Back” (Alt+←, or the button of the mouse) leads to the place before, with
-  its filter, selection and position. In a terminal: `tarab artist NAME`, `album NAME`, `artists`, `albums`.
+  shows its songs, artists or albums. In a terminal: `tarab artist NAME`, `album NAME`, `artists`, `albums`.
+- **Back** (at the top left of every page, Alt+←, or the button of the mouse) leads to the place before, with its
+  filter, selection, position and open tab. Without a place before, it leads to the page that this one belongs to, such
+  as from a playlist to all playlists.
 - **Covers and names** always do something if there is something to play or a page: the cover of a song plays it, that
   of a playlist or album opens it, and the name of an artist, album or playlist is a link. On **Now playing** the cover
   and the title open the album (without one, the list that plays), and a click on **Next** plays that song now. What
@@ -328,7 +330,9 @@ scrolls sideways.
 The guide is the table `STEPS` in `screens/setup.rs`: for another question, add a line. What `tarab setup` and
 `tarab library` say is in `state/setup.rs`.
 
-A new page is an entry in `Page` and in one of the tables of `nav.rs`, and its place in `app/layout.rs`.
+A new page is an entry in `Page` (`nav/page.rs`) and in one of the tables of `nav.rs`, and its place in `app/layout.rs`. It
+draws the way back with `components/header.rs`, and gives its main scroll area to `shared.here.scrolled.keep`.
+`state/trail.rs` is the one history of places; a new tab or filter that Back has to restore goes into `state/tabs.rs`.
 
 Library logic belongs in Tarab, not here. Tests use a fake `Client` and CPUI's test harness.
 

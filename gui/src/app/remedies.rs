@@ -10,6 +10,7 @@ use crate::state::config::Wrong;
 use crate::state::model::Model;
 use crate::state::news;
 use crate::state::problem::{Action, Lead};
+use crate::state::tabs::UpkeepTab;
 use crate::state::upkeep::orphans_command;
 
 impl Gui {
@@ -47,7 +48,7 @@ impl Gui {
         if ui.action(Command::Orphans) {
             shared.preview(ui, "Songs in no playlist", orphans_command());
             self.page = Page::Upkeep;
-            self.upkeep.show_problems();
+            self.shared.here.tabs.upkeep = UpkeepTab::Health;
         }
     }
 

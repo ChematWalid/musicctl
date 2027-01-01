@@ -49,8 +49,6 @@ pub struct Tracks {
     menu: bool,
     /// Whether the details are open.
     pub pane: bool,
-    /// The name of the place that Back leads to.
-    pub back: Option<String>,
     /// Somebody tried to drag a song that cannot be moved now: the window says why.
     pub drag_refused: bool,
 }
@@ -76,7 +74,7 @@ impl Tracks {
             songs.browse.open(ui, shared, Source::Library);
         }
         if songs.browse.source == Source::Library
-            && let Some(page) = library_tabs(ui, Page::Tracks, self.back.as_deref(), |_| {})
+            && let Some(page) = library_tabs(ui, Page::Tracks, shared.here.back.as_deref(), |_| {})
         {
             shared.later(ui, move |model, ui| model.show_library(ui, page));
         }
@@ -159,7 +157,7 @@ impl Tracks {
         if std::mem::take(&mut self.focus_table) {
             ui.focus(&events.response);
         }
-        shared.scrolled.keep(ui, &events.response);
+        shared.here.scrolled.keep(ui, &events.response);
         order_problem(ui, browse);
         self.on_events(ui, shared, browse, &events);
         if let Some(action) = self.selection_actions(ui, shared, browse, &events) {

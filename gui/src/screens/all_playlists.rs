@@ -3,6 +3,7 @@
 use cpui::{Date, IconName, Ui};
 
 use super::discover::daily::carry_out;
+use crate::components::back_button::back_button;
 use crate::components::empty::empty_with;
 use crate::components::loaded::loaded;
 use crate::components::menus::playlist::library_menu;
@@ -95,6 +96,7 @@ fn top(
 ) -> Option<LibraryAction> {
     let row = ui.row().w_fill().gap(space::SMALL).items_center();
     let (used, row) = row.children_with_response(|ui| {
+        back_button(ui, shared.here.back.as_deref());
         ui.title("Playlists").font(DISPLAY).font_bold();
         ui.flow().w_fill().gap(space::SMALL).justify_end().children(|ui| {
             smart_playlists(ui, shared, smart);
@@ -185,7 +187,7 @@ fn playlists(
     width: f32,
 ) -> Option<GridEvent> {
     let offer = offer(overview, daily, shared);
-    let Shared { playlists, covers, editing, scrolled, dragged, likes, .. } = shared;
+    let Shared { playlists, covers, editing, here, dragged, likes, .. } = shared;
     let dragged = dragged.as_ref();
     let shown = overview.shown(playlists.value.as_deref().unwrap_or_default(), likes.playlist());
     if shown.is_empty() && offer.is_none() {
@@ -202,13 +204,13 @@ fn playlists(
             let art = |ui: &Ui<'_>, playlist: &Playlist| {
                 covers.mosaic(ui, playlist.front.iter().map(String::as_str), size::COVER_CARD)
             };
-            grid.show(ui, scrolled, art, playing)
+            grid.show(ui, &mut here.scrolled, art, playing)
         }
         View::Table => {
             let (order, locked) = (overview.look.order, *editing);
             let table = PlaylistTable { playlists: &shown, order, locked, width, dragged };
             let art = |ui: &Ui<'_>, it: &Playlist| covers.playlist(ui, &it.front, size::COVER_ROW);
-            on_table(overview, table.show(ui, scrolled, art, playing))
+            on_table(overview, table.show(ui, &mut here.scrolled, art, playing))
         }
     };
     plays_note(ui, overview, overview.look.order.key.needs_plays());

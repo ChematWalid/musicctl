@@ -4,6 +4,7 @@
 use cpui::{Button, Element, FileDialog, IconName, Ui};
 
 use crate::args;
+use crate::components::back_button::back_button;
 use crate::components::loaded::loaded;
 use crate::components::notice_line::notice_line;
 use crate::components::setup::add_songs::{AddSongs, add_songs};
@@ -64,7 +65,10 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, accounts: &
     let quiet = step == PROGRAMS && setup.can_play_wanted();
     ui.row().fill().justify_center().children(|ui| {
         ui.column().fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
-            ui.text(format_args!("Step {} of {}", step + 1, STEPS.len())).muted().text_sm();
+            ui.row().gap(space::SMALL).items_center().children(|ui| {
+                back_button(ui, shared.here.back.as_deref());
+                ui.text(format_args!("Step {} of {}", step + 1, STEPS.len())).muted().text_sm();
+            });
             ui.title(title).font(DISPLAY).font_bold().text_size(text::DISPLAY_SMALL);
             ui.key(step, |ui| {
                 ui.scroll().fill().gap(space::LARGE).pr(space::MEDIUM).children(|ui| {
@@ -98,7 +102,7 @@ fn steps(ui: &mut Ui<'_>, place: &mut usize, step: usize, quiet: bool) -> bool {
         }
         if step == 0 {
             alone = ui.button("I will do it myself").ghost().large().clicked();
-        } else if ui.button("Back").ghost().large().clicked() {
+        } else if ui.button("Previous step").ghost().large().clicked() {
             *place = step - 1;
         }
     });
