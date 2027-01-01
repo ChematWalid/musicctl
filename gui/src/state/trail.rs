@@ -103,13 +103,22 @@ pub struct Trail {
     /// The latest last.
     before: Vec<Place>,
     here: Option<Place>,
+    /// The next frame is another place, also on the same page.
+    steps: bool,
 }
 
 impl Trail {
+    /// Something is opened in front of what is shown: Back leads there.
+    pub fn step(&mut self) {
+        self.steps = true;
+    }
+
     /// Notes that the user is `here`. For every frame. Returns whether that is another place than before.
     fn follow(&mut self, here: Place) -> bool {
-        let left =
-            self.here.replace(here).filter(|left| Some(true) != self.here.as_ref().map(|h| h.is_at(left)));
+        let steps = std::mem::take(&mut self.steps);
+        let is_left = |left: &Place| steps || !here.is_at(left);
+        let left = self.here.take().filter(is_left);
+        self.here = Some(here);
         let Some(left) = left else { return false };
         self.before.push(left);
         if self.before.len() > MOST {

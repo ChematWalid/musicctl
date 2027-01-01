@@ -23,6 +23,7 @@ use crate::state::covers::Art;
 use crate::state::dragging::Dragged;
 use crate::state::library::{Playlist, Source};
 use crate::state::playlists::Target;
+use crate::state::tabs::Beside;
 use crate::theme::{self, size, space};
 
 /// How often the position is drawn again while music plays.
@@ -79,6 +80,8 @@ pub struct PlayerBar<'a> {
     pub shelf: Color,
     /// Other music was asked for and does not play yet.
     pub starting: bool,
+    /// What of Now playing is in front of the page: its control closes it.
+    pub open: Option<Beside>,
 }
 
 impl PlayerBar<'_> {
@@ -117,9 +120,13 @@ impl PlayerBar<'_> {
     fn side(&self, ui: &mut Ui<'_>, width: f32, narrow: bool) -> Option<PlayerEvent> {
         let row = ui.row().w(width).pr(space::SMALL).gap(space::TIGHT).items_center().justify_end();
         row.children(|ui| {
-            let tip = with_key("Up next", Command::UpNext);
-            let (next, area) = ui.row().children_with_response(|ui| {
-                button(ui, IconName::ListOrdered, "Up next", &tip, self.now.has_song())
+            let open = self.open == Some(Beside::UpNext);
+            let name = if open { "Close Up next" } else { "Up next" };
+            let tip = with_key(name, Command::UpNext);
+            let (theme, place) = (ui.theme(), ui.row());
+            let place = if open { place.rounded(theme.radius).bg(theme.muted) } else { place };
+            let (next, area) = place.children_with_response(|ui| {
+                button(ui, IconName::ListOrdered, name, &tip, self.now.has_song())
             });
             let says = |_: &Dragged| {
                 let runs = self.now.player.is_some();
@@ -138,7 +145,7 @@ impl PlayerBar<'_> {
 
     /// What plays, its heart, and for a preview the button to keep it.
     fn song(&self, ui: &mut Ui<'_>) -> Option<PlayerEvent> {
-        let event = track::track(ui, self.art, &self.menu());
+        let event = track::track(ui, self.art, &self.menu(), self.open == Some(Beside::Lyrics));
         let like = self.now.can_be_liked() && LikeButton::playing(self.liked, self.now.preview).show(ui);
         let add = if self.now.preview { add_menu(ui, self.playlists) } else { None };
         add.map(PlayerEvent::Add).or(like.then_some(PlayerEvent::Like)).or(event)

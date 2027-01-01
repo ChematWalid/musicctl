@@ -25,6 +25,7 @@ use crate::screens::tracks::Songs;
 use crate::state::asked::SongAction;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
+use crate::state::dismiss::{Dismissible, PlayingView};
 use crate::state::message::{hide_toasts, message};
 use crate::state::model::Model;
 use crate::state::picked::copy;
@@ -154,7 +155,7 @@ impl Gui {
 
     /// A deleted playlist goes on playing, but there is nothing to open.
     fn player_bar(&mut self, ui: &mut Ui<'_>) {
-        let Model { shared, player, suggestions, .. } = &mut self.model;
+        let Model { shared, player, suggestions, page, .. } = &mut self.model;
         let position = player.position(ui);
         let now = &player.now;
         let picture = now.url.as_ref().and_then(|url| suggestions.get(url)?.cover.as_deref());
@@ -175,6 +176,7 @@ impl Gui {
             dragged: shared.dragged.as_ref(),
             shelf: theme::shelf(&shared.look, &ui.theme()),
             starting: shared.starting.is_some(),
+            open: (*page == Page::Playing).then_some(shared.here.tabs.beside),
         };
         if let Some(event) = bar.show(ui) {
             self.on_player(ui, event);
@@ -201,14 +203,14 @@ impl Gui {
             PlayerEvent::Mute(muted) => player.mute(ui, shared, muted),
             PlayerEvent::Shuffle(mode) => player.set_shuffle(ui, shared, mode),
             PlayerEvent::Repeat(mode) => player.set_repeat(ui, shared, mode),
-            PlayerEvent::Lyrics => self.show_playing(Beside::Lyrics),
-            PlayerEvent::UpNext => self.show_playing(Beside::UpNext),
+            PlayerEvent::Lyrics => self.show_playing(ui, Beside::Lyrics),
+            PlayerEvent::UpNext => self.show_playing(ui, Beside::UpNext),
         }
     }
 
-    fn show_playing(&mut self, beside: Beside) {
-        self.page = Page::Playing;
-        self.shared.here.tabs.beside = beside;
+    /// Used again, it leads back to where it was opened.
+    pub(super) fn show_playing(&mut self, ui: &mut Ui<'_>, beside: Beside) {
+        PlayingView { model: &mut self.model, beside }.activate(ui);
     }
 
     /// The open dialog of [`Shared::ask`](crate::state::shared::Shared::ask) or

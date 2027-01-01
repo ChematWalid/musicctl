@@ -86,7 +86,7 @@ fn a_list_of_songs_leads_to_the_lists_like_it() {
 }
 
 /// "Mix" with a filter, scrolled, and a song selected in it.
-fn narrowed() -> (Arc<Fake>, Harness<Gui>) {
+pub fn narrowed() -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     let song = |i| json!({"index": i, "label": format!("A - S{i}"), "artist": "A", "title": format!("S{i}"), "file": format!("S{i}.mp3"), "duration": 60});
     let songs: Vec<_> = (1..=60).map(song).collect();

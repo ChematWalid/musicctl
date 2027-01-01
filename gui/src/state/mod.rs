@@ -13,6 +13,7 @@ pub mod controls;
 pub mod counting;
 pub mod covers;
 pub mod daily;
+pub mod dismiss;
 pub mod downloads;
 pub mod dragging;
 pub mod envelope;

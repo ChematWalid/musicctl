@@ -10,6 +10,7 @@ use crate::components::player_bar::{PlayerEvent, next_repeat, next_shuffle};
 use crate::components::shortcut_list::SHORTCUTS;
 use crate::nav::{Command, Page, keymap};
 use crate::state::asked::PlaylistAction;
+use crate::state::dismiss::{Dialog, Dismissible};
 use crate::state::library::Source;
 use crate::state::model::Model;
 use crate::state::player::Player;
@@ -75,8 +76,10 @@ impl Gui {
                 self.on_player_key(ui, command);
             }
         }
-        if ui.action(Command::Help) || (first && ui.input().text == "?") {
-            ui.open_dialog(SHORTCUTS);
+        let mut help = Dialog(SHORTCUTS);
+        let typed = ui.input().text == "?" || by_key(ui, Command::Help);
+        if ui.action(Command::Help) || (typed && (first || help.is_open(ui))) {
+            help.activate(ui);
         }
         if !kept {
             self.list_keys(ui);

@@ -15,6 +15,7 @@ mod closing;
 mod collections;
 mod daily;
 mod days_that_go;
+mod dismiss;
 mod dragging;
 mod features;
 mod fetch_lyrics;

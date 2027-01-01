@@ -55,11 +55,11 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   songs** ask first: to find them, the names of songs that you play, and the genres and artists that you like, go to YouTube Music, about once a day; you can
   change that in Settings → Recommendations. Without a network the last ones stay, with their date. In a terminal:
   `tarab home`, and `tarab query 'home on_repeat | play'`.
-- **Player bar** (always there): the song (a click opens **Now playing**) and the list it comes from (a click on “from …” opens it), shuffle, previous, play or pause,
+- **Player bar** (always there): the song (a click opens **Now playing**, and another one leads back) and the list it comes from (a click on “from …” opens it), shuffle, previous, play or pause,
   next, repeat, position, **Up next**, mute and volume. A click on shuffle or repeat goes to its next mode, a
   right click shows all of them; a dot below the icon says that it is on, and a “1” that this song repeats.
   Both stay on for the next list. Smart shuffle prefers songs you have not heard lately and needs mpv.
-  The mouse wheel over the volume changes it by 5. A right click on the bar has **Stop**. When nothing plays it shows the last song: Play goes on where it stopped.
+  Used again, **Up next** leads back to where you were. The mouse wheel over the volume changes it by 5. A right click on the bar has **Stop**. When nothing plays it shows the last song: Play goes on where it stopped.
   The media keys of the keyboard work too, also while the music plays on without the window ([which player gets them](../README.md#media-keys)).
 - **What plays** has a glow and moving bars on its cover in the sidebar and among the playlists, and “Pause” instead
   of “Play” at the top of its list, also when `tarab play` started it in a terminal. Previews and music of other
@@ -334,7 +334,8 @@ setup again” open it. `screens/programs.rs` draws the programs for the guide a
 
 A new page is an entry in `Page` (`nav/page.rs`) and in one of the tables of `nav.rs`, and its place in `app/layout.rs`. It
 draws the way back with `components/header.rs`, and gives its main scroll area to `shared.here.scrolled.keep`.
-`state/trail.rs` is the one history of places; a new tab or filter that Back has to restore goes into `state/tabs.rs`.
+What a control opens and closes again is a `Dismissible` (`state/dismiss.rs`): a panel, a dialog, or
+what plays. Its control calls `activate`. `state/trail.rs` is the one history of places; a new tab or filter that Back has to restore goes into `state/tabs.rs`.
 
 Library logic belongs in Tarab, not here. Tests use a fake `Client` and CPUI's test harness.
 

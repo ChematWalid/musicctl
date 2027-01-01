@@ -28,6 +28,7 @@ use crate::components::track_stage::TrackStage;
 use crate::screens::tracks::on_lyrics;
 use crate::state::client::{Client, State};
 use crate::state::covers::Art;
+use crate::state::dismiss::{Dismissible, PlayingView};
 use crate::state::library::{self, Details, Source};
 use crate::state::loaded::Loaded;
 use crate::state::model::Model;
@@ -166,16 +167,14 @@ impl Playing {
     }
 
     /// The menu of what plays, for a right click on its cover and names.
-    fn menu(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, player: &Player, spot: Spot<'_>) {
+    fn menu(&mut self, ui: &mut Ui<'_>, shared: &Shared, player: &Player, spot: Spot<'_>) {
         let (now, from) = (&player.now, player.source().filter(|source| shared.has(source)));
         let liked = now.file.as_deref().is_some_and(|file| shared.likes.has(file));
         let lyrics = now.file.as_deref().is_some_and(|file| shared.lyrics.wanted(file));
         let playlists = shared.known_playlists();
         let menu = PlayingMenu { now, liked, lyrics, from: from.as_ref(), playlists };
-        match menu_on(ui, spot, || menu.menu()).event {
-            Some(PlayerEvent::UpNext) => shared.here.tabs.beside = Beside::UpNext,
-            Some(event) => shared.later(ui, |model, ui| on_menu(model, ui, event)),
-            None => {}
+        if let Some(event) = menu_on(ui, spot, || menu.menu()).event {
+            shared.later(ui, |model, ui| on_menu(model, ui, event));
         }
     }
 
@@ -247,6 +246,7 @@ fn on_menu(model: &mut Model, ui: &mut Ui<'_>, event: PlayerEvent) {
     match event {
         PlayerEvent::Song(action) => model.on_playing(ui, action),
         PlayerEvent::Open(source) => model.open(ui, source),
+        PlayerEvent::UpNext => PlayingView { model, beside: Beside::UpNext }.activate(ui),
         PlayerEvent::Stop => model.shared.control(ui, args!["stop"]),
         PlayerEvent::Add(target) => {
             let urls = model.player.now.url.iter().cloned().collect();

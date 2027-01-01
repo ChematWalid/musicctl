@@ -192,7 +192,7 @@ impl Gui {
             }
         }
         if ui.action(Command::Playing) {
-            self.page = Page::Playing;
+            self.show_playing(ui, self.shared.here.tabs.beside);
         }
         if ui.action(Command::Activity) {
             self.page = Page::Activity;
