@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import logging
+import struct
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -14,14 +16,57 @@ from tarab.app import open_app
 from tarab.cli import main
 from tarab.core.config import MusicConfig
 from tarab.core.models import PlaylistEntry
+from tarab.core.pictures import MAX_SIDE, Shape, shape_of
 from tarab.core.playlist_covers import FILENAME, FOLDER
 from tarab.events import _about_playlists
 from tarab.ops import playlist_covers
 from tests.phone.test_files import PNG as IN_THE_SONG
 from tests.phone.test_files import api_of, ask, get, running, target, with_cover
-from tests.test_covers import JPEG, PNG
+from tests.test_tag_fill import FFMPEG, needs_ffmpeg
 
 SONG = "Alpha - One.mp3"
+PNG = b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sII", 13, b"IHDR", 3, 2) + b"rest of the picture"
+
+
+def jpeg(width: int = 3, height: int = 2, orientation: int = 1, order: str = ">") -> bytes:
+    """What the first bytes of a JPEG say; there is no picture in it."""
+    size = struct.pack(">BBHBHHB", 0xFF, 0xC0, 8, 8, height, width, 0)
+    return turned(b"\xff\xd8" + size + b"\xff\xda", orientation, order)
+
+
+def turned(picture: bytes, orientation: int, order: str = ">") -> bytes:
+    """A JPEG with the EXIF of a camera that was held in another way."""
+    head = b"MM\0*" if order == ">" else b"II*\0"
+    entry = struct.pack(f"{order}IHHHIHHI", 8, 1, 0x0112, 3, 1, orientation, 0, 0)
+    exif = b"Exif\0\0" + head + entry
+    return picture[:2] + b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif + picture[2:]
+
+
+def drawn(graph: str, encoder: str) -> bytes:
+    """A real picture of what the filters `graph` of ffmpeg draw."""
+    cmd = [str(FFMPEG), "-v", "error", "-f", "lavfi", "-i", graph, "-frames:v", "1", "-c:v", encoder]
+    return subprocess.run([*cmd, "-f", "image2pipe", "-"], capture_output=True, check=True).stdout
+
+
+def pixels(picture: Path) -> bytes:
+    """Its red, green and blue, as it is stored."""
+    cmd = [
+        str(FFMPEG),
+        "-v",
+        "error",
+        "-noautorotate",
+        "-i",
+        str(picture),
+        "-pix_fmt",
+        "rgb24",
+        "-f",
+        "rawvideo",
+        "-",
+    ]
+    return subprocess.run(cmd, capture_output=True, check=True).stdout
+
+
+JPEG = jpeg()
 
 type Run = Callable[..., Any]
 
@@ -218,3 +263,101 @@ def test_a_backup_has_the_covers(
     run("restore", str(archive))
     cover = cover_of(run, mix)
     assert cover and Path(cover).read_bytes() == PNG and not caplog.records
+
+
+@pytest.fixture
+def with_ffmpeg(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PATH", str(Path(str(FFMPEG)).parent))
+
+
+@needs_ffmpeg
+@pytest.mark.usefixtures("with_ffmpeg")
+@pytest.mark.parametrize(("encoder", "suffix"), [("mjpeg", ".jpg"), ("png", ".png")])
+def test_a_picture_that_the_gui_cannot_draw_is_made_smaller(
+    run: Run, mix: str, picture: str, encoder: str, suffix: str
+) -> None:
+    Path(picture).write_bytes(drawn("color=red:s=5000x3750", encoder))
+    [told] = run("playlist", "cover", mix, "--image", picture)
+    assert told["cover"].endswith(suffix)
+    assert shape_of(Path(told["cover"]).read_bytes()) == Shape(1024, 768)
+
+
+@needs_ffmpeg
+@pytest.mark.usefixtures("with_ffmpeg")
+@pytest.mark.parametrize("orientation", range(1, 9))
+def test_a_photo_that_is_stored_turned_stands_upright(
+    run: Run, mix: str, picture: str, orientation: int
+) -> None:
+    """Seen upright it is twice as high as wide, with red, green at the top and blue, white below."""
+    stored = {
+        1: "red green blue white",
+        2: "green red white blue",
+        3: "white blue green red",
+        4: "blue white red green",
+        5: "red blue green white",
+        6: "green white red blue",
+        7: "white green blue red",
+        8: "blue red white green",
+    }[orientation].split()
+    across = orientation >= 5
+    side = "64x32" if across else "32x64"
+    [a, b, c, d] = [f"color={colour}:s={side}[{number}]" for number, colour in enumerate(stored)]
+    graph = f"{a};{b};{c};{d};[0][1]hstack[top];[2][3]hstack[low];[top][low]vstack"
+    Path(picture).write_bytes(turned(drawn(graph, "mjpeg"), orientation))
+    [told] = run("playlist", "cover", mix, "--image", picture)
+    cover = Path(told["cover"])
+    assert shape_of(cover.read_bytes()) == Shape(64, 128)
+    rgb = pixels(cover)
+    corners = [rgb[3 * (64 * y + x) :][:3] for y in (16, 112) for x in (16, 48)]
+    assert [[value > 100 for value in corner] for corner in corners] == [
+        [True, False, False],
+        [False, True, False],
+        [False, False, True],
+        [True, True, True],
+    ]
+
+
+@pytest.mark.parametrize(
+    "data", [jpeg(5000, 3750), jpeg(4097, 10), jpeg(orientation=6)], ids=["large", "wide", "turned"]
+)
+def test_without_ffmpeg_such_a_picture_is_refused(
+    cfg: MusicConfig, mix: str, picture: str, data: bytes, capsys: pytest.CaptureFixture[str]
+) -> None:
+    Path(picture).write_bytes(data)
+    capsys.readouterr()
+    assert main(["-c", str(cfg.path), "--json", "playlist", "cover", mix, "--image", picture]) != 0
+    envelope = json.loads(capsys.readouterr().out)
+    assert envelope["error"]["action"] == "install_programs" and envelope["meta"]["needs"] == "ffmpeg"
+    assert "chosen.png is " in envelope["error"]["message"]
+    assert not (cfg.state_dir / FOLDER).exists()
+
+
+def test_a_picture_that_fits_needs_no_ffmpeg(run: Run, mix: str, picture: str) -> None:
+    Path(picture).write_bytes(jpeg(4096, 4096))
+    [told] = run("playlist", "cover", mix, "--image", picture)
+    assert Path(told["cover"]).read_bytes() == jpeg(4096, 4096)
+
+
+@pytest.mark.parametrize(
+    ("data", "shape"),
+    [
+        (PNG, Shape(3, 2)),
+        (jpeg(7, 5, 8), Shape(7, 5, 8)),
+        (jpeg(7, 5, 6, "<"), Shape(7, 5, 6)),
+        (jpeg(7, 5, 99), Shape(7, 5)),
+        (b"RIFF\0\0\0\0WEBPVP8X\x0a\0\0\0\0\0\0\0\x06\0\0\x04\0\0", Shape(7, 5)),
+        (b"RIFF\0\0\0\0WEBPVP8L\0\0\0\0\x2f" + struct.pack("<I", 6 | 4 << 14), Shape(7, 5)),
+        (b"RIFF\0\0\0\0WEBPVP8 \0\0\0\0\0\0\0\x9d\x01\x2a" + struct.pack("<HH", 7, 5), Shape(7, 5)),
+        (jpeg(0, 5), None),
+        (jpeg()[:30], None),
+        (PNG[:20], None),
+        (b"RIFF\0\0\0\0WEBPVP8X", None),
+    ],
+)
+def test_the_first_bytes_tell_the_shape(data: bytes, shape: Shape | None) -> None:
+    assert shape_of(data) == shape
+
+
+def test_the_gui_draws_what_tarab_takes() -> None:
+    gui = (Path(__file__).parent.parent / "gui/src/state/picture.rs").read_text(encoding="utf-8")
+    assert f"const LARGEST_SIDE: u32 = {MAX_SIDE};" in gui

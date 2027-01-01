@@ -117,7 +117,9 @@ services/queue.py undo 1
 # Message only: a file of the user does not fit: only the user has the right one
 backup/archive.py read_archive 1
 backup/archive.py _picture 1
-ops/playlist_covers.py read_picture 3
+ops/playlist_covers.py read_picture 2
+services/upright.py _copy 1
+services/upright.py showable 1
 backup/create.py create_backup 2
 backup/restore.py _config_after 1
 backup/restore.py apply_restore 1

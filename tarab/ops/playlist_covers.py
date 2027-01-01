@@ -5,26 +5,25 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from ..core.fsutil import file_named
-from ..core.pictures import MAX_IMAGE_BYTES, image_suffix
+from ..core.pictures import MAX_IMAGE_BYTES
 from ..core.playlist_covers import PlaylistCovers
 from ..core.snapshots import Snapshots
 from ..core.store import PlaylistStore
 from ..errors import UsageError
 from ..platform.reading import read_part
+from ..services.upright import showable
 from .playlists import existing
 
 
 def read_picture(file: str) -> bytes:
-    """What is in the picture `file`. Raises `UsageError` if it is none that can be a cover."""
+    """The picture `file` as it is kept, see `showable`. Raises `UsageError` if it is none that can be a cover."""
     path = file_named(file)
     if path is None:
         raise UsageError(f"There is no file {file}.")
     data, (size, _time) = read_part(path.resolve(), 0, MAX_IMAGE_BYTES)
     if size > MAX_IMAGE_BYTES:
         raise UsageError(f"{path.name} is too large: at most {MAX_IMAGE_BYTES // 1024**2} MB.")
-    if not image_suffix(data):
-        raise UsageError(f"{path.name} is no picture that can be a cover: take a JPEG, PNG or WebP.")
-    return data
+    return showable(data, path.name)
 
 
 def choose(store: PlaylistStore, raw_names: Iterable[str], file: str, dry_run: bool = False) -> list[str]:
@@ -34,6 +33,7 @@ def choose(store: PlaylistStore, raw_names: Iterable[str], file: str, dry_run: b
     Raises:
         PlaylistNotFoundError: If one does not exist (then nothing changes).
         UsageError: If the file is no picture.
+        ProgramMissingError: If it has to be made smaller or turned, and there is no ffmpeg.
     """
     names, data = existing(store, raw_names), read_picture(file)
     if not dry_run:
