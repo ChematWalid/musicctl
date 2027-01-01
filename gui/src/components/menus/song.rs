@@ -86,8 +86,7 @@ impl<'a> SongMenu<'a> {
         }
         queue_items(&mut menu, self.ready);
         menu.line();
-        let targets = target_menu(self.playlists).map(&SongAction::Add);
-        menu.more(ADD_TO, targets).icon(IconName::Plus).when(!self.locked && self.ready);
+        menu.more(ADD_TO, add_menu(self.playlists)).icon(IconName::Plus).when(!self.locked && self.ready);
         menu.item(like_name(self.liked), SongAction::Like(!self.liked)).icon(IconName::Heart);
         menu.line();
         self.pages(&mut menu);
@@ -142,13 +141,20 @@ fn pages(words: Vec<Words>) -> Vec<Source> {
     words.into_iter().filter_map(|words| words.to).collect()
 }
 
+/// The playlists that songs can be added to, and the way to choose the place there.
+pub fn add_menu(playlists: &[Playlist]) -> Menu<SongAction> {
+    let mut menu = target_menu(playlists).map(&SongAction::Add);
+    menu.second("Choose the place…", SongAction::AddAt);
+    menu
+}
+
 /// What an artist or an album can be asked for; `source` is which one, by `artist`.
 pub fn collection_menu(source: &Source, artist: &str, playlists: &[Playlist]) -> Menu<SongAction> {
     let mut menu = Menu::default();
     menu.item("Play", SongAction::Play).icon(IconName::Play);
     menu.item("Shuffle", SongAction::Shuffle).icon(IconName::Shuffle);
     queue_items(&mut menu, true);
-    menu.more(ADD_TO, target_menu(playlists).map(&SongAction::Add)).icon(IconName::Plus);
+    menu.more(ADD_TO, add_menu(playlists)).icon(IconName::Plus);
     menu.line();
     menu.item("Open", SongAction::Open(source.clone()));
     if !artist.is_empty() {
@@ -230,7 +236,7 @@ mod tests {
     #[test]
     fn a_song_has_the_same_items_everywhere() {
         let one = SongMenu::one("A", &[], false, &[]);
-        let targets = "Add to > [New playlist…, -]";
+        let targets = "Add to > [New playlist…, Choose the place…, -]";
         assert_eq!(
             one.menu().outline(),
             format!(
@@ -286,7 +292,7 @@ mod tests {
             shown: 1,
         };
         entry.add_to(&mut menu, false, &|action| action);
-        let targets = "Add to > [New playlist…, -, Gym, Mix], Move to > [New playlist…, -, Gym], Like";
+        let targets = "Add to > [New playlist…, Choose the place…, -, Gym, Mix], Move to > [New playlist…, -, Gym], Like";
         assert!(menu.outline().contains(targets), "{}", menu.outline());
     }
 }

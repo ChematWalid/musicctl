@@ -39,6 +39,7 @@ mod own_bar;
 mod page_stays;
 mod phone;
 mod pick;
+mod placing;
 mod plain_ways;
 mod plain_words;
 mod player;
@@ -204,7 +205,7 @@ impl Client for Fake {
             "update check",
         ];
         if line.contains("| play")
-            || line.contains("| add -- ")
+            || line.contains("| add ")
             || line.starts_with("setup -")
             || !reads.iter().any(|read| line.starts_with(read))
         {

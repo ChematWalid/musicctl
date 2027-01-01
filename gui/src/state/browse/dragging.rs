@@ -89,19 +89,21 @@ impl Browse {
         entries.rows_in(self.shown()).iter().map(|&row| self.shown()[row].index).collect()
     }
 
-    /// Moves these `entries` of the playlist `name` to another one.
+    /// Moves these `entries` of the playlist `name` to another one, to this position or where the setting
+    /// `library.add_to` says.
     pub fn move_into(
         &mut self,
         ui: &mut Ui<'_>,
         shared: &mut Shared,
         (name, entries): (&str, &Selected),
         target: Target,
+        at: Option<String>,
     ) {
         let (name, entries) = (name.to_owned(), entries.clone());
         match target {
-            Target::Existing(into) => self.move_away(ui, shared, (&name, &entries), &into),
+            Target::Existing(into) => self.move_away(ui, shared, (&name, &entries), (&into, at)),
             Target::New => shared.prompt(ui, "New playlist", "Name", "", "Create", move |model, ui, into| {
-                model.browse.move_away(ui, &mut model.shared, (&name, &entries), &into);
+                model.browse.move_away(ui, &mut model.shared, (&name, &entries), (&into, None));
             }),
         }
     }
@@ -112,14 +114,16 @@ impl Browse {
         ui: &mut Ui<'_>,
         shared: &mut Shared,
         (name, entries): (&str, &Selected),
-        into: &str,
+        (into, at): (&str, Option<String>),
     ) {
         let positions = self.positions_of(name, entries);
         if positions.is_empty() || !self.is_settled(shared) {
             message(ui, format_args!("{name} was just changed. Try it again.")).key("edit");
             return;
         }
-        let mut args = args!["playlist", "move", format!("--into={into}"), "--", name];
+        let mut args = args!["playlist", "move", format!("--into={into}")];
+        args.extend(at.map(|at| format!("--at={at}")));
+        args.extend(args!["--", name]);
         args.extend(positions.iter().map(ToString::to_string));
         let done = format!("Moved {} from {name} to {into}", count_tracks(positions.len()));
         shared.edit_then(ui, name, args, |_| done, self.deselect());

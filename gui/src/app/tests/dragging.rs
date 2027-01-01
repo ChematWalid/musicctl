@@ -231,6 +231,7 @@ fn shift_moves_to_another_playlist_and_one_undo_takes_both_back() {
     calls(&client);
     carry(&mut harness, from, to);
     assert!(shows(&harness, "Add to Other") && shows(&harness, "Hold Shift to move"));
+    picture(&harness, "drag-to-playlist");
     harness.hold_shift(true);
     harness.frame();
     assert!(shows(&harness, "Move to Other") && !shows(&harness, "Hold Shift"));

@@ -7,6 +7,7 @@ use crate::components::close_dialog::CLOSE;
 use crate::components::run_details::DETAILS;
 use crate::components::shortcut_list::SHORTCUTS;
 use crate::state::phone::PASSWORD;
+use crate::state::placing::PLACE;
 use crate::state::playlists::{EXPORT, IMPORT, MERGE, SLICE};
 use crate::state::push::{AFTER, BEFORE};
 use crate::state::questions::{PROMPT, QUESTION};
@@ -17,9 +18,9 @@ use crate::state::updates::{RELEASE, UPDATE};
 use crate::state::versions::VERSIONS;
 use crate::state::waiting::PROGRAM;
 
-pub(super) const ALL: [&str; 20] = [
-    AFTER, BEFORE, CLOSE, DELETE, DETAILS, EDIT_TAGS, EXPORT, IMPORT, MERGE, OVER, PASSWORD, PROGRAM, PROMPT,
-    QUESTION, RELEASE, SECRET, SHORTCUTS, SLICE, UPDATE, VERSIONS,
+pub(super) const ALL: [&str; 21] = [
+    AFTER, BEFORE, CLOSE, DELETE, DETAILS, EDIT_TAGS, EXPORT, IMPORT, MERGE, OVER, PASSWORD, PLACE, PROGRAM,
+    PROMPT, QUESTION, RELEASE, SECRET, SHORTCUTS, SLICE, UPDATE, VERSIONS,
 ];
 
 pub(super) fn is_any_open(ui: &Ui<'_>) -> bool {

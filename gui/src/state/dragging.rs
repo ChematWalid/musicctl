@@ -9,6 +9,7 @@ use super::asked::SongAction;
 use super::library::{Playlist, Source};
 use super::model::Model;
 use super::picked::Picked;
+use super::placing::Placed;
 use super::playlists::Target;
 use super::selection::Selected;
 use super::shared::Shared;
@@ -19,6 +20,11 @@ pub enum Deed {
     Add(Target),
     /// The same, and out of the playlist that they are from.
     MoveInto(Target),
+    /// Into this playlist, at a place that is asked for; out of the other one if it `moves`.
+    Ask {
+        into: String,
+        moves: bool,
+    },
     /// After all that was added to what plays next.
     Enqueue,
     /// Before this place of the list that it is from, counted from 0.
@@ -75,6 +81,8 @@ pub struct Dragged {
     pub home: Option<Home>,
     /// Shift is held: what is let go now leaves where it was.
     pub moves: bool,
+    /// Ctrl is held: it is asked where in a playlist that goes.
+    pub asks: bool,
     /// Written while the window is drawn, by what is under the pointer. It lights up if it is an area.
     over: RefCell<Option<(Option<Rect>, Says)>>,
 }
@@ -86,7 +94,7 @@ impl Dragged {
 
     /// Something that only its own list knows.
     pub fn named(name: String) -> Dragged {
-        Dragged { name, picked: None, home: None, moves: false, over: RefCell::default() }
+        Dragged { name, picked: None, home: None, moves: false, asks: false, over: RefCell::default() }
     }
 
     pub fn from(self, home: Home) -> Dragged {
@@ -109,15 +117,25 @@ impl Dragged {
         matches!(source, Some(Source::Playlist(source)) if source == name)
     }
 
-    /// What `target`, which people call `name`, says to it.
+    /// What `target`, which people call `name`, says to it. A new one has no places to choose from.
     fn into_playlist(&self, target: Target, name: &str) -> Says {
         let can_leave = matches!(self.home, Some(Home::Playlist(..)));
-        if can_leave && self.moves {
-            let deed = Deed::MoveInto(target);
-            return Ok(Offer { says: format!("Move to {name}"), hint: None, deed });
-        }
-        let hint = can_leave.then_some("Hold Shift to move");
-        self.if_known(|| Offer { says: format!("Add to {name}"), hint, deed: Deed::Add(target) })
+        let moves = can_leave && self.moves;
+        let verb = if moves { "Move" } else { "Add" };
+        let (hint, deed) = match (target, self.asks) {
+            (Target::Existing(into), true) => (Some("You choose the place next"), Deed::Ask { into, moves }),
+            (target, _) => {
+                let hint = match (&target, can_leave && !moves) {
+                    (Target::Existing(_), true) => Some("Hold Shift to move, Ctrl to choose the place"),
+                    (Target::Existing(_), false) => Some("Hold Ctrl to choose the place"),
+                    (Target::New, true) => Some("Hold Shift to move"),
+                    (Target::New, false) => None,
+                };
+                (hint, if moves { Deed::MoveInto(target) } else { Deed::Add(target) })
+            }
+        };
+        let offer = Offer { says: format!("{verb} to {name}"), hint, deed };
+        if moves { Ok(offer) } else { self.if_known(|| offer) }
     }
 
     /// `offer`, for what takes only songs of the library.
@@ -176,6 +194,7 @@ impl Model {
             Deed::Enqueue => SongAction::Queue,
             Deed::Reorder(gap) => return self.reorder(ui, dragged, gap),
             Deed::MoveInto(target) => return self.move_into(ui, dragged, target),
+            Deed::Ask { into, moves } => return self.ask_where(ui, dragged, into, moves),
         };
         if let Some(picked) = &dragged.picked {
             self.on_songs(ui, picked, action);
@@ -184,8 +203,17 @@ impl Model {
 
     fn move_into(&mut self, ui: &mut Ui<'_>, dragged: &Dragged, target: Target) {
         if let Some(Home::Playlist(name, entries)) = &dragged.home {
-            self.browse.move_into(ui, &mut self.shared, (name, entries), target);
+            self.browse.move_into(ui, &mut self.shared, (name, entries), target, None);
         }
+    }
+
+    fn ask_where(&mut self, ui: &mut Ui<'_>, dragged: &Dragged, into: String, moves: bool) {
+        let what = match (&dragged.home, &dragged.picked) {
+            (Some(Home::Playlist(name, entries)), _) if moves => Placed::Moved(name.clone(), entries.clone()),
+            (_, Some(picked)) => Placed::Added(picked.clone()),
+            _ => return,
+        };
+        self.ask_place(ui, what, into);
     }
 
     fn reorder(&mut self, ui: &Ui<'_>, dragged: &Dragged, gap: usize) {
@@ -237,15 +265,31 @@ mod tests {
             all(&entry()),
             [
                 own,
-                "Add to Mix. Hold Shift to move",
+                "Add to Mix. Hold Shift to move, Ctrl to choose the place",
                 filled,
                 "Add to a new playlist. Hold Shift to move",
                 queue
             ]
         );
-        assert_eq!(all(&moved), [own, "Move to Mix", filled, "Move to a new playlist", queue]);
+        let (place, next) = ("Hold Ctrl to choose the place", "You choose the place next");
+        assert_eq!(
+            all(&moved),
+            [own, &format!("Move to Mix. {place}"), filled, "Move to a new playlist", queue]
+        );
+        let asked = Dragged { asks: true, ..entry() };
+        let new = "Add to a new playlist. Hold Shift to move";
+        assert_eq!(all(&asked), [own, &format!("Add to Mix. {next}"), filled, new, queue]);
         let library = Dragged { moves: true, ..from(Source::Library) };
-        assert_eq!(all(&library), ["Add to Gym", "Add to Mix", filled, "Add to a new playlist", queue]);
+        assert_eq!(
+            all(&library),
+            [
+                &format!("Add to Gym. {place}"),
+                &format!("Add to Mix. {place}"),
+                filled,
+                "Add to a new playlist",
+                queue
+            ]
+        );
         let unknown = "No: It is not in your library";
         assert_eq!(all(&Dragged::named("Radio".into())), [unknown, unknown, filled, unknown, unknown]);
         assert_eq!(says(&UpNext { runs: false }, &entry()), "No: Nothing is playing");

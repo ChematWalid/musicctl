@@ -58,7 +58,7 @@ impl Browse {
     pub fn move_selected_into(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, target: Target) {
         if let Source::Playlist(name) = self.source.clone() {
             let entries = Selected::of(self.shown(), &self.selection);
-            self.move_into(ui, shared, (&name, &entries), target);
+            self.move_into(ui, shared, (&name, &entries), target, None);
         }
     }
 

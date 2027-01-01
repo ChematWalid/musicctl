@@ -305,6 +305,7 @@ fn the_selected_songs_move_together_by_any_part_of_a_row() {
         calls(&client);
         carry(&mut harness, from, to);
         assert!(shows(&harness, "2 songs") && shows(&harness, "Move here"), "by its handle: {by_handle}");
+        picture(&harness, "drag-in-list");
         harness.release_at(to);
         let lines = until_called(&client, &mut harness, "playlist move");
         assert_eq!(lines, ["playlist move --to=5 -- Mix 2 4"]);

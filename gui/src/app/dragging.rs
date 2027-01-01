@@ -43,12 +43,13 @@ impl Gui {
         let input = ui.input();
         let escape =
             input.keys.contains(&Key::Escape) || input.shortcuts.contains(&Shortcut::new(Key::Escape));
-        let (ends, moves) = (escape || !(input.down || input.released), input.shift);
+        let ends = escape || !(input.down || input.released);
+        let held = (input.shift, input.command);
         if ends {
             ui.take_key(Key::Escape);
             self.shared.dragged = None;
         } else if let Some(dragged) = &mut self.shared.dragged {
-            dragged.moves = moves;
+            (dragged.moves, dragged.asks) = held;
         }
     }
 
@@ -64,7 +65,12 @@ impl Gui {
             return;
         }
         ui.set_cursor(match &over {
-            Some((_, Ok(Offer { deed: Deed::Reorder(_) | Deed::MoveInto(_), .. }))) => CursorIcon::Move,
+            Some((
+                _,
+                Ok(Offer {
+                    deed: Deed::Reorder(_) | Deed::MoveInto(_) | Deed::Ask { moves: true, .. }, ..
+                }),
+            )) => CursorIcon::Move,
             Some((_, Ok(_))) => CursorIcon::Copy,
             Some((_, Err(_))) => CursorIcon::NotAllowed,
             None => CursorIcon::Grabbing,

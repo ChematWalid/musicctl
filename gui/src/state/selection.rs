@@ -46,6 +46,10 @@ impl Selected {
         Selected { entries: chosen.map(|(row, key, nth)| (row, (key.to_owned(), nth))).collect() }
     }
 
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
     /// Whether they were chosen in these `rows`.
     pub fn is_of(&self, rows: &BTreeSet<usize>) -> bool {
         self.entries.keys().eq(rows)

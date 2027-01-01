@@ -5,7 +5,7 @@ use cpui::{IconName, Ui};
 
 use super::menus::menu_button;
 use super::menus::song::EntryAction;
-use super::menus::targets::target_menu;
+use super::menus::song::add_menu;
 use super::track_actions::{TrackAction, TrackActions};
 use crate::state::asked::SongAction;
 use crate::text::count_tracks;
@@ -24,8 +24,8 @@ pub fn selection_bar(ui: &mut Ui<'_>, actions: &TrackActions<'_>) -> Option<Trac
                 action = Some(TrackAction::Songs(SongAction::Play));
             }
             let add = ui.button("Add to…").icon(IconName::Plus).outline().disabled(locked).response();
-            let target = menu_button(ui, &add, || target_menu(actions.songs.playlists)).event;
-            action = target.map(|target| TrackAction::Songs(SongAction::Add(target))).or(action.take());
+            let asked = menu_button(ui, &add, || add_menu(actions.songs.playlists)).event;
+            action = asked.map(TrackAction::Songs).or(action.take());
             if actions.entry.is_some() {
                 let remove = ui.button("Remove").icon(IconName::Trash).outline();
                 if remove.tooltip("Remove from this playlist").disabled(locked).clicked() {

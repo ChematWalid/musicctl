@@ -3,6 +3,7 @@
 use cpui::Ui;
 
 use crate::components::menus::known::Known;
+use crate::components::place_form::place_form;
 use crate::components::playlist_forms::{export_form, import_form, merge_form, slice_form};
 use crate::components::push_dialogs::{BeforePush, after_push, before_push};
 use crate::components::smart_rule_form::delete_form;
@@ -12,6 +13,7 @@ use crate::screens::previews;
 use crate::screens::stats::on_stats;
 use crate::state::loaded::Loaded;
 use crate::state::options::pairs;
+use crate::state::placing::{PLACE, Placing};
 use crate::state::playlist_actions::Forms;
 use crate::state::playlists::{Export, MERGE, SLICE};
 use crate::state::shared::Shared;
@@ -25,13 +27,14 @@ pub fn dialogs(
     forms: &mut Forms,
     versions: &Loaded<Versions>,
 ) {
-    let Forms { playlist, merge, slice, export, import, tags } = forms;
+    let Forms { playlist, merge, slice, export, import, tags, place } = forms;
     if tag_form(ui, tags, shared.editing) {
         shared.save_tags(ui, tags);
     }
     if let Some(version) = versions_dialog(ui, playlist, versions) {
         shared.go_back(ui, playlist, &version);
     }
+    place_dialog(ui, shared, place);
     push(ui, shared);
     if delete_form(ui, &mut smart.doomed) {
         shared.delete_smart(ui, &smart.doomed.name, smart.doomed.with_playlist);
@@ -51,6 +54,20 @@ pub fn dialogs(
     let exists = names.iter().any(|name| name == import.name.trim());
     if import_form(ui, exists, import) {
         shared.import_playlists(ui, import);
+    }
+}
+
+/// Asks where songs go in a playlist.
+fn place_dialog(ui: &mut Ui<'_>, shared: &mut Shared, form: &mut Placing) {
+    if !ui.is_dialog_open(PLACE) {
+        return;
+    }
+    form.follow(ui, shared);
+    let own = form.leaves().map(str::to_owned);
+    let others: Vec<_> =
+        shared.known_playlists().iter().filter(|it| Some(&it.name) != own.as_ref()).cloned().collect();
+    if place_form(ui, form, &others, (shared.editing, shared.questions.refused(PLACE))) {
+        shared.later(ui, |model, ui| model.put_in_place(ui));
     }
 }
 

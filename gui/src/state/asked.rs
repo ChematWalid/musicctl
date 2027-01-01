@@ -19,6 +19,8 @@ pub enum SongAction {
     /// After all that was added before.
     Queue,
     Add(Target),
+    /// To a place that is asked for.
+    AddAt,
     /// To like them, or no longer.
     Like(bool),
     /// The page of an artist or album.

@@ -43,6 +43,7 @@ pub mod phone;
 pub mod picked;
 pub mod picture;
 pub mod pipeline;
+pub mod placing;
 pub mod player;
 pub mod playlist_actions;
 pub mod playlist_order;

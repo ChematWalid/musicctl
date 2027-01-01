@@ -8,6 +8,7 @@ use super::asked::{LibraryAction, PlaylistAction, SongAction, Wish};
 use super::library::Source;
 use super::model::Model;
 use super::picked::Picked;
+use super::placing::Placing;
 use super::playlists::{EXPORT, Export, IMPORT, Import, MERGE, Merge, SLICE, Slice};
 use super::push::PRIVATE;
 use super::shared::Shared;
@@ -28,6 +29,7 @@ pub struct Forms {
     /// The files that are being imported.
     pub import: Import,
     pub tags: TagForm,
+    pub place: Placing,
 }
 
 impl Forms {
