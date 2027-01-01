@@ -298,6 +298,7 @@ commands/theme.py check 4
 commands/timer.py check 2
 commands/undo.py _named 1
 commands/undo.py check 3
+ops/move_into.py _check_target 3
 ops/undo.py _check 1
 commands/update.py check 2
 commands/wrapped.py _save 1
@@ -327,7 +328,7 @@ core/store.py load_required 1
 download/providers.py video_url 1
 history/everything.py to_scrobble 1
 history/scrobble.py targets 1
-ops/entries.py _indexes 1
+ops/entries.py indexes 1
 ops/entries.py sort 1
 ops/keep_day.py find_day 1
 ops/library/folders.py use 2

@@ -21,7 +21,7 @@ from ..ui.plural import count
 log = logging.getLogger("tarab")
 
 
-def _indexes(name: str, entries: list[PlaylistEntry], positions: Iterable[int]) -> list[int]:
+def indexes(name: str, entries: list[PlaylistEntry], positions: Iterable[int]) -> list[int]:
     """0-based, sorted, unique indexes of 1-based `positions`; all must exist."""
     wanted = sorted(set(positions))
     if bad := [str(p) for p in wanted if not 1 <= p <= len(entries)]:
@@ -90,7 +90,7 @@ def move(
     """
     name = store.resolve(playlist)
     entries = store.load_required(name)
-    chosen = _indexes(name, entries, positions)
+    chosen = indexes(name, entries, positions)
     block = [entries[i] for i in chosen]
     rest = [e for i, e in enumerate(entries) if i not in set(chosen)]
     at = resolve_insert_index(to, len(rest))
@@ -166,7 +166,7 @@ def drop(store: PlaylistStore, playlist: str, positions: Iterable[int], dry_run:
     """
     name, state_dir = store.resolve(playlist), store.cfg.state_dir
     entries = store.load_required(name)
-    chosen = _indexes(name, entries, positions)
+    chosen = indexes(name, entries, positions)
     files = [entries[i].filename for i in chosen]
     result = [e for i, e in enumerate(entries) if i not in set(chosen)]
     _warn_unpinned(store, name, files, "brings back songs that are still in the playlist there")

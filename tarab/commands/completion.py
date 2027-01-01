@@ -30,6 +30,7 @@ OF_DEST = {
             "dest_flag",
             "first",
             "second",
+            "into",
             "out",
             "exclude",
         ),

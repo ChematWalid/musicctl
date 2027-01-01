@@ -312,6 +312,7 @@ tarab playlist create "Road Trip"                  # an empty one
 tarab playlist rename "Road Trip" Driving          # links, pins, undo history and players follow
 tarab playlist delete Driving                      # `tarab undo Driving` brings it back
 tarab playlist move Liked 12 13 --to 1             # positions as `tarab list Liked` shows them
+tarab playlist move Liked 12 13 --into=Gym         # to another playlist; `tarab undo Liked Gym` takes it back
 tarab playlist pin Driving Liked                   # at the top of the window's sidebar; `unpin` takes them down
 tarab playlist sort Liked title                    # for good; `tarab undo Liked` brings the old order back
 tarab playlist drop Liked 7                        # exactly this entry, even if the song is there twice
