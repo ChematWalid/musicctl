@@ -1,7 +1,10 @@
 //! All playlists on one page.
 
-use cpui::{Date, IconName, Ui};
+mod shown;
 
+use cpui::{IconName, Ui};
+
+use self::shown::{Done, playlists};
 use super::discover::daily::carry_out;
 use crate::components::back_button::back_button;
 use crate::components::empty::empty_with;
@@ -11,16 +14,15 @@ use crate::components::menus::{Spot, menu_on};
 use crate::components::new_smart_menu::new_smart_menu;
 use crate::components::own_keys::keep_keys;
 use crate::components::playlist_card::CardEvent;
-use crate::components::playlist_grid::{GridEvent, PlaylistGrid, waiting_cards};
-use crate::components::playlist_table::{PlaylistTable, TableEvent};
+use crate::components::playlist_grid::waiting_cards;
 use crate::components::problem::problem_with_help;
 use crate::components::reading::waiting;
 use crate::components::sort_menu::{SortOption, sort_menu};
 use crate::nav::{Command, Page};
 use crate::state::asked::LibraryAction;
 use crate::state::daily::{Daily, Today};
-use crate::state::library::{Kind, Playlist, Source};
-use crate::state::overview::{Overview, View, daily_first};
+use crate::state::library::{Kind, Source};
+use crate::state::overview::{Overview, View};
 use crate::state::player::Player;
 use crate::state::playlist_order::PlaylistKey;
 use crate::state::shared::Shared;
@@ -74,9 +76,12 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
         Some(_) => {
             toolbar(ui, overview);
             match playlists(ui, shared, overview, daily, player, width) {
-                Some(GridEvent::Card(name, event)) => on_card(ui, shared, name, event),
-                Some(GridEvent::Drop(deed)) => shared.let_go(ui, deed),
-                Some(GridEvent::Daily(event)) => carry_out(ui, shared, daily, Some(event)),
+                Some(Done::One(name, event)) => on_card(ui, shared, name, event),
+                Some(Done::All(names, action)) => {
+                    shared.later(ui, move |model, ui| model.on_playlists(ui, names, action));
+                }
+                Some(Done::Drop(deed)) => shared.let_go(ui, deed),
+                Some(Done::Daily(event)) => carry_out(ui, shared, daily, Some(event)),
                 None => {}
             }
         }
@@ -172,60 +177,6 @@ fn toolbar(ui: &mut Ui<'_>, overview: &mut Overview) {
     });
 }
 
-/// The playlists that pass the filters. Returns what was done to which one.
-///
-/// The plays of these are read for the sidebar already.
-fn playlists(
-    ui: &mut Ui<'_>,
-    shared: &mut Shared,
-    overview: &mut Overview,
-    daily: &Daily,
-    player: &Player,
-    width: f32,
-) -> Option<GridEvent> {
-    let offer = offer(overview, daily, shared);
-    let Shared { playlists, covers, editing, here, dragged, likes, .. } = shared;
-    let dragged = dragged.as_ref();
-    let shown = overview.shown(playlists.value.as_deref().unwrap_or_default(), likes.playlist());
-    if shown.is_empty() && offer.is_none() {
-        nothing(ui, overview);
-        return None;
-    }
-    let playing = |playlist: &Playlist| player.plays(&Source::Playlist(playlist.name.clone()));
-    let event = match overview.look.view {
-        View::Cards => {
-            let (daily, others) = daily_first(shown);
-            let (key, today, locked) = (overview.look.order.key, Date::today(), *editing);
-            let grid =
-                PlaylistGrid { daily: &daily, others: &others, key, today, offer, width, locked, dragged };
-            let art = |ui: &Ui<'_>, playlist: &Playlist| {
-                covers.mosaic(ui, playlist.front.iter().map(String::as_str), size::COVER_CARD)
-            };
-            grid.show(ui, &mut here.scrolled, art, playing)
-        }
-        View::Table => {
-            let (order, locked) = (overview.look.order, *editing);
-            let table = PlaylistTable { playlists: &shown, order, locked, width, dragged };
-            let art = |ui: &Ui<'_>, it: &Playlist| covers.playlist(ui, &it.front, size::COVER_ROW);
-            on_table(overview, table.show(ui, &mut here.scrolled, art, playing))
-        }
-    };
-    plays_note(ui, overview, overview.look.order.key.needs_plays());
-    event
-}
-
-/// Sorts by the name of a column; what was done to a playlist goes on.
-fn on_table(overview: &mut Overview, event: Option<TableEvent>) -> Option<GridEvent> {
-    match event? {
-        TableEvent::Sorted(key) => {
-            overview.look.order = overview.look.order.turned(key);
-            None
-        }
-        TableEvent::Card(name, event) => Some(GridEvent::Card(name, event)),
-        TableEvent::Drop(deed) => Some(GridEvent::Drop(deed)),
-    }
-}
-
 /// What to say about today's playlist while there is none. Who never wanted one is asked only among the daily
 /// ones.
 fn offer<'a>(overview: &Overview, daily: &'a Daily, shared: &Shared) -> Option<Today<'a>> {
@@ -267,6 +218,9 @@ pub(super) fn on_card(ui: &mut Ui<'_>, shared: &mut Shared, name: String, event:
     match event {
         CardEvent::Open => shared.later(ui, |model, ui| model.open(ui, Source::Playlist(name))),
         CardEvent::Play => shared.play_playlist(ui, &name, &[]),
+        CardEvent::Selected(action) => {
+            shared.later(ui, move |model, ui| model.on_playlists(ui, vec![name], action));
+        }
         CardEvent::Menu(event) => {
             shared.later(ui, move |model, ui| model.on_playlist(ui, &name, event));
         }

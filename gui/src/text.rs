@@ -32,6 +32,10 @@ pub fn grouped(count: u64) -> String {
     text
 }
 
+pub fn count_playlists(count: usize) -> String {
+    format!("{} playlist{}", grouped(count as u64), if count == 1 { "" } else { "s" })
+}
+
 pub fn count_tracks(count: usize) -> String {
     format!("{} song{}", grouped(count as u64), if count == 1 { "" } else { "s" })
 }

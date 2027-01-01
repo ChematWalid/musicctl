@@ -62,11 +62,11 @@ impl Drawer<'_> {
                     tab_stop,
                     ..PlaylistCard::of(playlist, today)
                 };
-                let (event, area) = ui.key(&playlist.name, |ui| card.show(ui));
-                if let Some(event) = event {
+                let used = ui.key(&playlist.name, |ui| card.show(ui));
+                if let Some(event) = used.event {
                     asked = Some(Asked::Playlist(playlist.name.clone(), event));
                 }
-                area
+                used.area
             },
         );
         (asked.or(offered), went)

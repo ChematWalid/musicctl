@@ -100,6 +100,10 @@ pub struct Selection {
     pub cursor: Option<usize>,
     /// Whether rows were added one by one or in a range: then also one gets the bar for a selection.
     pub marking: bool,
+    /// The other end of a range.
+    anchor: Option<usize>,
+    /// The keyboard was on one of them in the last frame; for lists where each has its own place for it.
+    pub held: bool,
     /// What the rows and the cursor were on in the last frame.
     kept: (Selected, Selected),
 }
@@ -116,11 +120,13 @@ impl Selection {
     }
 
     /// Stays on what it was on when that is in other rows of `items` now. For every frame, before they are drawn.
-    pub fn recall(&mut self, items: &[impl Selectable]) {
-        let (rows, cursor) = &self.kept;
+    /// Returns whether the keyboard has to follow it to another row.
+    pub fn recall(&mut self, items: &[impl Selectable]) -> bool {
+        let ((rows, cursor), before) = (&self.kept, self.cursor);
         if rows.is_of(&self.rows) && !(rows.is_in_place(items) && cursor.is_in_place(items)) {
             self.go_to_kept(items);
         }
+        self.held && self.cursor != before
     }
 
     /// The same at once for a list that was `before` and is `after` now.
@@ -139,7 +145,34 @@ impl Selection {
         if !self.rows.remove(&row) {
             self.rows.insert(row);
         }
+        (self.cursor, self.anchor, self.marking) = (Some(row), Some(row), true);
+    }
+
+    /// A click on `row` or an arrow that leads to it, as the tables of CPUI take them: with Ctrl (`adds`) it is selected
+    /// too, or no longer, and with Shift (`extends`) all from the last one on.
+    pub fn click(&mut self, row: usize, adds: bool, extends: bool) {
+        if extends {
+            self.extend_to(row);
+        } else if adds {
+            self.toggle(row);
+        } else {
+            (self.rows, self.marking) = ([row].into(), false);
+            (self.cursor, self.anchor) = (Some(row), Some(row));
+        }
+    }
+
+    fn extend_to(&mut self, row: usize) {
+        let from = *self.anchor.get_or_insert(self.cursor.unwrap_or(row));
+        self.rows = (from.min(row)..=from.max(row)).collect();
         (self.cursor, self.marking) = (Some(row), true);
+    }
+
+    /// All that is selected goes from a list of `count` rows: the keyboard goes to the row after it, else to the one
+    /// before, among those that `fit`.
+    pub fn leave(&mut self, count: usize, fit: impl Fn(usize) -> bool) {
+        let (Some(&first), Some(&last)) = (self.first(), self.last()) else { return };
+        self.cursor = (last + 1..count).chain((0..first).rev()).find(|&row| fit(row));
+        self.clear();
     }
 
     pub fn all(&mut self, items: &[impl Selectable]) {
@@ -229,6 +262,31 @@ mod tests {
         selection.all(&list("-ab-c"));
         assert_eq!(selection.rows, [1, 2, 4].into());
         assert!(!Selected::of(&list("-a"), &[0, 1].into()).is_of(&[0, 1].into()));
+    }
+
+    #[test]
+    fn clicks_and_arrows_select_as_in_a_table() {
+        let mut selection = Selection::default();
+        selection.click(2, false, false);
+        selection.click(4, false, true);
+        assert!(selection.iter().eq([&2, &3, &4]) && selection.has_bar());
+        selection.click(1, false, true);
+        assert!(selection.iter().eq([&1, &2]), "the range begins where it was");
+        selection.click(7, true, false);
+        assert!(selection.iter().eq([&1, &2, &7]));
+        selection.click(5, false, false);
+        assert!(selection.iter().eq([&5]) && !selection.has_bar());
+    }
+
+    #[test]
+    fn the_keyboard_stays_beside_what_goes() {
+        let leave = |rows: &[usize]| {
+            let mut selection: Selection = rows.iter().copied().collect();
+            selection.leave(5, |row| row != 3);
+            assert!(selection.is_empty());
+            selection.cursor
+        };
+        assert_eq!([leave(&[1, 2]), leave(&[2, 4]), leave(&[0, 4])], [Some(4), Some(1), None]);
     }
 
     #[test]

@@ -70,6 +70,7 @@ impl<M> SongCard<'_, M> {
             wide: false,
             tooltip: false,
             tab_stop: self.tab_stop,
+            selected: None,
         };
         let used = card.show(ui, self);
         let pressed = if self.opens { SongCardEvent::Open } else { SongCardEvent::Play };

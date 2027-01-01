@@ -1,23 +1,33 @@
 //! Playlists as cards: those for each day in a group of their own, then the others. Only the lines on
 //! screen are drawn.
 
-use cpui::{Date, Key, Response, Ui};
+mod lines;
 
+use cpui::{Date, Response, Ui};
+
+use self::lines::{Line, MADE, YOURS, lines, step};
+use super::card::Used;
 use super::daily_row::{DailyEvent, today_card};
 use super::drop_target::{drop_on, is_over};
+use super::menus::playlists::PlaylistsMenu;
 use super::playlist_card::{CardEvent, PlaylistCard};
+use crate::nav::Command;
+use crate::state::asked::PlaylistsAction;
 use crate::state::covers::Art;
 use crate::state::daily::Today;
 use crate::state::dragging::{Deed, Dragged};
 use crate::state::library::Playlist;
 use crate::state::playlist_order::PlaylistKey;
+use crate::state::selection::Selection;
 use crate::state::trail::Scrolled;
 use crate::theme::{cover_radius, size, space};
 
 pub struct PlaylistGrid<'a> {
-    /// The newest first.
-    pub daily: &'a [&'a Playlist],
-    pub others: &'a [&'a Playlist],
+    pub daily: usize,
+    /// First the daily ones, of which there are so many, then the others.
+    pub playlists: &'a [&'a Playlist],
+    /// All that there are, also those that are not shown.
+    pub known: &'a [Playlist],
     /// What they are sorted by, which the cards show.
     pub key: PlaylistKey,
     pub today: Date,
@@ -27,6 +37,8 @@ pub struct PlaylistGrid<'a> {
     pub width: f32,
     /// A playlist is being changed.
     pub locked: bool,
+    /// The keyboard is to go to the card where the cursor is.
+    pub focus: bool,
     /// Songs that can be dropped on a card.
     pub dragged: Option<&'a Dragged>,
 }
@@ -34,6 +46,8 @@ pub struct PlaylistGrid<'a> {
 pub enum GridEvent {
     /// Something was done to the playlist of this name.
     Card(String, CardEvent),
+    /// Something was asked of all that are selected.
+    Selected(PlaylistsAction),
     /// What was dragged was dropped on a playlist.
     Drop(Deed),
     /// The same to what is offered for today.
@@ -62,23 +76,6 @@ impl Columns {
     }
 }
 
-const MADE: &str = "Made for you";
-const YOURS: &str = "Your playlists";
-
-/// One line of the list.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Line {
-    Title(&'static str),
-    /// What is said while there is no playlist for today.
-    Offer,
-    /// Cards, the first of which may take the room of two.
-    Cards {
-        from: usize,
-        count: usize,
-        wide: bool,
-    },
-}
-
 /// What happened while the cards were drawn.
 #[derive(Default)]
 struct Done {
@@ -96,13 +93,15 @@ impl PlaylistGrid<'_> {
     pub fn show(
         &self,
         ui: &mut Ui<'_>,
+        selection: &mut Selection,
         scrolled: &mut Scrolled,
         mut art: impl FnMut(&Ui<'_>, &Playlist) -> Option<Vec<Art>>,
         playing: impl Fn(&Playlist) -> Option<bool>,
     ) -> Option<GridEvent> {
         let columns = Columns::new(self.width);
         let lines = self.lines(columns.count);
-        let wanted = ui.local("wanted", || None::<usize>);
+        let wanted = selection.cursor.filter(|_| self.focus).or(ui.local("wanted", || None));
+        let (before, mut held) = (selection.rows.clone(), false);
         let mut done = Done::default();
         let (mut asked, mut under) = (None, None);
         let offer = |ui: &mut Ui<'_>| asked = self.offer(ui);
@@ -110,17 +109,29 @@ impl PlaylistGrid<'_> {
             let playlist = self.at(i);
             let art = art(ui, playlist);
             let wide = wide.then(|| columns.wide());
-            let (event, area) = self.card(ui, playlist, (art.as_deref(), playing(playlist)), wide);
-            if let Some(event) = event {
-                done.event = Some(GridEvent::Card(playlist.name.clone(), event));
-            }
+            let used = self.card(ui, (i, &*selection), (art.as_deref(), playing(playlist)), wide);
+            let asked = self.select(ui, (i, &mut *selection), &used);
+            let area = used.area;
+            held |= area.focused();
+            let event = used.event.map(|event| match event {
+                CardEvent::Selected(action) => GridEvent::Selected(action),
+                event => GridEvent::Card(playlist.name.clone(), event),
+            });
+            done.event = event.or(asked).or(done.event.take());
             under = under.or(is_over(ui, self.dragged, area.rect()).then_some((playlist, area.rect())));
-            done.next = step(ui, &area, &lines, i).or(done.next);
+            if let Some(next) = step(ui, &area, &lines, i) {
+                selection.click(next, false, ui.input().shift);
+                done.next = Some(next);
+            }
             if wanted == Some(i) {
                 ui.focus(&area);
                 done.arrived = area.focused();
             }
         });
+        selection.held = held;
+        if selection.rows != before {
+            ui.request_repaint();
+        }
         scrolled.keep(ui, &list);
         go_to(ui, &list, &lines, done.next, wanted.filter(|_| !done.arrived));
         let under = under.filter(|_| is_over(ui, self.dragged, list.rect()));
@@ -131,14 +142,35 @@ impl PlaylistGrid<'_> {
             .or(done.event)
     }
 
+    /// The pointer and the keys select the card `i`, or ask for something of what is selected.
+    fn select(
+        &self,
+        ui: &Ui<'_>,
+        (i, selection): (usize, &mut Selection),
+        used: &Used<CardEvent>,
+    ) -> Option<GridEvent> {
+        let marks = used.area.focused() && ui.action(Command::Mark);
+        if used.marked || marks {
+            selection.toggle(i);
+        } else if used.clicked {
+            selection.click(i, ui.input().command, ui.input().shift);
+        } else if used.asked && !selection.contains(&i) {
+            selection.click(i, false, false);
+        }
+        let deletes = used.area.focused() && ui.action(Command::Remove) && !self.locked;
+        (deletes && !selection.is_empty()).then_some(GridEvent::Selected(PlaylistsAction::Delete))
+    }
+
     /// `wide` is its width if it has the room of two.
     fn card(
         &self,
         ui: &mut Ui<'_>,
-        playlist: &Playlist,
+        (i, selection): (usize, &Selection),
         (art, playing): (Option<&[Art]>, Option<bool>),
         wide: Option<f32>,
-    ) -> (Option<CardEvent>, Response) {
+    ) -> Used<CardEvent> {
+        let (playlist, selected) = (self.at(i), selection.contains(&i));
+        let all = || PlaylistsMenu::of((self.playlists, selection), self.known, self.locked);
         let card = PlaylistCard {
             playing,
             width: wide.unwrap_or(size::CARD),
@@ -146,6 +178,8 @@ impl PlaylistGrid<'_> {
             fact: self.key.fact(playlist),
             locked: self.locked,
             art,
+            selected: Some(selected),
+            together: (selected && selection.len() > 1).then(all),
             ..PlaylistCard::of(playlist, self.today)
         };
         ui.key(&playlist.name, |ui| card.show(ui))
@@ -158,11 +192,11 @@ impl PlaylistGrid<'_> {
     }
 
     fn lines(&self, columns: usize) -> Vec<Line> {
-        let mut lines = lines(self.daily.len(), self.has_today(), self.others.len(), columns);
+        let mut lines = lines(self.daily, self.has_today(), self.playlists.len() - self.daily, columns);
         if self.offer.is_some() {
-            if self.daily.is_empty() {
+            if self.daily == 0 {
                 lines.insert(0, Line::Title(MADE));
-                if !self.others.is_empty() {
+                if self.playlists.len() > self.daily {
                     lines.insert(1, Line::Title(YOURS));
                 }
             }
@@ -171,12 +205,12 @@ impl PlaylistGrid<'_> {
         lines
     }
 
-    fn at(&self, i: usize) -> &Playlist {
-        self.daily.get(i).unwrap_or_else(|| &self.others[i - self.daily.len()])
+    fn at(&self, i: usize) -> &'_ Playlist {
+        self.playlists[i]
     }
 
     fn has_today(&self) -> bool {
-        self.daily.first().is_some_and(|playlist| playlist.is_of(self.today))
+        self.playlists[..self.daily].first().is_some_and(|playlist| playlist.is_of(self.today))
     }
 }
 
@@ -238,94 +272,5 @@ fn go_to(ui: &mut Ui<'_>, list: &Response, lines: &[Line], next: Option<usize>, 
     if let Some(line) = line {
         ui.scroll_to_row(list, line);
         ui.request_repaint();
-    }
-}
-
-/// The lines for `daily` and `others` cards. The first card is `today`'s if it is one of the daily ones.
-fn lines(daily: usize, today: bool, others: usize, columns: usize) -> Vec<Line> {
-    let mut lines = Vec::new();
-    let mut add = |title, from: usize, end: usize, today: bool| {
-        if daily > 0 && from < end {
-            lines.push(Line::Title(title));
-        }
-        let (mut from, mut wide) = (from, today && columns > 1);
-        while from < end {
-            let count = (columns - usize::from(wide)).min(end - from);
-            lines.push(Line::Cards { from, count, wide });
-            (from, wide) = (from + count, false);
-        }
-    };
-    add(MADE, 0, daily, today);
-    add(YOURS, daily, daily + others, false);
-    lines
-}
-
-/// Where the arrow that was pressed on card `i` leads.
-fn step(ui: &Ui<'_>, area: &Response, lines: &[Line], i: usize) -> Option<usize> {
-    let keys = [Key::Left, Key::Right, Key::Up, Key::Down, Key::Home, Key::End];
-    let key = keys.into_iter().find(|&key| ui.key_pressed_on(area, key))?;
-    Some(target(lines, i, key))
-}
-
-/// The card to which `key` leads from card `i`. A row is its first card, the number of its cards, and by how many
-/// columns the cards after the first are shifted.
-fn target(lines: &[Line], i: usize, key: Key) -> usize {
-    let rows: Vec<(usize, usize, usize)> = lines
-        .iter()
-        .filter_map(|line| match *line {
-            Line::Cards { from, count, wide } => Some((from, count, usize::from(wide))),
-            Line::Title(_) | Line::Offer => None,
-        })
-        .collect();
-    let last = rows.last().map_or(0, |(from, count, _)| from + count - 1);
-    let Some(row) = rows.iter().position(|(from, count, _)| (*from..from + count).contains(&i)) else {
-        return i;
-    };
-    let (from, _, shift) = rows[row];
-    let column = if i == from { 0 } else { i - from + shift };
-    let other = match key {
-        Key::Left => return i.saturating_sub(1),
-        Key::Right => return (i + 1).min(last),
-        Key::Home => return 0,
-        Key::End => return last,
-        Key::Up => row.checked_sub(1),
-        _ => Some(row + 1),
-    };
-    let Some(&(from, count, shift)) = other.and_then(|row| rows.get(row)) else { return i };
-    from + column.saturating_sub(shift).min(count - 1)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const fn cards(from: usize, count: usize, wide: bool) -> Line {
-        Line::Cards { from, count, wide }
-    }
-
-    #[test]
-    fn today_takes_the_room_of_two() {
-        let made = Line::Title("Made for you");
-        let yours = Line::Title("Your playlists");
-        assert_eq!(
-            lines(5, true, 5, 4),
-            [made, cards(0, 3, true), cards(3, 2, false), yours, cards(5, 4, false), cards(9, 1, false)]
-        );
-        assert_eq!(lines(1, false, 0, 4), [made, cards(0, 1, false)], "today's is missing");
-        assert_eq!(lines(0, false, 2, 4), [cards(0, 2, false)], "no titles without daily ones");
-        assert_eq!(lines(2, true, 0, 1), [made, cards(0, 1, false), cards(1, 1, false)]);
-        assert!(lines(0, false, 0, 4).is_empty());
-    }
-
-    /// The cards are in the rows `[0 0 1 2] [3 4]` and `[5 6 7 8] [9]`.
-    #[test]
-    fn arrows_go_to_what_is_beside_below_and_above() {
-        let lines = lines(5, true, 5, 4);
-        let go = |from, key| target(&lines, from, key);
-        assert_eq!([go(0, Key::Right), go(0, Key::Left), go(9, Key::Right)], [1, 0, 9]);
-        assert_eq!([go(1, Key::Down), go(0, Key::Down), go(4, Key::Up)], [4, 3, 0]);
-        assert_eq!([go(3, Key::Down), go(8, Key::Down), go(9, Key::Down)], [5, 9, 9]);
-        assert_eq!([go(8, Key::Up), go(0, Key::Up)], [4, 0]);
-        assert_eq!([go(4, Key::Home), go(4, Key::End)], [0, 9]);
     }
 }

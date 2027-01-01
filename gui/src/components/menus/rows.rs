@@ -4,6 +4,7 @@ use cpui::{Response, TableResponse, Ui};
 
 use super::{Menu, Shown, Spot, menu_on};
 use crate::components::bare_table::{pressed_row, row_place};
+use crate::components::own_keys::are_keys_kept;
 use crate::nav::Command;
 use crate::state::selection::{Selectable, Selection};
 
@@ -53,6 +54,19 @@ pub fn select_rows(
         selection.marking = ui.input().command || ui.input().shift;
     }
     table.changed()
+}
+
+/// The keys that select all `items`, or none. For lists on a page that has no other use for them.
+pub fn all_or_none(ui: &Ui<'_>, items: &[impl Selectable], selection: &mut Selection) {
+    if are_keys_kept() {
+        return;
+    }
+    if ui.action(Command::SelectAll) {
+        selection.all(items);
+    }
+    if ui.action(Command::Clear) {
+        selection.clear();
+    }
 }
 
 /// Selects the row of a table of `count` rows that a menu is asked for, if it is not selected.

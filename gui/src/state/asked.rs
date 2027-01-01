@@ -37,6 +37,16 @@ pub enum SongAction {
     Reveal,
 }
 
+/// Of several playlists at once.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PlaylistsAction {
+    Songs(SongAction),
+    Pin(bool),
+    Push,
+    Export,
+    Delete,
+}
+
 /// Of one playlist.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlaylistAction {

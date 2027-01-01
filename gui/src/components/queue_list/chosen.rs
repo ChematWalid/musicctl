@@ -5,9 +5,7 @@ use std::collections::BTreeSet;
 use cpui::{TableResponse, Ui};
 
 use super::rows::{NOW_ROWS, Row, song_row};
-use crate::components::menus::rows::{is_for_menu, select_rows};
-use crate::components::own_keys::are_keys_kept;
-use crate::nav::Command;
+use crate::components::menus::rows::{all_or_none, is_for_menu, select_rows};
 use crate::state::queue::QueueTrack;
 use crate::state::selection::{Selectable, Selection};
 
@@ -41,14 +39,7 @@ pub fn settle(
     if is_for_menu(ui, menu_open) {
         return;
     }
-    if !are_keys_kept() {
-        if ui.action(Command::SelectAll) {
-            selection.all(keys);
-        }
-        if ui.action(Command::Clear) {
-            selection.clear();
-        }
-    }
+    all_or_none(ui, keys, selection);
     if let Some(at) = selection.cursor.filter(|_| selection.cursor != before.cursor) {
         pass_heading(rows, keys, selection, (at, before.cursor));
     }
@@ -73,11 +64,8 @@ fn pass_heading(
 
 /// When all that is selected goes, the keyboard stays beside it: on the song after it, else on the one before.
 pub fn choose_beside(rows: &[Row], keys: &[Option<&str>], selection: &mut Selection) {
-    let (Some(&first), Some(&last)) = (selection.first(), selection.last()) else { return };
-    let is_song = |row: &usize| matches!(rows[*row], Row::Song(_));
-    let next = (last + 1..rows.len()).chain((0..first).rev()).find(is_song);
-    *selection = next.into_iter().filter(|&row| keys[row].is_some()).collect();
-    selection.cursor = next;
+    selection.leave(rows.len(), |row| matches!(rows[row], Row::Song(_)));
+    selection.rows = selection.cursor.into_iter().filter(|&row| keys[row].is_some()).collect();
 }
 
 #[cfg(test)]

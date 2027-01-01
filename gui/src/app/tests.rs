@@ -44,6 +44,7 @@ mod plain_ways;
 mod plain_words;
 mod player;
 mod playing_now;
+mod playlist_selection;
 mod push;
 mod queue_selection;
 mod reach;

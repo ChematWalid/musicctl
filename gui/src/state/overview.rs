@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::library::{self, Kind, Playlist, Plays};
 use super::loaded::Loaded;
 use super::playlist_order::{PlaylistKey, sort};
+use super::selection::Selection;
 use super::shared::Shared;
 use super::sorting::Order;
 
@@ -16,6 +17,10 @@ pub struct Overview {
     pub filter: String,
     /// `None` shows all.
     pub kind: Option<Kind>,
+    /// Of those that are shown.
+    pub selection: Selection,
+    /// The keyboard is to go to the one where the cursor is.
+    pub focus: bool,
     /// Those of whole playlists, by name. Read apart, as a long history takes a while.
     pub plays: Loaded<Plays>,
 }
@@ -77,11 +82,12 @@ impl Overview {
     }
 }
 
-/// Splits `shown` into the daily ones, the newest first, and the others. ISO dates sort like the days.
-pub fn daily_first(shown: Vec<&Playlist>) -> (Vec<&Playlist>, Vec<&Playlist>) {
-    let (mut daily, others): (Vec<_>, Vec<_>) = shown.into_iter().partition(|p| p.kind == Kind::Daily);
-    daily.sort_by(|a, b| b.day.cmp(&a.day));
-    (daily, others)
+/// Puts the daily ones of `shown` first, the newest before the others, and tells how many they are. ISO dates sort like
+/// the days.
+pub fn daily_first<'a>(shown: &mut [&'a Playlist]) -> usize {
+    let day = |p: &'a Playlist| (p.kind == Kind::Daily).then_some(p.day.as_deref());
+    shown.sort_by(|a, b| day(b).cmp(&day(a)));
+    shown.iter().filter(|p| p.kind == Kind::Daily).count()
 }
 
 #[cfg(test)]
@@ -130,9 +136,9 @@ mod tests {
             list("Monday", Kind::Daily, Some("2026-12-21")),
             list("Saturday", Kind::Daily, Some("2026-12-19")),
         ];
-        let (daily, others) = daily_first(lists.iter().collect());
-        assert_eq!(names(&daily), ["Monday", "Saturday", "Friday"]);
-        assert_eq!(names(&others), ["Mine"]);
+        let mut shown: Vec<_> = lists.iter().collect();
+        assert_eq!(daily_first(&mut shown), 3);
+        assert_eq!(names(&shown), ["Monday", "Saturday", "Friday", "Mine"]);
     }
 
     #[test]

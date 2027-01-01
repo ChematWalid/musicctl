@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use cpui::{Rect, Ui};
 
 use super::asked::SongAction;
-use super::library::{Playlist, Source};
+use super::library::Playlist;
 use super::model::Model;
 use super::picked::Picked;
 use super::placing::Placed;
@@ -113,8 +113,7 @@ impl Dragged {
 
     /// Whether it is from the playlist `name`.
     fn is_from(&self, name: &str) -> bool {
-        let source = self.picked.as_ref().map(|picked| &picked.source);
-        matches!(source, Some(Source::Playlist(source)) if source == name)
+        self.picked.as_ref().is_some_and(|picked| picked.is_from(name))
     }
 
     /// What `target`, which people call `name`, says to it. A new one has no places to choose from.
@@ -230,7 +229,7 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::library::Kind;
+    use crate::state::library::{Kind, Source};
 
     fn list(name: &str, kind: Kind) -> Playlist {
         Playlist { name: name.into(), kind, ..Playlist::default() }

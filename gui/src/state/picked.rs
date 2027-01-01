@@ -11,6 +11,7 @@ use super::placing::Placed;
 use super::playlists::Target;
 use super::problem::Problem;
 use super::queue::{Place, Queue};
+use super::several::called;
 use super::shared::Shared;
 use crate::args;
 use crate::text::count_tracks;
@@ -33,6 +34,8 @@ pub struct Picked {
     pub songs: Vec<Named>,
     /// They have an order of their own, which is that of `songs`.
     listed: bool,
+    /// Or all songs of these playlists.
+    playlists: Vec<String>,
 }
 
 impl From<&Track> for Named {
@@ -51,7 +54,7 @@ impl From<&Details> for Named {
 impl Picked {
     /// All of an artist, an album or a playlist.
     pub fn all(source: Source) -> Picked {
-        Picked { source, order: String::new(), songs: Vec::new(), listed: false }
+        Picked { source, order: String::new(), songs: Vec::new(), listed: false, playlists: Vec::new() }
     }
 
     /// These `tracks` of `source`, in this `order`. `None` without any, which would mean all.
@@ -70,9 +73,21 @@ impl Picked {
         Picked { listed: songs.len() > 1, songs, ..Picked::all(Source::Library) }
     }
 
+    /// All songs of these playlists, one after the other.
+    pub fn playlists(names: Vec<String>) -> Picked {
+        Picked { playlists: names, ..Picked::all(Source::Library) }
+    }
+
+    /// Whether they are from the playlist `name`.
+    pub fn is_from(&self, name: &str) -> bool {
+        matches!(&self.source, Source::Playlist(source) if source == name)
+            || self.playlists.iter().any(|playlist| playlist == name)
+    }
+
     /// What people call them.
     pub fn name(&self) -> String {
         match self.songs.as_slice() {
+            [] if !self.playlists.is_empty() => called(&self.playlists),
             [] => self.source.title(),
             [song] => song.title.clone(),
             songs => count_tracks(songs.len()),
@@ -84,6 +99,10 @@ impl Picked {
         if self.listed {
             let files: Vec<_> = self.songs.iter().map(|song| quote(&song.file)).collect();
             return format!("files -- {}", files.join(" "));
+        }
+        if !self.playlists.is_empty() {
+            let names: Vec<_> = self.playlists.iter().map(|name| quote(name)).collect();
+            return format!("list --repeats -- {}", names.join(" "));
         }
         pick(&self.source, &self.files()) + &self.order
     }

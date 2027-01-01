@@ -12,6 +12,7 @@ use super::message::{Toast, message};
 use super::model::Model;
 use super::problem::Problem;
 use super::queue::Queue;
+use super::several::called;
 use super::shared::{Shared, Undo};
 use super::suggestions::Suggestions;
 use crate::args;
@@ -75,6 +76,13 @@ impl Shared {
     pub fn edit(&mut self, ui: &Ui<'_>, playlist: &str, args: Vec<String>, done: impl Into<String>) {
         let done = done.into();
         self.edit_then(ui, playlist, args, |_| done, |_, _, _| {});
+    }
+
+    /// The same for a command that changes all of these `playlists`.
+    pub(super) fn edit_all(&mut self, ui: &Ui<'_>, playlists: Vec<String>, args: Vec<String>, done: String) {
+        self.change(ui, args, move |model, ui, result| {
+            model.shared.edited(ui, playlists, &done, "Undo", result);
+        });
     }
 
     /// `done` and `then` get the playlist's name as it was saved: Tarab changes one that no file can have.
@@ -149,7 +157,8 @@ impl Shared {
                 now.unwrap_or(before).to_owned()
             };
             let restored: Vec<_> = playlists.iter().enumerate().map(name).collect();
-            let done = format!("Undid the last change of {}", restored.join(" and "));
+            let what = if restored.len() > 2 { called(&restored) } else { restored.join(" and ") };
+            let done = format!("Undid the last change of {what}");
             if model.shared.edited(ui, restored.clone(), &done, next, result) {
                 let pairs = playlists.into_iter().zip(restored);
                 pairs.filter(|(before, now)| before != now).for_each(|pair| model.follow_name(ui, pair));

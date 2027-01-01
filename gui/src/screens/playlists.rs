@@ -75,8 +75,8 @@ fn export_dialog(ui: &mut Ui<'_>, shared: &mut Shared, playlist: &str, export: &
     let formats = shared.lists().map(|lists| pairs(&lists.playlist_files)).unwrap_or_default();
     if export_form(ui, playlist, &formats, export) {
         let format = export.format.clone();
-        if export.all {
-            shared.export_all_playlists(ui, format);
+        if export.all || !export.several.is_empty() {
+            shared.export_playlists(ui, export.several.clone(), format);
         } else {
             shared.export_playlist(ui, playlist, format);
         }

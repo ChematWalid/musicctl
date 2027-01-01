@@ -5,9 +5,10 @@ use cpui::accesskit::Role;
 use cpui::{IconName, Ui};
 
 use super::menus::menu_button;
+use super::menus::playlists::PlaylistsMenu;
 use super::menus::song::{EntryAction, add_menu};
 use super::track_actions::{TrackAction, TrackActions};
-use crate::state::asked::SongAction;
+use crate::state::asked::{PlaylistsAction, SongAction};
 use crate::state::library::Playlist;
 use crate::text::count_tracks;
 use crate::theme::space;
@@ -47,6 +48,22 @@ pub fn add_button(ui: &mut Ui<'_>, playlists: &[Playlist], ready: bool) -> Optio
 /// The button that takes them out of where they are, which its `tip` says.
 pub fn remove_button(ui: &mut Ui<'_>, tip: &str, ready: bool) -> bool {
     ui.button("Remove").icon(IconName::Trash).outline().tooltip(tip).disabled(!ready).clicked()
+}
+
+/// For playlists.
+pub fn playlist_bar(ui: &mut Ui<'_>, all: &PlaylistsMenu<'_>) -> Option<Barred<PlaylistsAction>> {
+    selection_bar(ui, &all.what(), |ui| {
+        let play = ui.button(format_args!("Play {}", all.what())).icon(IconName::Play).primary();
+        let play =
+            play.disabled(!all.can_play()).clicked().then_some(PlaylistsAction::Songs(SongAction::Play));
+        let add = ui.button("Add to…").icon(IconName::Plus).outline();
+        let add = add.disabled(all.locked || !all.can_play()).response();
+        let add = menu_button(ui, &add, || all.targets()).event;
+        let more = ui.button("More").icon(IconName::More).outline().response();
+        let more = menu_button(ui, &more, || all.more()).event;
+        let delete = ui.button("Delete").icon(IconName::Trash).outline().disabled(all.locked).clicked();
+        play.or(add).or(more).or(delete.then_some(PlaylistsAction::Delete))
+    })
 }
 
 /// For songs of a list. One song plays on through the list; several are all that plays.
