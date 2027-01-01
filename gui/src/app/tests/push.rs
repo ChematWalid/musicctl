@@ -26,6 +26,8 @@ fn pushed(confirmed: Option<bool>) -> Value {
 fn ask(harness: &mut Harness<Gui>) {
     harness.secondary_click(Role::Link, "Other");
     harness.settle();
+    harness.click(Role::MenuItem, "Push or export");
+    harness.settle();
     harness.click(Role::MenuItem, "Push to YouTube Music…");
     harness.settle();
 }

@@ -178,6 +178,8 @@ fn earlier_versions_and_a_private_push_are_in_each_menu_of_a_playlist() {
     harness.settle();
     menu_key(&mut harness);
     assert!(items(&harness).contains(&"Earlier versions…".to_owned()), "a card");
+    harness.click(Role::MenuItem, "Push or export");
+    harness.settle();
     harness.click(Role::MenuItem, "Push to YouTube Music…");
     harness.settle();
     harness.click(Role::Button, "Push");
@@ -297,7 +299,7 @@ fn every_row_has_a_menu() {
         harness.settle();
     };
     check(Page::Tracks, None, "Find similar songs", "Two");
-    check(Page::Playlists, None, "Push to YouTube Music…", "Other");
+    check(Page::Playlists, None, "Push or export", "Other");
     check(Page::Artists, None, "Shuffle", "Ann");
     check(Page::Albums, None, "Go to artist", "Red");
     check(Page::Stats, Some("Recently played"), "Show in folder", "One");

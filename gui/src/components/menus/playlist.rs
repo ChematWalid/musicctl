@@ -89,8 +89,10 @@ impl PlaylistMenu {
         self.changes(&mut menu);
         menu.line();
         menu.item("Recommendations from this", PlaylistAction::Recommend).icon(IconName::Sparkle);
-        menu.item("Push to YouTube Music…", PlaylistAction::Push).icon(IconName::Upload);
-        menu.item("Export…", PlaylistAction::Export).icon(IconName::Upload);
+        let mut elsewhere = Menu::default();
+        elsewhere.item("Push to YouTube Music…", PlaylistAction::Push);
+        elsewhere.item("Export…", PlaylistAction::Export);
+        menu.more("Push or export", elsewhere).icon(IconName::Upload);
         menu.line();
         if self.smart {
             menu.item("Delete rule…", PlaylistAction::DeleteRule).danger().when(!self.locked);

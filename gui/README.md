@@ -71,7 +71,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   a bar below the list, and play alone. “Play” and “Shuffle” at the top always mean the whole list; “Shuffle” also turns the mode on. Drag a row by its
   handle to move it. “More” has undo, earlier versions (a list with what
   changed, and “Go back to this”), rename, a lasting shuffle, remove duplicates, add other playlists, a new
-  playlist from a part, export and delete. “+” beside Playlists creates, imports and exports all.
+  playlist from a part, “Push or export” and delete. “+” beside Playlists creates, imports and exports all.
   A pin before the number marks a song that you added by hand, so a sync keeps it.
 - **Playlists**: all of them on one page, as cards to recognise them by or as a table to compare them, sorted
   by name, songs, playing time, plays, last played, last changed, created or artists. Type a part of a name, or
