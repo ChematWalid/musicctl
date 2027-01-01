@@ -17,7 +17,8 @@ impl Gui {
         self.follow_library(ui);
         self.follow_problem(ui);
         if ui.action(Command::Programs) {
-            self.model.show_programs();
+            self.model.setup.now.reload();
+            self.page = Page::Programs;
         }
         if ui.action(Command::News) {
             self.shared.open_url(ui, news::page());

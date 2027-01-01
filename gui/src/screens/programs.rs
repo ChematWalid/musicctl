@@ -12,12 +12,7 @@ use crate::theme::{size, space};
 
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup) {
     setup.read(ui, shared);
-    header(
-        ui,
-        shared.here.back.as_deref(),
-        "Programs",
-        "What Tarab uses to play, download and convert music.",
-    );
+    header(ui, shared.here.back.as_deref(), "Programs", "");
     let page = ui.scroll().fill().gap(space::LARGE).pr(space::MEDIUM);
     let ((), area) = page.children_with_response(|ui| {
         loaded(ui, &setup.now, |_, _| {});

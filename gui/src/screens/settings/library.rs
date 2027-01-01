@@ -41,8 +41,8 @@ pub fn adding(ui: &mut Ui<'_>, model: &mut Model) {
 
 /// The way back to the guide for a new library, and to the part of it that is of use later.
 pub fn guide(ui: &mut Ui<'_>, model: &mut Model) {
-    let about =
-        "The questions of the first start: folder, songs, programs, what you like, and what may be sent.";
+    let about = "The questions of the first start: folder, songs, programs, what you like, and what may be sent. \
+         The programs also have a page of their own.";
     ui.text(about).muted().w_fill();
     ui.flow().w_fill().gap(space::SMALL).children(|ui| {
         if ui.button("Run the setup again").icon(IconName::Sparkle).outline().clicked() {
