@@ -48,7 +48,13 @@ impl Smart {
         self.draft = Some(Draft::new(rule, is_new));
     }
 
+    /// Whether a rule is written, or will be once the rules are known.
+    pub fn is_writing(&self) -> bool {
+        self.draft.is_some() || self.wanted.is_some()
+    }
+
     pub fn put_aside(&mut self) {
+        self.wanted = None;
         self.aside = self.draft.take().and_then(Draft::unsaved);
     }
 

@@ -99,6 +99,35 @@ def test_fix_embeds_existing_and_fetches_missing(
     assert fix_mod.state_of(fixable) == "ready"
 
 
+@pytest.mark.parametrize(
+    ("artist", "title", "seconds", "duration", "is_it"),
+    [
+        ("Francesco Zeta", "A New Fairytale", 200, 0, False),
+        ("Francesco Zeta", "A New Fairytale", 200, 200, False),
+        ("Another", "New", 200, 200, False),
+        ("Zeta", "New", 204, 200, False),
+        ("Zeta", "New", 202, 200, True),
+        ("ZETA feat. Eta", "New (Official Audio)", 200, 0, True),
+    ],
+)
+def test_lrclib_gives_no_lyrics_of_a_song_that_only_resembles_it(
+    monkeypatch: pytest.MonkeyPatch,
+    fake: tuple[FakeServer, str],
+    artist: str,
+    title: str,
+    seconds: int,
+    duration: int,
+    is_it: bool,
+) -> None:
+    """Its search for New by Zeta finds the first of these."""
+    server, url = fake
+    hit = {"artistName": artist, "trackName": title, "duration": seconds, "syncedLyrics": "[00:01.00]La"}
+    server.routes = {("GET", "/get"): {}, ("GET", "/search"): [hit]}
+    monkeypatch.setattr("tarab.lyrics.sources.lrclib.API", url)
+    found = LYRIC_SOURCES.get("lrclib").fetch(TrackQuery("Zeta", "New", duration))
+    assert bool(found.lines) is is_it
+
+
 @pytest.mark.parametrize("answer", [{"result": None}, {"result": "8f3a"}, ["x"], b"<p>h\xf4tel</p>"])
 def test_an_odd_answer_does_not_end_the_run(
     tmp_path: Path,

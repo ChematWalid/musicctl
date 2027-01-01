@@ -58,7 +58,7 @@ impl Home {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, mut around: Around<'_>) {
         around.suggestions.read(ui, shared);
         let page = around.home.page.value.as_ref();
-        header(ui, page.map_or("Home", |page| page.greeting.as_str()), "");
+        header(ui, shared.here.back.as_deref(), page.map_or("Home", |page| page.greeting.as_str()), "");
         let reading = shared.reading.now(ui);
         loaded_from_library(ui, &around.home.page, reading, |_, _| {});
         let asked = match &around.home.page.value {
@@ -122,7 +122,7 @@ impl Home {
         if self.enter.is_some() {
             ui.request_repaint();
         }
-        drawer.shared.scrolled.keep(ui, &area);
+        drawer.shared.here.scrolled.keep(ui, &area);
         asked
     }
 }

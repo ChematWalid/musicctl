@@ -15,17 +15,19 @@ use crate::state::covers::Art;
 use crate::state::library::Source;
 use crate::theme::{grown, growth, size, space};
 
-/// A press anywhere on it opens Now playing, and one on an artist or the name of the list opens that.
-pub fn track(ui: &mut Ui<'_>, art: &Art, menu: &PlayingMenu<'_>) -> Option<PlayerEvent> {
+/// A press anywhere on it opens Now playing, or closes it when it is `open`, and one on an artist or the name of the list opens that.
+pub fn track(ui: &mut Ui<'_>, art: &Art, menu: &PlayingMenu<'_>, open: bool) -> Option<PlayerEvent> {
     let PlayingMenu { now, from, .. } = *menu;
     let title = now.title.as_deref().or(now.player.as_deref()).filter(|_| now.has_song());
     let mut event = None;
+    let shown = title.unwrap_or("Nothing is playing");
+    let about = if open { format!("{shown}. Press again to close.") } else { shown.to_owned() };
     let area = Pressable {
         role: Role::Button,
         name: "Now playing",
-        about: title.unwrap_or("Nothing is playing"),
+        about: &about,
         height: size::PLAYER_TRACK,
-        chosen: false,
+        chosen: open,
     };
     let pressed = area.show(ui, |ui| {
         let row = ui.row().fill().px(space::TIGHT).gap(space::MEDIUM).items_center();
@@ -47,10 +49,10 @@ pub fn track(ui: &mut Ui<'_>, art: &Art, menu: &PlayingMenu<'_>) -> Option<Playe
                     event = list_link(ui, from).or(event.take());
                 }
             });
-            ui.icon(IconName::ChevronUp).size(size::PIN);
+            ui.icon(if open { IconName::ChevronDown } else { IconName::ChevronUp }).size(size::PIN);
         });
     });
-    ui.tooltip(&pressed.whole, "Cover and lyrics");
+    ui.tooltip(&pressed.whole, if open { "Close cover and lyrics" } else { "Cover and lyrics" });
     let asked = menu_on(ui, Spot::with_keys(&pressed.whole, &pressed.keys), || menu.menu()).event;
     asked.or(event).or(pressed.used.then_some(PlayerEvent::Lyrics))
 }

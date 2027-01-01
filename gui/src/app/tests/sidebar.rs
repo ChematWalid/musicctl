@@ -64,12 +64,13 @@ fn every_page_is_reached_in_two_clicks() {
                 harness.settle();
                 harness.click(Role::Button, "Smart playlists");
             }
-            (Page::Setup, None) => {
+            (Page::Setup | Page::Programs, None) => {
                 harness.click(Role::Link, "Settings");
                 harness.settle();
                 settings::open_group(&mut harness, "Library");
                 harness.settle();
-                harness.click(Role::Button, "Run the setup again");
+                let button = if page == Page::Setup { "Run the setup again" } else { "Show the programs" };
+                harness.click(Role::Button, button);
             }
             (Page::Year, None) => {
                 harness.click(Role::Link, "Statistics");

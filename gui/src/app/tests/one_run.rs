@@ -199,3 +199,36 @@ fn what_is_normal_at_the_start_is_a_hint_with_a_way_on_and_no_failure() {
     picture(&harness, "nothing-yet-discover");
     assert!(!harness.all(Role::Alert).iter().any(|it| it.name().is_some_and(|name| name.contains(why))));
 }
+
+/// The guide is for the first start; who comes from a job goes back to it.
+#[test]
+fn a_job_without_a_program_leads_to_the_programs_and_back() {
+    let (client, mut harness) = start();
+    answer(&client, "setup", setup::state(3));
+    let run = |i: i32, error: Value, action: &str| {
+        let mut entry = recent(&i.to_string(), 0.1, &format!("sync {i}"), &format!("Run {i}"), error);
+        entry["action"] = action.into();
+        entry
+    };
+    let mut runs: Vec<_> = (0..40).map(|i| run(i, Value::Null, "")).collect();
+    runs[20] = run(20, "FFmpeg is missing".into(), "install_programs");
+    answer(&client, "activity", json!(runs));
+    harness.app.shared.activity.reload();
+    harness.app.page = Page::Activity;
+    until(&mut harness, "Run 20");
+    harness.settle();
+    let y = harness.get(Role::Button, "Show the programs").rect().y;
+    harness.scroll_at((700.0, 500.0), 0.0, y - 400.0);
+    harness.settle();
+    let place = harness.app.shared.here.scrolled;
+    harness.click(Role::Button, "Show the programs");
+    until(&mut harness, "FFmpeg: missing");
+    harness.settle();
+    picture(&harness, "programs");
+    assert_eq!(harness.app.page, Page::Programs);
+    assert!(!shows(&harness, "Step 4 of 8") && harness.find(Role::Button, "Install or copy").is_none());
+    harness.click(Role::Button, "Back");
+    harness.settle();
+    assert_eq!((harness.app.page, harness.app.shared.here.scrolled), (Page::Activity, place));
+    assert_eq!(harness.app.model.setup.step, 0, "the guide did not move");
+}

@@ -40,7 +40,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) {
     today(ui, shared, daily);
     let mut event = None;
     loaded(ui, &daily.days, |ui, known| {
-        ui.scroll().fill().gap(space::TIGHT).children(|ui| {
+        let ((), area) = ui.scroll().fill().gap(space::TIGHT).children_with_response(|ui| {
             for day in known.days.iter().filter(|day| !day.today) {
                 let art = shared.playlist_cover(ui, &day.name, size::COVER_ROW);
                 let about = (&art, playlist(shared, &day.name));
@@ -48,6 +48,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) {
                 event = ui.key(&day.name, |ui| daily_row(ui, day, goes.as_deref(), about)).or(event.take());
             }
         });
+        shared.here.scrolled.keep(ui, &area);
     });
     carry_out(ui, shared, daily, event);
 }

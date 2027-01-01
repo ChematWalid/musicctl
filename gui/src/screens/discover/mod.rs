@@ -19,21 +19,13 @@ use crate::state::daily::Daily;
 use crate::state::playlists::rename;
 use crate::state::shared::Shared;
 use crate::state::suggestions::Suggestions;
+use crate::state::tabs::DiscoverTab as Tab;
 use crate::theme::space;
 
 #[derive(Default)]
 pub struct Discover {
-    tab: Tab,
     recommend: Recommend,
     add: Add,
-}
-
-#[derive(Clone, Copy, Default, PartialEq)]
-enum Tab {
-    #[default]
-    Recommend,
-    Daily,
-    Add,
 }
 
 /// What this screen shows and changes, besides what it keeps itself.
@@ -58,23 +50,28 @@ impl Discover {
 
     /// Shows where a song can be downloaded with its name filled in, or looks for what `wish` says.
     pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
-        self.tab = Tab::Add;
+        shared.here.tabs.discover = Tab::Add;
         match wish {
             Wish::Song(words) if words.is_empty() => self.add.reveal = true,
             Wish::Song(words) => self.add.song = words,
             Wish::SongFor(playlist) => self.add.target = playlist,
             Wish::New | Wish::Like(_) | Wish::For(_) => {
-                self.tab = Tab::Recommend;
+                shared.here.tabs.discover = Tab::Recommend;
                 self.recommend.look_for(ui, shared, suggestions, wish);
             }
         }
     }
 
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, found: Found<'_>) {
-        header(ui, "Discover", "Find music you do not have yet, and download it into a playlist.");
+        header(
+            ui,
+            shared.here.back.as_deref(),
+            "Discover",
+            "Find music you do not have yet, and download it into a playlist.",
+        );
         let tabs = [(Tab::Recommend, "Recommendations"), (Tab::Daily, "Each day"), (Tab::Add, "Add a song")];
-        ui.tabs(&mut self.tab, &tabs).line();
-        match self.tab {
+        ui.tabs(&mut shared.here.tabs.discover, &tabs).line();
+        match shared.here.tabs.discover {
             Tab::Recommend => {
                 self.recommend.quiet = daily::today(ui, shared, found.daily);
                 self.recommend.show(ui, shared, found.suggestions, found.now);
@@ -82,7 +79,9 @@ impl Discover {
             Tab::Daily => daily::show(ui, shared, found.daily),
             Tab::Add => {
                 let mut listening = Listening { suggestions: found.suggestions, now: found.now };
-                ui.scroll().fill().gap(space::PAGE).children(|ui| self.add.show(ui, shared, &mut listening));
+                let area = ui.scroll().fill().gap(space::PAGE);
+                let (_, area) = area.children_with_response(|ui| self.add.show(ui, shared, &mut listening));
+                shared.here.scrolled.keep(ui, &area);
             }
         }
     }

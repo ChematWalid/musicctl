@@ -324,7 +324,6 @@ def setup(computer: Computer, monkeypatch: pytest.MonkeyPatch, cfg: MusicConfig)
     monkeypatch.setattr(with_setup, "SETUP", "tarab-{}-windows-setup.exe")
     monkeypatch.setattr(with_setup, "setup_command", command)
     monkeypatch.setattr(kinds, "present", lambda: kinds.WINDOWS)
-    monkeypatch.setattr(installing, "present", lambda: kinds.WINDOWS)
     return fifo
 
 
@@ -333,8 +332,6 @@ def test_an_installer_goes_on_alone_and_how_it_went_is_known_afterwards(
 ) -> None:
     opened: list[str] = []
     monkeypatch.setattr(installing, "start_apart", lambda command, folder: opened.append("GUI"))
-    monkeypatch.setattr("tarab.updates.looking.present", lambda: kinds.WINDOWS)
-    monkeypatch.setattr("tarab.commands.update.present", lambda: kinds.WINDOWS)
     assert update("install", "--open-gui")["data"] == {"version": NEW, "done": False}
     assert update("check")["data"]["failed"] == "" and update("seen")["data"]["failed"] == ""
     attempt = memory.load(cfg.state_dir).attempt
@@ -347,6 +344,6 @@ def test_an_installer_goes_on_alone_and_how_it_went_is_known_afterwards(
     os.waitpid(int(attempt.process.split()[1]), 0)
     assert "ended with 5" in update("check")["data"]["failed"]
     with monkeypatch.context() as updated:
-        updated.setattr("tarab.updates.looking.__version__", NEW)
+        updated.setattr("tarab.updates.installed.__version__", NEW)
         assert update("check")["data"]["failed"] == ""
     assert update("seen")["data"]["failed"] == ""

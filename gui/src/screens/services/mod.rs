@@ -14,22 +14,13 @@ use crate::components::header::header;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
 use crate::state::sinks::Sink;
+use crate::state::tabs::ServicesTab as Tab;
 use crate::theme::space;
 
 #[derive(Default)]
 pub struct Services {
-    tab: Tab,
     download: Download,
     exchange: Exchange,
-}
-
-#[derive(Clone, Copy, Default, PartialEq)]
-enum Tab {
-    #[default]
-    Download,
-    Exchange,
-    Players,
-    Scrobble,
 }
 
 impl Services {
@@ -50,21 +41,28 @@ impl Services {
         difference: &mut Loaded<Value>,
         sinks: &mut Loaded<Vec<Sink>>,
     ) {
-        header(ui, "Sync and services", "Keep your library, streaming services and players the same.");
+        header(
+            ui,
+            shared.here.back.as_deref(),
+            "Sync and services",
+            "Keep your library, streaming services and players the same.",
+        );
         let tabs = [
             (Tab::Download, "Download"),
             (Tab::Exchange, "Push and pull"),
             (Tab::Players, "Players"),
             (Tab::Scrobble, "Listening history"),
         ];
-        ui.tabs(&mut self.tab, &tabs).line();
-        ui.key(self.tab as u8, |ui| {
-            ui.scroll().fill().gap(space::MEDIUM).children(|ui| match self.tab {
+        ui.tabs(&mut shared.here.tabs.services, &tabs).line();
+        ui.key(shared.here.tabs.services as u8, |ui| {
+            let area = ui.scroll().fill().gap(space::MEDIUM);
+            let ((), area) = area.children_with_response(|ui| match shared.here.tabs.services {
                 Tab::Download => self.download.show(ui, shared),
                 Tab::Exchange => self.exchange.show(ui, shared, difference),
                 Tab::Players => players::show(ui, shared, sinks),
                 Tab::Scrobble => scrobble::show(ui, shared),
             });
+            shared.here.scrolled.keep(ui, &area);
         });
     }
 }

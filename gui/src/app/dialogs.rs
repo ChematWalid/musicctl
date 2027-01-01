@@ -39,8 +39,10 @@ mod tests {
                 continue;
             }
             let text = std::fs::read_to_string(&path).unwrap();
-            let calls = text.lines().filter_map(|line| line.trim().strip_prefix("ui.open_dialog("));
-            found.extend(calls.filter_map(|call| Some(call.split_once(")")?.0.to_owned())));
+            let calls = ["ui.open_dialog(", "Dialog("].into_iter().flat_map(|open| text.split(open).skip(1));
+            let names = calls.filter_map(|call| Some(call.split_once(')')?.0));
+            let is_constant = |name: &&str| name.chars().all(|it| it.is_ascii_uppercase() || it == '_');
+            found.extend(names.filter(is_constant).map(str::to_owned));
         }
     }
 

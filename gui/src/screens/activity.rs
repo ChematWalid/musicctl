@@ -26,15 +26,13 @@ const TICK: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
 pub struct Activity {
-    filter: Filter,
     details: RunDetails,
 }
 
 impl Activity {
     /// `seen` is when the failures were last looked at, in seconds since 1970.
     ///
-    /// The covers are taken apart, as the runs are borrowed from the rest. The results of the newest job are
-    /// open at first. A running duration counts in seconds.
+    /// A running duration counts in seconds.
     pub fn show(
         &mut self,
         ui: &mut Ui<'_>,
@@ -43,31 +41,18 @@ impl Activity {
         seen: &mut f64,
     ) {
         shared.refusals.in_sight = true;
-        header(ui, "Activity", "What Tarab did, from the GUI, the terminal and the timers.");
-        if self.filter == Filter::Failed {
+        header(
+            ui,
+            shared.here.back.as_deref(),
+            "Activity",
+            "What Tarab did, from the GUI, the terminal and the timers.",
+        );
+        if shared.here.tabs.activity == Filter::Failed {
             *seen = now();
         }
-        self.filters(ui, shared, *seen);
+        filters(ui, shared, *seen);
         loaded(ui, &shared.activity, |_, _| {});
-        let mut covers = std::mem::take(&mut shared.covers);
-        let runs = shared.runs();
-        let newest = runs.iter().find_map(|run| run.job).map(|job| job.number);
-        let mut used = None;
-        ui.key(self.filter as u8, |ui| {
-            ui.scroll().fill().pr(space::LARGE).gap(space::SMALL).children(|ui| {
-                let days = by_day(runs.iter().filter(|run| run.matches(self.filter)).copied(), now());
-                if days.is_empty() && shared.activity.value.is_some() {
-                    nothing(ui, self.filter);
-                }
-                for (day, groups) in days {
-                    ui.heading(&day);
-                    for group in groups {
-                        used = card(ui, &group, shared, &mut covers, listening, newest).or(used.take());
-                    }
-                }
-            });
-        });
-        shared.covers = covers;
+        let used = list(ui, shared, listening);
         if let Some(used) = used {
             self.follow(ui, shared, listening, used);
         }
@@ -86,20 +71,49 @@ impl Activity {
             Used::Song(event) => refused::follow(ui, shared, listening, *event),
         }
     }
+}
 
-    /// An element is drawn when it is dropped.
-    fn filters(&mut self, ui: &mut Ui<'_>, shared: &Shared, seen: f64) {
-        let ended = |run: &Run<'_>| run.started() + duration(run);
-        let runs = shared.runs();
-        let news = runs.iter().filter(|run| run.matches(Filter::Failed) && ended(run) > seen).count();
-        ui.segmented(&mut self.filter).small().aria_label("Show").children(|group| {
-            group.item(Filter::All, "All");
-            group.item(Filter::Running, "Running");
-            let failed = group.item(Filter::Failed, "Failed");
-            drop(if news > 0 { failed.badge(news) } else { failed });
-            group.item(Filter::Timers, "From timers");
-        });
+/// The covers are taken apart, as the runs are borrowed from the rest. The results of the newest job are open at
+/// first.
+fn list(ui: &mut Ui<'_>, shared: &mut Shared, listening: &Listening<'_>) -> Option<Used> {
+    let mut covers = std::mem::take(&mut shared.covers);
+    let (runs, filter) = (shared.runs(), shared.here.tabs.activity);
+    let newest = runs.iter().find_map(|run| run.job).map(|job| job.number);
+    let mut used = None;
+    let ((), area) = ui.key(filter as u8, |ui| {
+        let list = ui.scroll().fill().pr(space::LARGE).gap(space::SMALL);
+        list.children_with_response(|ui| {
+            let days = by_day(runs.iter().filter(|run| run.matches(filter)).copied(), now());
+            if days.is_empty() && shared.activity.value.is_some() {
+                nothing(ui, filter);
+            }
+            for (day, groups) in days {
+                ui.heading(&day);
+                for group in groups {
+                    used = card(ui, &group, shared, &mut covers, listening, newest).or(used.take());
+                }
+            }
+        })
+    });
+    shared.covers = covers;
+    if shared.activity.value.is_some() {
+        shared.here.scrolled.keep(ui, &area);
     }
+    used
+}
+
+/// An element is drawn when it is dropped.
+fn filters(ui: &mut Ui<'_>, shared: &mut Shared, seen: f64) {
+    let ended = |run: &Run<'_>| run.started() + duration(run);
+    let runs = shared.runs();
+    let news = runs.iter().filter(|run| run.matches(Filter::Failed) && ended(run) > seen).count();
+    ui.segmented(&mut shared.here.tabs.activity).small().aria_label("Show").children(|group| {
+        group.item(Filter::All, "All");
+        group.item(Filter::Running, "Running");
+        let failed = group.item(Filter::Failed, "Failed");
+        drop(if news > 0 { failed.badge(news) } else { failed });
+        group.item(Filter::Timers, "From timers");
+    });
 }
 
 /// What was used of a run.

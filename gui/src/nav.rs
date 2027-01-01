@@ -1,39 +1,12 @@
 //! Where the window can go and what keys and toasts can ask for: names that every part of it knows.
 
 mod keys;
+mod page;
 
 use cpui::IconName;
-use serde::{Deserialize, Serialize};
 
 pub use self::keys::{Group, KEYS, KeyLine, USUAL_LOOK, keymap, with_key};
-
-/// What the middle of the window shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Page {
-    /// What to put on now.
-    Home,
-    /// The tracks of `Browse::source`.
-    Tracks,
-    /// All playlists.
-    Playlists,
-    /// All of them, as part of the library.
-    Artists,
-    Albums,
-    Playing,
-    Query,
-    Discover,
-    Services,
-    Smart,
-    Stats,
-    /// The review of a year.
-    Year,
-    Upkeep,
-    Settings,
-    /// The guide for a new library.
-    Setup,
-    Activity,
-}
+pub use self::page::Page;
 
 /// An entry of the sidebar.
 pub struct NavItem {
@@ -99,79 +72,6 @@ pub const NAV: &[NavGroup] = &[
 impl NavGroup {
     pub fn has(&self, page: Page) -> bool {
         self.items.iter().any(|item| item.page == page)
-    }
-}
-
-impl Page {
-    #[cfg(test)]
-    pub const ALL: [Page; 16] = [
-        Page::Home,
-        Page::Tracks,
-        Page::Playlists,
-        Page::Artists,
-        Page::Albums,
-        Page::Playing,
-        Page::Query,
-        Page::Discover,
-        Page::Services,
-        Page::Smart,
-        Page::Stats,
-        Page::Year,
-        Page::Upkeep,
-        Page::Settings,
-        Page::Setup,
-        Page::Activity,
-    ];
-
-    /// The entry of [`NAV`] that leads to it; `None` for what plays, which the player bar opens.
-    pub fn entry(self) -> Option<Page> {
-        match self {
-            Page::Playing => None,
-            Page::Smart => Some(Page::Playlists),
-            Page::Year => Some(Page::Stats),
-            Page::Setup => Some(Page::Settings),
-            Page::Artists | Page::Albums => Some(Page::Tracks),
-            page => Some(page),
-        }
-    }
-
-    /// Whether it is there to look at and play music: there Space plays or pauses, whatever has the keyboard. On
-    /// a page with forms it uses the box or button.
-    pub fn is_about_music(self) -> bool {
-        match self {
-            Page::Home
-            | Page::Tracks
-            | Page::Playlists
-            | Page::Artists
-            | Page::Albums
-            | Page::Playing
-            | Page::Discover
-            | Page::Stats
-            | Page::Year => true,
-            Page::Query
-            | Page::Services
-            | Page::Smart
-            | Page::Upkeep
-            | Page::Settings
-            | Page::Setup
-            | Page::Activity => false,
-        }
-    }
-
-    /// What it is called; [`Page::Tracks`] by what it shows.
-    pub fn name(self) -> &'static str {
-        match self {
-            Page::Playing => "Now playing",
-            Page::Smart => "Smart playlists",
-            Page::Year => "Your year",
-            Page::Setup => "Setup",
-            Page::Artists => "Artists",
-            Page::Albums => "Albums",
-            page => {
-                let mut items = NAV.iter().flat_map(|group| group.items);
-                items.find(|item| item.page == page).map_or("Library", |item| item.name)
-            }
-        }
     }
 }
 
@@ -241,13 +141,13 @@ cpui::actions! {
         Days = "days",
         /// Shows what can be synced.
         Services = "services",
-        /// Shows the folders of the library, and where songs are added from another one.
+        /// Shows the folders of the library.
         Folders = "folders",
-        /// Shows the page of the guide about programs.
+        /// Shows the other programs that Tarab uses.
         Programs = "programs",
-        /// Shows the page of the guide that adds songs.
+        /// Shows where songs are added from a folder.
         Songs = "songs",
-        /// Shows the page of the guide about what the user likes.
+        /// Shows what the user likes.
         Taste = "taste",
         /// Shows the smart playlists and rules to begin with.
         Rules = "rules",

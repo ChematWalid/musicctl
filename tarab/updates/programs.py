@@ -30,6 +30,7 @@ def run(
     more: dict[str, str] | None = None,
     folder: Path | None = None,
     apart: bool = False,
+    longest: float | None = None,
 ) -> str:
     """
     What a program prints.
@@ -38,6 +39,7 @@ def run(
         what: What does not work when it fails, for the user.
         more: What its environment has besides that of this program.
         apart: Ctrl+C in the terminal does not reach it.
+        longest: Seconds after which it is ended, which is a failure too.
 
     Raises:
         TarabError: With the end of what it said.
@@ -52,7 +54,10 @@ def run(
             env=environment | QUIETLY | (more or {}),
             cwd=folder,
             start_new_session=apart,
+            timeout=longest,
         )
+    except subprocess.TimeoutExpired as exc:
+        raise TarabError(f"{what}: it does not answer") from exc
     except OSError as exc:
         raise TarabError(f"{what}: {exc}") from exc
     if done.returncode == 0:

@@ -203,10 +203,10 @@ fn all_is_clear(mut harness: Harness<Gui>, name: &str) {
 /// The details of a song, what is beside the cover, and the dialogs, which are in front.
 fn details_and_choices(harness: &mut Harness<Gui>, size: &str) {
     harness.app.page = Page::Playing;
-    harness.app.playing.beside = crate::screens::playing::Beside::UpNext;
+    harness.app.shared.here.tabs.beside = crate::state::tabs::Beside::UpNext;
     harness.settle();
     assert_clear(harness, &format!("{size}: Up next"));
-    harness.app.playing.beside = crate::screens::playing::Beside::Lyrics;
+    harness.app.shared.here.tabs.beside = crate::state::tabs::Beside::Lyrics;
     harness.app.page = Page::Tracks;
     harness.app.tracks.pane = true;
     harness.settle();

@@ -15,6 +15,7 @@ mod closing;
 mod collections;
 mod daily;
 mod days_that_go;
+mod dismiss;
 mod dragging;
 mod features;
 mod fetch_lyrics;
@@ -75,6 +76,7 @@ mod tours;
 mod updated;
 mod updates;
 mod waiting;
+mod way_back;
 mod ways;
 mod year;
 

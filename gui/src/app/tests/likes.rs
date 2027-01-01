@@ -40,6 +40,7 @@ fn a_key_likes_the_song_that_plays_and_undo_takes_it_back() {
     assert!(harness.app.shared.likes.has("Two.mp3"), "before Tarab answers");
     assert_eq!(until_called(&client, &mut harness, "like"), ["like -- Two.mp3"]);
     assert_eq!(harness.all(Role::Status).len(), 0, "no words for it");
+    wait(&mut harness, |gui| gui.shared.undo.is_some());
     press(&mut harness, "ctrl-z");
     until_called(&client, &mut harness, "undo -- Liked");
 }

@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::nav::Page;
+
 /// Where the listed tracks come from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -32,6 +34,17 @@ impl Source {
             Source::Album { album, .. } => album.clone(),
             Source::Search(words) => format!("Results for “{words}”"),
             Source::Within { playlist, words } => format!("“{words}” in {playlist}"),
+        }
+    }
+
+    /// The page that lists what is like it; `None` for the library, which is the whole.
+    pub fn parent(&self) -> Option<Page> {
+        match self {
+            Source::Library => None,
+            Source::Playlist(_) | Source::Within { .. } => Some(Page::Playlists),
+            Source::Artist(_) => Some(Page::Artists),
+            Source::Album { .. } => Some(Page::Albums),
+            Source::Search(_) => Some(Page::Tracks),
         }
     }
 

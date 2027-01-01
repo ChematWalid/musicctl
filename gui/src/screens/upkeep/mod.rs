@@ -15,33 +15,18 @@ use self::tags::Tags;
 use crate::components::header::header;
 use crate::screens::refused::Listening;
 use crate::state::shared::Shared;
+use crate::state::tabs::UpkeepTab as Tab;
 use crate::state::upkeep;
 use crate::theme::space;
 
 #[derive(Default)]
 pub struct Upkeep {
-    tab: Tab,
     tags: Tags,
     lyrics: Lyrics,
     backup: Backup,
 }
 
-#[derive(Clone, Copy, Default, PartialEq)]
-enum Tab {
-    #[default]
-    Tags,
-    Duplicates,
-    Health,
-    Lyrics,
-    Backup,
-    Plugins,
-}
-
 impl Upkeep {
-    pub fn show_problems(&mut self) {
-        self.tab = Tab::Health;
-    }
-
     pub fn show(
         &mut self,
         ui: &mut Ui<'_>,
@@ -49,7 +34,7 @@ impl Upkeep {
         data: &mut upkeep::Upkeep,
         listening: &mut Listening<'_>,
     ) {
-        header(ui, "Maintenance", "Keep the files and playlists in good order.");
+        header(ui, shared.here.back.as_deref(), "Maintenance", "Keep the files and playlists in good order.");
         let tabs = [
             (Tab::Tags, "Tags"),
             (Tab::Duplicates, "Duplicates"),
@@ -58,9 +43,10 @@ impl Upkeep {
             (Tab::Backup, "Backup"),
             (Tab::Plugins, "Plugins"),
         ];
-        ui.tabs(&mut self.tab, &tabs).line();
-        ui.key(self.tab as u8, |ui| {
-            ui.scroll().fill().gap(space::MEDIUM).children(|ui| match self.tab {
+        ui.tabs(&mut shared.here.tabs.upkeep, &tabs).line();
+        ui.key(shared.here.tabs.upkeep as u8, |ui| {
+            let area = ui.scroll().fill().gap(space::MEDIUM);
+            let ((), area) = area.children_with_response(|ui| match shared.here.tabs.upkeep {
                 Tab::Tags => self.tags.show(ui, shared),
                 Tab::Duplicates => duplicates::show(ui, shared, &mut data.duplicates),
                 Tab::Health => health::show(ui, shared, &mut data.health, listening),
@@ -68,6 +54,7 @@ impl Upkeep {
                 Tab::Backup => self.backup.show(ui, shared),
                 Tab::Plugins => plugins::show(ui, shared, &mut data.plugins),
             });
+            shared.here.scrolled.keep(ui, &area);
         });
     }
 }

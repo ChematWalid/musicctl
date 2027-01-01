@@ -163,6 +163,11 @@ impl Found {
 }
 
 impl Setup {
+    /// Whether Home leads to the guide, as there is no library and nobody does without it.
+    pub fn is_needed(&self) -> bool {
+        !self.without_guide && self.now.value.as_ref().is_some_and(|found| found.needed)
+    }
+
     /// Reads what the guide shows when it is not there. For every frame that shows it.
     pub fn read(&mut self, ui: &Ui<'_>, shared: &Shared) {
         if self.now.is_new() && !self.now.loading {

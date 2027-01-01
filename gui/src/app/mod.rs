@@ -153,7 +153,7 @@ impl Gui {
             discover: Discover::default(),
             services: Services::default(),
             smart: Smart,
-            stats: Stats::default(),
+            stats: Stats,
             year_page: YearPage::default(),
             upkeep: Upkeep::default(),
             settings: Settings::default(),
