@@ -34,6 +34,7 @@ class BinariesCheck(NoFix):
                 "warning",
                 f"sink '{sink.name}' is enabled but {binary} is not installed",
                 action="edit_settings",
+                setting=f"sinks.{sink.name}.enabled",
             )
             for sink in app.sinks
             if (binary := SINK_BINARIES.get(sink.name)) and find_program(binary) is None

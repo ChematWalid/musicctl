@@ -7,6 +7,8 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..ui.plural import count
 from .base import CHECKS, Finding, NoFix
 
+ADVICE = "Connect the disk, then check again. If the files are gone, add the songs again."
+
 
 class LostLinksCheck(NoFix):
     """Names the links in Tracks/ that lead to nothing. They may be on a disk that is not connected."""
@@ -28,7 +30,7 @@ class LostLinksCheck(NoFix):
             f"{count(len(lost), 'song')} cannot be played, because the file was deleted or moved, "
             f"or its disk is not connected: {preview}"
         )
-        return [Finding(self.name, "warning", text)]
+        return [Finding(self.name, "warning", text, advice=ADVICE)]
 
 
 CHECKS.register("lost-links", LostLinksCheck())

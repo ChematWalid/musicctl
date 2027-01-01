@@ -8,6 +8,8 @@ from ..sync.orphans import orphans, used_files
 from ..ui.plural import count
 from .base import CHECKS, Finding, NoFix
 
+ADVICE = "Add them to a playlist to keep them."
+
 
 class OrphansCheck(NoFix):
     """Reports (never deletes) tracks outside every playlist; `sync --prune-orphans` removes them."""
@@ -28,6 +30,7 @@ class OrphansCheck(NoFix):
                 "info",
                 f"{count(len(found), 'song')} in no playlist: {preview}",
                 action="prune_orphans",
+                advice=ADVICE,
             )
         ]
 

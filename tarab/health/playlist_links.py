@@ -13,6 +13,11 @@ from ..platform.names import same_file
 from ..ui.plural import count
 from .base import CHECKS, Finding
 
+REPAIR = (
+    "The repair makes the links in the folder of the playlist again, and deletes those that do not belong there. "
+    "No song goes."
+)
+
 
 def _expected(app: App, entries: list[PlaylistEntry], folder: Path) -> set[str]:
     """The names of the links that `folder` should have; none when it cannot have any."""
@@ -72,6 +77,7 @@ class PlaylistLinksCheck:
                         f"{name}: {len(missing)} missing, {len(stray)} stray, {count(len(broken), 'broken link')}",
                         name,
                         True,
+                        advice=REPAIR,
                     )
                 )
         return findings
@@ -81,7 +87,7 @@ class PlaylistLinksCheck:
             return []
         modes = f"{', '.join(LINK_MODES)} or {NO_LINKS}"
         text = f"Playlists have no folders, since sync.link_mode is {mode!r}. It can be {modes}."
-        return [Finding(self.name, "warning", text, action="edit_settings")]
+        return [Finding(self.name, "warning", text, action="edit_settings", setting="sync.link_mode")]
 
     def fix(self, app: App, findings: list[Finding]) -> int:
         """Re-save each playlist, which recreates and prunes links."""

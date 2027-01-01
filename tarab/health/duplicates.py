@@ -8,6 +8,8 @@ from ..app import App
 from ..core.naming import AUDIO_EXTENSIONS, normalize_key, strip_noise, without_copy_number
 from .base import CHECKS, Finding, NoFix
 
+ADVICE = "Only the names are alike: compare the files before you merge them."
+
 
 def duplicate_key(stem: str) -> str:
     """Normalised `Artist - Title` without noise like "(Official Audio)" or "(1)"."""
@@ -28,7 +30,13 @@ class DuplicatesCheck(NoFix):
             if path.suffix.lower() in AUDIO_EXTENSIONS:
                 groups[duplicate_key(path.stem)].append(path.name)
         return [
-            Finding(self.name, "warning", "probable duplicates: " + " | ".join(sorted(names)))
+            Finding(
+                self.name,
+                "warning",
+                "probable duplicates: " + " | ".join(sorted(names)),
+                action="find_duplicates",
+                advice=ADVICE,
+            )
             for names in groups.values()
             if len(names) > 1
         ]

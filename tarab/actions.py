@@ -36,6 +36,8 @@ type Action = Literal[
     "refresh_players",
     "earlier_days",
     "choose_taste",
+    "find_duplicates",
+    "show_activity",
 ]
 """The name of one of `ACTIONS`, or "" for none."""
 
@@ -70,6 +72,8 @@ ACTIONS: dict[Action, str] = {
     "refresh_players": "tarab refresh",
     "earlier_days": "tarab recommend days --include-earlier",
     "choose_taste": "tarab setup --genres GENRE --artists ARTIST",
+    "find_duplicates": "tarab duplicates",
+    "show_activity": "tarab activity",
 }
 """Each with its command, where words in capitals stand for what the user has to fill in."""
 

@@ -1147,7 +1147,12 @@ the same. In a terminal its command is on the line after the text; a program has
 | `earlier_days` | let the daily playlists that are there now go with their songs, like new ones |
 | `import_history` | read the file with earlier years from Spotify |
 | `next_song` | go on to the next song |
+| `find_duplicates` | songs that may be there twice: compare the files, and merge them |
+| `show_activity` | what runs now, and what Tarab did before |
 | `refresh_players` | tell the players about the playlists again |
+
+Each of the `findings` of `doctor` has such an `action`, a `song` (see `missing-songs`) or `advice`: the next step as a
+sentence, and for one that is `fixable` what the repair does. `setting` is the key of the setting that it is about, or `""`.
 
 A name that a program does not know, from a newer Tarab, is to be treated like `""`.
 

@@ -10,6 +10,8 @@ from ..platform.files import others_have_rights
 from ..services.ytmusic import auth_file
 from .base import CHECKS, Finding
 
+REPAIR = "The repair makes it readable for you alone."
+
 
 class SecretsPermissionsCheck:
     """secrets.toml, the YouTube Music login, the Last.fm session and the `serve` token are mode 600."""
@@ -29,7 +31,7 @@ class SecretsPermissionsCheck:
     def run(self, app: App) -> list[Finding]:
         """One finding per file readable by group/others."""
         return [
-            Finding(self.name, "error", f"{p} is readable by other users", str(p), True)
+            Finding(self.name, "error", f"{p} is readable by other users", str(p), True, advice=REPAIR)
             for p in self._files(app)
             if others_have_rights(p)
         ]

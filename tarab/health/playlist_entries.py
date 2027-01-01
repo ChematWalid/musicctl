@@ -8,6 +8,8 @@ from ..ops.library import folders
 from ..ui.plural import count
 from .base import CHECKS, Finding
 
+REPAIR = "The repair takes these songs off the playlist, which can be undone."
+
 
 class PlaylistEntriesCheck:
     """Every `.m3u8` entry references an existing audio file."""
@@ -19,7 +21,9 @@ class PlaylistEntriesCheck:
         """One finding per playlist with missing files."""
         if not app.cfg.tracks_dir.is_dir():
             songs, _playlists = folders.look(app.cfg)
-            return [Finding(self.name, "error", songs.problem)] if songs.problem else []
+            if not songs.problem:
+                return []
+            return [Finding(self.name, "error", songs.problem, action="connect_disk")]
         findings = []
         for name in app.store.names():
             missing = [e.filename for e in app.store.load(name) if is_gone(app.cfg.tracks_dir / e.filename)]
@@ -32,6 +36,7 @@ class PlaylistEntriesCheck:
                         f"{name}: {count(len(missing), 'missing file')}: {preview}",
                         name,
                         True,
+                        advice=REPAIR,
                     )
                 )
         return findings
