@@ -12,7 +12,8 @@ use super::message::message;
 use super::model::Model;
 use super::picked::{Named, Picked};
 use super::problem::Problem;
-use super::shared::{Shared, Undo};
+use super::shared::Shared;
+use super::undo::Undo;
 use crate::args;
 
 #[derive(Clone, Debug, Default, Deserialize)]

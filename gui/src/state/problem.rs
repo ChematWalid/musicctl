@@ -67,6 +67,8 @@ pub struct Problem {
     pub setting: String,
     /// Where the file is that cannot be read or written.
     pub folder: String,
+    /// The line of the text that is wrong, counted from 1; 0 if it is about none.
+    pub line: usize,
     /// It is normal at the start, and nothing went wrong.
     pub is_hint: bool,
 }
@@ -81,6 +83,8 @@ cpui::actions! {
         Player = "player",
         /// The message about a job that found nothing to do.
         Job = "job",
+        /// The message about a job that failed.
+        Failed = "failed",
         /// The button on a page that was pressed.
         Page = "page",
     }

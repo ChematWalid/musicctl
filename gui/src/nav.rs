@@ -189,5 +189,7 @@ cpui::actions! {
         OpenOffered = "open-offered",
         /// Writes down the lyrics of a song for which none were found, by listening to it.
         WriteLyrics = "write-lyrics",
+        /// Opens the lyrics again that were changed and not saved.
+        GoOnWithLyrics = "go-on-with-lyrics",
     }
 }

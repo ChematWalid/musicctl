@@ -12,13 +12,50 @@ use super::message::{Toast, message};
 use super::model::Model;
 use super::problem::Problem;
 use super::queue::Queue;
-use super::shared::{Shared, Undo};
+use super::shared::Shared;
 use super::suggestions::Suggestions;
+use super::undo::Undo;
 use crate::args;
 use crate::nav::Command;
 use crate::text::count_tracks;
 
+/// A change of what the file of a song says. It can be taken back.
+pub(super) struct FileChange {
+    pub args: Vec<String>,
+    /// What is said when it is done.
+    pub done: String,
+    /// The name of the button that takes it back.
+    pub next: &'static str,
+    pub undo: Undo,
+}
+
 impl Shared {
+    /// Makes `change`, then does `then`. Why it failed is said by the dialog that waits for it, or by the page.
+    pub(super) fn change_file(
+        &mut self,
+        ui: &Ui<'_>,
+        change: FileChange,
+        then: impl FnOnce(&mut Model, &mut Ui<'_>) + Send + 'static,
+    ) {
+        let FileChange { args, done, next, undo } = change;
+        self.change(ui, args, move |model, ui, result| {
+            match result.map_err(Problem::from).and_then(Envelope::worked) {
+                Ok(_) => {
+                    model.shared.stale = true;
+                    model.shared.say_changed(ui, &done, next, undo);
+                    then(model, ui);
+                }
+                Err(error) => model.shared.error = Some(error),
+            }
+        });
+    }
+
+    /// Says `done` with a button for `undo`. All changes have one key: an older message would undo the newer change.
+    pub(super) fn say_changed(&mut self, ui: &mut Ui<'_>, done: &str, next: &str, undo: Undo) {
+        self.undo = Some(undo);
+        message(ui, done).success().action(next, Command::Undo).key("edit");
+    }
+
     /// Says `done` with a button that opens `playlist`. One such message shows at a time.
     pub(super) fn offer_playlist<'u, 'a>(
         &mut self,
@@ -125,11 +162,12 @@ impl Shared {
         });
     }
 
-    /// Restores what was changed last; for a playlist, tags or the queue a second time, the change itself.
+    /// Restores what was changed last; for a playlist, tags, lyrics or the queue a second time, the change itself.
     pub fn undo(&mut self, ui: &mut Ui<'_>, queue: &mut Queue, suggestions: &Suggestions) {
         match self.undo.clone() {
             Some(Undo::Playlist(playlist)) if !self.editing => self.undo_in(ui, playlist, "Redo"),
             Some(Undo::Tags(file)) if !self.editing => self.undo_tags(ui, file),
+            Some(Undo::Lyrics(file)) if !self.editing => self.undo_lyrics(ui, file),
             Some(Undo::Themes) if !self.editing => self.undo_themes(ui),
             Some(Undo::Queue) => queue.undo(ui, self),
             Some(Undo::Dismissed(url)) => suggestions.restore(ui, self, url),
@@ -156,8 +194,7 @@ impl Shared {
     /// Offers to undo a change that a job made to `playlist`.
     pub fn changed(&mut self, ui: &mut Ui<'_>, playlist: &str, done: &str) {
         self.stale = true;
-        self.undo = Some(Undo::Playlist(playlist.to_owned()));
-        message(ui, done).success().action("Undo", Command::Undo).key("edit");
+        self.say_changed(ui, done, "Undo", Undo::Playlist(playlist.to_owned()));
     }
 
     /// Reports a finished change; false when it failed.

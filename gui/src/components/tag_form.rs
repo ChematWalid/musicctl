@@ -8,8 +8,9 @@ use super::problem::problem;
 use crate::state::tags::{EDIT_TAGS, FIELDS, Field, TagForm};
 use crate::theme::{size, space};
 
-/// Returns whether to save it; it stays open until that is done. While `busy`, nothing can be saved.
-pub fn tag_form(ui: &mut Ui<'_>, form: &mut TagForm, busy: bool) -> bool {
+/// Returns whether to save it; it stays open until that is done. While `busy`, nothing can be saved. `refused` says why it
+/// could not be.
+pub fn tag_form(ui: &mut Ui<'_>, form: &mut TagForm, (busy, refused): (bool, Option<&str>)) -> bool {
     let mut confirmed = false;
     ui.dialog(EDIT_TAGS).title(format_args!("Tags of {}", form.song.title)).children(|ui| {
         take_keys();
@@ -24,7 +25,7 @@ pub fn tag_form(ui: &mut Ui<'_>, form: &mut TagForm, busy: bool) -> bool {
                 }
             });
         });
-        if let Some(error) = &form.error {
+        if let Some(error) = refused {
             problem(ui, error);
         }
         let ready = form.is_ready() && !busy;

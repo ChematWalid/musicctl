@@ -126,6 +126,11 @@ impl Model {
                     shared.ask_for_tags(ui, song.clone());
                 }
             }
+            SongAction::EditLyrics => {
+                if let Some(song) = picked.songs.first() {
+                    self.edit_lyrics(ui, song.clone());
+                }
+            }
             SongAction::Reveal => {
                 if let Some(song) = picked.songs.first() {
                     shared.reveal(ui, &song.file);

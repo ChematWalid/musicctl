@@ -565,9 +565,10 @@ sinks/termusic.py refresh 1
 smart/rules.py parse_rule 6
 
 # Message only: tells another error with its action, or a rule written by hand that is left out
+commands/show.py _lyrics_from 1
 commands/smart.py _labels 1
-smart/rules.py configured_rules 1
 smart/refresh.py refresh_rules 1
+smart/rules.py configured_rules 1
 
 # Message only: a player or another program refuses: the button would do the same again
 phone/refreshing.py _refresh 1

@@ -14,7 +14,8 @@ use super::loaded::{Loaded, answer};
 use super::message::message;
 use super::model::Model;
 use super::playlists::Target;
-use super::shared::{Shared, Undo};
+use super::shared::Shared;
+use super::undo::Undo;
 use crate::args;
 use crate::nav::Command;
 

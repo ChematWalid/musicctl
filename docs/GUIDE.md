@@ -736,7 +736,7 @@ tarab lyrics remove "Harbour"                    # the song stays
 tarab undo --lyrics "Juno Reed - Harbour.mp3"    # as it was before (again: redo)
 ```
 
-It does not matter who the lyrics were from. What you edited is never overwritten, and what you removed stays away
+In the GUI it is **Edit lyrics…**, in the menu of a song and on Now playing. It does not matter who the lyrics were from. What you edited is never overwritten, and what you removed stays away
 until you take it back or look for the lyrics of this one song again (`tarab lyrics fix "Harbour"`).
 
 ### No lyrics anywhere? Speech-to-text
@@ -754,7 +754,7 @@ tarab list Liked --where has_lyrics:no | tarab lyrics transcribe
   song were right, and almost none of an Egyptian Arabic one: use `small` or larger, above all for Arabic.
 - Real lyrics are never overwritten, and `lyrics fix` replaces a guess when it finds real ones.
 - To let Whisper try again: `tarab lyrics transcribe "harbour" --force --no-fetch`. It only replaces its own lyrics,
-  and `tarab undo --lyrics FILE` brings the ones before back.
+  and `tarab undo --lyrics FILE` brings the ones before back. In the GUI: **Edit lyrics…**, then **Write down again…**.
 - After correcting a `.lrc` in an editor, delete its first line (`[by:Tarab speech-to-text...]`) so it counts as yours,
   or save it with `tarab lyrics edit`, which does that.
 

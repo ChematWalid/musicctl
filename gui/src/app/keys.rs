@@ -14,9 +14,9 @@ use crate::state::dismiss::{Dialog, Dismissible};
 use crate::state::library::Source;
 use crate::state::model::Model;
 use crate::state::player::Player;
-use crate::state::shared::Undo;
 use crate::state::sorting::Order;
 use crate::state::themes::Draft;
+use crate::state::undo::Undo;
 
 /// What Shift with an arrow skips, in seconds, and Ctrl with an arrow changes the volume by.
 const SKIP: f64 = 10.0;

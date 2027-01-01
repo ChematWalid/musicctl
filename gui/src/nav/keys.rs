@@ -119,7 +119,7 @@ mod tests {
     use super::*;
 
     /// What only the buttons of messages ask for.
-    const BY_BUTTON: [Command; 32] = [
+    const BY_BUTTON: [Command; 33] = [
         Command::Restart,
         Command::KeepColours,
         Command::OwnOrder,
@@ -152,6 +152,7 @@ mod tests {
         Command::OpenOffered,
         Command::QueryWords,
         Command::WriteLyrics,
+        Command::GoOnWithLyrics,
     ];
 
     #[test]

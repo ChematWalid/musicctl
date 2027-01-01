@@ -43,6 +43,7 @@ pub mod logo;
 pub mod look_notice;
 pub mod lyric_line;
 pub mod lyrics;
+pub mod lyrics_form;
 pub mod lyrics_gap;
 pub mod menus;
 pub mod messages;

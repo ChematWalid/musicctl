@@ -75,6 +75,7 @@ impl Gui {
         self.updates(ui);
         let Model { shared, smart, forms, versions, .. } = &mut self.model;
         dialogs(ui, shared, smart, forms, versions);
+        self.lyrics_dialog(ui);
         shortcut_list(ui);
         self.window_buttons(ui, true);
     }

@@ -28,8 +28,8 @@ use super::push::Push;
 use super::questions::Questions;
 use super::reading::Reading;
 use super::refused::Refusals;
-use super::smart::Unsaved;
 use super::trail::Here;
+use super::undo::Undo;
 use super::waiting::Waiting;
 use crate::fonts::Worn;
 use crate::look::Look;
@@ -37,21 +37,6 @@ use crate::theme::size;
 
 /// Runs on the UI thread in a later frame.
 pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
-
-/// What was changed last.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Undo {
-    Playlist(String),
-    /// Those of this file.
-    Tags(String),
-    /// What plays next.
-    Queue,
-    /// The suggestion with this address was dismissed.
-    Dismissed(String),
-    Rule(Box<Unsaved>),
-    /// The themes, and which one is on.
-    Themes,
-}
 
 pub struct Shared {
     pub(super) client: Arc<dyn Client>,

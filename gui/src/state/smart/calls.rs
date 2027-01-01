@@ -12,7 +12,8 @@ use crate::state::library::{Playlist, Source};
 use crate::state::message::message;
 use crate::state::playlists::stored_name;
 use crate::state::problem::Problem;
-use crate::state::shared::{Shared, Undo};
+use crate::state::shared::Shared;
+use crate::state::undo::Undo;
 use crate::text::count_tracks;
 
 /// Title of the job that fills the playlist `name`.

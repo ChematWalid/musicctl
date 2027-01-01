@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from ..errors import UsageError
+from ..errors import LineError, UsageError
 from .files import read, read_words
 from .lrc import LyricLine, is_synced, parse, render, stamp, unreadable
 from .words import Word, WordLine, parse_enhanced
@@ -94,17 +94,17 @@ def from_lrc(text: str) -> list[Line]:
     """
     Lines of a `.lrc`, with the times of the words if it has any, or of a text without times.
 
-    Raises `UsageError` with the number of a line that would not come along. Heads such as `[ar:…]` are no lyrics.
+    Raises `LineError` about a line that would not come along. Heads such as `[ar:…]` are no lyrics.
     """
     if not is_synced(text):
         return [Line(None, line) for line in text.strip().splitlines()]
     if lost := unreadable(text):
         number, line = lost
         if is_synced(line):
-            raise UsageError(f"Line {number} has a time behind other words. Times go in front of the line.")
-        raise UsageError(
-            f"Line {number} has no time, but others have one. Put one in front, such as [00:21.00], "
-            "or take all times away."
+            raise LineError(number, "has a time behind other words. Times go in front of the line.")
+        raise LineError(
+            number,
+            "has no time, but others have one. Put one in front, such as [00:21.00], or take all times away.",
         )
     words = {line.ms: line.words for line in parse_enhanced(text)}
     return [Line(_step(line.ms), line.text, words.get(line.ms, ())) for line in parse(text)]

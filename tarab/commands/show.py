@@ -3,16 +3,21 @@
 from __future__ import annotations
 
 import argparse
+import logging
 from pathlib import Path
 
+from ..core.damaged import DamagedFileError
 from ..errors import TarabError, UsageError
 from ..lyrics.files import read
+from ..lyrics.origins import Origins, in_words
 from ..lyrics.told import timed
 from ..query.base import Run
 from ..query.sources import library
 from ..services.collections import album_artist_of, artists_of
 from ..tagging.edit import Values, read_values
 from .base import CommandSpec, Context, register
+
+log = logging.getLogger("tarab")
 
 
 def configure(p: argparse.ArgumentParser) -> None:
@@ -27,6 +32,15 @@ def _editable(path: Path) -> Values | None:
         return read_values(path)
     except TarabError:
         return None
+
+
+def _lyrics_from(ctx: Context, path: Path) -> str:
+    """Who its lyrics are from. Damaged notes of that are no reason not to show the song."""
+    try:
+        return in_words(Origins(ctx.cfg.state_dir).of(path))
+    except DamagedFileError as exc:
+        log.warning("%s", exc)
+        return ""
 
 
 def run(ctx: Context) -> int:
@@ -62,6 +76,7 @@ def run(ctx: Context) -> int:
         "artists": list(artists_of(track)),
         "album_artist": album_artist_of(track) if tags.album else "",
         "tags": _editable(path),
+        "lyrics_from": _lyrics_from(ctx, path),
     }
     text = [f"{k:<10} {', '.join(v) if isinstance(v, list) else v}" for k, v in row.items() if v]
     ctx.out.emit(

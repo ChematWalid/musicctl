@@ -69,7 +69,8 @@ impl Gui {
             (!self.model.settings.drafts.texts.is_empty(), "what is typed in Settings"),
         ];
         let typed = typed.into_iter().filter(|(is_there, _)| *is_there).map(|(_, name)| name.to_owned());
-        rule.into_iter().chain(typed).collect()
+        let lyrics = self.model.forms.lyrics.unsaved().map(|song| format!("the lyrics of “{}”", song.title));
+        rule.into_iter().chain(typed).chain(lyrics).collect()
     }
 
     fn smart_draft_name(&self) -> Option<String> {

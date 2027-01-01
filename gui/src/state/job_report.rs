@@ -11,6 +11,7 @@ use super::missing::Missing;
 use super::model::Model;
 use super::problem::Lead;
 use super::refused::left;
+use super::remedy::own_way;
 use crate::nav::{Command, Page};
 use crate::text::count_tracks;
 
@@ -68,12 +69,12 @@ pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<En
     let programs = model.shared.remedy(why.action).filter(|(_, command)| *command == Command::Programs);
     let (name, command) = programs.unwrap_or(("Details", Command::Activity));
     let key = model.shared.problem.next(ui, model.page);
-    message(ui, format_args!("Problems: {title}"))
-        .warning()
-        .description(gist(&why))
-        .action(name, command)
-        .key(key)
-        .persistent();
+    let toast = message(ui, format_args!("Problems: {title}")).warning().description(gist(&why)).key(key);
+    if own_way(&why).is_some() {
+        model.shared.offer(toast, &why, Lead::Failed).persistent();
+    } else {
+        toast.action(name, command).persistent();
+    }
 }
 
 /// Says that a job did what it was asked for, and what is worth a look.

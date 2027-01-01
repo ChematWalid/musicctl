@@ -6,6 +6,7 @@ use cpui::Ui;
 
 use super::asked::{LibraryAction, PlaylistAction, SongAction, Wish};
 use super::library::Source;
+use super::lyrics_form::LyricsForms;
 use super::model::Model;
 use super::picked::Picked;
 use super::playlists::{EXPORT, Export, IMPORT, Import, MERGE, Merge, SLICE, Slice};
@@ -28,6 +29,7 @@ pub struct Forms {
     /// The files that are being imported.
     pub import: Import,
     pub tags: TagForm,
+    pub lyrics: LyricsForms,
 }
 
 impl Forms {

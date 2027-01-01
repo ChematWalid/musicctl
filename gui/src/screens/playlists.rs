@@ -16,6 +16,7 @@ use crate::state::playlist_actions::Forms;
 use crate::state::playlists::{Export, MERGE, SLICE};
 use crate::state::shared::Shared;
 use crate::state::smart::Smart;
+use crate::state::tags::EDIT_TAGS;
 use crate::state::versions::Versions;
 
 pub fn dialogs(
@@ -25,8 +26,8 @@ pub fn dialogs(
     forms: &mut Forms,
     versions: &Loaded<Versions>,
 ) {
-    let Forms { playlist, merge, slice, export, import, tags } = forms;
-    if tag_form(ui, tags, shared.editing) {
+    let Forms { playlist, merge, slice, export, import, tags, .. } = forms;
+    if tag_form(ui, tags, (shared.editing, shared.questions.refused(EDIT_TAGS))) {
         shared.save_tags(ui, tags);
     }
     if let Some(version) = versions_dialog(ui, playlist, versions) {

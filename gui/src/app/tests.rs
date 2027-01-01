@@ -17,6 +17,7 @@ mod daily;
 mod days_that_go;
 mod dismiss;
 mod dragging;
+mod edit_lyrics;
 mod features;
 mod fetch_lyrics;
 mod fonts;

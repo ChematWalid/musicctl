@@ -4,8 +4,8 @@ use super::features::{answer, until, until_called};
 use super::*;
 use crate::args;
 use crate::state::model::Model;
-use crate::state::shared::Undo;
 use crate::state::sorting::{Order, SortKey};
+use crate::state::undo::Undo;
 
 /// Runs `task` in the next frame, as the answers of Tarab are.
 pub fn run(harness: &mut Harness<Gui>, task: impl FnOnce(&mut Model, &mut cpui::Ui<'_>) + Send + 'static) {

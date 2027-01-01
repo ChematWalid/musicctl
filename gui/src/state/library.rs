@@ -156,6 +156,8 @@ pub struct Details {
     pub lyrics: String,
     /// Who wrote them down, if that was a program that listened.
     pub lyrics_by: String,
+    /// Who they are from, in words.
+    pub lyrics_from: String,
     pub timed: Vec<Line>,
 }
 

@@ -242,5 +242,8 @@ impl Gui {
         if ui.action(Command::WriteLyrics) {
             self.model.write_offered_lyrics(ui);
         }
+        if ui.action(Command::GoOnWithLyrics) {
+            self.model.go_on_with_lyrics(ui);
+        }
     }
 }

@@ -130,6 +130,11 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Fetch lyrics**: in the menu of one or several songs, and as a button on Now playing and in the details of a song
   that has none, or none with times. What is found shows at once, also for the song that plays. If nobody has them,
   **Write them down by listening** does that, once whisper is set up. In a terminal: `tarab lyrics fix SONG...`.
+- **Edit lyrics…**: in the menu of one song, in its details and on Now playing, which also say who the lyrics are from.
+  They are one text, with a time such as `[00:21.00]` in front of each line, or without any. To set times by ear, play
+  the song in the dialog and press “Set the time of this line” (Ctrl+T) as each line begins. Ctrl+Enter saves. “Remove
+  lyrics” and “Write down again…”, for those that whisper wrote, are there too, and Undo takes each of them back. What
+  you typed stays when you close the dialog, until the GUI closes, which asks.
 - **Discover**: songs you do not have, from what you play and like, playlists, an artist, a genre or a tag; the last
   ones are there at once. The first button of a song streams it (**Preview**) without saving it: your music waits,
   paused, and is in the player bar again when you stop the preview. Next and previous go through the suggestions.

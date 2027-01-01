@@ -9,7 +9,8 @@ use super::loaded::Loaded;
 use super::message::message;
 use super::model::Model;
 use super::pipeline::move_target;
-use super::shared::{Shared, Undo};
+use super::shared::Shared;
+use super::undo::Undo;
 use crate::args;
 use crate::nav::Command;
 

@@ -29,6 +29,8 @@ pub enum SongAction {
     FetchLyrics,
     /// Change what their tags say.
     EditTags,
+    /// Change, remove or write down again their lyrics.
+    EditLyrics,
     /// Copy artist and title.
     Copy,
     /// Show the file in the file manager.

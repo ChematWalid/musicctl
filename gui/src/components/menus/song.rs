@@ -9,6 +9,7 @@ use crate::components::link_text::{Words, album_words, artist_words};
 use crate::nav::Command;
 use crate::state::asked::SongAction;
 use crate::state::library::{Playlist, Source, Track};
+use crate::state::lyrics_form::EDIT;
 use crate::text::count_tracks;
 
 /// What decides what can be done with some songs.
@@ -105,6 +106,7 @@ impl<'a> SongMenu<'a> {
             menu.item("Show in folder", SongAction::Reveal).icon(IconName::Folder).when(self.ready);
             let ready = self.ready && !self.locked;
             menu.item("Edit tags…", SongAction::EditTags).icon(IconName::Edit).when(ready);
+            menu.item(EDIT, SongAction::EditLyrics).icon(IconName::Edit).when(ready);
         }
         menu
     }
@@ -220,11 +222,11 @@ mod tests {
             one.menu().outline(),
             format!(
                 "Play, Play next, Add to the queue, -, {targets}, Like, -, Go to artist, Find similar songs, Fetch lyrics, -, \
-                 Copy artist and title, Show in folder, Edit tags…"
+                 Copy artist and title, Show in folder, Edit tags…, Edit lyrics…"
             )
         );
         let known = SongMenu { lyrics: false, ..one }.menu().outline();
-        assert!(!known.contains("lyrics"), "{known}");
+        assert!(!known.contains("Fetch lyrics"), "{known}");
         let track = Track {
             file: "a.mp3".into(),
             artist: "A, B".into(),
@@ -246,7 +248,10 @@ mod tests {
         assert!(several.starts_with("Play 2 songs, Play next,") && !several.contains("Go to"), "{several}");
         let alone = SongMenu::of(&[&gone], false, &[]).menu().outline();
         assert!(alone.starts_with("(Play), (Play only this), (Play next)"), "{alone}");
-        assert!(alone.ends_with("(Show in folder), (Edit tags…)") && !alone.contains("Go to"), "{alone}");
+        assert!(
+            alone.ends_with("(Show in folder), (Edit tags…), (Edit lyrics…)") && !alone.contains("Go to"),
+            "{alone}"
+        );
     }
 
     #[test]

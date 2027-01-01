@@ -134,6 +134,7 @@ def test_lyrics_from_everywhere_are_edited_removed_and_come_back(
     ORIGINS[origin](song, cfg)
     before, told = everything(song), run("lyrics", "read", NAME)
     assert told["origin"] == origin.partition(",")[0] and told["lines"] and not told["can_undo"]
+    assert run("show", NAME)["lyrics_from"] == told["origin_in_words"]
     asked.clear()
 
     run("lyrics", "edit", NAME, "--lines", json.dumps(LINES))
@@ -334,6 +335,7 @@ def test_a_damaged_note_is_no_empty_one(cfg: MusicConfig, run: Run) -> None:
     cfg.state_dir.mkdir(exist_ok=True)
     (cfg.state_dir / FILENAME).write_text('{"Alpha - One.mp3": {"name": "edited"}}', encoding="utf-8")
     assert "is damaged" in run("lyrics", "fix", code=1)
+    assert run("show", NAME)["lyrics_from"] == ""
     assert read(song).kind == "none"
 
 
@@ -347,7 +349,7 @@ def test_a_damaged_note_is_no_empty_one(cfg: MusicConfig, run: Run) -> None:
     ],
 )
 def test_a_line_that_would_be_lost_is_named(
-    cfg: MusicConfig, run: Run, tmp_path: Path, text: str, said: str
+    cfg: MusicConfig, run: Run, capsys: pytest.CaptureFixture[str], tmp_path: Path, text: str, said: str
 ) -> None:
     song = mp3(cfg.tracks_dir, NAME)
     write(song, [LyricLine(1000, "Before")], cfg.playlists_dir)
@@ -355,6 +357,8 @@ def test_a_line_that_would_be_lost_is_named(
     file.write_text(text, encoding="utf-8")
     assert said in run("lyrics", "edit", NAME, "--from", str(file), code=2)
     assert said in run("lyrics", "edit", NAME, "--text", text, code=2)
+    main(["-c", str(cfg.path), "--json", "lyrics", "edit", "--text", text, "--", NAME])
+    assert json.loads(capsys.readouterr().out)["error"]["line"] == int(said.split()[1])
     assert everything(song) == before
 
 

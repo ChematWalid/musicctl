@@ -688,6 +688,10 @@ pub mod size {
     /// The title that unfolds them.
     pub const NOTES_FOLD: f32 = 44.0;
     pub const AROUND_DIALOG: f32 = 56.0;
+    /// The same for a dialog that measures all but its title, the height of that, and the least of a text with lyrics.
+    pub const AROUND_FORM: f32 = 96.0;
+    pub const FORM_TITLE: f32 = 28.0;
+    pub const LYRICS_MIN: f32 = 76.0;
     /// What a dialog has above and below its fields, also an error, and what stays free around it.
     pub const AROUND_FIELDS: f32 = 250.0;
 }

@@ -10,6 +10,7 @@ use super::play_cover::{CoverUse, cover_button};
 use crate::state::covers::Art;
 use crate::state::library::{Details, Source};
 use crate::state::lyrics::Step;
+use crate::state::lyrics_form::EDIT;
 use crate::theme::{DISPLAY, space};
 
 /// What was used in the details of a song.
@@ -20,6 +21,7 @@ pub struct DetailsUsed {
     pub lyrics: Option<LyricsEvent>,
     /// To change its tags.
     pub edit: bool,
+    pub edit_lyrics: bool,
 }
 
 /// `art` is its cover, `side` wide. `step` is how far the search for its lyrics is.
@@ -45,14 +47,20 @@ pub fn track_details(
     let opened = tags(ui, track).or(opened);
     let edit = ui.button("Edit tags…").icon(IconName::Edit).outline().small().clicked();
     ui.separator();
-    let lyrics = if track.lyrics.is_empty() { lyrics_gap(ui, "No lyrics", step) } else { None };
+    let lyrics = if track.lyrics.is_empty() {
+        lyrics_gap(ui, track.without_lyrics(), step)
+    } else {
+        ui.text(&track.lyrics_from).muted().text_sm().w_fill();
+        None
+    };
+    let edit_lyrics = ui.button(EDIT).icon(IconName::Edit).outline().small().clicked();
     ui.column().w_fill().gap(space::TIGHT).children(|ui| {
         for line in track.lyrics.lines() {
             ui.text(line).w_fill().selectable();
         }
     });
     let event = used.then_some(SongEvent::Like(!liked)).or(opened.map(SongEvent::Open));
-    DetailsUsed { event, cover, lyrics, edit }
+    DetailsUsed { event, cover, lyrics, edit, edit_lyrics }
 }
 
 /// Smaller where its longest word has no room.

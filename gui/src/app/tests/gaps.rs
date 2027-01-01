@@ -6,7 +6,7 @@ use super::*;
 use crate::args;
 use crate::nav::Command;
 use crate::state::message::message;
-use crate::state::shared::Undo;
+use crate::state::undo::Undo;
 
 fn previews(client: &Fake, line: &str, would: Value) {
     let envelope = json!({"ok": true, "data": {}, "error": null, "meta": {"warnings": [], "would": would}});
