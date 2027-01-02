@@ -213,7 +213,7 @@ fn a_time_is_set_by_ear() {
     harness.settle();
     let clock = |harness: &Harness<Gui>| {
         let position = harness.app.player.now.position.unwrap();
-        crate::state::lyrics_form::line_time("", 0, position).text
+        crate::state::lyrics_times::line_time("", 0, position).text
     };
     let time = clock(&harness);
     harness.shortcut(Shortcut::command('t'));
@@ -223,6 +223,64 @@ fn a_time_is_set_by_ear() {
     harness.settle();
     assert_eq!(typed(&harness), format!("{time}one\n{time}two"), "the cursor went to the next line");
     assert!(shows(&harness, "Line 2 begins at 0:"));
+}
+
+const BY_WORD: &str = "[00:12.50] <00:12.50>The <00:12.90>lamps\n[00:15.00] <00:15.00>And <00:15.40>every";
+const WORDS: &str = "Times of the words";
+
+fn open_with_words() -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start();
+    let mut told = read("Found on NetEase", false, "[00:12.50] The lamps\n[00:15.00] And every");
+    told["text_with_words"] = BY_WORD.into();
+    answer(&client, "lyrics read", told);
+    open_again(&mut harness);
+    calls(&client);
+    (client, harness)
+}
+
+#[test]
+fn the_times_of_the_words_are_shown_and_set_by_ear() {
+    let (client, mut harness) = open_with_words();
+    assert!(!typed(&harness).contains('<'));
+    harness.key(Key::Down);
+    harness.key(Key::Up);
+    harness.click(Role::CheckBox, WORDS);
+    harness.settle();
+    assert_eq!(typed(&harness), BY_WORD);
+    assert!(harness.get(Role::Button, "Save").node.is_disabled(), "only another view of the same lyrics");
+    report(&client, &mut harness, json!({"state": "paused", "position": 12.0}));
+    harness.settle();
+    for _ in 0..2 {
+        harness.shortcut(Shortcut::command('t'));
+        harness.settle();
+    }
+    assert!(shows(&harness, "“lamps” begins at 0:"));
+    assert!(harness.get(Role::CheckBox, WORDS).node.is_disabled(), "what was set would be lost");
+    let (first, rest) = typed(&harness).split_once('\n').unwrap();
+    assert!(!first.contains("12.50") && !first.contains("12.90"), "{first}");
+    assert_eq!(rest, BY_WORD.split_once('\n').unwrap().1);
+    let now = typed(&harness).to_owned();
+    harness.shortcut(Shortcut::command(Key::Enter));
+    let line = until_called(&client, &mut harness, "lyrics edit").remove(0);
+    assert_eq!(line, format!("lyrics edit --text={now} -- Two.mp3"));
+}
+
+#[test]
+fn the_keyboard_stays_on_what_shows_the_times_of_the_words() {
+    let (_, mut harness) = open_with_words();
+    let focused = |harness: &Harness<Gui>| harness.focused().and_then(|it| it.name().map(str::to_owned));
+    assert_eq!(focused(&harness).as_deref(), Some("Lyrics"));
+    tab_to(&mut harness, WORDS);
+    harness.key(Key::Space);
+    harness.settle();
+    assert_eq!((typed(&harness), focused(&harness).as_deref()), (BY_WORD, Some(WORDS)));
+    look_in_sizes(&mut harness, "lyrics-words");
+}
+
+#[test]
+fn lyrics_without_times_of_words_do_not_offer_them() {
+    let (_, harness) = open("Found on LRCLIB", false, TEXT);
+    assert!(harness.find(Role::CheckBox, WORDS).is_none());
 }
 
 #[test]

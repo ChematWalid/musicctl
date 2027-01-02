@@ -71,7 +71,8 @@ def configure(p: argparse.ArgumentParser) -> None:
         help="edit: a .lrc or a text with the new lyrics (- is stdin)",
     )
     p.add_argument(
-        "--text", help="edit: the new lyrics, as `text` of `read --json`: [mm:ss.cc] in front of each line"
+        "--text",
+        help="edit: the new lyrics, as `text` of `read --json`: [mm:ss.cc] in front of each line, <mm:ss.cc> of words",
     )
     p.add_argument(
         "--lines", metavar="JSON", help='edit: the new lyrics as `read --json` has them: [{"start", "text"}]'

@@ -1,11 +1,10 @@
 //! The lyrics of a song as a text that can be changed: reading, saving and removing them.
 
-use std::ops::Range;
-
 use cpui::Ui;
 use serde::Deserialize;
 
 use super::changes::FileChange;
+use super::lyrics_times::line_number;
 use super::message::{close_message, message};
 use super::model::Model;
 use super::picked::Named;
@@ -21,9 +20,6 @@ pub const EDIT: &str = "Edit lyrics…";
 /// The message about changes that are not saved.
 const KEPT: &str = "kept-lyrics";
 
-const HUNDREDTHS: u64 = 100;
-const MINUTE: u64 = 60 * HUNDREDTHS;
-
 /// What `tarab lyrics read` says.
 #[derive(Default, Deserialize)]
 #[serde(default)]
@@ -33,6 +29,8 @@ struct Read {
     can_transcribe_again: bool,
     /// One line each, with its time in front if it has one.
     text: String,
+    /// The same with the times of the words; empty if none are known.
+    text_with_words: String,
 }
 
 /// What the dialog is filled with.
@@ -46,8 +44,14 @@ pub struct LyricsForm {
     /// What the file says.
     pub before: String,
     pub now: String,
+    /// The same lyrics with the times of the words, or without them while `by_word`; empty if none are known.
+    other: String,
+    /// The text shows the times of the words.
+    pub by_word: bool,
     /// The line that the cursor goes to, counted from 1.
     pub go_to: Option<usize>,
+    /// The line that the cursor is put into without the keyboard going there, counted from 1.
+    pub shown: Option<usize>,
     /// The line that the last error was about.
     pub told: usize,
     /// What became of the last time that was set.
@@ -64,6 +68,7 @@ impl LyricsForm {
             can_write_again: read.can_transcribe_again,
             before: read.text.clone(),
             now: read.text,
+            other: read.text_with_words,
             go_to: Some(1),
             ..LyricsForm::default()
         }
@@ -71,6 +76,24 @@ impl LyricsForm {
 
     pub fn is_changed(&self) -> bool {
         self.now != self.before
+    }
+
+    /// Whether the times of the words are known, and so can be shown.
+    pub fn has_words(&self) -> bool {
+        !self.other.is_empty()
+    }
+
+    /// Shows the times of the words, or hides them. Only for a text that is not changed: the change would be lost.
+    ///
+    /// The cursor, which is at `caret`, stays in its line.
+    pub fn turn(&mut self, caret: usize) {
+        if self.has_words() && !self.is_changed() {
+            self.shown = Some(line_number(&self.now, caret));
+            self.before = std::mem::replace(&mut self.other, std::mem::take(&mut self.now));
+            self.now.clone_from(&self.before);
+            self.by_word = !self.by_word;
+            self.status.clear();
+        }
     }
 
     pub fn is_ready(&self) -> bool {
@@ -115,6 +138,7 @@ impl LyricsForms {
     fn saved(&mut self, file: &str, text: &str) {
         for form in self.waiting.iter_mut().chain([&mut self.form]).filter(|form| form.song.file == file) {
             text.clone_into(&mut form.before);
+            form.other.clear();
         }
         self.waiting.retain(LyricsForm::is_changed);
     }
@@ -213,78 +237,22 @@ impl Shared {
     }
 }
 
-/// A time to be written in front of a line.
-#[derive(Debug, PartialEq)]
-pub struct LineTime {
-    /// What it takes the place of: the time that is there, or nothing.
-    pub range: Range<usize>,
-    pub text: String,
-    /// Where the cursor goes after it: to the next line, or to the end of the last one.
-    pub next: usize,
-    pub says: String,
-}
-
-/// The time `seconds` for the line of `text` that the cursor at `caret` is in.
-pub fn line_time(text: &str, caret: usize, seconds: f64) -> LineTime {
-    let before = text.get(..caret).unwrap_or(text);
-    let start = before.rfind('\n').map_or(0, |at| at + 1);
-    let line = text[start..].split('\n').next().unwrap_or_default();
-    let old = time_in_front(line);
-    let at = (seconds.max(0.0) * HUNDREDTHS as f64).round() as u64;
-    let (minutes, rest, hundredths) = (at / MINUTE, at % MINUTE / HUNDREDTHS, at % HUNDREDTHS);
-    let time = format!("[{minutes:02}:{rest:02}.{hundredths:02}] ");
-    let end = start + line.len() - old + time.len();
-    let is_last = start + line.len() == text.len();
-    let number = before.matches('\n').count() + 1;
-    LineTime {
-        range: start..start + old,
-        next: if is_last { end } else { end + 1 },
-        text: time,
-        says: format!("Line {number} begins at {minutes}:{rest:02}.{hundredths:02}"),
-    }
-}
-
-/// How long the time in front of `line` is, with the spaces after it.
-fn time_in_front(line: &str) -> usize {
-    let time = line.trim_start().strip_prefix('[').and_then(|rest| rest.split_once(']'));
-    let is_time = |it: &str| it.contains(':') && it.chars().all(|c| c.is_ascii_digit() || ":.".contains(c));
-    match time {
-        Some((time, words)) if is_time(time) => line.len() - words.trim_start().len(),
-        _ => 0,
-    }
-}
-
-/// Where the line `number` of `text` begins, counted from 1.
-pub fn line_start(text: &str, number: usize) -> usize {
-    text.split_inclusive('\n').take(number.saturating_sub(1)).map(str::len).sum()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn a_time_goes_in_front_of_its_line_and_the_cursor_to_the_next() {
-        let set = |text: &str, caret: usize, seconds: f64| {
-            let time = line_time(text, caret, seconds);
-            let mut text = text.to_owned();
-            text.replace_range(time.range, &time.text);
-            (text, time.next, time.says)
-        };
-        let (text, next, says) = set("one\ntwo", 2, 21.0);
-        assert_eq!((text.as_str(), next), ("[00:21.00] one\ntwo", 15));
-        assert_eq!(says, "Line 1 begins at 0:21.00");
-        let (text, next, says) = set(&text, next, 62.345);
-        assert_eq!((text.as_str(), next), ("[00:21.00] one\n[01:02.35] two", text.len()));
-        assert_eq!(says, "Line 2 begins at 1:02.35");
-        assert_eq!(set("[00:21.00]  ليل", 14, 3.0).0, "[00:03.00] ليل", "in place of the one that is there");
-        assert_eq!(set("[Chorus]\n", 3, 3.0).0, "[00:03.00] [Chorus]\n");
-        assert_eq!(set("", 0, 3.0), ("[00:03.00] ".into(), 11, "Line 1 begins at 0:03.00".into()));
-    }
-
-    #[test]
-    fn a_line_is_found_by_its_number() {
-        assert_eq!([1, 2, 3, 9].map(|number| line_start("ab\n\ncd", number)), [0, 3, 4, 6]);
+    fn the_times_of_the_words_are_only_turned_while_nothing_is_typed() {
+        let read = Read { text: "one".into(), text_with_words: "<1>one".into(), ..Read::default() };
+        let mut form = LyricsForm::new(Named::default(), read);
+        form.turn(0);
+        assert_eq!((form.now.as_str(), form.by_word, form.is_changed()), ("<1>one", true, false));
+        form.now.push('!');
+        form.turn(0);
+        assert_eq!((form.now.as_str(), form.by_word), ("<1>one!", true));
+        form.now.pop();
+        form.turn(0);
+        assert_eq!((form.now.as_str(), form.by_word, form.is_changed()), ("one", false, false));
     }
 
     #[test]

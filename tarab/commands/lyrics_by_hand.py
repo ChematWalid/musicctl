@@ -36,6 +36,7 @@ def read_song(ctx: Context, songs: list[Path]) -> int:
         "can_transcribe_again": origin == SPEECH,
         "can_undo": bool(noted and noted.before),
         "text": as_text(lines),
+        "text_with_words": as_text(lines, with_words=True) if any(line["words"] for line in lines) else "",
         "lines": lines,
     }
     texts = [line["text"] for line in lines]

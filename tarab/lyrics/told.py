@@ -13,6 +13,7 @@ from ..errors import LineError, UsageError
 from .files import read, read_words
 from .lrc import LyricLine, is_synced, parse, render, stamp, unreadable
 from .words import Word, WordLine, parse_enhanced
+from .words_kept import corrected, kept_words
 
 STEP_MS = 10
 """LRC has hundredths of a second."""
@@ -51,12 +52,22 @@ def lines_of(path: Path) -> list[dict[str, Any]]:
     return timed(path) or [{"start": None, "end": None, "text": text, "words": []} for text in plain]
 
 
-def as_text(lines: Iterable[dict[str, Any]]) -> str:
-    """`lines_of` for somebody who edits them: one line each, with its time in front if it has one."""
-    return "\n".join(
-        line["text"] if line["start"] is None else f"[{stamp(_ms(line['start']))}] {line['text']}".rstrip()
-        for line in lines
-    )
+def as_text(lines: Iterable[dict[str, Any]], with_words: bool = False) -> str:
+    """
+    `lines_of` for somebody who edits them: one line each, with its time in front if it has one.
+
+    `with_words` puts the times of the words in front of them too, for lines that have such.
+    """
+    return "\n".join(_as_text(line, with_words) for line in lines)
+
+
+def _as_text(line: dict[str, Any], with_words: bool) -> str:
+    if line["start"] is None:
+        return str(line["text"])
+    text = line["text"]
+    if with_words and line["words"]:
+        text = "".join(f"<{stamp(_ms(word['start']))}>{word['text']}" for word in line["words"])
+    return f"[{stamp(_ms(line['start']))}] {text}".rstrip()
 
 
 def from_json(text: str) -> list[Line]:
@@ -114,19 +125,34 @@ def from_edited(text: str, before: list[WordLine]) -> list[Line]:
     """
     The lines of `as_text` after somebody edited it, in the same way.
 
-    The text shows no times of words: a line that is still the same one of `before` keeps them, and takes them along
-    when it was moved. Of several with one text, such as a chorus, it is the nearest.
+    When the text shows no times of words, a line of `before` keeps them, also one that was corrected, and takes them
+    along when it was moved. Of several with one text, such as a chorus, it is the nearest. Raises `LineError` about
+    times of words that run backwards.
     """
     measured = [line for line in before if not line.estimated]
+    _refuse_backwards(text, {line.words for line in measured})
+    lines = from_lrc(text)
+    return lines if any(line.words for line in lines) else [_known(line, measured) for line in lines]
 
-    def known(line: Line) -> Line:
-        same = [it for it in measured if it.text.split() == line.text.split()]
-        if line.words or line.ms is None or not same:
-            return line
-        ms = line.ms
+
+def _known(line: Line, measured: list[WordLine]) -> Line:
+    if line.ms is None or not line.text:
+        return line
+    ms = line.ms
+    same = [it for it in measured if it.text.split() == line.text.split()]
+    if same:
         return replace(line, words=min(same, key=lambda it: abs(it.ms - ms)).words)
+    origin = corrected(line.text, ms, measured)
+    return replace(line, words=kept_words(origin, ms, line.text)) if origin else line
 
-    return [known(line) for line in from_lrc(text)]
+
+def _refuse_backwards(text: str, known: set[tuple[Word, ...]]) -> None:
+    """Those of `known` came that way, and do not keep anybody from changing another line."""
+    for number, raw in enumerate(text.splitlines(), 1):
+        for line in parse_enhanced(raw):
+            starts = [word.ms for word in line.words]
+            if starts != sorted(starts) and line.words not in known:
+                raise LineError(number, "has words that begin before the one in front of them.")
 
 
 def checked(lines: Iterable[Line], before: list[WordLine]) -> list[Line]:

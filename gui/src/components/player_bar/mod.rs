@@ -123,14 +123,12 @@ impl PlayerBar<'_> {
             let open = self.open == Some(Beside::UpNext);
             let name = if open { "Close Up next" } else { "Up next" };
             let tip = with_key(name, Command::UpNext);
-            let (theme, place) = (ui.theme(), ui.row());
-            let place = if open { place.rounded(theme.radius).bg(theme.muted) } else { place };
-            let (next, area) = place.children_with_response(|ui| {
-                button(ui, IconName::ListOrdered, name, &tip, self.now.has_song())
-            });
+            let has_song = self.now.has_song();
+            let next =
+                modes::lit(ui, open, "", |ui| icon_button(ui, IconName::ListOrdered, name, &tip, has_song));
             let to = UpNext { runs: self.now.player.is_some() };
-            let dropped = drop_on(ui, self.dragged, area.rect(), &to).map(PlayerEvent::Drop);
-            let event = dropped.or(next.then_some(PlayerEvent::UpNext));
+            let dropped = drop_on(ui, self.dragged, next.rect(), &to).map(PlayerEvent::Drop);
+            let event = dropped.or(next.clicked().then_some(PlayerEvent::UpNext));
             volume::volume(ui, self.now, narrow).or(event)
         })
     }
@@ -156,10 +154,14 @@ fn add_menu(ui: &mut Ui<'_>, playlists: &[Playlist]) -> Option<Target> {
     menu_button(ui, &add, || target_menu(playlists)).event
 }
 
-/// It keeps its place for the keyboard when it is off: one can find out why it does nothing.
 fn button(ui: &mut Ui<'_>, icon: IconName, name: &str, tip: &str, enabled: bool) -> bool {
+    icon_button(ui, icon, name, tip, enabled).clicked()
+}
+
+/// It keeps its place for the keyboard when it is off: one can find out why it does nothing.
+fn icon_button(ui: &mut Ui<'_>, icon: IconName, name: &str, tip: &str, enabled: bool) -> Response {
     let button = ui.button(name).icon(icon).icon_only().large().ghost().disabled(!enabled);
-    button.focusable_when_disabled(true).tooltip(tip).clicked()
+    button.focusable_when_disabled(true).tooltip(tip).response()
 }
 
 /// Keeps under `key` where a slider is dragged to; returns that value when it is let go.
