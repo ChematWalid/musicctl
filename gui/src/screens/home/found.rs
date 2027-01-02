@@ -53,7 +53,7 @@ impl Drawer<'_> {
                 let (event, area) = ui
                     .key(&song.url, |ui| suggestion_card(ui, song, &progress[i], &art, playlists, tab_stop));
                 if let Some(event) = event {
-                    asked = Some(Asked::Suggestion(song.clone(), event));
+                    asked = Some(Asked::Suggestion(song.clone(), Box::new(event)));
                 }
                 area
             },

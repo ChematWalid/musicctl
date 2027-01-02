@@ -29,7 +29,7 @@ pub enum Asked {
     Daily(DailyEvent),
     /// Of the playlist of this name.
     Playlist(String, CardEvent),
-    Suggestion(Suggestion, SuggestionEvent),
+    Suggestion(Suggestion, Box<SuggestionEvent>),
     /// Other recommended songs.
     Refresh,
     /// Whether songs may be recommended.
@@ -72,7 +72,7 @@ impl Asked {
             }
             Asked::Daily(event) => daily::carry_out(ui, shared, around.daily, Some(event)),
             Asked::Playlist(name, event) => on_card(ui, shared, name, event),
-            Asked::Suggestion(song, event) => on_suggestion(ui, shared, around.suggestions, song, event),
+            Asked::Suggestion(song, event) => on_suggestion(ui, shared, around.suggestions, song, *event),
             Asked::Refresh => drop(Home::find(ui, shared, around.suggestions)),
             Asked::Allow(allowed) => around.home.allow(ui, shared, allowed),
             Asked::Song { section, place, song, action } => {
