@@ -6,18 +6,22 @@ use super::bare_table::{bare, row_at, row_place};
 use super::column_names::{ColumnName, column_names};
 use super::cover::cover_with;
 use super::cover_button::CoverButton;
-use super::drop_target::drop_target;
+use super::draggable::drag_started;
+use super::drop_target::drop_on;
 use super::link_text::{Look, Words};
 use super::menus::playlist::PlaylistMenu;
-use super::menus::rows::{hold_cursor, row_menu_on};
+use super::menus::playlists::PlaylistsMenu;
+use super::menus::rows::{is_for_menu, row_menu_on, select_rows};
 use super::playing_mark::playing_mark;
 use super::playlist_card::{CardEvent, playing_time};
 use super::row_hover::RowHover;
 use super::song_names::title_and_artists;
+use crate::state::asked::PlaylistsAction;
 use crate::state::covers::Art;
-use crate::state::dragging::Dragged;
+use crate::state::dragging::{Deed, Dragged};
 use crate::state::library::{Kind, Playlist};
 use crate::state::playlist_order::{PlaylistKey, when};
+use crate::state::selection::Selection;
 use crate::state::sorting::Order;
 use crate::state::trail::Scrolled;
 use crate::text::{count_tracks, long_day};
@@ -25,11 +29,15 @@ use crate::theme::{size, space, spread, track_row};
 
 pub struct PlaylistTable<'a> {
     pub playlists: &'a [&'a Playlist],
+    /// All that there are, also those that are not shown.
+    pub known: &'a [Playlist],
     pub order: Order<PlaylistKey>,
     /// A playlist is being changed.
     pub locked: bool,
     /// Of the page.
     pub width: f32,
+    /// The keyboard is to go to the table.
+    pub focus: bool,
     /// Songs that can be dropped on a row.
     pub dragged: Option<&'a Dragged>,
 }
@@ -37,10 +45,14 @@ pub struct PlaylistTable<'a> {
 pub enum TableEvent {
     /// Something was done to the playlist of this name.
     Card(String, CardEvent),
+    /// Something was asked of all that are selected.
+    Selected(PlaylistsAction),
     /// The name of the column with this was clicked.
     Sorted(PlaylistKey),
-    /// The dragged songs were dropped on the playlist of this name.
-    Drop(String),
+    /// The pointer carries this row from now on.
+    Dragged(usize),
+    /// What was dragged was dropped on a playlist.
+    Drop(Deed),
 }
 
 struct Column {
@@ -103,11 +115,10 @@ struct Rowing {
 impl PlaylistTable<'_> {
     /// `art` tells the cover of a playlist and `playing` whether it plays; both are asked only for those on
     /// screen, or near it. `scrolled` keeps their place.
-    ///
-    /// The chosen row is kept by name: another order moves it.
     pub fn show(
         &self,
         ui: &mut Ui<'_>,
+        selection: &mut Selection,
         scrolled: &mut Scrolled,
         mut art: impl FnMut(&Ui<'_>, &Playlist) -> Art,
         playing: impl Fn(&Playlist) -> Option<bool>,
@@ -116,12 +127,13 @@ impl PlaylistTable<'_> {
         let shown: Vec<_> = COLUMNS.iter().filter(|column| width >= column.from).collect();
         let declared: Vec<_> = shown.iter().map(|column| column.name.declare(&ui.theme())).collect();
         let height = track_row(&ui.theme());
-        let name: Option<String> = ui.local("chosen", || None);
-        let chosen = self.playlists.iter().position(|playlist| Some(&playlist.name) == name.as_ref());
-        let (mut cursor, mut rowing) = (chosen, Rowing { hover: RowHover::new(ui), chosen, played: None });
+        let before = selection.clone();
+        let chosen = selection.cursor.filter(|_| selection.len() < 2);
+        let mut rowing = Rowing { hover: RowHover::new(ui), chosen, played: None };
+        let Selection { rows: lit, cursor, .. } = &mut *selection;
         let mut rows = |ui: &mut Ui<'_>| {
             let table = ui.table(&declared, self.playlists.len()).row_height(height).h_fill();
-            table.selected(&mut cursor).show(|row, i| {
+            table.selection(lit).selected(cursor).show(|row, i| {
                 let playlist = self.playlists[i];
                 row.cell(|ui| rowing.name(ui, i, playlist, &art(ui, playlist), playing(playlist)));
                 for text in shown.iter().filter_map(|column| column.text) {
@@ -135,37 +147,47 @@ impl PlaylistTable<'_> {
         rowing.hover.keep(ui, &table);
         scrolled.keep(ui, &table.response());
         let played = rowing.played.map(|i| self.of(i, CardEvent::Play));
-        let event = self.menu(ui, &table, (cursor, chosen));
-        sorted.map(TableEvent::Sorted).or(played).or(event).or_else(|| self.dropped(ui, &table.response()))
+        let event = self.used(ui, &table, (selection, &before));
+        sorted.map(TableEvent::Sorted).or(played).or(event)
     }
 
-    fn dropped(&self, ui: &Ui<'_>, table: &Response) -> Option<TableEvent> {
-        let row = row_at(ui, table, self.playlists.len()).filter(|_| self.dragged.is_some())?;
-        let (playlist, area) = (self.playlists[row], row_place(ui, table, row));
-        let dropped = drop_target(ui, self.dragged, area, |dragged| dragged.to(playlist));
-        dropped.then(|| TableEvent::Drop(playlist.name.clone()))
+    /// A row that the pointer carries away, or what it let go on one.
+    fn dragged_or_dropped(&self, ui: &mut Ui<'_>, table: &Response) -> Option<TableEvent> {
+        let row = row_at(ui, table, self.playlists.len());
+        if let Some(row) = drag_started(ui, row) {
+            return Some(TableEvent::Dragged(row));
+        }
+        let row = row.filter(|_| self.dragged.is_some())?;
+        drop_on(ui, self.dragged, row_place(ui, table, row), self.playlists[row]).map(TableEvent::Drop)
     }
 
     fn of(&self, row: usize, event: CardEvent) -> TableEvent {
         TableEvent::Card(self.playlists[row].name.clone(), event)
     }
 
-    /// The menu of the row `cursor`, which was at `before`. Returns what was chosen, or opened.
-    fn menu(
+    /// The menu of what is selected, and the keys. Returns what was chosen, or opened.
+    fn used(
         &self,
         ui: &mut Ui<'_>,
         table: &TableResponse,
-        (mut cursor, before): (Option<usize>, Option<usize>),
+        (selection, before): (&mut Selection, &Selection),
     ) -> Option<TableEvent> {
-        let area = table.response();
-        let in_menu = hold_cursor(ui, &area, self.playlists.len(), (&mut cursor, before));
-        let menu = |row: usize| PlaylistMenu::of(self.playlists[row], self.locked).menu();
-        let asked = row_menu_on(ui, &area, cursor, menu);
-        let now = cursor.map(|i| self.playlists[i].name.clone());
-        ui.local_mut("chosen", || None, |kept| *kept = now);
-        let chosen = asked.and_then(|event| Some(self.of(cursor?, CardEvent::Menu(event))));
-        let opened = table.activated().filter(|_| !in_menu);
-        chosen.or_else(|| Some(self.of(opened?, CardEvent::Open)))
+        let (area, menu_open) = (table.response(), ui.local("menu", || false));
+        if self.focus {
+            ui.focus(&area);
+        }
+        let moved = self.dragged_or_dropped(ui, &area);
+        select_rows(ui, table, self.playlists, (selection, before), menu_open);
+        let opened = table.activated().filter(|_| !is_for_menu(ui, menu_open));
+        let row = selection.cursor;
+        let asked = if selection.len() > 1 {
+            let all = PlaylistsMenu::of((self.playlists, selection), self.known, self.locked);
+            row_menu_on(ui, &area, row, |_| all.menu()).map(TableEvent::Selected)
+        } else {
+            let menu = |row: usize| PlaylistMenu::of(self.playlists[row], self.locked).menu();
+            row_menu_on(ui, &area, row, menu).and_then(|event| Some(self.of(row?, CardEvent::Menu(event))))
+        };
+        asked.or_else(|| Some(self.of(opened?, CardEvent::Open))).or(moved)
     }
 }
 

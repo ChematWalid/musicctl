@@ -39,6 +39,8 @@ pub struct Failure {
     pub setting: String,
     #[serde(default)]
     pub folder: String,
+    #[serde(default)]
+    pub line: usize,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -105,10 +107,10 @@ impl Envelope {
     /// Why the command failed, and what that leads to.
     pub fn problem(&self) -> Problem {
         let text = self.message();
-        let Some(Failure { kind, detail, action, setting, folder, .. }) = self.error.clone() else {
+        let Some(Failure { kind, detail, action, setting, folder, line, .. }) = self.error.clone() else {
             return text.into();
         };
-        Problem { text, detail, action, setting, folder, is_hint: kind == NOTHING_YET }
+        Problem { text, detail, action, setting, folder, line, is_hint: kind == NOTHING_YET }
     }
 
     /// Why the command failed.

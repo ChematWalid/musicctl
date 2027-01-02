@@ -4,9 +4,8 @@ use std::cell::RefCell;
 
 use cpui::{IconName, Ui};
 
-use super::remedy::remedies;
-use crate::state::problem::{Action, Lead, Problem};
-use crate::state::remedy::own_way;
+use super::remedy::helps;
+use crate::state::problem::{Action, Problem};
 use crate::theme::{size, space};
 
 thread_local! {
@@ -36,20 +35,15 @@ pub fn problem(ui: &mut Ui<'_>, text: &str) {
     });
 }
 
-/// The same, with a button for what helps.
+/// The same, with a button for what helps close to it.
 pub fn problem_with_help(ui: &mut Ui<'_>, why: &Problem) {
-    explained(ui, why);
-    if let Some(name) = own_way(why) {
-        if ui.button(name).outline().small().clicked() {
-            Lead::Page.set(why);
-            ui.trigger(Lead::Page);
+    ui.column().w_fill().gap(space::TIGHT).children(|ui| {
+        explained(ui, why);
+        helps(ui, why);
+        if why.action == Action::RestoreConfig {
+            ui.text("The file as it is now is kept beside it.").muted().text_sm().w_fill();
         }
-    } else {
-        remedies(ui, &[why.action]);
-    }
-    if why.action == Action::RestoreConfig {
-        ui.text("The file as it is now is kept beside it.").muted().text_sm().w_fill();
-    }
+    });
 }
 
 /// Without the button. A hint is no error, so it is not red.

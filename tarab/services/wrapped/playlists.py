@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ...core.playlist_covers import PlaylistCovers
 from ...errors import UsageError
 from ...ui.plural import count
 from ..place import Source
@@ -25,11 +26,13 @@ def chapter(review: Review) -> Chapter | None:
     if not playlists:
         return None
     store = review.ctx.store
+    covers = PlaylistCovers(store.cfg.state_dir)
     rows = [
         {
             "name": name,
             "exists": store.exists(name),
             "file": cover_of(it.listens),
+            "cover": covers.told(name),
             "plays": it.plays,
             "seconds": it.seconds,
         }

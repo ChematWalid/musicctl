@@ -3,12 +3,12 @@
 use cpui::{IconName, Ui};
 
 use super::loaded::loaded;
-use super::problem::problem;
-use super::remedy::remedies;
+use super::problem::explained;
+use super::remedy::helps;
 use crate::nav::Command;
 use crate::state::accounts::{Account, Connection, Login};
 use crate::state::dismiss::Dismissible;
-use crate::state::remedy::remedy;
+use crate::state::remedy::{HasRemedy, remedy};
 use crate::theme::{grown, size, space};
 
 pub struct AccountCard<'a> {
@@ -172,7 +172,10 @@ impl AccountCard<'_> {
             event = self.steps(ui, started["url"].as_str().unwrap_or(self.page));
         }
         if let Some(error) = &login.error {
-            problem(ui, error);
+            ui.column().w_fill().gap(space::TIGHT).children(|ui| {
+                explained(ui, error);
+                helps_elsewhere(ui, error);
+            });
         }
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
             if login.started.value.is_some() {
@@ -203,14 +206,18 @@ impl AccountCard<'_> {
 /// Why it does not work, or what could not be checked.
 fn detail(ui: &mut Ui<'_>, account: &Account) {
     let Some(detail) = &account.detail else { return };
-    let elsewhere = remedy(account.action).is_some_and(|(_, command)| command != Command::Accounts);
     match account.state {
         Connection::Expired => drop(ui.alert(detail).warning().title("Log in again")),
         Connection::Unconfigured => drop(ui.alert(detail).title("Set this up first")),
         _ => drop(ui.text(detail).muted().w_fill().selectable()),
     }
-    if elsewhere {
-        remedies(ui, &[account.action]);
+    helps_elsewhere(ui, account);
+}
+
+/// The button for what helps, unless it would lead to this page.
+fn helps_elsewhere(ui: &mut Ui<'_>, about: &impl HasRemedy) {
+    if remedy(about.problem().action).is_none_or(|(_, command)| command != Command::Accounts) {
+        helps(ui, about);
     }
 }
 

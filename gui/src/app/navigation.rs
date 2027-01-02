@@ -10,7 +10,7 @@ use crate::components::sidebar::{
     Badge, NavEvent, Now, NowEvent, SidebarEvent, SidebarForm, SidebarProps, edge, sidebar,
 };
 use crate::nav::{Command, NAV, Page};
-use crate::state::asked::{SongAction, Wish};
+use crate::state::asked::Wish;
 use crate::state::client::State;
 use crate::state::library::Source;
 use crate::state::model::Model;
@@ -139,7 +139,7 @@ impl Gui {
             order: overview.look.order,
             dragged: dragged.as_ref(),
         };
-        sidebar(ui, &props, |ui, playlist| covers.playlist(ui, &playlist.front, size::COVER_SIDEBAR))
+        sidebar(ui, &props, |ui, playlist| covers.of_playlist(ui, playlist, size::COVER_SIDEBAR))
     }
 
     /// Makes the sidebar a rail or wide again; in a narrow window, opens it over the page.
@@ -165,7 +165,7 @@ impl Gui {
             SidebarEvent::Now(NowEvent::Show) => self.go(ui, Page::Activity),
             SidebarEvent::Now(NowEvent::Cancel(number)) => self.shared.cancel(ui, number),
             SidebarEvent::Now(NowEvent::CallOff) => self.shared.call_off_change(ui),
-            SidebarEvent::Drop(target) => self.shared.drop_on(ui, SongAction::Add(target)),
+            SidebarEvent::Drop(deed) => self.shared.let_go(ui, deed),
             SidebarEvent::Nav(NavEvent::Toggle(group)) => self.window.state.sidebar.toggle(group),
             SidebarEvent::Open(name) => self.open(ui, Source::Playlist(name)),
             SidebarEvent::Playlist(name, event) => self.on_playlist(ui, &name, event),
@@ -241,6 +241,9 @@ impl Gui {
         }
         if ui.action(Command::WriteLyrics) {
             self.model.write_offered_lyrics(ui);
+        }
+        if ui.action(Command::GoOnWithLyrics) {
+            self.model.go_on_with_lyrics(ui);
         }
     }
 }

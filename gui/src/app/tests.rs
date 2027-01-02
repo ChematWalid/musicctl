@@ -17,8 +17,10 @@ mod daily;
 mod days_that_go;
 mod dismiss;
 mod dragging;
+mod edit_lyrics;
 mod features;
 mod fetch_lyrics;
+mod findings;
 mod fonts;
 mod gallery;
 mod gaps;
@@ -39,15 +41,20 @@ mod own_bar;
 mod page_stays;
 mod phone;
 mod pick;
+mod placing;
 mod plain_ways;
 mod plain_words;
 mod player;
 mod playing_now;
+mod playlist_cover;
+mod playlist_selection;
 mod push;
+mod queue_selection;
 mod reach;
 mod reading;
 mod refused;
 mod remedies;
+mod reordering;
 mod same_menus;
 mod search;
 mod secrets;
@@ -203,7 +210,7 @@ impl Client for Fake {
             "update check",
         ];
         if line.contains("| play")
-            || line.contains("| add -- ")
+            || line.contains("| add ")
             || line.starts_with("setup -")
             || !reads.iter().any(|read| line.starts_with(read))
         {

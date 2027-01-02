@@ -11,7 +11,7 @@ use std::time::Duration;
 use cpui::{Color, IconName, Response, Ui};
 
 pub use self::modes::{next_repeat, next_shuffle};
-use super::drop_target::drop_target;
+use super::drop_target::drop_on;
 use super::like_button::LikeButton;
 use super::menus::player::PlayingMenu;
 use super::menus::targets::target_menu;
@@ -20,7 +20,7 @@ use crate::nav::{Command, with_key};
 use crate::state::asked::SongAction;
 use crate::state::client::{Playback, Repeat, Shuffle, State};
 use crate::state::covers::Art;
-use crate::state::dragging::Dragged;
+use crate::state::dragging::{Deed, Dragged, UpNext};
 use crate::state::library::{Playlist, Source};
 use crate::state::playlists::Target;
 use crate::state::tabs::Beside;
@@ -57,8 +57,8 @@ pub enum PlayerEvent {
     Song(SongAction),
     /// Download the song of this preview.
     Add(Target),
-    /// The dragged songs were dropped on what plays next.
-    Drop,
+    /// What was dragged was dropped on what plays next.
+    Drop(Deed),
 }
 
 pub struct PlayerBar<'a> {
@@ -128,12 +128,9 @@ impl PlayerBar<'_> {
             let (next, area) = place.children_with_response(|ui| {
                 button(ui, IconName::ListOrdered, name, &tip, self.now.has_song())
             });
-            let says = |_: &Dragged| {
-                let runs = self.now.player.is_some();
-                Some(if runs { Ok("Add to the queue".into()) } else { Err("Nothing is playing".into()) })
-            };
-            let dropped = drop_target(ui, self.dragged, area.rect(), says);
-            let event = dropped.then_some(PlayerEvent::Drop).or(next.then_some(PlayerEvent::UpNext));
+            let to = UpNext { runs: self.now.player.is_some() };
+            let dropped = drop_on(ui, self.dragged, area.rect(), &to).map(PlayerEvent::Drop);
+            let event = dropped.or(next.then_some(PlayerEvent::UpNext));
             volume::volume(ui, self.now, narrow).or(event)
         })
     }

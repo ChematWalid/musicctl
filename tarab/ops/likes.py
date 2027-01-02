@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Literal
 
 from ..app import App
+from ..core.adding import position_for_new
 from ..core.config import MusicConfig
 from ..core.liked import KNOWN, SETTING, chosen_name, liked_files, liked_name
 from ..core.manifest import load_manifest
@@ -53,7 +54,8 @@ def _like(store: PlaylistStore, name: str, files: Sequence[str]) -> None:
     paths = [store.cfg.tracks_dir / file for file in files]
     songs = [TrackResult(path, path.stem, tags.get(path).duration, reused=True) for path in paths]
     tags.save()
-    insert_entries(store, name, [store.entry_for(song) for song in songs], dup_mode="skip")
+    entries = [store.entry_for(song) for song in songs]
+    insert_entries(store, name, entries, position_for_new(store.cfg), dup_mode="skip")
 
 
 def _warn_synced(store: PlaylistStore, name: str, files: Sequence[str]) -> None:

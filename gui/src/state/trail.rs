@@ -4,11 +4,11 @@ use std::sync::Arc;
 
 use cpui::{Response, Ui};
 
-use super::browse::Selected;
 use super::filter::Filter;
 use super::library::{Kind, Source};
 use super::model::Model;
 use super::search::Asking;
+use super::selection::Selected;
 use super::tabs::{Beside, Tabs};
 use crate::nav::Page;
 

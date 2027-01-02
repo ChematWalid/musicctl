@@ -68,7 +68,9 @@ def library(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> MusicConfig:
     os.utime(cfg.tracks_dir / "Beta - Two.mp3", (old, old))
     store = open_app(cfg).store
     for stem in ("Alpha - One", "Beta - Two"):
-        add_track(store, "Liked", TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 100), pin=False)
+        add_track(
+            store, "Liked", TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 100), pin=False, position="end"
+        )
     plays = [Play.from_label("Alpha - One", NOW - timedelta(days=d)) for d in (1, 2, 40)]
     plays += [Play.from_label("Beta - Two", NOW - timedelta(days=3))]
     monkeypatch.setitem(HISTORY._items, "fakehist", FakeHistory(plays))

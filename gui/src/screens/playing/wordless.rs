@@ -25,7 +25,7 @@ pub fn without_words(
     ui: &mut Ui<'_>,
     stage: &TrackStage<'_>,
     measures: &Measures,
-    step: Option<Step>,
+    (gap_says, step): (&str, Option<Step>),
 ) -> (Used, Response) {
     let around = if measures.beside { ui.row() } else { ui.column() };
     let gap = if measures.beside { space::WIDE } else { space::LARGE };
@@ -34,7 +34,7 @@ pub fn without_words(
         ui.column().gap(space::LARGE).children(|ui| {
             let (named, next) = (stage.names(ui, measures.lines), stage.next(ui));
             let lyrics = if stage.now.file.is_some() {
-                ui.column().w(measures.names).children(|ui| lyrics_gap(ui, "No lyrics", step))
+                ui.column().w(measures.names).children(|ui| lyrics_gap(ui, gap_says, step))
             } else {
                 ui.text("This song is not in your library, so its lyrics are not known.").muted().text_sm();
                 None

@@ -2,6 +2,7 @@
 //! and kept while there is room.
 
 mod labels;
+mod of_playlists;
 mod reading;
 
 use std::collections::{HashMap, HashSet};
@@ -143,14 +144,6 @@ impl Covers {
             return None;
         }
         Some(paths.into_iter().map(|path| self.picture(path, pixels(ui, side))).collect())
-    }
-
-    /// The first cover of `files`, the first ones of a playlist.
-    pub fn playlist(&mut self, ui: &Ui<'_>, files: &[String], side: f32) -> Art {
-        match self.several(ui, files.iter().map(String::as_str), 1, side) {
-            None => Art::Waiting,
-            Some(art) => art.into_iter().next().unwrap_or(Art::None),
-        }
     }
 
     /// The covers of `files` for a picture of them all, `side` wide: four, or one that fills it.

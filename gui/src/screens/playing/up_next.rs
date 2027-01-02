@@ -6,11 +6,11 @@ use super::Music;
 use crate::components::loaded::loaded;
 use crate::components::menus::known::Known;
 use crate::components::menus::{Spot, menu_on};
-use crate::components::queue_list::{QueueEvent, QueueList, queue_menu};
+use crate::components::queue_list::{Chosen, QueueEvent, QueueList, queue_menu};
 use crate::components::track_stage::NextLine;
 use crate::state::client::State;
 use crate::state::covers::Art;
-use crate::state::dragging::Dragged;
+use crate::state::dragging::Draggable;
 use crate::state::picked::Picked;
 use crate::state::queue::{Queue, QueueTrack};
 use crate::state::shared::Shared;
@@ -32,11 +32,12 @@ pub fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys
             let mut event = None;
             loaded(ui, &queue.tracks, |ui, tracks| {
                 let playing = now.state == State::Playing;
-                let Shared { covers, playlists, likes, lyrics, .. } = &mut *shared;
+                let Shared { covers, playlists, likes, lyrics, dragged, .. } = &mut *shared;
                 let known =
                     Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes, lyrics };
-                let list = QueueList { tracks, repeat: now.repeat, playing, keys, known };
-                event = list.show(ui, |ui, file| {
+                let dragged = dragged.as_ref();
+                let list = QueueList { tracks, repeat: now.repeat, playing, keys, known, dragged };
+                event = list.show(ui, &mut queue.selection, |ui, file| {
                     file.map_or(Art::None, |file| covers.track(ui, file, size::COVER_ROW))
                 });
             });
@@ -61,8 +62,8 @@ pub fn on_next(
     let place = |found: &dyn Fn(&QueueTrack) -> bool| tracks.iter().position(found);
     let (Some(i), Some(current)) = (place(&|it| it.id == next.id), place(&|it| it.current)) else { return };
     let known = Known { playlists: shared.known_playlists(), likes: &shared.likes, lyrics: &shared.lyrics };
-    let menu =
-        menu_on(ui, Spot::with_keys(&line.whole, &line.keys), || queue_menu(tracks, (i, current), known));
+    let chosen = Chosen { tracks, songs: &[i], current };
+    let menu = menu_on(ui, Spot::with_keys(&line.whole, &line.keys), || queue_menu(chosen, known));
     if let Some(source) = opened {
         shared.later(ui, |model, ui| model.open(ui, source));
     } else if let Some(event) = menu.event.or(line.used.then(|| QueueEvent::Jump(next.id.clone()))) {
@@ -73,13 +74,15 @@ pub fn on_next(
 fn on_queue(ui: &mut Ui<'_>, shared: &mut Shared, queue: &mut Queue, event: QueueEvent) {
     match event {
         QueueEvent::Jump(id) => queue.jump(ui, shared, &id),
-        QueueEvent::Remove(id) => queue.remove(ui, shared, &id),
-        QueueEvent::Move(id, gap) => queue.move_to(ui, shared, &id, gap),
+        QueueEvent::Remove(ids) => queue.remove(ui, shared, &ids),
+        QueueEvent::Move(ids, gap) => drop(queue.move_to(ui, shared, &ids, gap)),
+        QueueEvent::Next(ids) => queue.play_next(ui, shared, &ids),
         QueueEvent::Clear => queue.clear(ui, shared),
-        QueueEvent::Song(song, action) => {
-            shared.later(ui, |model, ui| model.on_songs(ui, &Picked::song(song), action));
+        QueueEvent::Songs(songs, action) => {
+            shared.later(ui, |model, ui| model.on_songs(ui, &Picked::listed(songs), action));
         }
-        QueueEvent::Dragged(song) => shared.dragged = Some(Dragged::new(Picked::song(song))),
+        QueueEvent::Dragged(i, chosen) => shared.dragged = queue.lift(i, &chosen),
+        QueueEvent::Drop(deed) => shared.let_go(ui, deed),
         QueueEvent::PlayLibrary => shared.play_library(ui),
     }
 }

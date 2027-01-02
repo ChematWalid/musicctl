@@ -137,8 +137,8 @@ def test_merge_repoints_everything_and_trashes_the_copy(lib: MusicConfig) -> Non
     save(lib, "Mix", "Gamma - Other.wav", OLD)
     save(lib, "Both", OLD, KEPT)
     pin_track(lib.state_dir, "Mix", OLD, "Alpha - Song", 8, position="start")
-    pin_track(lib.state_dir, "Both", OLD, "Alpha - Song", 8)
-    pin_track(lib.state_dir, "Both", KEPT, "Alpha - Song", 8)
+    pin_track(lib.state_dir, "Both", OLD, "Alpha - Song", 8, position="end")
+    pin_track(lib.state_dir, "Both", KEPT, "Alpha - Song", 8, position="end")
     save_index(lib.state_dir, {"id1": OLD, "id2": "Gamma - Other.wav"})
     (lib.state_dir / "ytmusic_push.json").write_text(json.dumps({"playlists": {}, "videos": {OLD: "vid"}}))
     (lib.state_dir / "lyrics_offsets.json").write_text(json.dumps({str(lib.tracks_dir / OLD): 1.5}))
@@ -245,7 +245,9 @@ def test_fingerprints_decide_when_available(lib: MusicConfig, monkeypatch: pytes
     assert groups(lib) == [(KEPT, [OLD])] or groups(lib) == [(OLD, [KEPT])]
     song(lib.tracks_dir / OLD, seconds=20, rate=16000, notes=5)
     found = find_duplicates(lib.tracks_dir, TagCache(lib.state_dir).scan(lib.tracks_dir))
-    assert found.groups == [] and len(found.different_audio) == 1
+    assert found.groups == [] and len(found.different_audio) == 1 and found.by_sound
+    monkeypatch.setenv("PATH", "")
+    assert not find_duplicates(lib.tracks_dir, {}).by_sound
 
 
 def test_backup_rejects_unsafe_merged_names() -> None:

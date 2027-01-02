@@ -30,9 +30,12 @@ def dup_mode(args: argparse.Namespace, default: DuplicatePolicy = "ask") -> Dupl
     return default
 
 
-def add_position(parser: argparse.ArgumentParser, help_text: str) -> None:
-    """`--at POS` (default `end`)."""
-    parser.add_argument("--at", default="end", type=position, metavar="POS", help=help_text)
+def add_position(parser: argparse.ArgumentParser, help_text: str, default: str | None = None) -> None:
+    """`--at POS`. Without a `default` it is None when it is not given: see `position_for_new`."""
+    said = default or "as the setting library.add_to says"
+    parser.add_argument(
+        "--at", default=default, type=position, metavar="POS", help=f"{help_text} (default: {said})"
+    )
 
 
 def add_no_pin(parser: argparse.ArgumentParser) -> None:

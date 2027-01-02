@@ -99,6 +99,7 @@ impl Playing {
     fn stage(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, mut music: Music<'_>, colours: &Stage) {
         let now = &music.player.now;
         let next = music.queue.next(now.repeat).cloned();
+        let song = music.words.value.as_ref().map(|track| (Named::from(track), track.lyrics_from.clone()));
         let wordless = shared.here.tabs.beside == Beside::Lyrics && is_wordless(music.words, now);
         let measures =
             Measures::of((music.width, ui.window_size().1), growth(&ui.theme()), wordless, next.is_some());
@@ -111,23 +112,24 @@ impl Playing {
         let stage = TrackStage { now, art: &art, side, width, liked, from: from.as_ref(), after };
         if wordless {
             let step = now.file.as_deref().and_then(|file| shared.lyrics.step(file));
-            let (used, song) = without_words(ui, &stage, &measures, step);
-            self.on_stage(ui, shared, &mut music, next.as_ref(), (used, &song));
-            above(ui, shared);
+            let says = music.words.value.as_ref().map_or("", Details::without_lyrics);
+            let (used, area) = without_words(ui, &stage, &measures, (says, step));
+            self.on_stage(ui, shared, &mut music, next.as_ref(), (used, &area));
+            above(ui, shared, song.map(|(song, _)| (song, String::new())));
             return;
         }
         ui.row().fill().px(space::WIDE).gap(space::WIDE).children(|ui| {
-            let song = ui.column().h_fill().py(space::WIDE).justify_center().gap(space::LARGE);
-            let (used, song) = song.children_with_response(|ui| Used {
+            let stands = ui.column().h_fill().py(space::WIDE).justify_center().gap(space::LARGE);
+            let (used, area) = stands.children_with_response(|ui| Used {
                 cover: stage.cover(ui),
                 named: stage.names(ui, measures.lines),
                 next: stage.next(ui),
                 lyrics: None,
             });
-            self.on_stage(ui, shared, &mut music, next.as_ref(), (used, &song));
+            self.on_stage(ui, shared, &mut music, next.as_ref(), (used, &area));
             self.beside(ui, shared, music, (measures.lyric, colours));
         });
-        above(ui, shared);
+        above(ui, shared, song);
     }
 
     /// The lyrics, or what plays next. A word that is longer than the page is wide breaks, and pushes nothing

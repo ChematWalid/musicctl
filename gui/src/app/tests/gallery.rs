@@ -59,6 +59,26 @@ pub fn full_window_with(setup: Setup) -> (Arc<Fake>, Harness<Gui>) {
     (client, harness)
 }
 
+/// What is shown now in the sizes and sides that a design is looked at in. It is as before afterwards.
+pub fn look_in_sizes(harness: &mut Harness<Gui>, name: &str) {
+    for (size, large, dark, kind) in [
+        ((1366, 768), 1.0, false, "light"),
+        ((1366, 768), 1.0, true, "dark"),
+        ((900, 480), 1.0, false, "small"),
+        ((900, 480), 1.5, false, "large-text"),
+    ] {
+        let theme = if dark { theme::dark(Tint::default()) } else { theme::light(Tint::default()) };
+        harness.ctx.set_theme(theme);
+        harness.ctx.set_system_text_scale(large);
+        harness.resize(size.0, size.1);
+        harness.settle();
+        picture(harness, &format!("{name}-{kind}"));
+    }
+    harness.ctx.set_system_text_scale(1.0);
+    harness.resize(1200, 760);
+    harness.settle();
+}
+
 /// One picture for each page, on which `check` has a look too.
 pub fn look_at_all(harness: &mut Harness<Gui>, name: &str, check: impl Fn(&Harness<Gui>, Page)) {
     visit_all(harness, |harness, page| {

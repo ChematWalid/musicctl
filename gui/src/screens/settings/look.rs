@@ -67,7 +67,8 @@ fn themes(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
     ui.column().w_fill().pb(space::PAGE).gap(space::MEDIUM).children(|ui| {
         sought::place(ui, model, &[THEME, KEEP_COLOURS], |ui, model| {
             ui.column().w_fill().gap(space::MEDIUM).children(|ui| {
-                toolbar(ui, model, list);
+                themes_head(ui, model, list);
+                themes_filter(ui, model);
                 about_colours(ui, model);
             });
         });
@@ -99,18 +100,11 @@ fn themes(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
     }
 }
 
-/// What is shown of the themes, and how new ones come.
-fn toolbar(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
+/// Where the themes begin, and how new ones come.
+fn themes_head(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
     let locked = model.shared.editing;
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
-        let (filter, width) = (&mut model.themes.filter, grown(&ui.theme(), size::INPUT_SHORT));
-        ui.segmented(&mut filter.kind).aria_label("Which themes").children(|group| {
-            for (kind, name) in Kind::EACH {
-                group.item(kind, name);
-            }
-        });
-        let words = ui.text_input(&mut filter.words).placeholder("Find a theme").aria_label("Find a theme");
-        words.w(width);
+        ui.heading("Themes");
         if ui.button("New theme").icon(IconName::Plus).outline().disabled(locked).clicked()
             && let Some(theme) = list.get(&model.window.state.look.theme).or(list.get(&list.present))
         {
@@ -120,6 +114,20 @@ fn toolbar(ui: &mut Ui<'_>, model: &mut Model, list: &Listing) {
         if import.tooltip("Take a theme from a file, or drop the file here").clicked() {
             model.shared.choose_theme_file(ui);
         }
+    });
+}
+
+/// What is shown of the themes.
+fn themes_filter(ui: &mut Ui<'_>, model: &mut Model) {
+    ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
+        let (filter, width) = (&mut model.themes.filter, grown(&ui.theme(), size::INPUT_SHORT));
+        ui.segmented(&mut filter.kind).aria_label("Which themes").children(|group| {
+            for (kind, name) in Kind::EACH {
+                group.item(kind, name);
+            }
+        });
+        let words = ui.text_input(&mut filter.words).placeholder("Find a theme").aria_label("Find a theme");
+        words.w(width);
     });
 }
 

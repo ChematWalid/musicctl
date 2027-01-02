@@ -51,7 +51,7 @@ impl Drawer<'_> {
             |ui| offered = above(ui),
             |ui, i, tab_stop| {
                 let playlist = &playlists[i];
-                let art = covers.mosaic(ui, playlist.front.iter().map(String::as_str), size::COVER_CARD);
+                let art = covers.mosaic_of(ui, playlist, size::COVER_CARD);
                 let wide = playlist.is_of(today);
                 let card = PlaylistCard {
                     playing: player.plays(&Source::Playlist(playlist.name.clone())),
@@ -62,11 +62,11 @@ impl Drawer<'_> {
                     tab_stop,
                     ..PlaylistCard::of(playlist, today)
                 };
-                let (event, area) = ui.key(&playlist.name, |ui| card.show(ui));
-                if let Some(event) = event {
+                let used = ui.key(&playlist.name, |ui| card.show(ui));
+                if let Some(event) = used.event {
                     asked = Some(Asked::Playlist(playlist.name.clone(), event));
                 }
-                area
+                used.area
             },
         );
         (asked.or(offered), went)

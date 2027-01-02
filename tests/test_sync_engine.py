@@ -107,7 +107,11 @@ def test_same_name_playlists_are_disambiguated() -> None:
 def test_remove_deleted_only_touches_playlists_the_source_created(cfg: MusicConfig) -> None:
     store = open_app(cfg).store
     add_track(
-        store, "LocalOnly", TrackResult(cfg.tracks_dir / "Gamma - Three.mp3", "Gamma - Three", 1), pin=False
+        store,
+        "LocalOnly",
+        TrackResult(cfg.tracks_dir / "Gamma - Three.mp3", "Gamma - Three", 1),
+        pin=False,
+        position="end",
     )
     run(cfg, FakeSource([remote("One", "Alpha", "A", 1), remote("Two", "Beta", "B", 1)]))
     report = run(cfg, FakeSource([remote("One", "Alpha", "A", 1)]), remove_deleted_playlists=True)
@@ -118,7 +122,11 @@ def test_remove_deleted_only_touches_playlists_the_source_created(cfg: MusicConf
 def test_prune_orphans_keeps_tracks_used_by_local_playlists(cfg: MusicConfig) -> None:
     store = open_app(cfg).store
     add_track(
-        store, "LocalOnly", TrackResult(cfg.tracks_dir / "Gamma - Three.mp3", "Gamma - Three", 1), pin=False
+        store,
+        "LocalOnly",
+        TrackResult(cfg.tracks_dir / "Gamma - Three.mp3", "Gamma - Three", 1),
+        pin=False,
+        position="end",
     )
     report = run(cfg, FakeSource([remote("One", "Alpha", "A", 1)]), prune_orphans=True)
     remaining = sorted(p.name for p in cfg.tracks_dir.iterdir())
@@ -169,7 +177,12 @@ def test_repeated_failures_are_retried_weekly_and_only_new_ones_count(cfg: Music
 @pytest.mark.parametrize("dry_run", [True, False])
 def test_a_sync_stops_when_a_disk_is_gone(cfg: MusicConfig, sandbox: Path, gone: str, dry_run: bool) -> None:
     """Else it would delete the songs that no playlist has, or download all of them again onto another disk."""
-    add_track(open_app(cfg).store, "Mine", TrackResult(cfg.tracks_dir / "Beta - Two.mp3", "Beta - Two", 1))
+    add_track(
+        open_app(cfg).store,
+        "Mine",
+        TrackResult(cfg.tracks_dir / "Beta - Two.mp3", "Beta - Two", 1),
+        position="end",
+    )
     (sandbox / gone).rename(sandbox / "away")
     before = sorted(sandbox.rglob("*"))
     source = FakeSource([remote("One", "Alpha", "Mix", 1), remote("New", "Zeta", "Mix", 2)])

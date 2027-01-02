@@ -817,9 +817,9 @@ def test_the_setting_leads_to_the_counting_while_it_is_off(
 def test_doctor_names_only_songs_that_a_sync_may_delete(
     cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    pin_track(cfg.state_dir, "Deleted", "Alpha - One.mp3", "Alpha - One", 1)
+    pin_track(cfg.state_dir, "Deleted", "Alpha - One.mp3", "Alpha - One", 1, position="end")
     daily_runs.give_to_library(cfg.state_dir, ["Beta - Two.mp3"])
     capsys.readouterr()
     main(["-c", str(cfg.path), "--json", "doctor", "--only", "orphans"])
     [found] = json.loads(capsys.readouterr().out)["data"]["findings"]
-    assert found["message"] == "2 songs in no playlist: Delta - Four.mp3, Gamma - Three.mp3"
+    assert found["message"] == "2 songs are in no playlist: Delta - Four.mp3, Gamma - Three.mp3"

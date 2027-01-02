@@ -9,13 +9,14 @@ from pathlib import Path
 from typing import Literal
 
 from mutagen import MutagenError
-from mutagen.id3 import ID3, SYLT, USLT, ID3NoHeaderError
+from mutagen.id3 import ID3
 
-from ..core.fsutil import atomic_write_text, keep_added_time
+from ..core.fsutil import atomic_write_text
 from ..core.rewriting import rewriting
 from ..errors import TarabError
 from ..platform import former
 from ..platform.reading import read_if_there
+from . import embedded as tags_of
 from .lrc import LyricLine, is_synced, parse, render
 from .words import WordLine, estimate, parse_enhanced, render_enhanced
 
@@ -71,7 +72,8 @@ def _read_sidecar(path: Path) -> str | None:
 
 def read(path: Path, read_lrc: Callable[[Path], str | None] = _read_sidecar) -> FileLyrics:
     """
-    Best lyrics for `path`: LRC in USLT, then the `.lrc` sidecar, then SYLT, then plain USLT.
+    Best lyrics for `path`: LRC in USLT, then the `.lrc` sidecar, then SYLT or the tags of another format, then
+    any of them without times.
 
     `read_lrc` gives the text of the sidecar, None without one.
     """
@@ -79,14 +81,15 @@ def read(path: Path, read_lrc: Callable[[Path], str | None] = _read_sidecar) -> 
     uslt = next((str(f.text) for k, f in tags.items() if k.startswith("USLT")), "") if tags else ""
     if is_synced(uslt):
         return FileLyrics(parse(uslt), uslt_synced=True)
-    lrc = sidecar(path)
-    if (text := read_lrc(lrc)) is not None:
-        if is_synced(text):
-            return FileLyrics(parse(text), machine=any(tag in text for tag in MACHINE_TAGS))
+    beside = read_lrc(sidecar(path)) or ""
+    if is_synced(beside):
+        return FileLyrics(parse(beside), machine=any(tag in beside for tag in MACHINE_TAGS))
     sylt = next((f for k, f in tags.items() if k.startswith("SYLT")), None) if tags else None
     if sylt is not None and sylt.format == 2 and sylt.text:
         return FileLyrics(decode_sylt([(str(text), int(ms)) for text, ms in sylt.text]))
-    return FileLyrics([], plain=uslt)
+    texts = [text for _name, text in tags_of.embedded(path)] if path.suffix.lower() != ".mp3" else [uslt]
+    timed = next((text for text in texts if is_synced(text)), "")
+    return FileLyrics(parse(timed), plain=next((text for text in (*texts, beside) if text.strip()), ""))
 
 
 def decode_sylt(items: list[tuple[str, int]]) -> list[LyricLine]:
@@ -134,25 +137,7 @@ def _write_tags(path: Path, lines: list[LyricLine], playlists: Path) -> None:
     if path.suffix.lower() != ".mp3":
         return
     with rewriting(path, playlists) as copy:
-        try:
-            _embed(copy, text, lines)
-        except MutagenError as exc:
-            raise TarabError(f"Cannot write lyrics into {copy.name}: {exc}") from exc
-
-
-def _embed(path: Path, text: str, lines: list[LyricLine]) -> None:
-    try:
-        tags = ID3(path)
-    except ID3NoHeaderError:
-        tags = ID3()
-    tags.delall("USLT")
-    tags.delall("SYLT")
-    tags.add(USLT(encoding=3, lang="XXX", desc="", text=text))
-    tags.add(
-        SYLT(encoding=3, lang="XXX", format=2, type=1, desc="", text=[(line.text, line.ms) for line in lines])
-    )
-    with keep_added_time(path):
-        tags.save(path)
+        tags_of.embed_frames(copy, (tags_of.text_frame(text), tags_of.timed_frame(lines)))
 
 
 def words_path(path: Path) -> Path:

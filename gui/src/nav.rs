@@ -167,6 +167,10 @@ cpui::actions! {
         UpdatePlayers = "update-players",
         /// Shows what a sync would delete because no playlist has it.
         Orphans = "orphans",
+        /// Shows the songs that are in no playlist.
+        InNoPlaylist = "in-no-playlist",
+        /// Looks for songs that are there twice, and shows them.
+        Duplicates = "duplicates",
         /// Opens the web page about this version.
         News = "news",
         /// Shows the newer version of Tarab.
@@ -187,5 +191,7 @@ cpui::actions! {
         OpenOffered = "open-offered",
         /// Writes down the lyrics of a song for which none were found, by listening to it.
         WriteLyrics = "write-lyrics",
+        /// Opens the lyrics again that were changed and not saved.
+        GoOnWithLyrics = "go-on-with-lyrics",
     }
 }

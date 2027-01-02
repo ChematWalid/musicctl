@@ -56,6 +56,10 @@ fn about(ui: &mut Ui<'_>, shared: &mut Shared, track: &Details, side: f32) {
     if used.edit {
         shared.ask_for_tags(ui, Named::from(track));
     }
+    if used.edit_lyrics {
+        let song = Named::from(track);
+        shared.later(ui, |model, ui| model.edit_lyrics(ui, song));
+    }
     if let Some(event) = used.lyrics {
         on_lyrics(ui, shared, Named::from(track), event);
     }
@@ -90,7 +94,7 @@ fn on_cover(ui: &mut Ui<'_>, shared: &mut Shared, track: &Details, cover: &Respo
 pub fn on_lyrics(ui: &Ui<'_>, shared: &mut Shared, song: Named, event: LyricsEvent) {
     match event {
         LyricsEvent::Fetch => shared.fetch_lyrics(ui, &[song], true),
-        LyricsEvent::Write => shared.write_lyrics(ui, song),
+        LyricsEvent::Write => shared.write_lyrics(ui, song, false),
     }
 }
 

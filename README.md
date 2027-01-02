@@ -166,7 +166,7 @@ tarab play --url URL --background   # listen to a YouTube song without saving it
 tarab player toggle          # pause or resume; also next, previous, seek +30, volume 60, mute, stop
 tarab player shuffle smart   # or off, on; `player repeat off|all|one`: both stay on for the next list
 tarab play Liked --next      # play it after this song; --queue: after all that was added before
-tarab player queue           # what plays next; also queue jump N, remove N, move N TO, clear, undo
+tarab player queue           # what plays next; also queue jump N, remove N, move N... TO, clear, undo
 tarab completion zsh --install   # completes commands, flags, songs, artists, playlists, settings, filters...
 ```
 
@@ -201,7 +201,7 @@ Long operations (downloads, tag scans, pushes, exports to devices) show a progre
 Every command accepts `--json` and then prints a single envelope:
 
 ```json
-{"ok": true, "command": "list", "data": [...], "error": null, "meta": {"version": "0.5.0", "dry_run": false, "warnings": []}}
+{"ok": true, "command": "list", "data": [...], "error": null, "meta": {"version": "0.5.1", "dry_run": false, "warnings": []}}
 ```
 
 On failure `ok` is false and `error` holds `type`, `message` and `exit_code`.

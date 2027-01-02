@@ -49,7 +49,7 @@ def test_what_each_version_was_and_what_ended_it(
 
 def test_going_back_can_be_undone(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
     """The oldest can be chosen again."""
-    pin_track(cfg.state_dir, "Mix", A, "One", 1)
+    pin_track(cfg.state_dir, "Mix", A, "One", 1, position="end")
     save(cfg, "Mix", A)
     save(cfg, "Mix", A, B)
     save(cfg, "Mix", C)

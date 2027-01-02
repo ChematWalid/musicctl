@@ -21,6 +21,7 @@ from .fsutil import LINK_MODES, atomic_write_text, ensure_link, is_gone, relativ
 from .manifest import load_manifest
 from .models import PlaylistEntry, TrackResult
 from .naming import AUDIO_EXTENSIONS, sanitize_filename
+from .playlist_covers import PlaylistCovers
 from .positions import resolve_insert_index
 from .snapshots import Snapshots
 
@@ -164,14 +165,15 @@ class PlaylistStore:
                 idx, PlaylistEntry(int(pin.get("duration") or 0), label, self.entry_for_path(path))
             )
 
-    def _snapshot(self, name: str, text: str) -> None:
+    def _snapshot(self, name: str, text: str) -> Path:
         state_dir = self.cfg.state_dir
         snapshots = Snapshots(state_dir)
-        if self._taken is not None and self._taken.get(name) in snapshots.list(name)[-1:]:
-            return
+        if self._taken and (last := self._taken.get(name)) and last in snapshots.list(name)[-1:]:
+            return last
         taken = snapshots.take(name, text, load_manifest(state_dir).get(name, []))
         if self._taken is not None:
             self._taken[name] = taken
+        return taken
 
     def link_name(self, filename: str, position: int, total: int) -> str:
         """Name of the link for the `position`-th (1-based) of `total` entries (numbered if configured)."""
@@ -259,13 +261,14 @@ class PlaylistStore:
         """
         Delete a playlist's index file and links (snapshotted, so `undo` restores it). Other files stay.
 
-        The favourites come first: when that file is damaged, nothing has changed yet.
+        The covers and favourites come first: when one of those files is damaged, nothing has changed yet.
         """
         if dry_run:
             return
+        covers = PlaylistCovers(self.cfg.state_dir)
         set_favourites(self.cfg.state_dir, [name], False)
         if self.exists(name):
-            self._snapshot(name, self._text(name))
+            covers.leave(name, self._snapshot(name, self._text(name)))
         folder = self.folder(name)
         for link in self.links(name):
             remove(link)
@@ -278,10 +281,11 @@ class PlaylistStore:
         """
         Rename a playlist's index file, link folder and snapshots (see `Snapshots.rename` for `leave`).
 
-        The caller makes sure that `new` is free, and moves what else is stored under the name. The favourites
-        come first: when that file is damaged, nothing has changed yet.
+        The caller makes sure that `new` is free, and moves what else is stored under the name. The covers and
+        favourites come first: when one of those files is damaged, nothing has changed yet.
         """
         state_dir = self.cfg.state_dir
+        PlaylistCovers(state_dir).rename(old, new)
         rename_favourite(state_dir, old, new)
         pins = load_manifest(state_dir).get(old, [])
         Snapshots(state_dir).rename(old, new, self._text(old), pins, leave)

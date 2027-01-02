@@ -7,6 +7,8 @@ from ..core.fsutil import is_gone
 from ..core.manifest import load_manifest, unpin_track
 from .base import CHECKS, Finding
 
+REPAIR = "The repair forgets this pin. The playlist stays as it is."
+
 
 class PinsCheck:
     """Every pinned track still exists in Tracks/."""
@@ -22,9 +24,10 @@ class PinsCheck:
             Finding(
                 self.name,
                 "warning",
-                f"{playlist}: pinned file missing: {entry.get('file')}",
+                f"{playlist} keeps a song whose file is gone: {entry.get('file')}",
                 f"{playlist}\0{entry.get('file')}",
                 True,
+                advice=REPAIR,
             )
             for playlist, entries in load_manifest(app.cfg.state_dir).items()
             for entry in entries

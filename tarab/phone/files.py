@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from ..core.naming import AUDIO_EXTENSIONS
-from ..services.covers import SUFFIXES, covers
+from ..core.pictures import SUFFIXES
+from ..services.covers import covers
 from .asked import Asked
 from .attachment import Attachment, attach
 from .refusal import NOT_FOUND, Refusal
@@ -26,7 +27,10 @@ def cover(asked: Asked) -> Attachment:
 
     shortcut: always the whole picture, never the `size` that was asked for; until covers are too much for a phone.
     """
-    filename = asked.library.now().picture_of(asked.params.need("id"))
+    ident, catalogue = asked.params.need("id"), asked.library.now()
+    if own := catalogue.own_cover(ident):
+        return attach(own, SUFFIXES, kind_of(own.name))
+    filename = catalogue.picture_of(ident)
     if filename:
         attached(asked, filename)
         [picture] = covers(asked.library.app.cfg, [filename])

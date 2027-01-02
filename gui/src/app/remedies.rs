@@ -6,6 +6,7 @@ use super::Gui;
 use crate::args;
 use crate::nav::{Command, Page};
 use crate::state::config::Wrong;
+use crate::state::filter::Filter;
 use crate::state::model::Model;
 use crate::state::news;
 use crate::state::problem::{Action, Lead};
@@ -16,6 +17,7 @@ impl Gui {
     pub(super) fn follow_remedies(&mut self, ui: &mut Ui<'_>) {
         self.follow_library(ui);
         self.follow_problem(ui);
+        self.follow_upkeep(ui);
         if ui.action(Command::Programs) {
             self.model.setup.now.reload();
             self.page = Page::Programs;
@@ -39,10 +41,25 @@ impl Gui {
         if ui.action(Command::RestoreSettings) {
             shared.act(ui, args!["config", "restore"], "The last settings that worked are back");
         }
+    }
+
+    /// What is shown in Maintenance, and looked for now.
+    fn follow_upkeep(&mut self, ui: &mut Ui<'_>) {
         if ui.action(Command::Orphans) {
-            shared.preview(ui, "Songs in no playlist", orphans_command());
+            self.shared.preview(ui, "Songs in no playlist", orphans_command());
             self.page = Page::Upkeep;
             self.shared.here.tabs.upkeep = UpkeepTab::Health;
+        }
+        if ui.action(Command::InNoPlaylist) {
+            self.model.open_filtered(ui, Filter { in_no_playlist: true, ..Filter::default() });
+        }
+        if ui.action(Command::Duplicates) {
+            self.page = Page::Upkeep;
+            self.shared.here.tabs.upkeep = UpkeepTab::Duplicates;
+            let Model { shared, upkeep, .. } = &mut self.model;
+            if !upkeep.duplicates.loading {
+                shared.find_duplicates(ui, &mut upkeep.duplicates);
+            }
         }
     }
 

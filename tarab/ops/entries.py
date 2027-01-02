@@ -7,13 +7,14 @@ from collections.abc import Iterable, Mapping
 from dataclasses import replace
 
 from ..app import App
+from ..core.daily_names import is_daily
 from ..core.manifest import load_manifest, set_pins
 from ..core.models import PlaylistEntry
 from ..core.positions import resolve_insert_index
 from ..core.store import PlaylistStore
 from ..errors import UsageError
 from ..smart.engine import candidates
-from ..smart.rules import SmartRule
+from ..smart.rules import SmartRule, filled_by_rules, same_name
 from ..smart.sorting import NEEDS_PLAYS, SORTERS, sort_tracks
 from ..sync.state import SyncedPlaylists
 from ..ui.plural import count
@@ -21,12 +22,22 @@ from ..ui.plural import count
 log = logging.getLogger("tarab")
 
 
-def _indexes(name: str, entries: list[PlaylistEntry], positions: Iterable[int]) -> list[int]:
+def indexes(name: str, entries: list[PlaylistEntry], positions: Iterable[int]) -> list[int]:
     """0-based, sorted, unique indexes of 1-based `positions`; all must exist."""
     wanted = sorted(set(positions))
     if bad := [str(p) for p in wanted if not 1 <= p <= len(entries)]:
         raise UsageError(f"'{name}' has {count(len(entries), 'song')}: no position {', '.join(bad)}.")
     return [p - 1 for p in wanted]
+
+
+def check_by_hand(store: PlaylistStore, name: str) -> None:
+    """Raises `UsageError` if Tarab fills the playlist `name`: what is moved there would not stay."""
+    if same_name(name) in filled_by_rules(store.cfg):
+        raise UsageError(
+            f"'{name}' is a smart playlist: its rule chooses the songs, so none can be moved there."
+        )
+    if is_daily(name):
+        raise UsageError(f"'{name}' gets other songs every week, so none can be moved there.")
 
 
 def _warn_unpinned(store: PlaylistStore, name: str, files: Iterable[str], what: str) -> None:
@@ -85,12 +96,13 @@ def move(
         The files moved.
 
     Raises:
-        UsageError: If a position does not exist (then nothing is moved).
+        UsageError: If a position does not exist, or Tarab fills the playlist (then nothing is moved).
         ValueError: If `to` is not a position.
     """
     name = store.resolve(playlist)
+    check_by_hand(store, name)
     entries = store.load_required(name)
-    chosen = _indexes(name, entries, positions)
+    chosen = indexes(name, entries, positions)
     block = [entries[i] for i in chosen]
     rest = [e for i, e in enumerate(entries) if i not in set(chosen)]
     at = resolve_insert_index(to, len(rest))
@@ -166,7 +178,7 @@ def drop(store: PlaylistStore, playlist: str, positions: Iterable[int], dry_run:
     """
     name, state_dir = store.resolve(playlist), store.cfg.state_dir
     entries = store.load_required(name)
-    chosen = _indexes(name, entries, positions)
+    chosen = indexes(name, entries, positions)
     files = [entries[i].filename for i in chosen]
     result = [e for i, e in enumerate(entries) if i not in set(chosen)]
     _warn_unpinned(store, name, files, "brings back songs that are still in the playlist there")

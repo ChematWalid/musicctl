@@ -19,6 +19,8 @@ pub enum SongAction {
     /// After all that was added before.
     Queue,
     Add(Target),
+    /// To a place that is asked for.
+    AddAt,
     /// To like them, or no longer.
     Like(bool),
     /// The page of an artist or album.
@@ -29,10 +31,22 @@ pub enum SongAction {
     FetchLyrics,
     /// Change what their tags say.
     EditTags,
+    /// Change, remove or write down again their lyrics.
+    EditLyrics,
     /// Copy artist and title.
     Copy,
     /// Show the file in the file manager.
     Reveal,
+}
+
+/// Of several playlists at once.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PlaylistsAction {
+    Songs(SongAction),
+    Pin(bool),
+    Push,
+    Export,
+    Delete,
 }
 
 /// Of one playlist.
@@ -53,6 +67,8 @@ pub enum PlaylistAction {
     /// Keep the order that is shown now.
     SaveOrder,
     Rename,
+    /// Change the picture that stands for it.
+    Cover(CoverAction),
     /// Make the playlist of a day one like any other.
     Keep,
     /// Change the order of its songs at random.
@@ -69,6 +85,15 @@ pub enum PlaylistAction {
     /// Save it as a file.
     Export,
     Delete,
+}
+
+/// Of the picture of a playlist.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CoverAction {
+    /// Take one from a file.
+    Choose,
+    /// Show the covers of its songs again.
+    Clear,
 }
 
 /// Of the playlists as a whole.

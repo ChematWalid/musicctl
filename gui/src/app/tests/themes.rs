@@ -8,6 +8,7 @@ use crate::look::{Look, Side};
 use crate::theme::{colour, written};
 
 mod editing;
+mod head;
 mod sharing;
 
 /// The answer of `theme list` after `change`.

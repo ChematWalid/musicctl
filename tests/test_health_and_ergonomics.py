@@ -33,6 +33,8 @@ def add(sandbox: Path, playlist: str, *stems: str) -> None:
                 str(sandbox / "Tracks" / f"{stem}.mp3"),
                 "-p",
                 playlist,
+                "--at",
+                "end",
                 "--no-refresh",
                 "--no-pin",
             )
@@ -70,7 +72,7 @@ def test_doctor_reports_and_fixes(sandbox: Path, capsys: pytest.CaptureFixture[s
     (sandbox / "Tracks" / "Gamma - Three.mp3").unlink()
     (sandbox / "Playlists" / "Mix" / "Beta - Two.mp3").unlink()
     (sandbox / "Tracks" / "Beta - Two (1).mp3").write_bytes(b"dup")
-    pin_track(sandbox / "state", "Mix", "Gone.mp3", "Gone", 1)
+    pin_track(sandbox / "state", "Mix", "Gone.mp3", "Gone", 1, position="end")
     capsys.readouterr()
     assert (
         run(

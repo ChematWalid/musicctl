@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..core.adding import position_for_new
 from ..core.manifest import pin_tracks
 from ..core.models import PlaylistEntry
 from ..ops.tracks import localize, still_there
@@ -44,7 +45,7 @@ def save(ctx: Context, entries: list[PlaylistEntry], name: str, replace: bool) -
             ctx.store,
             target,
             entries,
-            position="end" if target == name else args.at,
+            position="end" if target == name else position_for_new(ctx.cfg, args.at),
             dup_mode=dup_mode(args, default="skip"),
             pin=not args.no_pin,
             dry_run=ctx.dry_run,

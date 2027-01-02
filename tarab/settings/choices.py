@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 
 from ..actions import Action
+from ..core.adding import BOTTOM, ENDS, TOP
 from ..core.config import MusicConfig
 from ..core.daily_names import WEEKDAYS
 from ..core.fsutil import LINK_MODES, NO_LINKS
@@ -60,6 +61,7 @@ LABELS = {
         MOST_PLAYED: "What you play most",
     },
     **{"lrclib": "LRCLIB", "netease": "NetEase"},
+    **{TOP: "At the top", BOTTOM: "At the bottom"},
     "subsonic": "Subsonic / Navidrome",
     "ytmusic": NAMES["ytmusic"],
     "jellyfin": "Jellyfin",
@@ -174,6 +176,7 @@ def playlist_formats(cfg: MusicConfig) -> list[Choice]:
     return [Choice(name, found.description) for name, found in FORMATS.items()]
 
 
+ends = always(ENDS)
 audio_formats = always(AUDIO_FORMATS)
 bitrates = always(("320k", "256k", "192k", "128k"))
 audio_providers = always(AUDIO_PROVIDERS)

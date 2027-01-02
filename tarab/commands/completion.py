@@ -30,6 +30,7 @@ OF_DEST = {
             "dest_flag",
             "first",
             "second",
+            "into",
             "out",
             "exclude",
         ),
@@ -86,6 +87,7 @@ SPECIAL: dict[tuple[str, str], str] = {
     ("theme", "theme"): "themes",
     ("timer", "at"): "",
     ("undo", "batch"): "batches",
+    ("undo", "lyrics"): "songs",
     ("undo", "tags"): "songs",
     ("undo", "to"): "versions",
     ("unlike", "files"): "songs",
@@ -96,7 +98,7 @@ SPECIAL: dict[tuple[str, str], str] = {
 }
 """Where the name of an argument alone would say something else, or nothing ("": there is nothing to offer)."""
 
-FILES = ("files", "file", "output", "config", "headers_file")
+FILES = ("files", "file", "from_file", "image", "output", "config", "headers_file")
 FOLDERS = ("folder", "look", "add")
 
 ZSH_PREAMBLE = """

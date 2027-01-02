@@ -1,4 +1,4 @@
-"""`tarab lyrics`: check, fix, transcribe, or show synced lyrics live."""
+"""`tarab lyrics`: check, fix, transcribe, read, edit, remove, or show synced lyrics live."""
 
 from __future__ import annotations
 
@@ -15,12 +15,14 @@ from ..core.naming import fold
 from ..core.progress import StepProgress
 from ..errors import EXIT_PARTIAL, TarabError, UsageError
 from ..lyrics.fix import FixOptions, LyricsReport, audio_files, fix, state_of
+from ..lyrics.origins import Origins
 from ..lyrics.player import CliampFollower
 from ..lyrics.plugin import install_plugin
 from ..lyrics.transcribe import TranscribeReport, Whisper, skip_reason, transcribe_all
 from ..query.text import read_tracks
 from ..ui.rtl import terminal_mode
 from .base import CommandSpec, Context, register
+from .lyrics_by_hand import BY_HAND
 
 log = logging.getLogger("tarab")
 
@@ -43,7 +45,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         nargs="*",
         metavar="TRACK",
         help="fix, check: only these songs, by file name or a part of it (default: all); "
-        "transcribe: the same (default: read songs from stdin)",
+        "transcribe: the same (default: read songs from stdin); read, edit, remove: the same, and never all",
     )
     p.add_argument(
         "--no-fetch",
@@ -61,6 +63,18 @@ def configure(p: argparse.ArgumentParser) -> None:
         "--force",
         action="store_true",
         help="transcribe: redo machine-made lyrics (real ones are always kept)",
+    )
+    p.add_argument(
+        "--from",
+        dest="from_file",
+        metavar="FILE",
+        help="edit: a .lrc or a text with the new lyrics (- is stdin)",
+    )
+    p.add_argument(
+        "--text", help="edit: the new lyrics, as `text` of `read --json`: [mm:ss.cc] in front of each line"
+    )
+    p.add_argument(
+        "--lines", metavar="JSON", help='edit: the new lyrics as `read --json` has them: [{"start", "text"}]'
     )
 
 
@@ -90,6 +104,14 @@ def _named_files(ctx: Context) -> tuple[list[Path], dict[str, str]]:
     return list(dict.fromkeys(files)), unclear
 
 
+def _clearly_named(ctx: Context) -> list[Path]:
+    """The same files. Raises `UsageError` if a name means none or several."""
+    files, unclear = _named_files(ctx)
+    if unclear:
+        raise UsageError("; ".join(f"{name!r} {why}" for name, why in unclear.items()))
+    return files
+
+
 def _transcribe(ctx: Context) -> int:
     """Execute `lyrics transcribe`."""
     whisper = Whisper.from_config(ctx.cfg, ctx.args.language)
@@ -98,8 +120,13 @@ def _transcribe(ctx: Context) -> int:
     for name, why in report.failed.items():
         log.warning("%s: %s", name, why)
 
+    asked = len(ctx.args.tracks) == 1
+
+    def why_not(path: Path) -> str:
+        return skip_reason(path, ctx.args.force, Origins(ctx.cfg.state_dir), asked)
+
     def wanted() -> list[Path]:
-        reasons = {p: skip_reason(p, ctx.args.force) for p in files}
+        reasons = {p: why_not(p) for p in files}
         report.skipped = {p.name: why for p, why in reasons.items() if why}
         return [p for p, why in reasons.items() if not why]
 
@@ -110,9 +137,9 @@ def _transcribe(ctx: Context) -> int:
         return EXIT_PARTIAL if report.failed else 0
     bar = ctx.steps()
     if todo and not ctx.args.no_fetch:
-        _fix(ctx, todo, FixOptions.from_config(ctx.cfg, fetch_words=False), bar)
+        _fix(ctx, todo, FixOptions.from_config(ctx.cfg, fetch_words=False, removed_too=asked), bar)
         todo = wanted()
-    transcribe_all(ctx.cfg, whisper, todo, report, ctx.args.force, ctx.args.lock_timeout, bar)
+    transcribe_all(ctx.cfg, whisper, todo, report, why_not, ctx.args.lock_timeout, bar)
     bar.finish("Transcription done")
     ctx.out.emit(asdict(report), "\n".join(_outcome(report)))
     return EXIT_PARTIAL if report.failed else 0
@@ -163,11 +190,13 @@ def _fix(ctx: Context, files: list[Path], options: FixOptions, progress: StepPro
 
 
 def _check_or_fix(ctx: Context) -> int:
-    """Execute `lyrics check` and `lyrics fix`. Who names a song wants it to be looked for now."""
+    """
+    Execute `lyrics check` and `lyrics fix`. Who names a song wants it to be looked for now.
+
+    Only who names a single one also wants that if its lyrics were removed.
+    """
     named = bool(ctx.args.tracks)
-    files, unclear = _named_files(ctx) if named else (audio_files(ctx.cfg.tracks_dir), {})
-    if unclear:
-        raise UsageError("; ".join(f"{name!r} {why}" for name, why in unclear.items()))
+    files = _clearly_named(ctx) if named else audio_files(ctx.cfg.tracks_dir)
     bar = ctx.steps()
     check_only = ctx.args.action == "check"
     fetch = not ctx.args.no_fetch and not check_only
@@ -177,6 +206,7 @@ def _check_or_fix(ctx: Context) -> int:
         fetch_words=fetch and not ctx.args.no_words,
         dry_run=check_only or ctx.dry_run,
         again=named,
+        removed_too=len(ctx.args.tracks) == 1,
     )
     report = _fix(ctx, files, options, bar)
     bar.finish("Lyrics done")
@@ -193,6 +223,7 @@ def _show_report(ctx: Context, report: LyricsReport, named: list[Path]) -> None:
         "words": report.words,
         "not_found": report.not_found,
         "failed": report.failed,
+        "by_hand": report.by_hand,
     }
     if named:
         payload["songs"] = [
@@ -208,19 +239,27 @@ def _show_report(ctx: Context, report: LyricsReport, named: list[Path]) -> None:
     ctx.out.emit(payload, "\n".join(lines))
 
 
+def _by_hand(ctx: Context) -> int:
+    """Execute `lyrics read`, `edit` and `remove`."""
+    return BY_HAND[ctx.args.action](ctx, _clearly_named(ctx))
+
+
 ACTIONS = {
     "live": _live,
     "check": _check_or_fix,
     "fix": _check_or_fix,
     "plugin": _plugin,
     "transcribe": _transcribe,
+    **dict.fromkeys(BY_HAND, _by_hand),
 }
-TAKES_SONGS = ("check", "fix", "transcribe")
+TAKES_SONGS = ("check", "fix", "transcribe", *BY_HAND)
 
 
 def run(ctx: Context) -> int:
     """Execute `lyrics`."""
     action = ctx.args.action
+    if action != "edit" and any(it is not None for it in (ctx.args.from_file, ctx.args.text, ctx.args.lines)):
+        raise UsageError("--from, --text and --lines go with `lyrics edit`.")
     if ctx.args.tracks and action not in TAKES_SONGS:
         raise UsageError(f"`lyrics {action}` takes no song names; only {', '.join(TAKES_SONGS)} do.")
     return ACTIONS[action](ctx)
@@ -230,6 +269,8 @@ TITLES = {
     "fix": "Find lyrics",
     "plugin": "Install the cliamp lyrics plugin",
     "transcribe": "Transcribe lyrics",
+    "edit": "Edit the lyrics of a song",
+    "remove": "Remove lyrics",
 }
 """What the activity log calls the actions that change something."""
 
@@ -237,12 +278,12 @@ TITLES = {
 COMMAND = register(
     CommandSpec(
         "lyrics",
-        "Synced lyrics: live view, cliamp plugin, check, fix, transcribe",
+        "Synced lyrics: live view, cliamp plugin, check, fix, transcribe, edit, remove",
         configure,
         run,
         mutates=False,
         interactive=("live",),
         title=lambda args: TITLES.get(args.action, ""),
-        kind="task",
+        kind=lambda args: "change" if args.action in BY_HAND else "task",
     )
 )

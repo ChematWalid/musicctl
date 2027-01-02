@@ -75,6 +75,7 @@ impl Model {
         self.sinks.reload();
         self.words.reload();
         self.themes.list.reload();
+        self.upkeep.is_old = true;
     }
 
     /// Tarab tells by itself what plays. While a command is on its way, that may be how it was before.
@@ -133,6 +134,7 @@ impl Model {
         self.counting.outdated(entry);
         self.phone.outdated(entry);
         self.home.outdated(entry);
+        self.upkeep.outdated(entry);
         self.shared.likes.reload();
     }
 

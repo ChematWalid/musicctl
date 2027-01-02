@@ -37,7 +37,11 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 
 def _told(finding: Finding, repaired: bool) -> str:
-    return finding.message + (" (fixable)" if finding.fixable and not repaired else "")
+    """The message with what to do next. What a repair does is no news once it is done."""
+    if finding.fixable and repaired:
+        return with_command(finding.message, finding.action)
+    text = finding.message + (" (fixable)" if finding.fixable else "")
+    return with_command(f"{text}\n  {finding.advice}" if finding.advice else text, finding.action)
 
 
 def _look(ctx: Context) -> list[Finding]:
@@ -115,9 +119,7 @@ def run(ctx: Context) -> int:
     if ctx.args.fix and ctx.dry_run:
         ctx.out.emit_plan(payload, planned(f"fix {count(len(fixable), 'problem')}", fixable))
         return code
-    lines = [
-        f"{ICONS[f.severity]} [{f.check}] {with_command(_told(f, bool(fixed)), f.action)}" for f in findings
-    ]
+    lines = [f"{ICONS[f.severity]} [{f.check}] {_told(f, bool(fixed))}" for f in findings]
     lines.append(
         f"\n{count(len(findings), 'finding')}" + (f", fixed: {fixed}" if fixed else "")
         if findings

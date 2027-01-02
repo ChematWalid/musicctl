@@ -47,7 +47,18 @@ fn a_second_press_does_not_remove_the_song_that_moved_up() {
 fn a_playlist_is_deleted_at_once_and_undo_brings_it_back() {
     let (client, mut harness) = start();
     calls(&client);
-    harness.click(Role::Button, "More");
+    for (width, height) in [(1366, 768), (1200, 760)] {
+        harness.resize(width, height);
+        harness.settle();
+        harness.click(Role::Button, "More");
+        harness.settle();
+        let (item, menu) = (harness.get(Role::MenuItem, "Delete").rect(), harness.all(Role::Menu)[0].rect());
+        assert!(item.bottom() <= menu.bottom(), "{item:?} is cut off by {menu:?} at {width}x{height}");
+        if height == 768 {
+            harness.key(cpui::Key::Escape);
+            harness.settle();
+        }
+    }
     harness.click(Role::MenuItem, "Delete");
     assert_eq!(until_called(&client, &mut harness, "playlist delete")[0], "playlist delete -- Mix");
     until(&mut harness, "Deleted Mix");

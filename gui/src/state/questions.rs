@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use cpui::{FileDialog, FileDialogOutcome, Ui};
 
 use super::model::Model;
+use super::problem::Problem;
 use super::secrets::Asked;
 use super::shared::{Shared, Task};
 
@@ -49,12 +50,23 @@ pub struct Questions {
     pub secrets_asked: u64,
     files: Option<UseFiles>,
     waiting: Option<&'static str>,
-    refused: Option<(&'static str, String)>,
+    refused: Option<(&'static str, Problem)>,
 }
 
 impl Questions {
+    /// What waits for files, as no test has a file dialog.
+    #[cfg(test)]
+    pub fn take_files(&mut self) -> Option<UseFiles> {
+        self.files.take()
+    }
+
     pub fn refused(&self, dialog: &str) -> Option<&str> {
-        self.refused.as_ref().filter(|(refused, _)| *refused == dialog).map(|(_, why)| why.as_str())
+        self.why_refused(dialog).map(|why| why.text.as_str())
+    }
+
+    /// The same with what is known about it.
+    pub fn why_refused(&self, dialog: &str) -> Option<&Problem> {
+        self.refused.as_ref().filter(|(refused, _)| *refused == dialog).map(|(_, why)| why)
     }
 }
 
@@ -137,7 +149,7 @@ impl Shared {
             return;
         };
         if let Some(error) = self.error.take() {
-            self.questions.refused = Some((dialog, error.text));
+            self.questions.refused = Some((dialog, error));
             self.questions.waiting = None;
         } else if !self.editing {
             self.questions.waiting = None;

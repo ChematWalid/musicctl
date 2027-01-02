@@ -5,8 +5,10 @@ from __future__ import annotations
 from ..app import App
 from ..services.daily_runs import never_pruned
 from ..sync.orphans import orphans, used_files
-from ..ui.plural import count
+from ..ui.plural import count, some
 from .base import CHECKS, Finding, NoFix
+
+ADVICE = "Add them to a playlist to keep them."
 
 
 class OrphansCheck(NoFix):
@@ -21,13 +23,14 @@ class OrphansCheck(NoFix):
         found = [path.name for path in orphans(app.cfg.tracks_dir, kept)]
         if not found:
             return []
-        preview = ", ".join(found[:3]) + ("..." if len(found) > 3 else "")
+        are = "is" if len(found) == 1 else "are"
         return [
             Finding(
                 self.name,
                 "info",
-                f"{count(len(found), 'song')} in no playlist: {preview}",
+                f"{count(len(found), 'song')} {are} in no playlist: {some(found)}",
                 action="prune_orphans",
+                advice=ADVICE,
             )
         ]
 

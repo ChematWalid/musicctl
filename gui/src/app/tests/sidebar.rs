@@ -51,6 +51,7 @@ fn about(harness: &Harness<Gui>, role: Role, name: &str) -> String {
 #[test]
 fn every_page_is_reached_in_two_clicks() {
     let (_, mut harness) = open(&lists(3, ""));
+    harness.resize(1200, 1000);
     for page in Page::ALL {
         harness.app.page = if page == Page::Settings { Page::Stats } else { Page::Settings };
         harness.app.window.state.sidebar.open.clear();

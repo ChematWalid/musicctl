@@ -17,7 +17,9 @@ from tarab.core.favourites import load_favourites
 from tarab.core.manifest import load_manifest, pin_track
 from tarab.core.models import PlaylistEntry
 from tarab.core.snapshots import Snapshots
+from tarab.core.store import PlaylistStore
 from tarab.health import CHECKS
+from tarab.ops.move_into import move_into
 from tarab.remotes import Base, load_base, save_base
 from tarab.server import Service
 from tarab.services.ytmusic import PushState
@@ -37,7 +39,7 @@ def write(cfg: MusicConfig, name: str, *names: str) -> None:
 
 def call(cfg: MusicConfig, capsys: pytest.CaptureFixture[str], *argv: str, code: int = 0) -> dict[str, Any]:
     capsys.readouterr()
-    assert cli(cfg, *argv, "--json") == code
+    assert cli(cfg, "--json", *argv) == code
     envelope: dict[str, Any] = json.loads(capsys.readouterr().out)
     return envelope
 
@@ -144,6 +146,16 @@ def test_wrong_arguments_are_refused(cfg: MusicConfig) -> None:
         ["move", "Mix", "--to", "1"],
         ["move", "Mix", "1", "--to", "middle"],
         ["move", "Mix", "1", "3", "--to", "2"],
+        ["move", "Mix", "--into", "New"],
+        ["move", "Mix", "1", "3", "--into", "New"],
+        ["move", "Mix", "1", "--into", "mix"],
+        ["move", "Mix", "1", "--into", "..."],
+        ["move", "Mix", "1", "--into", "Monday Recommendation"],
+        ["move", "Mix", "1", "--to", "1", "--into", "New"],
+        ["move", "Mix", "1", "--to", "1", "--at", "1"],
+        ["drop", "Mix", "1", "--at", "1"],
+        ["drop", "Mix", "1", "--into", "New"],
+        ["create", "New", "--to", "1", "--into", "Mix"],
         ["drop", "Mix"],
         ["drop", "Mix", "1", "0"],
         ["drop", "Mix", "1", "-1"],
@@ -374,8 +386,8 @@ def test_drop_removes_one_of_several_copies_and_unpins_with_the_last(
     cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
     write(cfg, "Mix", A, B, A, C)
-    pin_track(cfg.state_dir, "Mix", A, "Alpha - One", 1)
-    pin_track(cfg.state_dir, "Mix", C, "Gamma - Three", 1)
+    pin_track(cfg.state_dir, "Mix", A, "Alpha - One", 1, position="end")
+    pin_track(cfg.state_dir, "Mix", C, "Gamma - Three", 1, position="end")
     assert call(cfg, capsys, "playlist", "drop", "Mix", "3")["data"] == {"playlist": "Mix", "removed": [A]}
     assert files(cfg, "Mix") == [A, B, C]
     assert {p["file"] for p in load_manifest(cfg.state_dir)["Mix"]} == {A, C}
@@ -424,6 +436,7 @@ def test_dry_run_changes_nothing(players: MusicConfig, sandbox: Path) -> None:
         ["rename", "Mix", "New"],
         ["delete", "Mix"],
         ["move", "Mix", "1", "--to", "end"],
+        ["move", "Mix", "1", "--into", "New"],
         ["drop", "Mix", "1"],
     ):
         assert cli(players, "playlist", *argv, "--dry-run") == 0
@@ -447,7 +460,9 @@ def test_available_through_serve(cfg: MusicConfig) -> None:
 def test_completion_offers_playlists(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["completion", "bash"]) == 0
     script = capsys.readouterr().out
-    assert "_shtab_tarab_playlist_pos_0_choices=(create rename delete move drop sort pin unpin)" in script
+    assert (
+        "_shtab_tarab_playlist_pos_0_choices=(create rename delete move drop sort pin unpin cover)" in script
+    )
     assert "_shtab_tarab_playlist_pos_1_COMPGEN=_tarab_playlists" in script
 
 
@@ -499,3 +514,149 @@ def test_a_damaged_list_of_pins_is_not_overwritten(cfg: MusicConfig, text: str) 
     for args in (("pin", "Mix"), ("rename", "Mix", "Gym"), ("delete", "Mix")):
         assert cli(cfg, "playlist", *args) != 0
     assert path.read_text() == text and names(cfg) == ["Mix"]
+
+
+def test_undo_takes_back_the_last_change_of_several_playlists(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(cfg, "Mix", A, B)
+    write(cfg, "Gym", C)
+    pin_track(cfg.state_dir, "Gym", C, "Gamma - Three", 1, position="end")
+    assert cli(cfg, "playlist", "delete", "Mix", "Gym") == 0
+    assert cli(cfg, "-n", "undo", "Mix", "Gym") == 0 and names(cfg) == []
+    undone = call(cfg, capsys, "undo", "--", "Mix", "Gym", "Mix")["data"]["undone"]
+    assert [(it["playlist"], it["tracks"]) for it in undone] == [("Mix", 2), ("Gym", 1)]
+    assert files(cfg, "Mix") == [A, B] and files(cfg, "Gym") == [C]
+    assert [pin["file"] for pin in load_manifest(cfg.state_dir)["Gym"]] == [C]
+    assert cli(cfg, "undo", "Mix", "Gym") == 0
+    assert names(cfg) == [], "again, it is done again"
+
+
+def test_undo_restores_none_when_one_cannot_be(cfg: MusicConfig) -> None:
+    write(cfg, "Mix", A)
+    write(cfg, "Old", B)
+    write(cfg, "Mix", A, B)
+    assert cli(cfg, "playlist", "rename", "Old", "New") == 0
+    write(cfg, "Old", C)
+    before = tree(cfg.tracks_dir.parent)
+    for wanted in (["Mix", "Nope"], ["Mix", "New"]):
+        assert cli(cfg, "undo", *wanted) == 2
+        assert tree(cfg.tracks_dir.parent) == before
+
+
+def test_undo_gives_one_name_to_one_playlist_only(cfg: MusicConfig) -> None:
+    write(cfg, "Old", A)
+    assert cli(cfg, "playlist", "rename", "Old", "First") == 0
+    write(cfg, "Old", B)
+    assert cli(cfg, "playlist", "rename", "Old", "Second") == 0
+    before = tree(cfg.tracks_dir.parent)
+    assert cli(cfg, "undo", "First", "Second") == 2
+    assert tree(cfg.tracks_dir.parent) == before
+
+
+def test_earlier_versions_are_those_of_one_playlist(cfg: MusicConfig) -> None:
+    write(cfg, "Mix", A)
+    write(cfg, "Gym", B)
+    assert cli(cfg, "undo", "Mix", "Gym", "--list") == 2
+    assert cli(cfg, "undo", "Mix", "Gym", "--to", "x") == 2
+
+
+def test_move_into_another_playlist(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+    """Of a song that is there twice only the chosen entry goes; the pin goes with the last one."""
+    write(cfg, "Mix", A, B, A, C)
+    write(cfg, "Gym", D)
+    for file in (A, C):
+        pin_track(cfg.state_dir, "Mix", file, file[:-4], 1, position="end")
+    data = call(cfg, capsys, "playlist", "move", "--into=gym", "--", "mix", "4", "1")["data"]
+    assert data == {"playlist": "Mix", "into": "Gym", "moved": [A, C], "changed": ["Mix", "Gym"]}
+    assert files(cfg, "Mix") == [B, A] and files(cfg, "Gym") == [A, C, D]
+    pinned = {name: [pin["file"] for pin in pins] for name, pins in load_manifest(cfg.state_dir).items()}
+    assert pinned == {"Mix": [A], "Gym": [C, A]}
+    assert cli(cfg, "undo", "--", *data["changed"]) == 0
+    assert files(cfg, "Mix") == [A, B, A, C] and files(cfg, "Gym") == [D]
+    assert {name: len(pins) for name, pins in load_manifest(cfg.state_dir).items()} == {"Mix": 2}
+    assert cli(cfg, "undo", "--", *data["changed"]) == 0
+    assert files(cfg, "Mix") == [B, A] and files(cfg, "Gym") == [A, C, D]
+
+
+@pytest.mark.parametrize(
+    ("place", "expected"), [("start", [A, C, B, D]), ("end", [B, D, A, C]), ("2", [B, A, C, D])]
+)
+def test_move_to_a_place_in_another_playlist(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str], place: str, expected: list[str]
+) -> None:
+    """They stay together, and one undo takes both back."""
+    write(cfg, "Mix", A, C)
+    write(cfg, "Gym", B, D)
+    data = call(cfg, capsys, "playlist", "move", "--into=Gym", f"--at={place}", "--", "Mix", "1", "2")["data"]
+    assert files(cfg, "Gym") == expected and files(cfg, "Mix") == []
+    assert cli(cfg, "undo", "--", *data["changed"]) == 0
+    assert files(cfg, "Gym") == [B, D] and files(cfg, "Mix") == [A, C]
+
+
+def test_what_the_other_playlist_has_only_leaves_this_one(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Undoing the other one too would take back an older change of it."""
+    write(cfg, "Mix", A, B, A)
+    write(cfg, "Gym", A)
+    data = call(cfg, capsys, "playlist", "move", "--into=Gym", "--", "Mix", "1", "3")["data"]
+    assert (data["moved"], data["changed"]) == ([A, A], ["Mix"])
+    assert files(cfg, "Mix") == [B] and files(cfg, "Gym") == [A]
+    assert len(Snapshots(cfg.state_dir).list("Gym")) == 1
+
+
+def test_move_into_a_new_playlist_and_back(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+    write(cfg, "Mix", A, B, A)
+    data = call(cfg, capsys, "playlist", "move", "--into=New", "--", "Mix", "1", "3")["data"]
+    assert files(cfg, "New") == [A] and files(cfg, "Mix") == [B]
+    assert cli(cfg, "undo", *data["changed"]) == 0
+    assert names(cfg) == ["Mix"] and files(cfg, "Mix") == [A, B, A]
+
+
+def test_a_smart_playlist_takes_no_songs(
+    cfg: MusicConfig, sandbox: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(cfg, "Mix", A)
+    cfg = extend(sandbox, '\n[smart."Loud"]\nartist = ["Alpha"]\n')
+    before = tree(cfg.playlists_dir)
+    error = call(cfg, capsys, "playlist", "move", "--into=loud", "--", "Mix", "1", code=2)["error"]
+    assert "smart playlist" in error["message"]
+    assert tree(cfg.playlists_dir) == before
+
+
+@pytest.mark.parametrize(
+    ("name", "why"), [("Loud", "smart playlist"), ("Monday Recommendation", "every week")]
+)
+def test_songs_are_not_ordered_where_tarab_orders_them(
+    cfg: MusicConfig, sandbox: Path, capsys: pytest.CaptureFixture[str], name: str, why: str
+) -> None:
+    """A rename makes the one of a day the user's."""
+    write(cfg, name, A, B)
+    cfg = extend(sandbox, '\n[smart."Loud"]\nartist = ["Alpha"]\n')
+    error = call(cfg, capsys, "playlist", "move", "--to=end", "--", name.lower(), "1", code=2)["error"]
+    assert why in error["message"] and files(cfg, name) == [A, B]
+    if name != "Loud":
+        assert cli(cfg, "playlist", "rename", name, "Kept") == 0
+        assert cli(cfg, "playlist", "move", "--to=end", "--", "Kept", "1") == 0
+        assert files(cfg, "Kept") == [B, A]
+
+
+def test_a_crash_between_the_two_playlists_loses_no_song(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write(cfg, "Mix", A, B)
+    save = PlaylistStore.save
+
+    def crash(store: PlaylistStore, name: str, *args: Any, **options: Any) -> Any:
+        if name == "Mix":
+            raise KeyboardInterrupt
+        return save(store, name, *args, **options)
+
+    with monkeypatch.context() as broken:
+        broken.setattr(PlaylistStore, "save", crash)
+        with pytest.raises(KeyboardInterrupt):
+            move_into(open_app(cfg).store, "Mix", [1], "Gym")
+    assert files(cfg, "Mix") == [A, B] and files(cfg, "Gym") == [A]
+    assert cli(cfg, "playlist", "move", "--into=Gym", "--", "Mix", "1") == 0
+    assert files(cfg, "Mix") == [B] and files(cfg, "Gym") == [A]

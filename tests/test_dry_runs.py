@@ -100,7 +100,7 @@ def test_a_sync_that_changes_only_the_order(
 
 
 def test_a_repair(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
-    pin_track(cfg.state_dir, "Mix", "Gone.mp3", "Gone", 1)
+    pin_track(cfg.state_dir, "Mix", "Gone.mp3", "Gone", 1, position="end")
     [found] = preview(cfg, capsys, "doctor", "--fix", "--only", "pins")
     assert found["what"] == "fix 1 problem" and "Gone" in found["items"][0]
 
@@ -143,7 +143,7 @@ def test_a_push_and_a_pull(cfg: MusicConfig, ytmusic: YTMusic, capsys: pytest.Ca
 
 
 def test_people_read_the_same(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
-    pin_track(cfg.state_dir, "Mix", "Gone.mp3", "Gone", 1)
+    pin_track(cfg.state_dir, "Mix", "Gone.mp3", "Gone", 1, position="end")
     command = ("-c", str(cfg.path), "-n", "doctor", "--fix", "--only", "pins")
     main([*command])
     assert capsys.readouterr().out.startswith("Would fix 1 problem\n    ")

@@ -1,4 +1,4 @@
-//! Commands that change something: what they say when they are done, and undo.
+//! Commands that change something: what they say when they are done.
 
 use std::fmt::Display;
 
@@ -7,18 +7,57 @@ use serde_json::Value;
 
 use super::envelope::Envelope;
 use super::job_report::report;
-use super::library::Source;
 use super::message::{Toast, message};
 use super::model::Model;
 use super::problem::Problem;
-use super::queue::Queue;
-use super::shared::{Shared, Undo};
-use super::suggestions::Suggestions;
-use crate::args;
+use super::shared::Shared;
+use super::undo::Undo;
 use crate::nav::Command;
 use crate::text::count_tracks;
 
+/// A change of what the file of a song says. It can be taken back.
+pub(super) struct FileChange {
+    pub args: Vec<String>,
+    /// What is said when it is done.
+    pub done: String,
+    /// The name of the button that takes it back.
+    pub next: &'static str,
+    pub undo: Undo,
+}
+
 impl Shared {
+    /// Makes `change`, then does `then`. Why it failed is said by the dialog that waits for it, or by the page.
+    pub(super) fn change_file(
+        &mut self,
+        ui: &Ui<'_>,
+        change: FileChange,
+        then: impl FnOnce(&mut Model, &mut Ui<'_>) + Send + 'static,
+    ) {
+        let FileChange { args, done, next, undo } = change;
+        self.change(ui, args, move |model, ui, result| {
+            match result.map_err(Problem::from).and_then(Envelope::worked) {
+                Ok(_) => {
+                    model.shared.stale = true;
+                    drop(model.shared.say_changed(ui, &done, next, undo));
+                    then(model, ui);
+                }
+                Err(error) => model.shared.error = Some(error),
+            }
+        });
+    }
+
+    /// Says `done` with a button for `undo`. All changes have one key: an older message would undo the newer change.
+    pub(super) fn say_changed<'u, 'a>(
+        &mut self,
+        ui: &'u mut Ui<'a>,
+        done: &str,
+        next: &str,
+        undo: Undo,
+    ) -> Toast<'u, 'a> {
+        self.undo = Some(undo);
+        message(ui, done).success().action(next, Command::Undo).key("edit")
+    }
+
     /// Says `done` with a button that opens `playlist`. One such message shows at a time.
     pub(super) fn offer_playlist<'u, 'a>(
         &mut self,
@@ -77,6 +116,13 @@ impl Shared {
         self.edit_then(ui, playlist, args, |_| done, |_, _, _| {});
     }
 
+    /// The same for a command that changes all of these `playlists`.
+    pub(super) fn edit_all(&mut self, ui: &Ui<'_>, playlists: Vec<String>, args: Vec<String>, done: String) {
+        self.change(ui, args, move |model, ui, result| {
+            model.shared.edited(ui, playlists, &done, "Undo", result);
+        });
+    }
+
     /// `done` and `then` get the playlist's name as it was saved: Tarab changes one that no file can have.
     pub fn edit_then(
         &mut self,
@@ -90,13 +136,14 @@ impl Shared {
         self.change(ui, args, move |model, ui, result| {
             let saved = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
             let saved = saved.unwrap_or(&playlist).to_owned();
-            if model.shared.edited(ui, saved.clone(), &done(&saved), "Undo", result) {
+            if model.shared.edited(ui, vec![saved.clone()], &done(&saved), "Undo", result) {
                 then(model, ui, saved);
             }
         });
     }
 
-    /// Runs `args`, which add songs to the end of `playlist`, and says how many are new there.
+    /// Runs `args`, which add songs to `playlist` where the setting `library.add_to` says, and tells how many are
+    /// new there.
     ///
     /// When nothing was changed there is no Undo, which would take back an older change.
     pub fn add_songs(&mut self, ui: &Ui<'_>, playlist: &str, args: Vec<String>) {
@@ -115,7 +162,7 @@ impl Shared {
                     let songs = added.map_or("songs".to_owned(), |(added, _)| count_tracks(added));
                     shared.edited(
                         ui,
-                        playlist.clone(),
+                        vec![playlist.clone()],
                         &format!("Added {songs} to {playlist}"),
                         "Undo",
                         result,
@@ -125,49 +172,19 @@ impl Shared {
         });
     }
 
-    /// Restores what was changed last; for a playlist, tags or the queue a second time, the change itself.
-    pub fn undo(&mut self, ui: &mut Ui<'_>, queue: &mut Queue, suggestions: &Suggestions) {
-        match self.undo.clone() {
-            Some(Undo::Playlist(playlist)) if !self.editing => self.undo_in(ui, playlist, "Redo"),
-            Some(Undo::Tags(file)) if !self.editing => self.undo_tags(ui, file),
-            Some(Undo::Themes) if !self.editing => self.undo_themes(ui),
-            Some(Undo::Queue) => queue.undo(ui, self),
-            Some(Undo::Dismissed(url)) => suggestions.restore(ui, self, url),
-            _ => {}
-        }
-    }
-
-    /// Restores `playlist` as it was before its last change.
-    pub fn undo_in(&mut self, ui: &mut Ui<'_>, playlist: String, next: &'static str) {
-        let args = args!["undo", "--", playlist.as_str()];
-        self.change(ui, args, move |model, ui, result| {
-            let restored = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
-            let restored = restored.unwrap_or(&playlist).to_owned();
-            let done = format!("Undid the last change of {restored}");
-            if model.shared.edited(ui, restored.clone(), &done, next, result) && restored != playlist {
-                model.shared.renamed.push((playlist.clone(), restored.clone()));
-                if model.browse.source == Source::Playlist(playlist) {
-                    model.open(ui, Source::Playlist(restored));
-                }
-            }
-        });
-    }
-
     /// Offers to undo a change that a job made to `playlist`.
     pub fn changed(&mut self, ui: &mut Ui<'_>, playlist: &str, done: &str) {
         self.stale = true;
-        self.undo = Some(Undo::Playlist(playlist.to_owned()));
-        message(ui, done).success().action("Undo", Command::Undo).key("edit");
+        drop(self.say_changed(ui, done, "Undo", Undo::Playlists(vec![playlist.to_owned()])));
     }
 
     /// Reports a finished change; false when it failed.
     ///
-    /// The list is read again after an error too: part of the change may have been made. All changes have one
-    /// key: an older toast would undo the newer change.
-    fn edited(
+    /// The list is read again after an error too: part of the change may have been made.
+    pub(super) fn edited(
         &mut self,
         ui: &mut Ui<'_>,
-        playlist: String,
+        playlists: Vec<String>,
         done: &str,
         next: &str,
         result: Result<Envelope, String>,
@@ -175,15 +192,16 @@ impl Shared {
         self.stale = true;
         match result.map_err(Problem::from).and_then(Envelope::worked) {
             Ok(envelope) => {
-                if let Some(why) = nothing_done(&envelope.data, &playlist) {
+                if let Some(why) = nothing_done(&envelope.data, &playlists[0]) {
                     message(ui, why).key("edit");
                     return true;
                 }
-                self.undo = Some(Undo::Playlist(playlist));
+                let changed = names(&envelope.data["changed"]);
+                let undo = Undo::Playlists(if changed.is_empty() { playlists } else { changed });
                 let mut notes = envelope.meta.warnings.clone();
                 notes.extend(counts(&envelope.data));
                 let keep = !envelope.meta.warnings.is_empty();
-                let toast = message(ui, done).success().action(next, Command::Undo).key("edit");
+                let toast = self.say_changed(ui, done, next, undo);
                 let toast = if notes.is_empty() { toast } else { toast.description(notes.join("\n")) };
                 if keep {
                     toast.persistent();
@@ -196,6 +214,11 @@ impl Shared {
             }
         }
     }
+}
+
+/// A list of names in an answer.
+fn names(data: &Value) -> Vec<String> {
+    data.as_array().into_iter().flatten().filter_map(|name| name.as_str().map(str::to_owned)).collect()
 }
 
 /// Says how saving the playlist `name` went; a part of it may be missing.

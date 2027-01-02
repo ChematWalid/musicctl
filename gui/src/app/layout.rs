@@ -22,8 +22,6 @@ use crate::screens::programs;
 use crate::screens::refused::Listening;
 use crate::screens::setup;
 use crate::screens::tracks::Songs;
-use crate::state::asked::SongAction;
-use crate::state::browse::Browse;
 use crate::state::covers::Art;
 use crate::state::dismiss::{Dismissible, PlayingView};
 use crate::state::message::{hide_toasts, message};
@@ -59,7 +57,7 @@ impl Gui {
                         self.content(ui, width, tint);
                     });
                     self.error(ui);
-                    say_why_fixed(ui, &self.model.browse, &mut self.tracks.drag_refused);
+                    say_why_fixed(ui, &self.model, &mut self.tracks.drag_refused);
                     messages(ui, self.shared.questions.in_front);
                 });
                 self.follow_wish(ui);
@@ -75,6 +73,7 @@ impl Gui {
         self.updates(ui);
         let Model { shared, smart, forms, versions, .. } = &mut self.model;
         dialogs(ui, shared, smart, forms, versions);
+        self.lyrics_dialog(ui);
         shortcut_list(ui);
         self.window_buttons(ui, true);
     }
@@ -193,7 +192,7 @@ impl Gui {
             PlayerEvent::Like => self.like_playing(ui),
             PlayerEvent::Song(action) => self.on_playing(ui, action),
             PlayerEvent::Open(source) => self.open(ui, source),
-            PlayerEvent::Drop => shared.drop_on(ui, SongAction::Queue),
+            PlayerEvent::Drop(deed) => shared.let_go(ui, deed),
             PlayerEvent::Previous => shared.control(ui, args!["previous"]),
             PlayerEvent::Toggle => player.toggle(ui, shared),
             PlayerEvent::Next => shared.control(ui, args!["next"]),
@@ -281,9 +280,9 @@ fn move_keys(ui: &Ui<'_>) -> MoveKeys {
 }
 
 /// Says it once after somebody tried to drag a song of a sorted playlist, which `refused` notes.
-fn say_why_fixed(ui: &mut Ui<'_>, browse: &Browse, refused: &mut bool) {
+fn say_why_fixed(ui: &mut Ui<'_>, model: &Model, refused: &mut bool) {
     if std::mem::take(refused)
-        && let Some(why) = browse.why_fixed()
+        && let Some(why) = model.browse.why_fixed(&model.shared)
     {
         message(ui, why).action("Own order", Command::OwnOrder).key("order");
     }

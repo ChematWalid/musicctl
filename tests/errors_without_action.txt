@@ -116,6 +116,10 @@ services/queue.py undo 1
 
 # Message only: a file of the user does not fit: only the user has the right one
 backup/archive.py read_archive 1
+backup/archive.py _picture 1
+ops/playlist_covers.py read_picture 2
+services/upright.py _copy 1
+services/upright.py showable 1
 backup/create.py create_backup 2
 backup/restore.py _config_after 1
 backup/restore.py apply_restore 1
@@ -174,7 +178,7 @@ ops/entries.py _warn_unpinned 1
 ops/library/clearing.py clear 1
 ops/library/folders.py refuse_inside 1
 ops/likes.py _warn_synced 1
-ops/playlists.py _free_name 2
+ops/playlists.py free_name 2
 ops/playlists.py _warn_config_uses 1
 ops/playlists.py _warn_overwritten 2
 ops/playlists.py _warn_services 1
@@ -217,6 +221,7 @@ query/checker.py step 1
 query/checker.py steps 5
 query/playing.py _start 1
 query/playing.py check_options 2
+query/sources.py _files 1
 query/sources.py _from 1
 query/text.py _rows 1
 query/text.py read_tracks 2
@@ -257,10 +262,18 @@ commands/export.py run 2
 commands/library.py check 4
 commands/likes.py _current 1
 commands/list_cmd.py selection 3
-commands/lyrics.py _check_or_fix 1
+commands/lyrics.py _clearly_named 1
 commands/lyrics.py _live 2
 commands/lyrics.py _plugin 1
-commands/lyrics.py run 1
+commands/lyrics.py run 2
+commands/lyrics_by_hand.py _given 3
+commands/lyrics_by_hand.py _only 1
+commands/lyrics_by_hand.py remove_songs 1
+lyrics/told.py _ms 2
+lyrics/told.py _text 1
+lyrics/told.py checked 3
+lyrics/told.py from_json 1
+lyrics/told.py from_lrc 2
 commands/phone.py _password 1
 commands/phone.py _serve 1
 commands/phone.py check 1
@@ -296,8 +309,11 @@ commands/sync.py selected_sources 1
 commands/tag.py check 3
 commands/theme.py check 4
 commands/timer.py check 2
-commands/undo.py _undo_playlist 1
-commands/undo.py check 2
+commands/undo.py _named 1
+commands/undo.py check 3
+ops/entries.py check_by_hand 2
+ops/move_into.py _check_target 1
+ops/undo.py _check 1
 commands/update.py check 2
 commands/wrapped.py _save 1
 commands/wrapped.py check 1
@@ -326,14 +342,14 @@ core/store.py load_required 1
 download/providers.py video_url 1
 history/everything.py to_scrobble 1
 history/scrobble.py targets 1
-ops/entries.py _indexes 1
+ops/entries.py indexes 1
 ops/entries.py sort 1
 ops/keep_day.py find_day 1
 ops/library/folders.py use 2
 ops/likes.py change 1
-ops/playlists.py _free_name 1
+ops/playlists.py free_name 1
 ops/playlists.py usable_name 2
-ops/undo.py undo_last 1
+ops/undo.py _last 1
 query/actions.py _nothing 1
 query/text.py find_tracks 1
 registry.py get 1
@@ -343,7 +359,7 @@ services/covers.py covers 1
 services/home.py sections 1
 services/home.py songs_of 1
 services/setup.py look_for_songs 1
-tagging/edit.py _song 1
+tagging/edit.py song_of 1
 tagging/edit.py checked 2
 tagging/edit.py last 1
 themes/editing.py _free_name 1
@@ -393,6 +409,8 @@ ops/config_file.py restore 2
 ops/library/moving.py give_up 1
 services/watch.py watch 1
 themes/changes.py undo 1
+lyrics/by_hand.py remove 1
+lyrics/by_hand.py undo 1
 
 # Message only: the user stopped it
 cli.py dispatch 1
@@ -446,8 +464,9 @@ core/tag_writing.py _editing 1
 core/toml.py set_key 1
 history/imported.py _texts 2
 history/journal.py _play 1
-lyrics/files.py _write_tags 1
+lyrics/embedded.py _save 1
 lyrics/files.py embed 1
+core/playlist_covers.py checked_images 1
 services/daily_runs.py parse 1
 ops/trash.py _read 1
 phone/login.py __init__ 1
@@ -550,9 +569,10 @@ sinks/termusic.py refresh 1
 smart/rules.py parse_rule 6
 
 # Message only: tells another error with its action, or a rule written by hand that is left out
+commands/show.py _lyrics_from 1
 commands/smart.py _labels 1
-smart/rules.py configured_rules 1
 smart/refresh.py refresh_rules 1
+smart/rules.py configured_rules 1
 
 # Message only: a player or another program refuses: the button would do the same again
 phone/refreshing.py _refresh 1

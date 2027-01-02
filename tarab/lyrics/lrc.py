@@ -6,6 +6,9 @@ import re
 from dataclasses import dataclass
 
 _STAMP = re.compile(r"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")
+_TIMES_IN_FRONT = re.compile(rf"^(?:{_STAMP.pattern}\s*)+")
+_HEAD = re.compile(r"^\[[A-Za-z#][^\]:]*:[^\]]*\]$")
+"""What is no lyrics, such as `[ar:Juno Reed]`."""
 _OFFSET = re.compile(r"^\[offset:\s*([+-]?\d+)\]", re.IGNORECASE | re.MULTILINE)
 _WORD_STAMP = re.compile(r"<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>")
 
@@ -27,6 +30,12 @@ def _to_ms(minutes: str, seconds: str) -> int:
     return round((int(minutes) * 60 + float(seconds.replace(":", "."))) * 1000)
 
 
+def stamp(ms: int) -> str:
+    """A time as LRC writes it, without its brackets."""
+    minutes, rest = divmod(ms, 60_000)
+    return f"{minutes:02d}:{rest / 1000:05.2f}"
+
+
 def is_synced(text: str) -> bool:
     """Whether `text` contains LRC timestamps."""
     return bool(_STAMP.search(text))
@@ -46,13 +55,23 @@ def parse(text: str) -> list[LyricLine]:
     return sorted(lines, key=lambda line: line.ms)
 
 
+def unreadable(text: str) -> tuple[int, str] | None:
+    """
+    The number of the first line from which `parse` would lose words, and the line; None when there is none.
+
+    Words are lost without a time in front of them, and before a second time.
+    """
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.removeprefix("\ufeff").strip()
+        words = _TIMES_IN_FRONT.sub("", line, count=1)
+        if words and not _HEAD.match(line) and (words == line or _STAMP.search(words)):
+            return number, line
+    return None
+
+
 def render(lines: list[LyricLine]) -> str:
     """LRC text for `lines`."""
-    out = []
-    for line in lines:
-        minutes, rest = divmod(line.ms, 60_000)
-        out.append(f"[{minutes:02d}:{rest / 1000:05.2f}]{line.text}")
-    return "\n".join(out) + "\n"
+    return "\n".join(f"[{stamp(line.ms)}]{line.text}" for line in lines) + "\n"
 
 
 def current_index(lines: list[LyricLine], ms: int) -> int:

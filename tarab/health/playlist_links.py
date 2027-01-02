@@ -13,6 +13,11 @@ from ..platform.names import same_file
 from ..ui.plural import count
 from .base import CHECKS, Finding
 
+REPAIR = (
+    "The repair makes the links in the folder of the playlist again, and deletes those that do not belong there. "
+    "No song goes."
+)
+
 
 def _expected(app: App, entries: list[PlaylistEntry], folder: Path) -> set[str]:
     """The names of the links that `folder` should have; none when it cannot have any."""
@@ -30,6 +35,20 @@ def _unplugged(app: App, entries: list[PlaylistEntry]) -> set[str]:
         for i, song in songs
         if song.is_symlink() and not song.exists()
     }
+
+
+def _told(missing: set[str], stray: set[str], broken: set[str]) -> str:
+    """How many links are wrong, and in which way."""
+    ways = (
+        (len(missing), "is missing", "are missing"),
+        (len(stray), "does not belong there", "do not belong there"),
+        (len(broken), "leads nowhere", "lead nowhere"),
+    )
+    told = [(number, one if number == 1 else several) for number, one, several in ways if number]
+    first, *rest = told
+    return ", ".join(
+        [f"{count(first[0], 'link')} {first[1]}", *(f"{number} {is_so}" for number, is_so in rest)]
+    )
 
 
 class PlaylistLinksCheck:
@@ -69,9 +88,10 @@ class PlaylistLinksCheck:
                     Finding(
                         self.name,
                         "warning",
-                        f"{name}: {len(missing)} missing, {len(stray)} stray, {count(len(broken), 'broken link')}",
+                        f"The folder of {name} does not match its playlist: {_told(missing, stray, broken)}.",
                         name,
                         True,
+                        advice=REPAIR,
                     )
                 )
         return findings
@@ -81,7 +101,7 @@ class PlaylistLinksCheck:
             return []
         modes = f"{', '.join(LINK_MODES)} or {NO_LINKS}"
         text = f"Playlists have no folders, since sync.link_mode is {mode!r}. It can be {modes}."
-        return [Finding(self.name, "warning", text, action="edit_settings")]
+        return [Finding(self.name, "warning", text, action="edit_settings", setting="sync.link_mode")]
 
     def fix(self, app: App, findings: list[Finding]) -> int:
         """Re-save each playlist, which recreates and prunes links."""

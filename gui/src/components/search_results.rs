@@ -43,7 +43,7 @@ pub fn search_results(
     ui: &mut Ui<'_>,
     groups: &mut [Group],
     (only, playlists): (Option<Kind>, &[Playlist]),
-    mut art: impl FnMut(&Ui<'_>, &str) -> Art,
+    mut art: impl FnMut(&Ui<'_>, Kind, &Named) -> Art,
     mut songs: impl FnMut(&mut Ui<'_>, &mut Browse) -> Response,
 ) -> Results {
     let mut results = Results::default();
@@ -64,7 +64,7 @@ pub fn search_results(
                     }
                     Items::Names(names) => {
                         for named in names.iter() {
-                            let art = art(ui, &named.file);
+                            let art = art(ui, kind, named);
                             let (event, keys) = row(ui, (kind, named), &art, playlists);
                             results.first.get_or_insert(keys);
                             results.event = event.or(results.event.take());

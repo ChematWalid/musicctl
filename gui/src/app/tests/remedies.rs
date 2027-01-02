@@ -1,10 +1,11 @@
 //! What helps, as a button beside a message.
 
 use super::features::{answer, until, until_called};
+use super::gallery::look_in_sizes;
 use super::settings::is_open;
 use super::*;
 use crate::state::problem::{Action, Problem};
-use crate::state::remedy::remedy;
+use crate::state::remedy::ways;
 
 /// The app after the button for `action` in the message of an error was used.
 fn used(action: Action) -> (Arc<Fake>, Harness<Gui>) {
@@ -16,7 +17,7 @@ fn used(action: Action) -> (Arc<Fake>, Harness<Gui>) {
     until(&mut harness, "It is not so.");
     harness.settle();
     harness.frame();
-    harness.click(Role::Button, remedy(action).unwrap().0);
+    harness.click(Role::Button, ways(action)[0].0);
     harness.settle();
     (client, harness)
 }
@@ -30,6 +31,8 @@ fn an_action_leads_to_its_page() {
         (Action::InstallPrograms, Page::Programs),
         (Action::UpdatePrograms, Page::Programs),
         (Action::AddSong, Page::Discover),
+        (Action::FindDuplicates, Page::Upkeep),
+        (Action::ShowActivity, Page::Activity),
     ] {
         let (_, mut harness) = used(action);
         draw_until(&mut harness, "the page", |harness| harness.app.page == page);
@@ -51,7 +54,8 @@ fn an_action_that_is_a_command_runs_it() {
         (Action::CountPlays, "timer enable watch"),
         (Action::RefreshPlayers, "players sync"),
         (Action::RestoreConfig, "config restore"),
-        (Action::PruneOrphans, "--dry-run sync --prune-orphans"),
+        (Action::PreviewSync, "--dry-run sync --prune-orphans"),
+        (Action::FindDuplicates, "duplicates"),
     ] {
         let (client, mut harness) = used(action);
         assert_eq!(until_called(&client, &mut harness, line)[0], line);
@@ -78,6 +82,34 @@ fn a_problem_of_the_library_has_its_button() {
     harness.settle();
     assert_eq!(harness.app.page, Page::Upkeep);
     assert!(shows(&harness, "mpv is missing"), "the same tab");
+}
+
+#[test]
+fn findings_lead_to_the_search_for_duplicates_and_to_what_runs() {
+    let (client, mut harness) = start();
+    let finding = json!({"severity": "warning", "message": "probable duplicates: A | B", "fixable": false,
+        "song": null, "action": "find_duplicates"});
+    let busy = json!({"severity": "warning", "message": "the library is busy: tarab sync", "fixable": false,
+        "song": null, "action": "show_activity"});
+    answer(&client, "doctor", json!({"findings": [finding, busy]}));
+    answer(&client, "duplicates", json!({"groups": [], "merged": {}, "trash": "", "failed": []}));
+    open_tool(&mut harness, "Maintenance");
+    harness.click(Role::Tab, "Problems");
+    harness.settle();
+    harness.click(Role::Button, "Check");
+    until(&mut harness, "probable duplicates: A | B");
+    harness.settle();
+    look_in_sizes(&mut harness, "problems");
+    calls(&client);
+    harness.click(Role::Button, "Look for duplicates");
+    assert_eq!(until_called(&client, &mut harness, "duplicates"), ["duplicates"]);
+    until(&mut harness, "Finds files with the same recording.");
+    look_in_sizes(&mut harness, "duplicates");
+    harness.click(Role::Tab, "Problems");
+    harness.settle();
+    harness.click(Role::Button, "Show what runs");
+    draw_until(&mut harness, "the activity", |harness| harness.app.page == Page::Activity);
+    look_in_sizes(&mut harness, "activity");
 }
 
 #[test]

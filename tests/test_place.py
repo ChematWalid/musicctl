@@ -107,18 +107,44 @@ def test_moving_into_and_out_of_the_queue() -> None:
         order=(1, 2, 5, 6),
         added={3: "next", 4: "queue"},
     )
-    into = p.move(place, 6, 4)
+    into = p.move(place, {6}, 4)
     assert (names(into), set(into.added)) == ("aBxdqc", {3, 6, 4})
-    out = p.move(place, 3, 6)
+    out = p.move(place, {3}, 6)
     assert (names(out), set(out.added), out.order) == ("aBqcdx", {4}, (1, 2, 5, 6, 3))
-    behind = p.move(place, 6, 5)
+    behind = p.move(place, {6}, 5)
     assert (names(behind), set(behind.added), behind.order) == ("aBxqdc", {3, 4}, (1, 2, 6, 5))
-    last = p.move(place, 3, 4)
+    last = p.move(place, {3}, 4)
     assert (names(last), set(last.added)) == ("aBqxcd", {3, 4})
-    assert names(p.move(place, 2, 6)) == "axqcdB"
+    assert names(p.move(place, {2}, 6)) == "axqcdB"
     for bad in (0, 7):
         with pytest.raises(UsageError):
-            p.move(place, 1, bad)
+            p.move(place, {1}, bad)
+
+
+@pytest.mark.parametrize(
+    ("idents", "position", "songs", "added"),
+    [
+        ({5, 6}, 3, "aBcdxq", {3, 4, 5, 6}),
+        ({5, 6}, 4, "aBxcdq", {3, 4, 5, 6}),
+        ({3, 6}, 4, "aBqxdc", {3, 4}),
+        ({1, 3}, 5, "Bqcdax", {4}),
+        ({1, 6}, 1, "adBxqc", {3, 4}),
+        ({2, 3}, 5, "aqcdBx", {3, 4}),
+        ({3, 4}, 6, "aBcdxq", set()),
+        ({1, 2, 3, 4, 5, 6}, 3, "aBxqcd", {3, 4}),
+    ],
+)
+def test_several_songs_move_together(idents: set[int], position: int, songs: str, added: set[int]) -> None:
+    """They keep the order they have, whatever is between them."""
+    place = Place(
+        tuple(Song(i, f"/x/{c}", c) for i, c in enumerate("abxqcd", 1)),
+        2,
+        order=(1, 2, 5, 6),
+        added={3: "next", 4: "queue"},
+    )
+    moved = p.move(place, idents, position)
+    assert (names(moved), set(moved.added)) == (songs, added)
+    assert names(p.restored(moved, place)) == "aBxqcd"
 
 
 def test_removing_and_undo() -> None:

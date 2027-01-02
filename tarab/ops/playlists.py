@@ -12,6 +12,7 @@ from ..core.favourites import set_favourites
 from ..core.liked import liked_name
 from ..core.manifest import load_manifest, set_pins
 from ..core.naming import sanitize_filename
+from ..core.playlist_covers import PlaylistCovers
 from ..core.store import PlaylistStore
 from ..errors import UsageError
 from ..remotes import forget_bases, linked_remotes, move_bases
@@ -46,7 +47,7 @@ def check_targets(store: PlaylistStore, names: Iterable[str]) -> None:
             usable_name(name)
 
 
-def _free_name(store: PlaylistStore, raw: str, renaming: str = "") -> str:
+def free_name(store: PlaylistStore, raw: str, renaming: str = "") -> str:
     """`raw` as a playlist name that nothing uses yet, except the playlist `renaming` itself."""
     name = usable_name(raw)
     if name == renaming:
@@ -128,11 +129,12 @@ def create(store: PlaylistStore, raw_name: str, dry_run: bool = False) -> str:
         UsageError: If the name is taken (in any case) or unusable.
     """
     cfg = store.cfg
-    name = _free_name(store, raw_name)
+    name = free_name(store, raw_name)
     _warn_overwritten(cfg, name)
     store.save(name, [], dry_run=dry_run, prune=False)
     if not dry_run:
         set_favourites(cfg.state_dir, [name], False)
+        PlaylistCovers(cfg.state_dir).clear([name])
         set_pins(cfg.state_dir, name, [])
         SyncedPlaylists(cfg.state_dir).forget(name)
         forget_bases(cfg.state_dir, name)
@@ -161,7 +163,7 @@ def rename(
     store, cfg, state_dir = app.store, app.cfg, app.cfg.state_dir
     old = store.resolve(raw_old)
     entries = store.load_required(old)
-    new = _free_name(store, raw_new, renaming=old)
+    new = free_name(store, raw_new, renaming=old)
     was_liked = old == liked_name(store)
     synced, pins = SyncedPlaylists(state_dir), load_manifest(state_dir).get(old, [])
     if sources := synced.sources_of(old):
@@ -196,7 +198,7 @@ def rename(
     return old, new
 
 
-def _existing(store: PlaylistStore, raw_names: Iterable[str]) -> list[str]:
+def existing(store: PlaylistStore, raw_names: Iterable[str]) -> list[str]:
     """The names as stored, each once. Raises `PlaylistNotFoundError` if one does not exist."""
     names = list(dict.fromkeys(store.resolve(n) for n in raw_names))
     for name in names:
@@ -213,7 +215,7 @@ def keep_at_top(
     Raises:
         PlaylistNotFoundError: If one does not exist (then nothing changes).
     """
-    names = _existing(store, raw_names)
+    names = existing(store, raw_names)
     if not dry_run:
         set_favourites(store.cfg.state_dir, names, favourite)
     return names
@@ -229,7 +231,7 @@ def delete(app: App, raw_names: Iterable[str], dry_run: bool = False) -> list[st
         PlaylistNotFoundError: If one does not exist (then none is deleted).
     """
     store, cfg = app.store, app.cfg
-    names = _existing(store, raw_names)
+    names = existing(store, raw_names)
     synced = SyncedPlaylists(cfg.state_dir)
     for name in names:
         if sources := synced.sources_of(name):

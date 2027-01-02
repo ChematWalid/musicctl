@@ -31,7 +31,7 @@ log = logging.getLogger("tarab")
 
 DATA = "user-data/musicctl"
 UNDO = "undo.json"
-CHANGES = {"jump": "N", "remove": "N...", "move": "N TO", "clear": "", "undo": ""}
+CHANGES = {"jump": "N", "remove": "N...", "move": "N... TO", "clear": "", "undo": ""}
 """What can be done with the queue, and the values for it. N is a position, or an id of a song."""
 
 
@@ -227,10 +227,10 @@ def remove(cfg: MusicConfig, songs: Collection[str]) -> Status:
     return control.status()
 
 
-def move(cfg: MusicConfig, song: str, position: int) -> Status:
-    """Put a song at `position`. Raises `UsageError` if one of them does not exist."""
+def move(cfg: MusicConfig, songs: Collection[str], position: int) -> Status:
+    """Put songs together at `position`, in the order they have. Raises `UsageError` if one of these does not exist."""
     control = _needed(cfg)
-    _change(control, lambda now: place.move(now, _ident(control, now, song), position))
+    _change(control, lambda now: place.move(now, {_ident(control, now, text) for text in songs}, position))
     return control.status()
 
 

@@ -94,7 +94,7 @@ GROUPS = (
     Group(
         "Library",
         (
-            Section("Your library", ("folders", "library.liked")),
+            Section("Your library", ("folders", "library.add_to", "library.liked")),
             Section("Add songs from a folder", ("add_songs",)),
             Section("Setup", ("setup",)),
             Section("Paths of the folders", ("paths.tracks_dir", "paths.playlists_dir", "paths.state_dir")),

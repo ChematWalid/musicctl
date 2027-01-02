@@ -158,7 +158,7 @@ fn every_card_has_the_menu_of_what_it_is() {
     for (section, card, title, wanted) in [
         (songs("A", 2), "A 0, ليل", "A 0", "Find similar songs"),
         (section("B", "albums", &json!([album])), "Red, Ann", "Red", "Go to artist"),
-        (section("C", "playlists", &json!([playlist])), "Gym", "Gym", "Push to YouTube Music…"),
+        (section("C", "playlists", &json!([playlist])), "Gym", "Gym", "Push or export"),
         (found(2, 9.0), "Found 0, New", "Found 0", "Open in YouTube Music"),
     ] {
         let (_, mut harness) = home(&page(&[section]));

@@ -9,6 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Literal
 
+from ..core.adding import position_for_new
 from ..core.downloading import may_download
 from ..core.fsutil import atomic_write_text
 from ..core.positions import position
@@ -48,10 +49,9 @@ def _add_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("playlists", nargs="+", metavar="[into] PLAYLIST")
     p.add_argument(
         "--at",
-        default="end",
         type=position,
         metavar="POS",
-        help="'start', 'end' or a 1-based index",
+        help="'start', 'end' or a 1-based index (default: as the setting library.add_to says)",
     )
     p.add_argument("--force", action="store_true", help="Add songs that are already in the playlist")
     p.add_argument("--no-pin", action="store_true", help="Do not protect the songs from the next sync")
@@ -68,7 +68,7 @@ def _add(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
         return _nothing("add", tracks, run)
     tracker = ProgressTracker(total=len(tracks), enabled=run.show_progress and not run.dry_run)
     names = [run.store.resolve(name) for name in targets(args.playlists, "into", "to")]
-    wanted = Wanted(run.store, names)
+    place, wanted = position_for_new(run.cfg, args.at), Wanted(run.store, names)
     policy: Literal["allow", "skip"] = "allow" if args.force else "skip"
     with may_download(run.cfg.state_dir, run.lock_timeout):
         entries, refused = localize(run.store, tracks, run.dry_run, tracker, run.writing, playlist=names[0])
@@ -78,7 +78,7 @@ def _add(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
             entries = entries if run.dry_run else still_there(run.store, entries)
             for name in names:
                 result = insert_entries(
-                    run.store, name, entries, args.at, policy, pin=not args.no_pin, dry_run=run.dry_run
+                    run.store, name, entries, place, policy, pin=not args.no_pin, dry_run=run.dry_run
                 )
                 message = f"{name}: added {result['added']}, skipped {result['skipped']}"
                 run.report(

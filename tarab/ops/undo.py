@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,7 +13,8 @@ from ..core.snapshots import Snapshots
 from ..errors import UsageError
 from ..platform.reading import read_text
 from .days import bring_back
-from .playlists import rename
+from .playlist_covers import bring_back as bring_cover_back
+from .playlists import free_name, rename
 
 
 @dataclass(frozen=True)
@@ -32,6 +34,35 @@ class Undone:
     songs: tuple[str, ...] = ()
 
 
+def _last(snaps: Snapshots, name: str) -> Path:
+    available = snaps.list(name)
+    if not available:
+        raise UsageError(f"No snapshot of '{name}' to restore.")
+    return available[-1]
+
+
+def _check(app: App, snaps: Snapshots, names: Sequence[str]) -> None:
+    """Raises `UsageError` unless the last change of each of `names` can be taken back beside the others."""
+    after: dict[str, str] = {}
+    for name in names:
+        renamed = snaps.renamed(_last(snaps, name))
+        previous = free_name(app.store, renamed[0], renaming=name) if renamed else name
+        if other := after.get(previous.casefold()):
+            raise UsageError(f"'{other}' and '{name}' would both be called '{previous}'. Undo one of them.")
+        after[previous.casefold()] = name
+
+
+def undo_all(app: App, snaps: Snapshots, names: Sequence[str], dry_run: bool = False) -> list[Undone]:
+    """
+    `undo_last` for each of `names`.
+
+    Raises:
+        UsageError: If one cannot be restored (then none is).
+    """
+    _check(app, snaps, names)
+    return [undo_last(app, snaps, name, dry_run) for name in names]
+
+
 def undo_last(app: App, snaps: Snapshots, name: str, dry_run: bool = False) -> Undone:
     """
     Restore `name` to before its last change; players are left for the caller to refresh.
@@ -39,10 +70,7 @@ def undo_last(app: App, snaps: Snapshots, name: str, dry_run: bool = False) -> U
     Raises:
         UsageError: If there is nothing to restore.
     """
-    available = snaps.list(name)
-    if not available:
-        raise UsageError(f"No snapshot of '{name}' to restore.")
-    snapshot = available[-1]
+    snapshot = _last(snaps, name)
     if renamed := snaps.renamed(snapshot):
         previous, leave = renamed
         rename(app, name, previous, dry_run, leave)
@@ -68,6 +96,7 @@ def _restore(app: App, snaps: Snapshots, name: str, snapshot: Path, dry_run: boo
     entries = repoint(app.store.from_here(app.store.codec.loads(text)), merged)
     back = bring_back(app.cfg, name, (e.filename for e in entries), dry_run)
     if text:
+        bring_cover_back(app.store, snaps, name, dry_run)
         app.store.save(name, entries, dry_run=dry_run)
     else:
         app.store.delete(name, dry_run=dry_run)

@@ -3,14 +3,11 @@
 use cpui::Ui;
 use serde::Deserialize;
 
-use super::envelope::Envelope;
-use super::message::message;
-use super::model::Model;
+use super::changes::FileChange;
 use super::picked::Named;
-use super::problem::Problem;
-use super::shared::{Shared, Undo};
+use super::shared::Shared;
+use super::undo::Undo;
 use crate::args;
-use crate::nav::Command;
 
 /// Id of the dialog.
 pub const EDIT_TAGS: &str = "edit-tags";
@@ -46,8 +43,6 @@ pub struct TagForm {
     /// What the file says.
     before: Words,
     pub now: Words,
-    /// Why it could not be saved.
-    pub error: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -62,7 +57,7 @@ impl TagForm {
             let values = tags.get(field.id).and_then(|values| values.as_array()).into_iter().flatten();
             values.filter_map(|value| value.as_str()).collect::<Vec<_>>().join("; ")
         });
-        TagForm { song, now: before.clone(), before, error: None }
+        TagForm { song, now: before.clone(), before }
     }
 
     /// Whether something was changed, and nothing that a song needs is empty.
@@ -113,39 +108,17 @@ impl Shared {
 
     /// Writes what was typed. The dialog stays open when that fails.
     pub fn save_tags(&mut self, ui: &Ui<'_>, form: &TagForm) {
-        let title = form.song.title.clone();
-        let done = format!("Saved the tags of {title}");
-        self.change_tags(ui, form.command(), form.song.file.clone(), (done, "Undo"));
+        let done = format!("Saved the tags of {}", form.song.title);
+        let undo = Undo::Tags(form.song.file.clone());
+        self.change_file(ui, FileChange { args: form.command(), done, next: "Undo", undo }, |_, _| {});
+        self.close_when_done(EDIT_TAGS);
     }
 
     /// Makes the tags of `file` what they were before the last change.
     pub fn undo_tags(&mut self, ui: &Ui<'_>, file: String) {
-        let done = "The tags are as they were".to_owned();
-        self.change_tags(ui, args!["undo", format!("--tags={file}")], file, (done, "Redo"));
+        let (args, done) = (args!["undo", format!("--tags={file}")], "The tags are as they were".to_owned());
+        self.change_file(ui, FileChange { args, done, next: "Redo", undo: Undo::Tags(file) }, |_, _| {});
     }
-
-    fn change_tags(
-        &mut self,
-        ui: &Ui<'_>,
-        args: Vec<String>,
-        file: String,
-        (done, next): (String, &'static str),
-    ) {
-        self.change(ui, args, move |model, ui, result| {
-            match result.map_err(Problem::from).and_then(Envelope::worked) {
-                Ok(_) => tags_changed(model, ui, file, &done, next),
-                Err(error) if ui.is_dialog_open(EDIT_TAGS) => model.forms.tags.error = Some(error.text),
-                Err(error) => model.shared.error = Some(error),
-            }
-        });
-    }
-}
-
-fn tags_changed(model: &mut Model, ui: &mut Ui<'_>, file: String, done: &str, next: &str) {
-    ui.close_dialog(EDIT_TAGS);
-    model.shared.stale = true;
-    model.shared.undo = Some(Undo::Tags(file));
-    message(ui, done).success().action(next, Command::Undo).key("edit");
 }
 
 #[cfg(test)]

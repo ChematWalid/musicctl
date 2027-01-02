@@ -78,7 +78,7 @@ def full(sandbox: Path) -> Path:
     for playlist in ("Liked", "حب"):
         files = [str(tracks / f"{n}.mp3") for n in ("Alpha - One", "Beta - Two")]
         for f in files:
-            assert run(sandbox, "add", f, "-p", playlist, "--no-refresh") == 0
+            assert run(sandbox, "add", f, "-p", playlist, "--at", "end", "--no-refresh") == 0
     state = sandbox / "state"
     (state / "tracks_index.json").write_text('{"spotify:1": "Alpha - One.mp3"}')
     (state / "scrobble_state.json").write_text('{"lastfm": "2026-01-01T00:00:00+00:00"}')

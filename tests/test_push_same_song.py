@@ -38,7 +38,13 @@ type Run = Callable[..., tuple[int, dict[str, Any]]]
 def account(cfg: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> YTMusic:
     """The playlist Mix of Alpha - One and Beta - Two (one second each), and an account with these songs."""
     for name in ("Alpha - One", "Beta - Two"):
-        add_track(open_app(cfg).store, "Mix", TrackResult(cfg.tracks_dir / f"{name}.mp3", name, 1), pin=False)
+        add_track(
+            open_app(cfg).store,
+            "Mix",
+            TrackResult(cfg.tracks_dir / f"{name}.mp3", name, 1),
+            pin=False,
+            position="end",
+        )
     service = YTMusic(tmp_path, monkeypatch)
     service.songs = {**service.songs, FILE_ID: "Alpha - One", OTHER_ID: "Alpha - One"}
     service.set(results={"Alpha One": ["v1"]})
@@ -449,7 +455,7 @@ def test_songs_that_are_left_out_are_the_reason_and_named_once(
     sandbox: Path, cfg: MusicConfig, account: YTMusic, capsys: pytest.CaptureFixture[str]
 ) -> None:
     track = TrackResult(cfg.tracks_dir / "Alpha - One.mp3", "Alpha - One", 1)
-    add_track(open_app(cfg).store, "Other", track, pin=False)
+    add_track(open_app(cfg).store, "Other", track, pin=False, position="end")
     account.songs = {**account.songs, "wrong": "Cover Band - One"}
     account.set(results={"Alpha One": ["wrong"]})
     capsys.readouterr()

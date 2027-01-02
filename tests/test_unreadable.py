@@ -66,7 +66,7 @@ STORES: dict[str, Callable[[MusicConfig], object]] = {
     "state/tags_cache.json": lambda cfg: TagCache(cfg.state_dir).scan(cfg.tracks_dir),
     f"state/{covers.FOLDER}/{covers.INDEX}": lambda cfg: covers.covers(cfg, [SONG]),
     "state/tracks_index.json": lambda cfg: load_index(cfg.state_dir),
-    "state/local_additions.json": lambda cfg: pin_track(cfg.state_dir, "Mix", SONG, "A", 1),
+    "state/local_additions.json": lambda cfg: pin_track(cfg.state_dir, "Mix", SONG, "A", 1, position="end"),
     "state/favourites.json": lambda cfg: set_favourites(cfg.state_dir, ["Mix"], True),
     "state/merged_files.json": lambda cfg: record_merged(cfg.state_dir, {"a.mp3": "b.mp3"}),
     "state/scrobble_state.json": lambda cfg: scrobble.load_cursors(cfg),

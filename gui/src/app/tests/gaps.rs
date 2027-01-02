@@ -6,7 +6,7 @@ use super::*;
 use crate::args;
 use crate::nav::Command;
 use crate::state::message::message;
-use crate::state::shared::Undo;
+use crate::state::undo::Undo;
 
 fn previews(client: &Fake, line: &str, would: Value) {
     let envelope = json!({"ok": true, "data": {}, "error": null, "meta": {"warnings": [], "would": would}});
@@ -66,7 +66,7 @@ fn a_message_that_comes_alone_is_seen_and_clicked() {
     calls(&client);
     let (sender, inbox) = std::sync::mpsc::channel::<Task>();
     let usual = std::mem::replace(&mut harness.app.inbox, inbox);
-    harness.app.shared.undo = Some(Undo::Playlist("Mix".into()));
+    harness.app.shared.undo = Some(Undo::Playlists(vec!["Mix".into()]));
     sender.send(Box::new(|_, ui| drop(message(ui, "Changed").action("Undo", Command::Undo)))).unwrap();
     harness.settle();
     harness.app.inbox = usual;
@@ -184,7 +184,7 @@ fn repairs_and_merges_have_a_preview() {
     let finding = json!({"severity": "warning", "message": "Mix: 1 missing file", "fixable": true});
     answer(&client, "doctor", json!({"findings": [finding]}));
     harness.click(Role::Button, "Check");
-    until(&mut harness, "Fix 1…");
+    until(&mut harness, "Fix 1 problem…");
     previews(
         &client,
         "--dry-run doctor",

@@ -117,7 +117,7 @@ LASTING: dict[str, Callable[[MusicConfig], object]] = {
         cfg, cfg.path or Path(), lambda text: text + "\n[plugins]\nenabled = true\n"
     ),
     "secrets": lambda cfg: save(cfg, "listenbrainz.token", cfg.state_dir.name),
-    "pins": lambda cfg: pin_track(cfg.state_dir, "Mix", "a.mp3", "A", 1),
+    "pins": lambda cfg: pin_track(cfg.state_dir, "Mix", "a.mp3", "A", 1, position="end"),
     "playlist": lambda cfg: open_app(cfg).store.write("Mix", []),
 }
 

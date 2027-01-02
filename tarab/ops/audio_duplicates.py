@@ -28,6 +28,7 @@ from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..lyrics.files import sidecar, words_path
 from ..lyrics.offsets import Offsets
+from ..lyrics.origins import Origins
 from ..platform.programs import find_program
 from ..services.ytmusic import PushState
 from ..smart.tags import Tags
@@ -66,10 +67,12 @@ class DuplicateReport:
     Attributes:
         groups: Files that can be merged.
         different_audio: `[file, file]` pairs that look equal by name but sound different.
+        by_sound: Whether the audio was compared, not only names and lengths.
     """
 
     groups: list[DuplicateGroup] = field(default_factory=list)
     different_audio: list[list[str]] = field(default_factory=list)
+    by_sound: bool = False
 
 
 @dataclass
@@ -166,7 +169,7 @@ def find_duplicates(
     suspects = {name for names in by_key.values() if len(names) > 1 for name in names}
     ranked = sorted(suspects, key=lambda n: _quality(tracks_dir / n, tags[n]))
     fingerprints = Fingerprints()
-    report = DuplicateReport()
+    report = DuplicateReport(by_sound=bool(fingerprints.binary))
     taken: set[str] = set()
     for done, keep in enumerate(ranked, start=1):
         progress(done, len(ranked), f"Comparing {keep}")
@@ -231,12 +234,16 @@ def merge_duplicates(store: PlaylistStore, groups: list[DuplicateGroup]) -> Merg
 
 
 def _copy_lyrics(cfg: MusicConfig, merged: Mapping[str, str]) -> None:
-    """Give kept files without `.lrc`/`.words.lrc` those of a duplicate, with its timing correction."""
-    offsets = Offsets(cfg.state_dir)
+    """Give kept files without `.lrc`/`.words.lrc` those of a duplicate, with its timing correction and origin."""
+    offsets, origins = Offsets(cfg.state_dir), Origins(cfg.state_dir)
     for name, kept in merged.items():
         old, new = cfg.tracks_dir / name, cfg.tracks_dir / kept
+        if origins.refuses(new):
+            continue
         if sidecar(old).is_file() and not sidecar(new).exists():
             shutil.copy2(sidecar(old), sidecar(new))
+            if origin := origins.noted(name):
+                origins.note(kept, origin)
             if offset := offsets.get(str(old)):
                 offsets.set(str(new), offset)
         if words_path(old).is_file() and not words_path(new).exists():

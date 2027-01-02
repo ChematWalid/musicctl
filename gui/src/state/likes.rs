@@ -12,7 +12,8 @@ use super::message::message;
 use super::model::Model;
 use super::picked::{Named, Picked};
 use super::problem::Problem;
-use super::shared::{Shared, Undo};
+use super::shared::Shared;
+use super::undo::Undo;
 use crate::args;
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -123,7 +124,7 @@ impl Model {
         shared.likes.settle(files, like, result.is_ok());
         match result {
             Ok((playlist, warnings)) => {
-                shared.undo = Some(Undo::Playlist(playlist.clone()));
+                shared.undo = Some(Undo::Playlists(vec![playlist.clone()]));
                 shared.stale = true;
                 if !like && self.browse.source == Source::Playlist(playlist.clone()) {
                     shared.changed(ui, &playlist, &format!("Removed from {playlist}"));

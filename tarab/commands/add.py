@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from ..core.adding import position_for_new
 from ..core.config import MusicConfig
 from ..core.fsutil import file_named
 from ..core.models import TrackResult
@@ -48,7 +49,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         help="Add all songs from existing playlists",
     )
     add_target_playlists(p, required=True, help_text="Target playlists")
-    add_position(p, "Position: 'start', 'end' (default), or 1-based index")
+    add_position(p, "Position: 'start', 'end', or 1-based index")
     add_dup_flags(p)
     search = p.add_mutually_exclusive_group()
     search.add_argument("--yt", action="store_true", help="Search on YouTube only, not with spotDL")
@@ -65,7 +66,7 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
 
 def add_piped(ctx: Context) -> int:
     """`PRODUCER | tarab add -p NAME`: add every track read from stdin, in order."""
-    args = ctx.args
+    args, place = ctx.args, position_for_new(ctx.cfg, ctx.args.at)
     tracks, wanted = read_tracks(ctx.store), Wanted(ctx.store, args.playlist)
     entries, refused = localize(
         ctx.store, tracks, ctx.dry_run, ctx.progress(len(tracks)), ctx.changing, playlist=args.playlist[0]
@@ -78,7 +79,7 @@ def add_piped(ctx: Context) -> int:
                 ctx.store,
                 name,
                 entries,
-                position=args.at,
+                position=place,
                 dup_mode=dup_mode(args, default="skip"),
                 pin=not args.no_pin,
                 dry_run=ctx.dry_run,
@@ -98,7 +99,7 @@ def add_piped(ctx: Context) -> int:
 
 
 def _add_to_targets(
-    ctx: Context, track: TrackResult, policy: DuplicatePolicy
+    ctx: Context, track: TrackResult, policy: DuplicatePolicy, place: str
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """What happened in each target playlist, and the names of those that changed."""
     results: list[dict[str, Any]] = []
@@ -111,7 +112,7 @@ def _add_to_targets(
             ctx.store,
             raw_name,
             track,
-            position=ctx.args.at,
+            position=place,
             on_duplicate=effective,
             pin=not ctx.args.no_pin,
             dry_run=ctx.dry_run,
@@ -191,7 +192,7 @@ def run(ctx: Context) -> int:
         with ctx.changing():
             return run_merge(ctx, args.from_playlist, args.playlist, policy)
 
-    wanted = Wanted(ctx.store, args.playlist)
+    place, wanted = position_for_new(ctx.cfg, args.at), Wanted(ctx.store, args.playlist)
     try:
         track = _get(ctx)
     except NoSameSongError as exc:
@@ -199,7 +200,7 @@ def run(ctx: Context) -> int:
 
     with ctx.changing():
         wanted.look()
-        results, changed = _add_to_targets(ctx, track, policy)
+        results, changed = _add_to_targets(ctx, track, policy, place)
         refreshed = ctx.refresh(changed)
     lines = [f"Song: {track.path.name} ({'reused' if track.reused else 'downloaded'})"]
     lines += [f"  - {r['playlist']}: {r['status']} at #{r['position']}" for r in results]

@@ -256,7 +256,7 @@ wheels = [
 
 [[package]]
 name = "musicctl"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "." }
 dependencies = [
     { name = "arabic-reshaper" },

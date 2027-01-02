@@ -46,7 +46,7 @@ pub fn list_buttons(ui: &mut Ui<'_>, empty: bool, playing: Option<bool>) -> Opti
 pub struct TrackActions<'a> {
     pub songs: SongMenu<'a>,
     /// What there is besides if they are entries of a playlist.
-    pub entry: Option<InPlaylist>,
+    pub entry: Option<InPlaylist<'a>>,
 }
 
 impl TrackActions<'_> {

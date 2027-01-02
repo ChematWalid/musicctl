@@ -18,7 +18,8 @@
    "front": [],
    "plays": null,
    "last_played": null,
-   "sort_name": "empty"
+   "sort_name": "empty",
+   "cover": null
   },
   {
    "name": "Focus",
@@ -38,7 +39,8 @@
    "front": [],
    "plays": 0,
    "last_played": null,
-   "sort_name": "focus"
+   "sort_name": "focus",
+   "cover": null
   },
   {
    "name": "Gym",
@@ -58,7 +60,8 @@
    "front": [],
    "plays": 142,
    "last_played": 1700000000.5,
-   "sort_name": "gym"
+   "sort_name": "gym",
+   "cover": null
   },
   {
    "name": "The Best",
@@ -78,7 +81,8 @@
    "front": [],
    "plays": 7,
    "last_played": 1600000000,
-   "sort_name": "best"
+   "sort_name": "best",
+   "cover": null
   },
   {
    "name": "ليل",
@@ -98,7 +102,8 @@
    "front": [],
    "plays": 142,
    "last_played": 1700000000.6,
-   "sort_name": "ليل"
+   "sort_name": "ليل",
+   "cover": null
   }
  ],
  "orders": {

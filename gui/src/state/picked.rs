@@ -7,9 +7,11 @@ use super::library::{Details, Source, Track};
 use super::message::message;
 use super::model::Model;
 use super::pipeline::{pick, quote};
+use super::placing::Placed;
 use super::playlists::Target;
 use super::problem::Problem;
 use super::queue::{Place, Queue};
+use super::several::called;
 use super::shared::Shared;
 use crate::args;
 use crate::text::count_tracks;
@@ -30,6 +32,10 @@ pub struct Picked {
     pub order: String,
     /// None: all of `source`.
     pub songs: Vec<Named>,
+    /// They have an order of their own, which is that of `songs`.
+    listed: bool,
+    /// Or all songs of these playlists.
+    playlists: Vec<String>,
 }
 
 impl From<&Track> for Named {
@@ -48,7 +54,13 @@ impl From<&Details> for Named {
 impl Picked {
     /// All of an artist, an album or a playlist.
     pub fn all(source: Source) -> Picked {
-        Picked { source, order: String::new(), songs: Vec::new() }
+        Picked { source, order: String::new(), songs: Vec::new(), listed: false, playlists: Vec::new() }
+    }
+
+    /// These `tracks` of `source`, in this `order`. `None` without any, which would mean all.
+    pub fn of<'a>(source: &Source, order: String, tracks: impl Iterator<Item = &'a Track>) -> Option<Picked> {
+        let songs: Vec<_> = tracks.map(Named::from).collect();
+        (!songs.is_empty()).then(|| Picked { order, songs, ..Picked::all(source.clone()) })
     }
 
     /// One song of the library.
@@ -56,9 +68,26 @@ impl Picked {
         Picked { songs: vec![song], ..Picked::all(Source::Library) }
     }
 
+    /// Songs of the library in the order of something that is no playlist.
+    pub fn listed(songs: Vec<Named>) -> Picked {
+        Picked { listed: songs.len() > 1, songs, ..Picked::all(Source::Library) }
+    }
+
+    /// All songs of these playlists, one after the other.
+    pub fn playlists(names: Vec<String>) -> Picked {
+        Picked { playlists: names, ..Picked::all(Source::Library) }
+    }
+
+    /// Whether they are from the playlist `name`.
+    pub fn is_from(&self, name: &str) -> bool {
+        matches!(&self.source, Source::Playlist(source) if source == name)
+            || self.playlists.iter().any(|playlist| playlist == name)
+    }
+
     /// What people call them.
     pub fn name(&self) -> String {
         match self.songs.as_slice() {
+            [] if !self.playlists.is_empty() => called(&self.playlists),
             [] => self.source.title(),
             [song] => song.title.clone(),
             songs => count_tracks(songs.len()),
@@ -67,6 +96,14 @@ impl Picked {
 
     /// The pipeline that has them.
     pub fn pipeline(&self) -> String {
+        if self.listed {
+            let files: Vec<_> = self.songs.iter().map(|song| quote(&song.file)).collect();
+            return format!("files -- {}", files.join(" "));
+        }
+        if !self.playlists.is_empty() {
+            let names: Vec<_> = self.playlists.iter().map(|name| quote(name)).collect();
+            return format!("list --repeats -- {}", names.join(" "));
+        }
         pick(&self.source, &self.files()) + &self.order
     }
 
@@ -74,21 +111,23 @@ impl Picked {
         self.songs.iter().map(|song| song.file.clone()).collect()
     }
 
-    /// Adds them to the end of a playlist; those that are there already are left out.
+    /// Adds them to a playlist, where the setting `library.add_to` says; those that are there already are left out.
     pub fn add(&self, ui: &mut Ui<'_>, shared: &mut Shared, target: Target) {
         match target {
-            Target::Existing(name) => self.add_to(ui, shared, &name),
+            Target::Existing(name) => self.add_to(ui, shared, &name, None),
             Target::New => {
                 let picked = self.clone();
                 shared.prompt(ui, "New playlist", "Name", "", "Create", move |model, ui, name| {
-                    picked.add_to(ui, &mut model.shared, &name);
+                    picked.add_to(ui, &mut model.shared, &name, None);
                 });
             }
         }
     }
 
-    fn add_to(&self, ui: &Ui<'_>, shared: &mut Shared, playlist: &str) {
-        let pipeline = format!("{} | add -- {}", self.pipeline(), quote(playlist));
+    /// Adds them at this position, as `--at` of `tarab add` has it; `None`: where the setting says.
+    pub(super) fn add_to(&self, ui: &Ui<'_>, shared: &mut Shared, playlist: &str, at: Option<&str>) {
+        let at = at.map_or(String::new(), |at| format!(" --at={at}"));
+        let pipeline = format!("{} | add{at} -- {}", self.pipeline(), quote(playlist));
         shared.add_songs(ui, playlist, args!["query", "--", pipeline]);
     }
 
@@ -113,6 +152,7 @@ impl Model {
             SongAction::PlayNext => picked.enqueue(ui, shared, Place::Next),
             SongAction::Queue => picked.enqueue(ui, shared, Place::End),
             SongAction::Add(target) => picked.add(ui, shared, target),
+            SongAction::AddAt => self.ask_place(ui, Placed::Added(picked.clone()), String::new()),
             SongAction::Like(like) => shared.like(ui, picked.files(), like),
             SongAction::Open(source) => self.open(ui, source),
             SongAction::Similar => self.wish = label.map(Wish::Like),
@@ -126,6 +166,11 @@ impl Model {
                     shared.ask_for_tags(ui, song.clone());
                 }
             }
+            SongAction::EditLyrics => {
+                if let Some(song) = picked.songs.first() {
+                    self.edit_lyrics(ui, song.clone());
+                }
+            }
             SongAction::Reveal => {
                 if let Some(song) = picked.songs.first() {
                     shared.reveal(ui, &song.file);
@@ -136,13 +181,6 @@ impl Model {
 }
 
 impl Shared {
-    /// Does this with the songs that were dropped.
-    pub fn drop_on(&mut self, ui: &mut Ui<'_>, action: SongAction) {
-        if let Some(dragged) = self.dragged.take() {
-            self.later(ui, move |model, ui| model.on_songs(ui, &dragged.picked, action));
-        }
-    }
-
     /// Shows a file of the library in the file manager.
     fn reveal(&self, ui: &Ui<'_>, file: &str) {
         let args = args!["reveal", "--", file];

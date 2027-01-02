@@ -23,6 +23,7 @@ from ..core.damaged import DamagedFileError
 from ..core.fsutil import atomic_write_bytes, atomic_write_text
 from ..core.lock import library_lock
 from ..core.naming import normalize_key
+from ..core.pictures import image_suffix
 from ..download.local import TrackIndex
 from ..download.providers import video_url
 from ..errors import SettingError
@@ -30,7 +31,6 @@ from ..platform.files import remove
 from ..platform.reading import read_json_if_there, read_text
 from ..smart.context import Candidate
 from ..smart.tags import Tags
-from .covers import image_suffix
 
 log = logging.getLogger("tarab")
 

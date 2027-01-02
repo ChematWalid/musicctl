@@ -19,6 +19,7 @@ from .favourites import load_favourites
 from .manifest import load_manifest
 from .models import PlaylistEntry
 from .naming import fold, sort_text
+from .playlist_covers import PlaylistCovers
 from .snapshots import Snapshots
 from .store import PlaylistStore
 
@@ -75,9 +76,10 @@ class PlaylistInfo:
         source: Where a followed one comes from.
         rule: The name of the rule that fills a smart one.
         day: The day of a daily one, `2026-12-23`.
-        front: The first files that are there, whose covers stand for it.
+        front: The first files that are there, whose covers stand for it when it has no `cover`.
         plays / last_played: Of all its songs; None when the history was not read, or never played.
         sort_name: The name as it is compared.
+        cover: The file of the picture that the user chose for it.
     """
 
     name: str
@@ -98,6 +100,7 @@ class PlaylistInfo:
     plays: int | None
     last_played: float | None
     sort_name: str
+    cover: str | None = None
 
 
 def playlist_info(
@@ -110,7 +113,7 @@ def playlist_info(
     """
     state_dir = store.cfg.state_dir
     pins, snapshots = load_manifest(state_dir), Snapshots(state_dir)
-    favourites = load_favourites(state_dir)
+    favourites, covers = load_favourites(state_dir), PlaylistCovers(state_dir)
     files = set(os.listdir(store.cfg.tracks_dir)) if store.cfg.tracks_dir.is_dir() else set()
     found = []
     for name in store.names():
@@ -132,6 +135,7 @@ def playlist_info(
                 rule=origins.smart.get(name.casefold()),
                 day=day.isoformat() if (day := origins.daily.get(name)) else None,
                 sort_name=sort_text(name),
+                cover=covers.told(name),
                 **_counted(store.load(name), files, played),
             )
         )

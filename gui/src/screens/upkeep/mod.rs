@@ -49,7 +49,7 @@ impl Upkeep {
             let ((), area) = area.children_with_response(|ui| match shared.here.tabs.upkeep {
                 Tab::Tags => self.tags.show(ui, shared),
                 Tab::Duplicates => duplicates::show(ui, shared, &mut data.duplicates),
-                Tab::Health => health::show(ui, shared, &mut data.health, listening),
+                Tab::Health => health::show(ui, shared, data, listening),
                 Tab::Lyrics => self.lyrics.show(ui, shared, &mut data.lyrics),
                 Tab::Backup => self.backup.show(ui, shared),
                 Tab::Plugins => plugins::show(ui, shared, &mut data.plugins),

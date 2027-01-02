@@ -10,7 +10,7 @@ use super::super::envelope::Envelope;
 use super::super::message::message;
 use super::super::model::Model;
 use super::super::problem::Problem;
-use super::super::shared::Undo;
+use super::super::undo::Undo;
 use crate::args;
 use crate::nav::Command;
 

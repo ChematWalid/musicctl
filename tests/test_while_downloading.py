@@ -138,7 +138,8 @@ def test_the_library_can_be_changed_while_a_song_is_downloaded(
             assert answer["ok"], (change, answer["error"])
     assert answers[0]["ok"], answers[0]["error"]
     assert files(cfg, "Liked") == ["Alpha - One.mp3"]
-    assert files(cfg, "Mix") == ["Beta - Two.mp3", "Juno Reed - Tide.mp3"]
+    added_later = ["Juno Reed - Tide.mp3", "Beta - Two.mp3"]
+    assert files(cfg, "Mix") == (added_later[::-1] if way == "import" else added_later)
 
 
 def test_a_second_download_says_that_the_first_one_runs(
@@ -263,7 +264,7 @@ def test_one_undo_takes_back_a_whole_list(
 
 def test_an_edit_in_the_middle_of_a_list_can_be_taken_back_by_itself(cfg: MusicConfig) -> None:
     def add(store: PlaylistStore, stem: str) -> None:
-        add_track(store, "Mix", TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 1))
+        add_track(store, "Mix", TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 1), position="end")
 
     user = open_app(cfg).store
     run = user.for_one_undo()

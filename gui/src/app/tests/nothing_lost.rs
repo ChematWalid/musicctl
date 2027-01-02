@@ -238,7 +238,8 @@ fn a_queue_that_gets_shorter_while_a_song_is_dragged_breaks_nothing() {
     harness.press_at(grip);
     harness.move_to((grip.0, grip.1 - 30.0));
     harness.frame();
-    until(&mut harness, "Move “Five”");
+    until(&mut harness, "Move here");
+    assert!(shows(&harness, "Five"));
     answer(&client, "player queue", queue(&["One", "Two"], 1));
     harness.app.queue.tracks.reload();
     wait(&mut harness, |gui| gui.queue.tracks.value.as_ref().is_some_and(|tracks| tracks.len() == 2));

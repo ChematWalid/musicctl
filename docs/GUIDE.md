@@ -102,8 +102,9 @@ tarab like                                                # the song that plays;
 tarab unlike "Artist - Title.mp3"                         # `liked` lists them; config: [library] liked
 tarab reveal "Artist - Title.mp3"                         # its file in the file manager
 tarab add ~/Downloads/song.mp3 -p Liked                  # local file
-tarab add "Artist - Title" -p Liked Party --at start     # several playlists, at the top
+tarab add "Artist - Title" -p Liked Party --at end       # several playlists, at the bottom
 tarab add "..." -p Liked --at 5                          # position 5 (1-based); -1 = last
+tarab config set library.add_to bottom                   # where songs go without --at (default: top)
 tarab add "..." -p Liked --no-dupes | --force | --move   # duplicate handling
 tarab add --from-playlist Gym -p Liked --no-dupes        # whole playlist into another
 tarab add "..." -p Liked --yt                            # force YouTube search
@@ -112,6 +113,7 @@ tarab rm Liked 3                 # remove song #3
 tarab rm Liked "harbour"         # remove every song matching text
 tarab rm "harbour" -p Liked Party  # same, in several playlists
 tarab undo                       # revert the last playlist change (again = redo)
+tarab undo Liked Gym             # the last change of each; if one has none, nothing changes
 tarab undo Liked --list          # how it was before each of its last 20 changes; a list of songs is one
 tarab undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
 ```
@@ -204,7 +206,7 @@ tarab player volume 60          # 0 to 100; also: player mute
 tarab player shuffle smart      # or on, off; also: player repeat all|one|off
 tarab play Gym --next           # after this song, without a break (--queue: after all that was added)
 tarab play Best --source "artist:Juno Reed"  # shown as what plays, instead of the playlist
-tarab player queue              # what comes; also: jump 5, remove 3 4, move 7 2, clear, undo
+tarab player queue              # what comes; also: jump 5, remove 3 4, move 7 8 2 (7 and 8 to 2), clear, undo
 
 tarab search kettle on the hob  # title, artist, album, genre AND lyrics ("..." = phrase)
 tarab search ketle              # No results for "ketle". Showing "kettle".
@@ -312,7 +314,10 @@ tarab playlist create "Road Trip"                  # an empty one
 tarab playlist rename "Road Trip" Driving          # links, pins, undo history and players follow
 tarab playlist delete Driving                      # `tarab undo Driving` brings it back
 tarab playlist move Liked 12 13 --to 1             # positions as `tarab list Liked` shows them
+tarab playlist move Liked 12 13 --into=Gym         # to another playlist; `tarab undo Liked Gym` takes it back
+tarab playlist move Liked 12 13 --into=Gym --at 5  # to the fifth place there
 tarab playlist pin Driving Liked                   # at the top of the window's sidebar; `unpin` takes them down
+tarab playlist cover Driving --image car.jpg       # its own picture, only here; `--no-image`: those of the songs
 tarab playlist sort Liked title                    # for good; `tarab undo Liked` brings the old order back
 tarab playlist drop Liked 7                        # exactly this entry, even if the song is there twice
 ```
@@ -321,6 +326,9 @@ A playlist that comes from Spotify or YouTube Music returns under its old name a
 you rename or delete it only here; the renamed one stays and is yours. Rename it on the service too to
 keep it in sync. Nothing is deleted on a service, and config.toml is not edited: Tarab warns when it
 still uses the old name.
+
+A picture of your own works for every playlist, also for smart, daily and synced ones. Tarab keeps a copy, so the
+original may go, and never sends it to a service.
 
 `duplicates --merge` updates every playlist and never deletes: the replaced files are in
 `~/.local/state/tarab/trash/`. Live, remix and acoustic versions are kept apart. Install
@@ -715,6 +723,7 @@ tarab lyrics fix "Harbour"   # only this song, also when nothing was found for i
 tarab lyrics plugin     # install the cliamp "Lyrics" visualizer, then in cliamp: v (V = fullscreen)
 tarab lyrics            # same view in its own terminal (q quits, +/- fix timing)
 tarab lyrics check      # counts: ready / fixable / machine / plain / missing
+tarab lyrics read "Harbour"    # the lyrics, and who they are from
 ```
 
 - **Alt+y** shows/hides a floating lyrics window (i3 scratchpad: it keeps running while hidden, so it reappears instantly; `q` inside quits).
@@ -722,6 +731,17 @@ tarab lyrics check      # counts: ready / fixable / machine / plain / missing
 - Arabic is joined and right-to-left in both views (the sweep goes right to left). The plugin of cliamp 3 cannot see which terminal it runs in, so tell it under `[plugins.lyrics]` in cliamp's config: `rtl = "kitty"` in kitty (which shapes Arabic itself), `rtl = false` in Konsole and other terminals with full bidi; the default, `"visual"`, suits Alacritty. The plugin of cliamp 2 finds kitty by itself.
 - After updating Tarab, run `tarab lyrics plugin` again and restart cliamp.
 - New downloads get all of this automatically after each sync.
+
+### Correct or remove lyrics
+
+```sh
+tarab lyrics edit "Harbour" --from harbour.lrc   # your version: a .lrc, or a text without times
+tarab lyrics remove "Harbour"                    # the song stays
+tarab undo --lyrics "Juno Reed - Harbour.mp3"    # as it was before (again: redo)
+```
+
+In the GUI it is **Edit lyrics…**, in the menu of a song and on Now playing. It does not matter who the lyrics were from. What you edited is never overwritten, and what you removed stays away
+until you take it back or look for the lyrics of this one song again (`tarab lyrics fix "Harbour"`).
 
 ### No lyrics anywhere? Speech-to-text
 
@@ -737,7 +757,10 @@ tarab list Liked --where has_lyrics:no | tarab lyrics transcribe
 - The result is a guess. With the small `base` model only about half of the words of a clear English
   song were right, and almost none of an Egyptian Arabic one: use `small` or larger, above all for Arabic.
 - Real lyrics are never overwritten, and `lyrics fix` replaces a guess when it finds real ones.
-- After correcting a `.lrc` by hand, delete its first line (`[by:Tarab speech-to-text...]`) so it counts as yours.
+- To let Whisper try again: `tarab lyrics transcribe "harbour" --force --no-fetch`. It only replaces its own lyrics,
+  and `tarab undo --lyrics FILE` brings the ones before back. In the GUI: **Edit lyrics…**, then **Write down again…**.
+- After correcting a `.lrc` in an editor, delete its first line (`[by:Tarab speech-to-text...]`) so it counts as yours,
+  or save it with `tarab lyrics edit`, which does that.
 
 ## 10. Maintenance
 
@@ -1088,7 +1111,7 @@ the same. In a terminal its command is on the line after the text; a program has
 {"ok": false, "command": "push", "data": null,
  "error": {"type": "TarabError", "message": "You are not logged in to YouTube Music.", "exit_code": 1,
            "action": "login_ytmusic"},
- "meta": {"version": "0.5.0", "dry_run": false, "warnings": [], "actions": [], "needs": ""}}
+ "meta": {"version": "0.5.1", "dry_run": false, "warnings": [], "actions": [], "needs": ""}}
 ```
 
 - `error.action` is what the error leads to, or `""`.
@@ -1132,7 +1155,12 @@ the same. In a terminal its command is on the line after the text; a program has
 | `earlier_days` | let the daily playlists that are there now go with their songs, like new ones |
 | `import_history` | read the file with earlier years from Spotify |
 | `next_song` | go on to the next song |
+| `find_duplicates` | songs that may be there twice: compare the files, and merge them |
+| `show_activity` | what runs now, and what Tarab did before |
 | `refresh_players` | tell the players about the playlists again |
+
+Each of the `findings` of `doctor` has such an `action`, a `song` (see `missing-songs`) or `advice`: the next step as a
+sentence, and for one that is `fixable` what the repair does. `setting` is the key of the setting that it is about, or `""`.
 
 A name that a program does not know, from a newer Tarab, is to be treated like `""`.
 

@@ -15,6 +15,7 @@ from typing import Any
 from .core.activity import ActivityLog, Entry
 from .core.config import MusicConfig
 from .core.favourites import favourites_path
+from .core.playlist_covers import covers_path
 from .ops.bring_batch import with_states
 from .services.control import follow
 from .smart.warm import Stamp, stamp
@@ -40,9 +41,10 @@ in a thread of its own until the last client is gone.
 
 
 def _about_playlists(cfg: MusicConfig) -> list[tuple[int, int] | None]:
-    """The state of the files that say more than those of the playlists: the pins, the rules, and the themes."""
+    """The state of the files that say more than those of the playlists: the pins, the covers, the rules, and the themes."""
     found: list[tuple[int, int] | None] = []
-    for path in (favourites_path(cfg.state_dir), cfg.path, *sorted(themes_folder(cfg).glob("*.toml"))):
+    noted = favourites_path(cfg.state_dir), covers_path(cfg.state_dir)
+    for path in (*noted, cfg.path, *sorted(themes_folder(cfg).glob("*.toml"))):
         try:
             st = path.stat() if path else None
         except FileNotFoundError:

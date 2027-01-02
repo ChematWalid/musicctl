@@ -55,7 +55,7 @@ def test_resolve_insert_index_rejects_garbage() -> None:
 
 
 def test_add_creates_hardlink_m3u8_mpd_and_pin(cfg: MusicConfig, store: PlaylistStore) -> None:
-    assert add_track(store, "Liked", _track(cfg, "Alpha - One")) == ("added", 1)
+    assert add_track(store, "Liked", _track(cfg, "Alpha - One"), position="end") == ("added", 1)
     link = store.folder("Liked") / "Alpha - One.mp3"
     assert link.stat().st_ino == (cfg.tracks_dir / "Alpha - One.mp3").stat().st_ino
     assert _files(store, "Liked") == ["Alpha - One.mp3"]
@@ -74,9 +74,11 @@ def test_a_song_has_one_numbered_link_wherever_others_are_added(cfg: MusicConfig
 
 def test_add_duplicate_skip_and_move(cfg: MusicConfig, store: PlaylistStore) -> None:
     for stem in ("Alpha - One", "Beta - Two"):
-        add_track(store, "Liked", _track(cfg, stem), pin=False)
-    assert add_track(store, "Liked", _track(cfg, "Alpha - One"), pin=False)[0] == "skipped"
-    assert add_track(store, "Liked", _track(cfg, "Alpha - One"), on_duplicate="move", pin=False) == (
+        add_track(store, "Liked", _track(cfg, stem), pin=False, position="end")
+    assert add_track(store, "Liked", _track(cfg, "Alpha - One"), pin=False, position="end")[0] == "skipped"
+    assert add_track(
+        store, "Liked", _track(cfg, "Alpha - One"), on_duplicate="move", pin=False, position="end"
+    ) == (
         "moved",
         2,
     )
@@ -84,22 +86,22 @@ def test_add_duplicate_skip_and_move(cfg: MusicConfig, store: PlaylistStore) -> 
 
 
 def test_playlist_names_resolve_case_insensitively(cfg: MusicConfig, store: PlaylistStore) -> None:
-    add_track(store, "Liked", _track(cfg, "Alpha - One"), pin=False)
+    add_track(store, "Liked", _track(cfg, "Alpha - One"), pin=False, position="end")
     assert store.resolve("liked") == "Liked"
     assert store.resolve("New/Name") == "New_Name"
 
 
 def test_slice_exclude_matches_case_insensitively(cfg: MusicConfig, store: PlaylistStore) -> None:
     for stem in ("Alpha - One", "Beta - Two", "Gamma - Three"):
-        add_track(store, "Liked", _track(cfg, stem), pin=False)
-    add_track(store, "Old", _track(cfg, "Beta - Two"), pin=False)
+        add_track(store, "Liked", _track(cfg, stem), pin=False, position="end")
+    add_track(store, "Old", _track(cfg, "Beta - Two"), pin=False, position="end")
     slice_into(open_app(cfg), "liked", "Fresh", SliceSpec(exclude=("old",)), pin=False)
     assert _files(store, "Fresh") == ["Alpha - One.mp3", "Gamma - Three.mp3"]
 
 
 def test_slice_into_existing_playlist_keeps_its_casing(cfg: MusicConfig, store: PlaylistStore) -> None:
-    add_track(store, "Chill", _track(cfg, "Alpha - One"), pin=False)
-    add_track(store, "Liked", _track(cfg, "Beta - Two"), pin=False)
+    add_track(store, "Chill", _track(cfg, "Alpha - One"), pin=False, position="end")
+    add_track(store, "Liked", _track(cfg, "Beta - Two"), pin=False, position="end")
     slice_into(open_app(cfg), "Liked", "chill", SliceSpec(), pin=False)
     assert store.names() == ["Chill", "Liked"]
     assert os.listdir(store.folder("Chill")) == ["Beta - Two.mp3"]
@@ -112,7 +114,7 @@ OWN = "My recording.mp3"
 def gym(cfg: MusicConfig, store: PlaylistStore) -> Path:
     """The folder of a playlist with all four songs, into which the user put a recording and notes."""
     for stem in ("Alpha - One", "Beta - Two", "Gamma - Three", "Delta - Four"):
-        add_track(store, "Gym", _track(cfg, stem), pin=False)
+        add_track(store, "Gym", _track(cfg, stem), pin=False, position="end")
     folder = store.folder("Gym")
     (folder / OWN).write_bytes(b"mine")
     (folder / "notes.txt").write_text("mine")
@@ -161,7 +163,7 @@ def test_what_stays_of_a_deleted_playlist_is_told(
 
 
 def test_the_folder_of_a_playlist_goes_with_it(store: PlaylistStore, cfg: MusicConfig) -> None:
-    add_track(store, "Gym", _track(cfg, "Alpha - One"), pin=False)
+    add_track(store, "Gym", _track(cfg, "Alpha - One"), pin=False, position="end")
     store.delete("Gym")
     assert not store.folder("Gym").exists()
 
@@ -190,14 +192,14 @@ def test_links_of_older_versions_are_still_removed(
     cfg: MusicConfig, store: PlaylistStore, make: Callable[[Path], None]
 ) -> None:
     for stem in ("Alpha - One", "Beta - Two"):
-        add_track(store, "Gym", _track(cfg, stem), pin=False)
+        add_track(store, "Gym", _track(cfg, stem), pin=False, position="end")
     make(store.folder("Gym") / "Beta - Two.mp3")
     store.save("Gym", store.load("Gym")[:1])
     assert _names(store.folder("Gym")) == ["Alpha - One.mp3"]
 
 
 def test_an_older_copy_of_a_song_is_made_a_link_again(cfg: MusicConfig, store: PlaylistStore) -> None:
-    add_track(store, "Gym", _track(cfg, "Alpha - One"), pin=False)
+    add_track(store, "Gym", _track(cfg, "Alpha - One"), pin=False, position="end")
     link = store.folder("Gym") / "Alpha - One.mp3"
     _older_copy(link)
     store.save("Gym", store.load("Gym"))

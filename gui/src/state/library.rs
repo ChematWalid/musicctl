@@ -39,7 +39,9 @@ pub struct Playlist {
     pub rule: Option<String>,
     /// The day that a daily one is for, `2026-12-23`.
     pub day: Option<String>,
-    /// The first files, whose covers stand for it.
+    /// The file of the picture that the user chose for it.
+    pub cover: Option<String>,
+    /// The first files, whose covers stand for it without one.
     pub front: Vec<String>,
     /// Of all its songs; `None` until the history was read.
     pub plays: Option<u32>,
@@ -154,6 +156,8 @@ pub struct Details {
     pub lyrics: String,
     /// Who wrote them down, if that was a program that listened.
     pub lyrics_by: String,
+    /// Who they are from, in words.
+    pub lyrics_from: String,
     pub timed: Vec<Line>,
 }
 

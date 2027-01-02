@@ -91,6 +91,20 @@ class SettingError(UsageError, ValueError):
         self.setting = setting
 
 
+class LineError(UsageError):
+    """
+    A line of a text cannot be used.
+
+    Args:
+        line: Its number, counted from 1: the GUI puts the cursor there.
+        what: What is wrong with it, after its number.
+    """
+
+    def __init__(self, line: int, what: str) -> None:
+        super().__init__(f"Line {line} {what}")
+        self.line = line
+
+
 class UnknownNameError(UsageError, LookupError):
     """A name in the config or on the command line matches no registered implementation."""
 

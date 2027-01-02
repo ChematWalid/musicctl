@@ -1,14 +1,15 @@
 //! A playlist as its covers, to recognise it by.
 
-use cpui::{Date, Font, FontWeight, IconName, Response, Ui};
+use cpui::{Date, Font, FontWeight, IconName, Ui};
 
-use super::card::{Card, Face, picture_buttons, playing_picture, playing_words};
+use super::card::{Card, Face, Used, picture_buttons, playing_picture, playing_words};
 use super::cover::mosaic;
 use super::cover_button::CoverButton;
 use super::cut_text::{cut_text, is_cut};
 use super::menus::Menu;
 use super::menus::playlist::PlaylistMenu;
-use crate::state::asked::PlaylistAction;
+use super::menus::playlists::PlaylistsMenu;
+use crate::state::asked::{PlaylistAction, PlaylistsAction};
 use crate::state::covers::Art;
 use crate::state::library::Playlist;
 use crate::text::{count_tracks, long_day, short_time};
@@ -31,12 +32,18 @@ pub struct PlaylistCard<'a> {
     pub art: Option<&'a [Art]>,
     /// Whether Tab stops here.
     pub tab_stop: bool,
+    /// Whether it is one of those that are selected; `None` where none can be.
+    pub selected: Option<bool>,
+    /// The menu is about all that are selected, of which this is one.
+    pub together: Option<PlaylistsMenu<'a>>,
 }
 
 pub enum CardEvent {
     Open,
     Play,
     Menu(PlaylistAction),
+    /// Asked of all that are selected.
+    Selected(PlaylistsAction),
 }
 
 const HOUR: u64 = 3600;
@@ -58,11 +65,12 @@ impl<'a> PlaylistCard<'a> {
             locked: false,
             art: None,
             tab_stop: true,
+            selected: None,
+            together: None,
         }
     }
 
-    /// Returns what the user did, and the area that takes the keyboard.
-    pub fn show(&self, ui: &mut Ui<'_>) -> (Option<CardEvent>, Response) {
+    pub fn show(&self, ui: &mut Ui<'_>) -> Used<CardEvent> {
         let playing = playing_words(self.playing);
         let card = Card {
             name: &self.playlist.name,
@@ -71,9 +79,10 @@ impl<'a> PlaylistCard<'a> {
             wide: self.wide,
             tooltip: self.title != self.playlist.name,
             tab_stop: self.tab_stop,
+            selected: self.selected,
         };
         let used = card.show(ui, self);
-        (used.event.or(used.pressed.then_some(CardEvent::Open)), used.area)
+        Used { event: used.event.or(used.pressed.then_some(CardEvent::Open)), ..used }
     }
 }
 
@@ -101,7 +110,10 @@ impl Face for PlaylistCard<'_> {
     }
 
     fn menu(&self) -> Menu<CardEvent> {
-        PlaylistMenu::of(self.playlist, self.locked).menu().map(&CardEvent::Menu)
+        match &self.together {
+            Some(all) => all.menu().map(&CardEvent::Selected),
+            None => PlaylistMenu::of(self.playlist, self.locked).menu().map(&CardEvent::Menu),
+        }
     }
 
     fn words(&self, ui: &mut Ui<'_>) -> (bool, Option<CardEvent>) {

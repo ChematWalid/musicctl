@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from fnmatch import fnmatchcase
 
+from ..core.adding import SETTING as ADD_TO
+from ..core.adding import TOP
 from ..core.config import plugins_enabled
 from ..core.daily_names import NAMES as DAYS
 from ..core.liked import KNOWN
@@ -152,6 +154,14 @@ HOME = [
     ),
 ]
 OTHER = [
+    Setting(
+        ".".join(ADD_TO),
+        "choice",
+        "Where songs go that you add to a playlist",
+        TOP,
+        "Liked songs too. Several at once keep their order. A sync, an import and a pull keep their own order.",
+        choices=choices.ends,
+    ),
     Setting(
         "library.liked",
         "text",

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from ..app import App
 from ..core.naming import AUDIO_EXTENSIONS
-from ..ui.plural import count
+from ..ui.plural import count, some
 from .base import CHECKS, Finding, NoFix
+
+ADVICE = "Connect the disk, then check again. If the files are gone, add the songs again."
 
 
 class LostLinksCheck(NoFix):
@@ -23,12 +25,11 @@ class LostLinksCheck(NoFix):
         lost = sorted(p.name for p in songs if p.is_symlink() and not p.exists())
         if not lost:
             return []
-        preview = ", ".join(lost[:3]) + ("..." if len(lost) > 3 else "")
         text = (
             f"{count(len(lost), 'song')} cannot be played, because the file was deleted or moved, "
-            f"or its disk is not connected: {preview}"
+            f"or its disk is not connected: {some(lost)}"
         )
-        return [Finding(self.name, "warning", text)]
+        return [Finding(self.name, "warning", text, advice=ADVICE)]
 
 
 CHECKS.register("lost-links", LostLinksCheck())

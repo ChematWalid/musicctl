@@ -10,6 +10,8 @@ from typing import Any, cast
 
 from ..core.favourites import FILENAME as FAVOURITES
 from ..core.merged import FILENAME as MERGED
+from ..core.playlist_covers import FILENAME as COVERS
+from ..core.playlist_covers import checked_images
 from ..history.journal import FILENAMES as PLAYS
 from ..services import daily_runs
 from ..services.suggestions import DISMISSED
@@ -45,6 +47,7 @@ def _daily(data: Any) -> dict[str, Any]:
 
 CHECKS: dict[str, Callable[[Any], Any]] = {
     FAVOURITES: _favourites,
+    COVERS: checked_images,
     DISMISSED: _dismissed,
     daily_runs.FILENAME: _daily,
 }

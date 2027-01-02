@@ -8,6 +8,7 @@ use super::problem::problem;
 use crate::components::own_keys::take_keys;
 use crate::components::playlist_field::playlist_sources;
 use crate::state::playlists::{EXPORT, Export, IMPORT, Import, MERGE, Merge, SLICE, Slice};
+use crate::text::count_playlists;
 use crate::theme::{grown, size, space};
 
 /// Adds some of `playlists` to `target`.
@@ -21,7 +22,8 @@ pub fn merge_form(
     let mut confirmed = false;
     ui.dialog(MERGE).title(format_args!("Add playlists to {target}")).children(|ui| {
         take_keys();
-        let about = "Their songs go to the end. The other playlists stay as they are.";
+        let about = "Their songs go to the top or the bottom, as Settings > Library says. \
+                     The other playlists stay as they are.";
         ui.text(about).muted().w_fill();
         ui.field("Playlists").children(|ui| {
             let none = "Choose playlists";
@@ -111,7 +113,12 @@ fn in_which_order(ui: &mut Ui<'_>, form: &mut Slice) {
 /// Saves `playlist`, or all, in one of `formats`.
 pub fn export_form(ui: &mut Ui<'_>, playlist: &str, formats: &[(String, String)], form: &mut Export) -> bool {
     let mut confirmed = false;
-    let what = if form.all { "all playlists" } else { playlist };
+    let what = match form.several.len() {
+        0 if form.all => "all playlists".to_owned(),
+        0 => playlist.to_owned(),
+        1 => form.several[0].clone(),
+        count => count_playlists(count),
+    };
     ui.dialog(EXPORT).title(format_args!("Export {what}")).children(|ui| {
         take_keys();
         ui.field("Format").children(|ui| {

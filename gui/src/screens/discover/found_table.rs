@@ -1,19 +1,18 @@
 //! The songs that Tarab suggests, and the button that adds them.
 
-use std::collections::BTreeSet;
-
 use cpui::{IconName, Ui};
 
-use crate::components::bare_table::bare;
+use crate::components::bare_table::{bare, pressed_row};
 use crate::components::menus::known::Known;
 use crate::components::menus::menu_button;
-use crate::components::menus::rows::{hold_cursor, row_menu_on};
+use crate::components::menus::rows::{row_menu_on, select_rows};
 use crate::components::menus::targets::target_menu;
 use crate::components::menus::thing::suggestion_menu;
 use crate::components::suggestion_row::{SuggestionArt, SuggestionEvent, suggestion_columns, suggestion_row};
 use crate::state::client::Playback;
 use crate::state::covers::Covers;
 use crate::state::playlists::Target;
+use crate::state::selection::Selection;
 use crate::state::shared::Shared;
 use crate::state::suggestions::{Suggestion, Suggestions};
 use crate::text::count_tracks;
@@ -43,14 +42,15 @@ pub(super) fn songs_table(
     shared: &mut Shared,
     suggestions: &Suggestions,
     now: &Playback,
-    selection: &mut BTreeSet<usize>,
+    selection: &mut Selection,
 ) -> Option<(usize, SuggestionEvent)> {
     let songs = suggestions.songs();
     let columns = suggestion_columns(&ui.theme());
     let (mut asked, before, height) = (None, selection.clone(), track_row(&ui.theme()));
+    let Selection { rows, cursor, .. } = &mut *selection;
     let table = bare(ui, |ui| {
         let table = ui.table(&columns, songs.len()).row_height(height);
-        table.selection(selection).h_fill().show(|row, i| {
+        table.selection(rows).selected(cursor).h_fill().show(|row, i| {
             let song = &songs[i];
             let progress = suggestions.progress(song, shared, now);
             let Shared { covers, playlists, likes, lyrics, .. } = &mut *shared;
@@ -62,13 +62,12 @@ pub(super) fn songs_table(
         })
     });
     let area = table.response();
-    let one = |rows: &BTreeSet<usize>| rows.first().copied().filter(|_| rows.len() == 1);
-    let mut cursor = one(selection);
-    if hold_cursor(ui, &area, songs.len(), (&mut cursor, one(&before))) {
-        *selection = before;
-    } else if cursor != one(selection) {
-        *selection = cursor.into_iter().collect();
+    let menu_open = ui.local("menu", || false);
+    select_rows(ui, &table, songs, (selection, &before), menu_open);
+    if let Some(row) = pressed_row(ui, &area, songs.len()) {
+        selection.rows = [row].into();
     }
+    let cursor = selection.first().copied().filter(|_| selection.len() == 1);
     let known = cursor.map(|row| &songs[row].artist).filter(|artist| shared.covers.has_artist(artist));
     let menu = |row: usize| {
         let progress = suggestions.progress(&songs[row], shared, now);

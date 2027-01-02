@@ -15,6 +15,7 @@ use super::message::message;
 use super::model::Model;
 use super::picked::Named;
 use super::shared::Shared;
+use super::undo::Undo;
 use crate::args;
 use crate::nav::Command;
 use crate::text::count_tracks;
@@ -72,6 +73,13 @@ impl Song {
     }
 }
 
+impl Details {
+    /// What is said where it has no lyrics.
+    pub fn without_lyrics(&self) -> &str {
+        if self.lyrics_from.is_empty() { "No lyrics" } else { &self.lyrics_from }
+    }
+}
+
 impl SongLyrics {
     pub fn step(&self, file: &str) -> Option<Step> {
         self.steps.get(file).copied()
@@ -123,23 +131,34 @@ impl Shared {
         });
     }
 
-    /// Writes down the lyrics of `song` by listening to it. It was just looked for elsewhere.
-    pub fn write_lyrics(&mut self, ui: &Ui<'_>, song: Named) {
+    /// Writes down the lyrics of `song` by listening to it: after it was looked for elsewhere, or `again` in place of
+    /// those that were written down before.
+    pub fn write_lyrics(&mut self, ui: &Ui<'_>, song: Named, again: bool) {
         if self.lyrics.step(&song.file) == Some(Step::Writing) {
             return;
         }
         self.lyrics.set(std::slice::from_ref(&song), Step::Writing);
         let title = format!("Write down the lyrics of {}", song.title);
-        let args = args!["lyrics", "--no-fetch", "transcribe", "--", song.file.as_str()];
+        let mut args = args!["lyrics", "--no-fetch", "transcribe"];
+        args.extend(again.then(|| "--force".to_owned()));
+        args.extend(args!["--", song.file.as_str()]);
         self.start(ui, title.clone(), args, move |model, ui, result| {
             model.shared.lyrics.forget(std::slice::from_ref(&song));
-            let silent =
-                |envelope: &Envelope| envelope.data["no_speech"].as_array().is_some_and(|it| !it.is_empty());
-            if result.as_ref().is_ok_and(silent) {
-                message(ui, format_args!("No words were heard in “{}”", song.title));
+            let is_in = |list: &str| {
+                let data = result.as_ref().map(|envelope| &envelope.data[list]);
+                data.is_ok_and(|songs| songs.as_array().is_some_and(|it| !it.is_empty()))
+            };
+            if is_in("no_speech") {
+                let stays = if again { ". Its lyrics stay as they are." } else { "" };
+                message(ui, format_args!("No words were heard in “{}”{stays}", song.title));
                 return;
             }
-            model.read_lyrics_again(ui, &[song.file]);
+            model.read_lyrics_again(ui, std::slice::from_ref(&song.file));
+            if is_in("written") {
+                let done = format!("Wrote down the lyrics of {}", song.title);
+                drop(model.shared.say_changed(ui, &done, "Undo", Undo::Lyrics(song.file)));
+                return;
+            }
             report(model, ui, &title, result);
         });
     }
@@ -149,7 +168,7 @@ impl Model {
     /// Writes down the lyrics of the song that a message was about.
     pub fn write_offered_lyrics(&mut self, ui: &Ui<'_>) {
         if let Some(song) = self.shared.lyrics.offered.take() {
-            self.shared.write_lyrics(ui, song);
+            self.shared.write_lyrics(ui, song, false);
         }
     }
 
@@ -189,7 +208,7 @@ impl Model {
     }
 
     /// Shows the lyrics of these files where they are on screen, also of the song that plays.
-    fn read_lyrics_again(&mut self, ui: &Ui<'_>, files: &[String]) {
+    pub(super) fn read_lyrics_again(&mut self, ui: &Ui<'_>, files: &[String]) {
         let Model { shared, words, browse, player, .. } = self;
         let playing = player.now.file.clone().filter(|file| files.contains(file));
         if let Some(file) = playing.filter(|_| !words.is_new()) {

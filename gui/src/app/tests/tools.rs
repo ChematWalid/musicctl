@@ -41,6 +41,8 @@ fn tags_are_written_after_a_question() {
 fn other_playlists_are_added_to_one() {
     let (client, mut harness) = start();
     more(&mut harness, "Add other playlists…");
+    assert!(shows(&harness, "to the top or the bottom, as Settings > Library says"));
+    picture(&harness, "merge");
     harness.click(Role::ComboBox, "Playlists");
     harness.settle();
     harness.click(Role::ListBoxOption, "Other");

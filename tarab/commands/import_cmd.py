@@ -46,7 +46,7 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--replace", action="store_true", help="Replace the playlist's contents instead of adding to it"
     )
-    add_position(p, "Insert position when adding to an existing playlist")
+    add_position(p, "Insert position when adding to an existing playlist", default="end")
     add_dup_flags(p)
     p.add_argument("--no-download", action="store_true", help="Only use songs already available locally")
     p.add_argument(

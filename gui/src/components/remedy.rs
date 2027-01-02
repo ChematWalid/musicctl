@@ -2,40 +2,44 @@
 
 use cpui::Ui;
 
-use crate::state::problem::Action;
-use crate::state::remedy::{LOOK_AGAIN, remedy};
+use crate::state::problem::{Action, Lead};
+use crate::state::remedy::{HasRemedy, Way, own_way, ways};
 use crate::theme::space;
 
-/// A button for each of `actions` that leads somewhere, once.
-pub fn remedies(ui: &mut Ui<'_>, actions: &[Action]) {
-    if let [action] = actions
-        && action.is_missing_disk()
-    {
-        return for_missing_disk(ui, *action);
-    }
-    let mut found: Vec<_> = Vec::new();
-    for way in actions.iter().filter_map(|action| remedy(*action)) {
-        if !found.contains(&way) {
-            found.push(way);
-        }
-    }
-    for (name, command) in found {
-        if ui.button(name).outline().small().clicked() {
-            ui.trigger(command);
-        }
+/// The buttons for what `about` leads to: its own setting or folder, or what its action says.
+pub fn helps(ui: &mut Ui<'_>, about: &impl HasRemedy) {
+    let why = about.problem();
+    let Some(name) = own_way(&why) else { return remedies(ui, &[why.action]) };
+    if ui.button(name).outline().small().clicked() {
+        Lead::Page.set(&why);
+        ui.trigger(Lead::Page);
     }
 }
 
-/// To look again is what helps most; the other way may lead to an empty library.
-fn for_missing_disk(ui: &mut Ui<'_>, action: Action) {
-    ui.row().gap(space::SMALL).children(|ui| {
-        if ui.button(LOOK_AGAIN.0).primary().small().clicked() {
-            ui.trigger(LOOK_AGAIN.1);
+/// A button for each way that `actions` lead to, once. The best comes first, and stands out if the others are only
+/// for some: without its disk, another folder may be an empty library.
+pub fn remedies(ui: &mut Ui<'_>, actions: &[Action]) {
+    let mut found: Vec<Way> = Vec::new();
+    for way in actions.iter().flat_map(|action| ways(*action)) {
+        if !found.contains(way) {
+            found.push(*way);
         }
-        if let Some((name, command)) = remedy(action)
-            && ui.button(name).ghost().small().clicked()
-        {
-            ui.trigger(command);
+    }
+    if found.is_empty() {
+        return;
+    }
+    let is_disk = actions.iter().any(|action| action.is_missing_disk());
+    ui.flow().gap(space::SMALL).children(|ui| {
+        for (i, (name, command)) in found.into_iter().enumerate() {
+            let button = ui.button(name).small();
+            let button = match (i, is_disk) {
+                (0, true) => button.primary(),
+                (_, true) => button.ghost(),
+                _ => button.outline(),
+            };
+            if button.clicked() {
+                ui.trigger(command);
+            }
         }
     });
 }

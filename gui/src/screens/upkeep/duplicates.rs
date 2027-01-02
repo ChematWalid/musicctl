@@ -37,7 +37,9 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Duplicates>)
 
 fn result(ui: &mut Ui<'_>, found: &Duplicates) {
     for failed in &found.failed {
-        problem(ui, &format!("Not merged: {}", scalar(failed).unwrap_or_else(|| failed.to_string())));
+        let file = scalar(failed).unwrap_or_else(|| failed.to_string());
+        let why = "Another program may be using it. Look for duplicates again later.";
+        problem(ui, &format!("{file} was not merged. {why}"));
     }
     if !found.merged.is_empty() {
         let count = found.merged.len();
@@ -46,11 +48,29 @@ fn result(ui: &mut Ui<'_>, found: &Duplicates) {
         ui.text(text).w_fill().selectable();
         return;
     }
+    if !found.different_audio.is_empty() {
+        ui.column().w_fill().gap(space::TIGHT).children(|ui| {
+            ui.text("These have the same name but sound different, so both stay:").w_fill();
+            for pair in &found.different_audio {
+                ui.text(pair.join(" | ")).muted().w_fill().selectable();
+            }
+        });
+    }
     if found.groups.is_empty() {
-        empty(ui, IconName::Success, "No duplicates", "");
+        empty(ui, IconName::Success, "No duplicates", compared(found.by_sound));
     }
     for (i, group) in found.groups.iter().enumerate() {
         ui.key(i, |ui| card(ui, group));
+    }
+}
+
+/// Files that the list of problems names as alike may be no duplicates, so it says why.
+fn compared(by_sound: bool) -> &'static str {
+    if by_sound {
+        "Files with the same artist and title were compared by their version, length and sound."
+    } else {
+        "Files with the same artist and title were compared by their version and length only. Install fpcalc \
+         (Chromaprint) to compare their sound too."
     }
 }
 

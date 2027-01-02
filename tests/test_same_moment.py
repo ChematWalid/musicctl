@@ -89,7 +89,7 @@ def test_a_rename_to_a_name_that_has_versions_loses_none(snaps: Snapshots) -> No
 
 
 def test_every_change_can_be_undone(cfg: MusicConfig) -> None:
-    pin_track(cfg.state_dir, "Mix", A, "One", 1)
+    pin_track(cfg.state_dir, "Mix", A, "One", 1, position="end")
     for files in ([A], [A, B], [C]):
         save(cfg, "Mix", *files)
     for expected in (["Alpha - One", "Beta - Two"], ["Gamma - Three"], ["Alpha - One", "Beta - Two"]):

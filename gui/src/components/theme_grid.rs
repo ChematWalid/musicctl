@@ -42,7 +42,8 @@ impl<'a> ThemeGrid<'a, '_> {
         let at = at.filter(|at| *at < all.len()).unwrap_or(on);
         let (mut done, mut from) = (Done::default(), 0);
         for (title, themes) in &groups {
-            ui.heading(title);
+            let usual = ui.theme().font_size;
+            ui.heading(title).text_size(usual).font_medium();
             ui.key(title, |ui| self.group(ui, themes, (from, at, wanted), &mut done));
             from += themes.len();
         }
