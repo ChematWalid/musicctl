@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 
+from ..core.adding import position_for_new
 from ..ops.duplicates import DuplicatePolicy
 from ..ops.transform import merge
 from ..ui.prompt import ask_duplicate_policy
@@ -20,7 +21,7 @@ def run_merge(ctx: Context, sources: list[str], destinations: list[str], policy:
             ctx.store,
             sources,
             dest,
-            position=args.at,
+            position=position_for_new(ctx.cfg, args.at),
             dup_mode=policy,
             pin=not args.no_pin,
             dry_run=ctx.dry_run,

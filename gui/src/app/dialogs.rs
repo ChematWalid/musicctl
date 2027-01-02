@@ -12,6 +12,7 @@ use crate::state::client::State;
 use crate::state::lyrics_form::EDIT_LYRICS;
 use crate::state::model::Model;
 use crate::state::phone::PASSWORD;
+use crate::state::placing::PLACE;
 use crate::state::playlists::{EXPORT, IMPORT, MERGE, SLICE};
 use crate::state::push::{AFTER, BEFORE};
 use crate::state::questions::{PROMPT, QUESTION};
@@ -22,7 +23,7 @@ use crate::state::updates::{RELEASE, UPDATE};
 use crate::state::versions::VERSIONS;
 use crate::state::waiting::PROGRAM;
 
-pub(super) const ALL: [&str; 21] = [
+pub(super) const ALL: [&str; 22] = [
     AFTER,
     BEFORE,
     CLOSE,
@@ -35,6 +36,7 @@ pub(super) const ALL: [&str; 21] = [
     MERGE,
     OVER,
     PASSWORD,
+    PLACE,
     PROGRAM,
     PROMPT,
     QUESTION,

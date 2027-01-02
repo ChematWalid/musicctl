@@ -68,6 +68,8 @@ class BatchReport:
     failed: list[dict[str, Any]] = field(default_factory=list)
     left: list[dict[str, Any]] = field(default_factory=list)
     errors: int = 0
+    last: dict[tuple[str, str], str] = field(default_factory=dict)
+    """The file that was added last, by playlist and what the row says of its position: the next one goes behind it."""
     needs: str = ""
     """A program without which rows failed. A second run then adds only those."""
 
@@ -126,7 +128,7 @@ def _add_row(
         check_targets(store, targets)
         track = _get(store, item, options, partial(progress, hint))
         with changing():
-            results = _add_to(store, targets, track, position, options, report.changed)
+            results = _add_to(store, targets, track, item, options, report)
     except LibraryBusyError:
         raise
     except YouTubeRefusesError:
@@ -164,9 +166,9 @@ def _add_to(
     store: PlaylistStore,
     playlists: Sequence[str],
     track: TrackResult,
-    position: str,
+    item: BatchItem,
     options: BatchOptions,
-    changed: list[str],
+    report: BatchReport,
 ) -> list[dict[str, Any]]:
     results = []
     for name in playlists:
@@ -174,12 +176,14 @@ def _add_to(
             store,
             name,
             track,
-            position=position,
+            position=item.position or options.position,
             on_duplicate=options.on_duplicate,
             pin=options.pin,
             dry_run=options.dry_run,
+            after=report.last.get((name, item.position), ""),
         )
         results.append({"playlist": name, "status": status, "position": at})
         if status in ("added", "moved"):
-            changed.append(name)
+            report.changed.append(name)
+            report.last[name, item.position] = track.path.name
     return results

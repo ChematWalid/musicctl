@@ -50,7 +50,9 @@ def counted[**P, T](monkeypatch: pytest.MonkeyPatch, owner: object, name: str) -
 def fill(cfg: MusicConfig, *playlists: str) -> PlaylistStore:
     store = open_app(cfg).store
     for name in playlists:
-        add_track(store, name, TrackResult(cfg.tracks_dir / f"{ONE}.mp3", ONE, 100), pin=False)
+        add_track(
+            store, name, TrackResult(cfg.tracks_dir / f"{ONE}.mp3", ONE, 100), pin=False, position="end"
+        )
     return store
 
 

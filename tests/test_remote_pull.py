@@ -199,7 +199,13 @@ def library(sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.Mon
 
 
 def add(cfg: MusicConfig, stem: str) -> None:
-    add_track(open_app(cfg).store, "Mix", TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 1), pin=False)
+    add_track(
+        open_app(cfg).store,
+        "Mix",
+        TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 1),
+        pin=False,
+        position="end",
+    )
 
 
 def push(cfg: MusicConfig, service: Service) -> bool:

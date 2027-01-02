@@ -38,6 +38,8 @@ Values = Callable[[Context, Words], Iterable[str]]
 YES_NO = ("yes", "no")
 _WORD = re.compile(r"""(?:[^\s"]|"[^"]*(?:"|$))+""")
 """One word of a filter or a program; a blank between quotes does not end it."""
+_IN_FILES = re.compile(r"(?:^|[|;(])\s*files\s[^|;]*$")
+"""The program has come to the songs of the stage `files`."""
 _BARE = re.compile(r"[^\s\"'()|;\\]+")
 
 
@@ -165,12 +167,14 @@ def _filter(ctx: Context, words: Words) -> Iterable[str]:
 
 
 def _program(ctx: Context, words: Words) -> Iterable[str]:
-    """Stages, filters and the names of playlists, wherever the program has come to."""
+    """Stages, filters, the names of playlists, and songs for `files`, wherever the program has come to."""
     before, last = _split(words[-1])
     found = list(_terms(ctx, words, last))
     if ":" not in last:
         words_of_it = [*STAGES.names(), *clauses()]
         found += [word for word in words_of_it if word.startswith(last)] + _begun(ctx.store.names(), last)
+        if _IN_FILES.search(before):
+            found += _begun(KINDS["songs"](ctx, words), last)
     return [before + word for word in found]
 
 

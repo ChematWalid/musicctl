@@ -18,11 +18,12 @@ use crate::components::query_reference::query_reference;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::nav::Command;
 use crate::state::covers::Art;
-use crate::state::dragging::Dragged;
+use crate::state::dragging::{Draggable, Dragged};
 use crate::state::library::{Source, Track};
-use crate::state::picked::{Named, Picked};
+use crate::state::picked::Picked;
 use crate::state::player::Player;
 use crate::state::query::{self, Answer};
+use crate::state::selection::Selection;
 use crate::state::shared::Shared;
 use crate::text::count_tracks;
 use crate::theme::{size, space};
@@ -32,8 +33,7 @@ pub struct Query {
     text: String,
     /// What was in the text box before an example took its place.
     typed: Option<String>,
-    selection: BTreeSet<usize>,
-    cursor: Option<usize>,
+    selection: Selection,
     /// Whether the menu of the songs was open in the last pass.
     menu: bool,
     is_answered: bool,
@@ -67,8 +67,16 @@ fn has_file(track: &Track) -> bool {
 
 /// Those of `tracks` that the library has; `None` if it has none of them.
 fn pick<'a>(tracks: impl Iterator<Item = &'a Track>) -> Option<Picked> {
-    let songs: Vec<_> = tracks.filter(|track| track.is_there()).map(Named::from).collect();
-    (!songs.is_empty()).then(|| Picked { songs, ..Picked::all(Source::Library) })
+    Picked::of(&Source::Library, String::new(), tracks.filter(|track| track.is_there()))
+}
+
+/// The songs that a query found.
+struct Found<'a>(&'a [Track]);
+
+impl Draggable for Found<'_> {
+    fn carries(&self, rows: &BTreeSet<usize>) -> Option<Dragged> {
+        pick(rows.iter().filter_map(|&row| self.0.get(row))).map(Dragged::new)
+    }
 }
 
 impl Query {
@@ -120,8 +128,7 @@ impl Query {
     }
 
     fn run(&mut self, ui: &Ui<'_>, shared: &mut Shared, query: &mut query::Query) {
-        self.selection.clear();
-        self.cursor = None;
+        self.selection = Selection::default();
         query.run(ui, shared, &self.text);
     }
 
@@ -219,19 +226,19 @@ impl Query {
             numbered: false,
             lyrics: false,
             likes: None,
-            sortable: false,
+            place: None,
+            dragged: shared.dragged.as_ref(),
             menu_open: self.menu,
             order: None,
             width: 0.0,
         };
         let covers = &mut shared.covers;
-        let events = table.show(ui, &mut self.selection, &mut self.cursor, player.current(), |ui, file| {
+        let events = table.show(ui, &mut self.selection, player.current(), |ui, file| {
             if file.is_empty() { Art::None } else { covers.track(ui, file, size::COVER_ROW) }
         });
         self.songs_menu(ui, shared, &events, tracks);
-        if let Some(rows) = &events.dragged {
-            let songs = rows.iter().filter_map(|&row| tracks.get(row));
-            shared.dragged = pick(songs).map(Dragged::new);
+        if let Some(row) = events.dragged {
+            shared.dragged = Found(tracks).lift(row, &self.selection);
         }
         if let Some(source) = events.opened {
             shared.later(ui, |model, ui| model.open(ui, source));

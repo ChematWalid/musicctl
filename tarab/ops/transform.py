@@ -24,7 +24,7 @@ def insert_entries(
     store: PlaylistStore,
     dest: str,
     incoming: list[PlaylistEntry],
-    position: str | int = "end",
+    position: str | int,
     dup_mode: DuplicatePolicy = "ask",
     pin: bool = True,
     dry_run: bool = False,
@@ -33,7 +33,8 @@ def insert_entries(
     """
     Insert `incoming` (in order) into `dest` at `position`, applying the duplicate policy.
 
-    Sync inserts pins one by one, so a block at a fixed index needs consecutive positions.
+    Sync inserts pins one by one, so a block at a fixed index needs consecutive positions. At the start, each is
+    pinned there, the last one first: then the others stay when one of them goes.
 
     Returns:
         `{"added", "skipped", "total"}` counts.
@@ -63,6 +64,8 @@ def insert_entries(
     store.save(dest_name, dest_entries, dry_run=dry_run)
     if pin and not dry_run:
         pins = [(e, idx + 1 + i if fixed and i else position) for i, e in enumerate(to_insert)]
+        if fixed and idx == 0:
+            pins = [(e, "start") for e in reversed(to_insert)]
         pin_tracks(store.cfg.state_dir, dest_name, pins)
     return {"added": len(to_insert), "skipped": skipped, "total": len(dest_entries)}
 
@@ -71,7 +74,7 @@ def merge(
     store: PlaylistStore,
     sources: Sequence[str],
     dest: str,
-    position: str | int = "end",
+    position: str | int,
     dup_mode: DuplicatePolicy = "ask",
     pin: bool = True,
     dry_run: bool = False,

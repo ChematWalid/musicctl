@@ -1,5 +1,7 @@
 //! What plays after this song.
 
+use std::collections::BTreeSet;
+
 use cpui::Ui;
 
 use super::Music;
@@ -10,7 +12,7 @@ use crate::components::queue_list::{QueueEvent, QueueList, queue_menu};
 use crate::components::track_stage::NextLine;
 use crate::state::client::State;
 use crate::state::covers::Art;
-use crate::state::dragging::Dragged;
+use crate::state::dragging::Draggable;
 use crate::state::picked::Picked;
 use crate::state::queue::{Queue, QueueTrack};
 use crate::state::shared::Shared;
@@ -32,10 +34,11 @@ pub fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys
             let mut event = None;
             loaded(ui, &queue.tracks, |ui, tracks| {
                 let playing = now.state == State::Playing;
-                let Shared { covers, playlists, likes, lyrics, .. } = &mut *shared;
+                let Shared { covers, playlists, likes, lyrics, dragged, .. } = &mut *shared;
                 let known =
                     Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes, lyrics };
-                let list = QueueList { tracks, repeat: now.repeat, playing, keys, known };
+                let dragged = dragged.as_ref();
+                let list = QueueList { tracks, repeat: now.repeat, playing, keys, known, dragged };
                 event = list.show(ui, |ui, file| {
                     file.map_or(Art::None, |file| covers.track(ui, file, size::COVER_ROW))
                 });
@@ -79,7 +82,8 @@ fn on_queue(ui: &mut Ui<'_>, shared: &mut Shared, queue: &mut Queue, event: Queu
         QueueEvent::Song(song, action) => {
             shared.later(ui, |model, ui| model.on_songs(ui, &Picked::song(song), action));
         }
-        QueueEvent::Dragged(song) => shared.dragged = Some(Dragged::new(Picked::song(song))),
+        QueueEvent::Dragged(i) => shared.dragged = queue.lift(i, &BTreeSet::new()),
+        QueueEvent::Drop(deed) => shared.let_go(ui, deed),
         QueueEvent::PlayLibrary => shared.play_library(ui),
     }
 }

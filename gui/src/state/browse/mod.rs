@@ -1,22 +1,23 @@
 //! The tracks that are shown and those that are selected.
 
+mod dragging;
 mod editing;
 mod ordering;
 mod playing;
-mod selected;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use cpui::Ui;
 
+pub use self::dragging::{Listed, SongOrder};
 pub use self::ordering::list_key;
-pub use self::selected::Selected;
 use super::collections::About;
 use super::filter::{Facets, Filter};
-use super::library::{self, Amount, Details, Listing, Plays, Source, Track};
+use super::library::{self, Amount, Details, Listing, Playlist, Plays, Source, Track};
 use super::loaded::Loaded;
 use super::problem::Problem;
+use super::selection::{Selected, Selection};
 use super::shared::Shared;
 use super::sorting::{Order, SortKey};
 
@@ -33,10 +34,7 @@ pub struct Browse {
     pub tracks: Loaded<Vec<Track>>,
     /// More about the artist or album that is shown.
     pub about: Option<About>,
-    /// Rows, from 0.
-    pub selection: BTreeSet<usize>,
-    /// The row that the keyboard is on.
-    pub cursor: Option<usize>,
+    pub selection: Selection,
     /// The orders that were chosen, by [`list_key`].
     pub orders: BTreeMap<String, Order>,
     pub plays: Loaded<Plays>,
@@ -68,8 +66,7 @@ impl Default for Browse {
             facets: Facets::default(),
             tracks: Loaded::default(),
             about: None,
-            selection: BTreeSet::new(),
-            cursor: None,
+            selection: Selection::default(),
             orders: BTreeMap::new(),
             plays: Loaded::default(),
             awaited: None,
@@ -118,7 +115,6 @@ impl Browse {
         if self.source.words().is_some() {
             self.orders.remove(&list_key(&self.source));
         }
-        self.cursor = None;
         let expression = filter.expression();
         self.filter = filter;
         self.applied_filter.clear();
@@ -126,7 +122,7 @@ impl Browse {
         (self.whole, self.facets) = (Amount::default(), Facets::default());
         self.tracks.clear();
         self.about = None;
-        self.selection.clear();
+        self.selection = Selection::default();
         self.awaited = selection.map(Awaited::Songs);
         self.details.clear();
         self.inspected.clear();
@@ -201,13 +197,14 @@ impl Browse {
     /// Keeps the selection on the songs that it was on in `before`.
     fn follow_songs(&mut self, before: &[Track]) {
         let tracks = self.tracks.value.as_deref().unwrap_or_default();
-        let follow = |rows: &BTreeSet<usize>| Selected::of(before, rows).rows_in(tracks);
-        self.cursor = follow(&self.cursor.into_iter().collect()).first().copied();
-        self.selection = match self.awaited.take() {
-            Some(Awaited::Rows(rows)) => rows.into_iter().filter(|&i| i < tracks.len()).collect(),
-            Some(Awaited::Songs(selected)) => selected.rows_in(tracks),
-            None => follow(&self.selection),
-        };
+        self.selection.follow(before, tracks);
+        match self.awaited.take() {
+            Some(Awaited::Rows(rows)) => {
+                self.selection.rows = rows.into_iter().filter(|&i| i < tracks.len()).collect();
+            }
+            Some(Awaited::Songs(selected)) => self.selection.rows = selected.rows_in(tracks),
+            None => {}
+        }
         if self.selection.is_empty() {
             self.details.clear();
             self.inspected.clear();
@@ -230,11 +227,15 @@ impl Browse {
         self.tracks.value.as_deref().unwrap_or_default()
     }
 
+    pub fn select_all(&mut self) {
+        self.selection.all(self.tracks.value.as_deref().unwrap_or_default());
+    }
+
     pub fn selected(&self) -> Vec<&Track> {
         self.selection.iter().filter_map(|&i| self.shown().get(i)).collect()
     }
 
-    /// The playlist whose order the table shows, and so can change.
+    /// The playlist whose order the table shows.
     pub fn sortable(&self) -> Option<&str> {
         match &self.source {
             Source::Playlist(name) if self.applied_filter.is_empty() && self.order().key == SortKey::Own => {
@@ -242,6 +243,18 @@ impl Browse {
             }
             _ => None,
         }
+    }
+
+    /// The same, if nothing but the user gives it its order.
+    pub fn movable(&self, shared: &Shared) -> Option<&str> {
+        self.sortable().filter(|_| self.is_by_hand(shared))
+    }
+
+    /// Whether it is a playlist that nothing but the user fills.
+    pub fn is_by_hand(&self, shared: &Shared) -> bool {
+        let Source::Playlist(name) = &self.source else { return false };
+        let filled = |playlist: &Playlist| playlist.name == *name && playlist.refusal().is_some();
+        !shared.known_playlists().iter().any(filled)
     }
 
     /// The filter that is on, also while another one is being written.

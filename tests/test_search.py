@@ -49,7 +49,9 @@ def lib(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> MusicConfig:
     monkeypatch.setattr("tarab.smart.tags.read_tags", lambda path: replace(read[path.name], mtime=1.0))
     store = open_app(cfg).store
     for playlist, name in (("Kettle Mix", "Delta - Four"), ("Gym", "The Sparrows - Kettle")):
-        add_track(store, playlist, TrackResult(cfg.tracks_dir / f"{name}.mp3", name, 100), pin=False)
+        add_track(
+            store, playlist, TrackResult(cfg.tracks_dir / f"{name}.mp3", name, 100), pin=False, position="end"
+        )
     return cfg
 
 

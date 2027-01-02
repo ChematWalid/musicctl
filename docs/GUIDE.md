@@ -102,8 +102,9 @@ tarab like                                                # the song that plays;
 tarab unlike "Artist - Title.mp3"                         # `liked` lists them; config: [library] liked
 tarab reveal "Artist - Title.mp3"                         # its file in the file manager
 tarab add ~/Downloads/song.mp3 -p Liked                  # local file
-tarab add "Artist - Title" -p Liked Party --at start     # several playlists, at the top
+tarab add "Artist - Title" -p Liked Party --at end       # several playlists, at the bottom
 tarab add "..." -p Liked --at 5                          # position 5 (1-based); -1 = last
+tarab config set library.add_to bottom                   # where songs go without --at (default: top)
 tarab add "..." -p Liked --no-dupes | --force | --move   # duplicate handling
 tarab add --from-playlist Gym -p Liked --no-dupes        # whole playlist into another
 tarab add "..." -p Liked --yt                            # force YouTube search
@@ -112,6 +113,7 @@ tarab rm Liked 3                 # remove song #3
 tarab rm Liked "harbour"         # remove every song matching text
 tarab rm "harbour" -p Liked Party  # same, in several playlists
 tarab undo                       # revert the last playlist change (again = redo)
+tarab undo Liked Gym             # the last change of each; if one has none, nothing changes
 tarab undo Liked --list          # how it was before each of its last 20 changes; a list of songs is one
 tarab undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
 ```
@@ -204,7 +206,7 @@ tarab player volume 60          # 0 to 100; also: player mute
 tarab player shuffle smart      # or on, off; also: player repeat all|one|off
 tarab play Gym --next           # after this song, without a break (--queue: after all that was added)
 tarab play Best --source "artist:Juno Reed"  # shown as what plays, instead of the playlist
-tarab player queue              # what comes; also: jump 5, remove 3 4, move 7 2, clear, undo
+tarab player queue              # what comes; also: jump 5, remove 3 4, move 7 8 2 (7 and 8 to 2), clear, undo
 
 tarab search kettle on the hob  # title, artist, album, genre AND lyrics ("..." = phrase)
 tarab search ketle              # No results for "ketle". Showing "kettle".
@@ -312,6 +314,8 @@ tarab playlist create "Road Trip"                  # an empty one
 tarab playlist rename "Road Trip" Driving          # links, pins, undo history and players follow
 tarab playlist delete Driving                      # `tarab undo Driving` brings it back
 tarab playlist move Liked 12 13 --to 1             # positions as `tarab list Liked` shows them
+tarab playlist move Liked 12 13 --into=Gym         # to another playlist; `tarab undo Liked Gym` takes it back
+tarab playlist move Liked 12 13 --into=Gym --at 5  # to the fifth place there
 tarab playlist pin Driving Liked                   # at the top of the window's sidebar; `unpin` takes them down
 tarab playlist cover Driving --image car.jpg       # its own picture, only here; `--no-image`: those of the songs
 tarab playlist sort Liked title                    # for good; `tarab undo Liked` brings the old order back

@@ -127,6 +127,22 @@ impl<E> Menu<E> {
         }
     }
 
+    /// Adds an item that stands for `chosen` below the first one.
+    pub fn second(&mut self, text: &str, chosen: E) {
+        self.entries.insert(self.entries.len().min(1), Entry::Item(Item::new(text, chosen)));
+    }
+
+    /// Adds an item that opens `menu` directly below the one that is called `above`.
+    pub fn more_below(&mut self, above: &str, text: &str, menu: Menu<E>) -> Option<&mut Item<Menu<E>>> {
+        let is_it = |entry: &Entry<E>| matches!(entry, Entry::More(item) if item.text == above);
+        let at = self.entries.iter().position(is_it)? + 1;
+        self.entries.insert(at, Entry::More(Item::new(text, menu)));
+        match &mut self.entries[at] {
+            Entry::More(item) => Some(item),
+            _ => None,
+        }
+    }
+
     /// Adds the items of `other` below its own.
     pub fn append(&mut self, other: Menu<E>) {
         self.entries.extend(other.entries);

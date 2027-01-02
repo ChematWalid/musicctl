@@ -65,7 +65,16 @@ def test_import_into_existing_playlist_skips_duplicates_and_replace(sandbox: Pat
 @pytest.mark.parametrize("fmt", ["xspf", "pls", "jspf", "csv", "m3u8"])
 def test_export_then_import_round_trips(sandbox: Path, tmp_path: Path, fmt: str) -> None:
     for stem in ("Gamma - Three", "Alpha - One"):
-        run(sandbox, "add", str(sandbox / "Tracks" / f"{stem}.mp3"), "-p", "Mix", "--no-refresh")
+        run(
+            sandbox,
+            "add",
+            str(sandbox / "Tracks" / f"{stem}.mp3"),
+            "-p",
+            "Mix",
+            "--at",
+            "end",
+            "--no-refresh",
+        )
     out = tmp_path / "exports"
     assert run(sandbox, "export", "Mix", "-f", fmt, "-o", str(out)) == 0
     exported = next(out.iterdir())

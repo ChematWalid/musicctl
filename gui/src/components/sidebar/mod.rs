@@ -17,17 +17,16 @@ use self::nav_group::nav_group;
 pub use self::nav_item::Badge;
 pub use self::now::{Now, NowEvent};
 use self::playlists::playlists;
-use crate::components::drop_target::drop_target;
+use crate::components::drop_target::drop_on;
 use crate::components::logo::{mark, wide_logo};
 use crate::components::menus::playlist::library_menu;
 use crate::components::menus::{Spot, menu_button, menu_on};
 use crate::nav::{Command, NAV, NavGroup, Page, keymap};
 use crate::state::asked::{LibraryAction, PlaylistAction};
 use crate::state::covers::Art;
-use crate::state::dragging::Dragged;
+use crate::state::dragging::{Deed, Dragged, NewPlaylist};
 use crate::state::library::{Playlist, Source};
 use crate::state::playlist_order::PlaylistKey;
-use crate::state::playlists::Target;
 use crate::state::sorting::Order;
 use crate::theme::{size, space};
 
@@ -96,7 +95,7 @@ pub enum SidebarEvent {
     /// Something asked of them as a whole.
     Playlists(LibraryAction),
     /// The dragged songs were dropped on this.
-    Drop(Target),
+    Drop(Deed),
     /// Read the playlists again.
     ReadAgain,
 }
@@ -211,8 +210,8 @@ fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>, signs: bool) -> Option<Sid
         let add = add.tooltip("New playlist, import, export").response();
         menu_button(ui, &add, || library_menu(props.order)).event
     });
-    if drop_target(ui, props.dragged, row.rect(), |_| Some(Ok("Add to a new playlist".to_owned()))) {
-        return Some(SidebarEvent::Drop(Target::New));
+    if let Some(deed) = drop_on(ui, props.dragged, row.rect(), &NewPlaylist) {
+        return Some(SidebarEvent::Drop(deed));
     }
     menu_on(ui, Spot::of(&row), || library_menu(props.order))
         .event

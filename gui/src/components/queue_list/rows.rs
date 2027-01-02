@@ -1,6 +1,7 @@
 //! The rows of what plays next: its songs by their turn, under headings.
 
 use crate::state::client::Repeat;
+use crate::state::dragging::{Deed, Dragged, DropTarget, Home, Offer, Says};
 use crate::state::queue::QueueTrack;
 
 /// The heading of the song that plays, and the song.
@@ -50,6 +51,33 @@ pub fn song_at(rows: &[Row], at: usize, before: Option<usize>) -> Option<usize> 
     })
 }
 
+/// The order in which they play, between which others of them can be dropped.
+pub struct QueueOrder<'a>(pub &'a [Row]);
+
+impl QueueOrder<'_> {
+    /// The place in the player's list, from 0, that the gap before row `gap` stands for. Above a heading it is
+    /// behind the song before, and below it before the one after.
+    fn place(&self, gap: usize) -> Option<usize> {
+        match (self.0.get(gap.checked_sub(1)?), self.0.get(gap)) {
+            (Some(Row::Song(before)), _) => Some(before + 1),
+            (_, Some(Row::Song(after))) => Some(*after),
+            _ => None,
+        }
+    }
+}
+
+impl DropTarget for QueueOrder<'_> {
+    fn takes(&self, dragged: &Dragged, gap: Option<usize>) -> Option<Says> {
+        let place = self.place(gap?).filter(|_| matches!(dragged.home, Some(Home::Queue(_))))?;
+        Some(Ok(Offer { says: "Move here".into(), hint: None, deed: Deed::Reorder(place) }))
+    }
+
+    /// Nothing goes before the one that plays.
+    fn nearest(&self, gap: usize) -> usize {
+        gap.max(NOW_ROWS)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,6 +106,15 @@ mod tests {
         let again = list([Some(3), Some(0), Some(1), Some(2)], Repeat::All);
         assert_eq!(again, [&queue[..], &["Then from the start", "1"]].concat());
         assert_eq!(list([None, None, None, Some(0)], Repeat::One), ["Now, again and again", "4"]);
+    }
+
+    #[test]
+    fn a_song_goes_behind_the_one_before_it_also_where_the_list_starts_again() {
+        let heading = || Row::Heading(String::new());
+        let rows = [heading(), Row::Song(2), heading(), Row::Song(3), heading(), Row::Song(0), Row::Song(1)];
+        let order = QueueOrder(&rows);
+        let places: Vec<_> = (0..=rows.len()).map(|gap| order.place(order.nearest(gap))).collect();
+        assert_eq!(places, [3, 3, 3, 3, 4, 0, 1, 2].map(Some));
     }
 
     #[test]

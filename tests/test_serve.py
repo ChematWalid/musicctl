@@ -37,7 +37,7 @@ def server(sandbox: Path) -> Iterator[RpcServer]:
     config = str(sandbox / "config.toml")
     tracks = sandbox / "Tracks"
     for name in ("Alpha - One", "Beta - Two"):
-        assert main(["-c", config, "-q", "add", str(tracks / f"{name}.mp3"), "-p", "Mix"]) == 0
+        assert main(["-c", config, "-q", "add", str(tracks / f"{name}.mp3"), "-p", "Mix", "--at", "end"]) == 0
     rpc = RpcServer(Service(sandbox / "config.toml"))
     threading.Thread(target=rpc.serve_forever, daemon=True).start()
     yield rpc

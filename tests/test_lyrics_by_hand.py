@@ -402,3 +402,16 @@ def test_a_text_without_times_comes_back_as_it_is(cfg: MusicConfig, run: Run) ->
     run("lyrics", "edit", NAME, "--text", "One\n\nTwo")
     assert run("lyrics", "read", NAME)["text"] == "One\n\nTwo"
     run("lyrics", "edit", NAME, "--text", "One", "--lines", "[]", code=2)
+
+
+def test_the_undo_of_lyrics_goes_with_no_playlist_and_changes_none(cfg: MusicConfig, run: Run) -> None:
+    song = mp3(cfg.tracks_dir, NAME)
+    from_a_file(song, cfg)
+    run("playlist", "create", "Mix")
+    run("playlist", "create", "Gym")
+    run("lyrics", "remove", NAME)
+    for more in (["Mix"], ["Mix", "Gym"], ["--list"], ["--tags", NAME], ["--theme"]):
+        assert "--" in run("undo", "--lyrics", NAME, *more, code=2)
+    assert read(song).kind == "none"
+    run("undo", "--lyrics", NAME)
+    assert read(song).kind != "none" and {row["name"] for row in run("list", "--playlists")} >= {"Mix", "Gym"}

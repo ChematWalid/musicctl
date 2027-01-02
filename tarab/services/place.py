@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from itertools import takewhile
 from typing import Any, Literal, get_args
 
 from ..core.models import PlaylistEntry
@@ -249,28 +250,38 @@ def clear(place: Place) -> Place:
     return remove(place, {song.id for song in place.songs[place.position :]})
 
 
-def move(place: Place, ident: int, position: int) -> Place:
-    """
-    With the song `ident` at `position`. Between added songs it counts as added too, and away from them no more.
+def _added_after_move(moved: Place, block: Collection[int]) -> dict[int, Where]:
+    """What counts as added once `block`, whose songs stand together, is where it is in `moved`."""
+    was = moved.added
+    added = {ident: where for ident, where in was.items() if ident not in block}
+    if moved.current.id in block and moved.current.id in was:
+        added[moved.current.id] = was[moved.current.id]
+    coming = [song.id for song in moved.songs[moved.position :]]
+    ahead = list(takewhile(lambda ident: ident not in block, coming))
+    ours = [ident for ident in coming if ident in block]
+    if all(ident in added for ident in ahead):
+        behind = coming[len(ahead) + len(ours) :][:1]
+        joined = ours if behind and behind[0] in added else takewhile(was.__contains__, ours)
+        added |= {ident: was.get(ident, "next") for ident in joined}
+    return added
 
-    Right after the last added song, one stays what it was.
+
+def move(place: Place, idents: Collection[int], position: int) -> Place:
+    """
+    With the songs `idents`, in the order they have, together from `position` on, or at the end if fewer fit.
+
+    Between added songs they count as added too, and away from them no more. Right after the last added song, one
+    stays what it was.
 
     Raises:
         UsageError: If there is no such position.
     """
     if not 1 <= position <= len(place.songs):
         raise UsageError(f"There is no position {position}: the queue has {count(len(place.songs), 'song')}.")
-    songs = list(place.songs)
-    song = songs.pop(place.at(ident) - 1)
-    songs.insert(position - 1, song)
-    moved = _put(place, songs)
-    was, added = place.added.get(ident), {i: w for i, w in place.added.items() if i != ident}
-    rest = [s for s in songs[moved.position :] if s.id != ident]
-    ahead = next((i for i, s in enumerate(rest) if s.id not in added), len(rest))
-    behind = position - moved.position
-    if 1 <= behind <= ahead or (was and behind == ahead + 1) or (was and ident == place.current.id):
-        added[ident] = was or "next"
-    return _reordered(replace(moved, added=added))
+    rest = [song for song in place.songs if song.id not in idents]
+    block = [song for song in place.songs if song.id in idents]
+    moved = _put(place, [*rest[: position - 1], *block, *rest[position - 1 :]])
+    return _reordered(replace(moved, added=_added_after_move(moved, idents)))
 
 
 def restored(place: Place, before: Place) -> Place:

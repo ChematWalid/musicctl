@@ -181,6 +181,35 @@ def test_a_cover_goes_with_its_playlist_and_comes_back(
     assert cover_of(run, mix) is None
 
 
+def test_covers_come_back_when_several_playlists_are_undone_at_once(
+    cfg: MusicConfig, run: Run, mix: str, picture: str
+) -> None:
+    """One has its old name again, the other is there again; a second time, both go as they went."""
+    fill(cfg, "Gym", SONG)
+    run("playlist", "cover", mix, "Gym", "--image", picture)
+    run("playlist", "rename", mix, "Road")
+    run("playlist", "delete", "Gym")
+    run("undo", "Road", "Gym")
+    assert cover_of(run, mix) and cover_of(run, "Gym")
+    run("undo", mix, "Gym")
+    assert cover_of(run, "Road") and [row["name"] for row in run("list", "--playlists")] == ["Road"]
+
+
+def test_moving_songs_leaves_the_covers_alone_and_so_does_its_undo(
+    cfg: MusicConfig, run: Run, mix: str, picture: str
+) -> None:
+    """Also when it makes the other playlist, or empties this one."""
+    fill(cfg, "Gym", "Beta - Two.mp3")
+    run("playlist", "cover", mix, "--image", picture)
+    for into in ("Gym", "New"):
+        changed = run("playlist", "move", mix, "1", f"--into={into}")["changed"]
+        assert cover_of(run, mix) and cover_of(run, into) is None
+        run("undo", *changed)
+        assert cover_of(run, mix)
+    run("playlist", "move", "Gym", "1", f"--into={mix}")
+    assert cover_of(run, mix) and cover_of(run, "Gym") is None
+
+
 def test_an_earlier_version_of_a_deleted_playlist_has_its_cover(
     cfg: MusicConfig, run: Run, mix: str, picture: str
 ) -> None:

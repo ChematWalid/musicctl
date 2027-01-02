@@ -4,6 +4,7 @@ use cpui::{Key, Shortcut};
 
 use super::features::{answer, until, until_called};
 use super::*;
+use crate::theme::space;
 
 /// The items that are shown, also those that are greyed.
 fn items(harness: &Harness<Gui>) -> Vec<String> {
@@ -306,4 +307,46 @@ fn every_row_has_a_menu() {
     check(Page::Discover, None, "Open in YouTube Music", "New");
     check(Page::Smart, None, "Edit rule…", "Best");
     check(Page::Activity, None, "Copy command", "Nightly sync");
+}
+
+/// A song that has everything a menu can be about, in every row of its playlist.
+#[test]
+fn the_whole_menu_of_a_song_is_in_sight() {
+    let (_, mut harness) = start();
+    for track in harness.app.browse.tracks.value.iter_mut().flatten() {
+        (track.album, track.pinned) = ("Red".into(), true);
+    }
+    for (width, height) in [(1366, 768), (1200, 760)] {
+        harness.resize(width, height);
+        harness.settle();
+        for row in 0..3 {
+            let at = harness.all(Role::Row)[row].center();
+            harness.secondary_click_at(at);
+            harness.settle();
+            let shown = items(&harness);
+            for name in [
+                "Play only this",
+                "Add to",
+                "Move to",
+                "Go to album",
+                "Fetch lyrics",
+                "Edit tags…",
+                "Edit lyrics…",
+                "Move",
+                "Let a sync remove it",
+                "Remove",
+            ] {
+                assert!(shown.iter().any(|it| it == name), "{name} in {shown:?}");
+            }
+            picture(&harness, &format!("song-menu-{height}-{row}"));
+            let places: Vec<_> = harness.all(Role::MenuItem).iter().map(|item| item.rect()).collect();
+            let (top, bottom) = (places[0].y, places[places.len() - 1].bottom());
+            assert!(
+                top >= space::SMALL && bottom <= height as f32 - space::SMALL,
+                "{top} to {bottom} of {height}"
+            );
+            harness.key(Key::Escape);
+            harness.settle();
+        }
+    }
 }

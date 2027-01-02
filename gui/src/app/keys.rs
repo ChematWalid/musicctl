@@ -116,7 +116,7 @@ impl Gui {
             return;
         }
         if ui.action(Command::SelectAll) {
-            self.tracks.select_all(browse);
+            browse.select_all();
         }
         if ui.action(Command::Remove) && !shared.editing {
             browse.remove(ui, shared);

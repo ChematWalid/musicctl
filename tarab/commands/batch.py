@@ -6,6 +6,7 @@ import argparse
 import logging
 from pathlib import Path
 
+from ..core.adding import position_for_new
 from ..errors import EXIT_PARTIAL, EXIT_USAGE
 from ..inputs.batch import load_batch_file
 from ..ops.batch import BatchOptions, add_batch
@@ -41,7 +42,7 @@ def run(ctx: Context) -> int:
 
     options = BatchOptions(
         playlists=args.playlist,
-        position=args.at,
+        position=position_for_new(ctx.cfg, args.at),
         on_duplicate=dup_mode(args, default="skip"),
         force_yt=args.yt,
         pin=not args.no_pin,

@@ -315,7 +315,7 @@ def mix(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Ite
     for name in NAMES:
         silent(sandbox / "Tracks" / f"{name}.mp3", SONG_SECONDS)
         song = str(sandbox / "Tracks" / f"{name}.mp3")
-        assert main(["-c", str(sandbox / "config.toml"), "-q", "add", song, "-p", "Mix"]) == 0
+        assert main(["-c", str(sandbox / "config.toml"), "-q", "add", song, "-p", "Mix", "--at", "end"]) == 0
     yield sandbox
     for player in started_players(cfg):
         player.terminate()

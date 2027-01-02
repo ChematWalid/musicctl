@@ -7,6 +7,8 @@ use crate::args;
 use crate::state::library::Source;
 use crate::state::model::Model;
 use crate::state::pipeline::move_target;
+use crate::state::playlists::Target;
+use crate::state::selection::Selected;
 use crate::state::shared::Shared;
 use crate::text::count_tracks;
 
@@ -20,7 +22,7 @@ impl Browse {
     }
 
     /// Whether the positions of the entries are those that the playlist has now.
-    fn is_settled(&self, shared: &Shared) -> bool {
+    pub(super) fn is_settled(&self, shared: &Shared) -> bool {
         !shared.editing && !shared.stale && !self.tracks.loading
     }
 
@@ -39,13 +41,25 @@ impl Browse {
         let mut args = args!["playlist", "drop", "--", name.as_str()];
         args.extend(tracks.iter().map(|t| t.index.to_string()));
         let done = format!("Removed {what} from {name}");
+        shared.edit_then(ui, name, args, |_| done, self.deselect());
+    }
+
+    /// For what is done with the selected entries so that they are gone.
+    pub(super) fn deselect(&self) -> impl FnOnce(&mut Model, &mut Ui<'_>, String) + Send + use<> {
         let source = self.source.clone();
-        let deselect = move |model: &mut Model, _: &mut Ui<'_>, _| {
+        move |model, _, _| {
             if model.browse.source == source {
                 model.browse.selection.clear();
             }
-        };
-        shared.edit_then(ui, name, args, |_| done, deselect);
+        }
+    }
+
+    /// Moves the selected entries to another playlist.
+    pub fn move_selected_into(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, target: Target) {
+        if let Source::Playlist(name) = self.source.clone() {
+            let entries = Selected::of(self.shown(), &self.selection);
+            self.move_into(ui, shared, (&name, &entries), target, None);
+        }
     }
 
     /// Moves the selected entries before the row `gap`.
@@ -80,7 +94,7 @@ impl Browse {
     }
 
     fn move_to(&mut self, ui: &Ui<'_>, shared: &mut Shared, positions: &[usize], to: usize) {
-        let Some(name) = self.sortable().map(str::to_owned) else { return };
+        let Some(name) = self.movable(shared).map(str::to_owned) else { return };
         let is_there = positions.iter().enumerate().all(|(i, &position)| position == to + i);
         if is_there || !self.is_settled(shared) {
             return;

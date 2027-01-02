@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
 
+from ..core.positions import position
 from ..errors import UsageError
 from ..ops import entries, playlist_covers, playlists
+from ..ops.move_into import move_into
 from ..platform.programs import command_line
 from .args import add_no_refresh
 from .base import CommandSpec, Context, register
@@ -14,7 +17,7 @@ USAGE = {
     "create": "create NAME",
     "rename": "rename OLD NEW",
     "delete": "delete NAME...",
-    "move": "move NAME POSITION... --to POS",
+    "move": "move NAME POSITION... --to POS | --into=PLAYLIST [--at POS]",
     "drop": "drop NAME POSITION...",
     "sort": "sort NAME KEY [--reverse]",
     "pin": "pin NAME...",
@@ -37,6 +40,17 @@ def configure(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument(
         "--to", metavar="POS", help="move: new position of the first moved song: start, end, 5, -1 (last)"
+    )
+    p.add_argument(
+        "--into",
+        metavar="PLAYLIST",
+        help="move: to this playlist; what it has already is not added",
+    )
+    p.add_argument(
+        "--at",
+        type=position,
+        metavar="POS",
+        help="move --into: start, end or a 1-based index there (default: as the setting library.add_to says)",
     )
     p.add_argument("--reverse", action="store_true", help="sort: the other way round")
     p.add_argument(
@@ -62,13 +76,31 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
     counts |= dict.fromkeys(("delete", "pin", "unpin", "cover"), True)
     if (
         not counts.get(action, bool(rest))
-        or (to is not None) != (action == "move")
+        or [to, args.into].count(None) != (1 if action == "move" else 2)
         or (args.reverse and action != "sort")
         or (args.image is not None) + args.no_image != (action == "cover")
+        or (args.at is not None and args.into is None)
     ):
         raise UsageError(f"Usage: tarab playlist {USAGE[action]}")
     if action in ("move", "drop"):
         _positions(rest)
+
+
+def _by_position(ctx: Context, name: str, positions: list[int]) -> None:
+    """`move` and `drop`."""
+    if ctx.args.into is not None:
+        done = move_into(ctx.store, name, positions, ctx.args.into, ctx.args.at, ctx.dry_run)
+        ctx.refresh(done.changed)
+        ctx.out.emit(asdict(done), f"Moved from '{name}' to '{done.into}': {', '.join(done.moved)}")
+        return
+    if ctx.args.action == "move":
+        files = entries.move(ctx.store, name, positions, ctx.args.to, ctx.dry_run)
+        data, text = {"playlist": name, "moved": files}, "Moved in"
+    else:
+        files = entries.drop(ctx.store, name, positions, ctx.dry_run)
+        data, text = {"playlist": name, "removed": files}, "Removed from"
+    ctx.refresh([name])
+    ctx.out.emit(data, f"{text} '{name}': {', '.join(files)}")
 
 
 def run(ctx: Context) -> int:
@@ -78,7 +110,7 @@ def run(ctx: Context) -> int:
     Players are not refreshed: a service would empty a playlist of that name which it already has.
     """
     check(ctx.args)
-    action, (name, *rest), to = ctx.args.action, ctx.args.playlists, ctx.args.to
+    action, (name, *rest) = ctx.args.action, ctx.args.playlists
     if action == "create":
         name = playlists.create(ctx.store, name, ctx.dry_run)
         ctx.out.emit({"playlist": name}, f"Created '{name}'.")
@@ -103,15 +135,7 @@ def run(ctx: Context) -> int:
         ctx.refresh([name])
         ctx.out.emit({"playlist": name, "sorted": rest[0]}, f"Sorted '{name}' by {rest[0]}.")
     else:
-        name, positions = ctx.store.resolve(name), _positions(rest)
-        if action == "move":
-            files = entries.move(ctx.store, name, positions, to, ctx.dry_run)
-            data, done = {"playlist": name, "moved": files}, "Moved in"
-        else:
-            files = entries.drop(ctx.store, name, positions, ctx.dry_run)
-            data, done = {"playlist": name, "removed": files}, "Removed from"
-        ctx.refresh([name])
-        ctx.out.emit(data, f"{done} '{name}': {', '.join(files)}")
+        _by_position(ctx, ctx.store.resolve(name), _positions(rest))
     return 0
 
 
@@ -134,7 +158,7 @@ def title(args: argparse.Namespace) -> str:
         "create": f"Create the playlist {name}",
         "rename": f"Rename {name} to {' '.join(rest)}",
         "delete": f"Delete {', '.join(args.playlists)}",
-        "move": f"Move songs in {name}",
+        "move": f"Move songs from {name} to {args.into}" if args.into else f"Move songs in {name}",
         "drop": f"Remove songs from {name}",
         "pin": f"Pin {', '.join(args.playlists)} to the top",
         "cover": f"Change the cover of {', '.join(args.playlists)}",

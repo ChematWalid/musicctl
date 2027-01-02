@@ -1,4 +1,4 @@
-//! Songs on the pointer, and files that are dropped on the window.
+//! What is on the pointer, and files that are dropped on the window.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -10,7 +10,7 @@ use crate::components::cover::cover;
 use crate::components::sidebar::SidebarForm;
 use crate::nav::Page;
 use crate::state::covers::Art;
-use crate::state::dragging::Says;
+use crate::state::dragging::{Deed, Offer, Says};
 use crate::theme::{motion, size, space};
 
 /// What opens when songs are held over it.
@@ -34,7 +34,7 @@ pub struct Hold {
 }
 
 impl Gui {
-    /// Ends what was dragged after Escape, or when nobody saw the button go up.
+    /// Notes the keys that are held, and ends what was dragged after Escape, or when nobody saw the button go up.
     pub(super) fn begin_dragging(&mut self, ui: &mut Ui<'_>) {
         if self.shared.dragged.is_none() {
             self.hold = Hold::default();
@@ -43,9 +43,13 @@ impl Gui {
         let input = ui.input();
         let escape =
             input.keys.contains(&Key::Escape) || input.shortcuts.contains(&Shortcut::new(Key::Escape));
-        if escape || !(input.down || input.released) {
+        let ends = escape || !(input.down || input.released);
+        let held = (input.shift, input.command);
+        if ends {
             ui.take_key(Key::Escape);
             self.shared.dragged = None;
+        } else if let Some(dragged) = &mut self.shared.dragged {
+            (dragged.moves, dragged.asks) = held;
         }
     }
 
@@ -61,16 +65,23 @@ impl Gui {
             return;
         }
         ui.set_cursor(match &over {
+            Some((
+                _,
+                Ok(Offer {
+                    deed: Deed::Reorder(_) | Deed::MoveInto(_) | Deed::Ask { moves: true, .. }, ..
+                }),
+            )) => CursorIcon::Move,
             Some((_, Ok(_))) => CursorIcon::Copy,
             Some((_, Err(_))) => CursorIcon::NotAllowed,
             None => CursorIcon::Grabbing,
         });
-        if let Some((area, says)) = &over {
+        if let Some((Some(area), says)) = &over {
             light_up(ui, *area, says);
         }
-        let file = dragged.picked.songs.first().map(|song| song.file.clone()).unwrap_or_default();
+        let first = dragged.picked.as_ref().and_then(|picked| picked.songs.first());
+        let file = first.map(|song| song.file.clone()).unwrap_or_default();
         let art = shared.covers.track(ui, &file, size::COVER_ROW);
-        label(ui, (&art, &file), &dragged.picked.name(), over.map(|(_, says)| says));
+        label(ui, (&art, &file), &dragged.name, over.map(|(_, says)| says));
     }
 
     /// Opens what the songs were held over for a moment.
@@ -142,8 +153,14 @@ fn label(ui: &mut Ui<'_>, (art, file): (&Art, &str), name: &str, says: Option<Sa
             cover(ui, art, file, size::COVER_ROW);
             ui.column().max_w(size::DRAG_LABEL).children(|ui| {
                 ui.text(name).truncate().font_medium();
-                if let Some(Ok(text) | Err(text)) = says {
-                    ui.text(text).muted().text_sm().truncate();
+                let (text, hint) = match says {
+                    Some(Ok(Offer { says, hint, .. })) => (says, hint),
+                    Some(Err(why)) => (why, None),
+                    None => return,
+                };
+                ui.text(text).muted().text_sm().truncate();
+                if let Some(hint) = hint {
+                    ui.text(hint).muted().text_sm();
                 }
             });
         });

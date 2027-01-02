@@ -18,9 +18,9 @@ impl Browse {
     }
 
     /// Why the songs of a sorted playlist cannot be dragged.
-    pub fn why_fixed(&self) -> Option<String> {
+    pub fn why_fixed(&self, shared: &Shared) -> Option<String> {
         let key = self.order().key;
-        let movable = matches!(self.source, Source::Playlist(_)) && self.applied_filter.is_empty();
+        let movable = self.is_by_hand(shared) && self.applied_filter.is_empty();
         let by = key.name(&self.source).to_lowercase();
         (movable && key != SortKey::Own)
             .then(|| format!("Sorted by {by}. Switch to own order to move songs."))
@@ -49,12 +49,12 @@ impl Browse {
     fn sort_again(&mut self) {
         let index = |row: &usize| self.shown().get(*row).map(|t| t.index);
         let selected: HashSet<usize> = self.selection.iter().filter_map(index).collect();
-        let cursor = self.cursor.as_ref().and_then(index);
+        let cursor = self.selection.cursor.as_ref().and_then(index);
         self.sort();
         let rows = || self.shown().iter().enumerate();
         let selection = rows().filter(|(_, t)| selected.contains(&t.index)).map(|(row, _)| row).collect();
         let cursor = rows().find(|(_, t)| Some(t.index) == cursor).map(|(row, _)| row);
-        (self.selection, self.cursor) = (selection, cursor);
+        (self.selection.rows, self.selection.cursor) = (selection, cursor);
     }
 
     pub(super) fn sort(&mut self) {

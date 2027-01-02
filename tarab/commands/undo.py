@@ -1,4 +1,4 @@
-"""`tarab undo`: restore a playlist to its state before the last change, or an earlier one."""
+"""`tarab undo`: restore playlists to their state before the last change, or an earlier one."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from ..errors import UsageError
 from ..lyrics.by_hand import undo as undo_lyrics
 from ..lyrics.told import lines_of
 from ..ops.bring_batch import bring_batch
-from ..ops.undo import undo_last
+from ..ops.undo import Undone, undo_all
 from ..ops.versions import go_back, versions
 from ..tagging.edit import song_of, undo_edit
 from ..themes import changes
@@ -23,7 +23,10 @@ from .base import CommandSpec, Context, register
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `undo`."""
     p.add_argument(
-        "playlist", nargs="?", default="", help="Playlist to restore (default: the most recently changed)"
+        "playlists",
+        nargs="*",
+        metavar="PLAYLIST",
+        help="Playlists to restore (default: the most recently changed); all, or none if one cannot be",
     )
     p.add_argument("--list", action="store_true", help="Show the earlier versions instead of restoring")
     p.add_argument("--to", metavar="VERSION", help="Go back to this version of PLAYLIST (see --list)")
@@ -44,10 +47,12 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
     """Raises `UsageError` for `--to` without a playlist, and for options that exclude each other."""
     alone = [f"--{name}" for name in ("batch", "tags", "lyrics") if getattr(args, name) is not None]
     alone += ["--theme"] * args.theme
-    if len(alone) > 1 or (alone and (args.playlist or args.list or args.to is not None)):
+    if len(alone) > 1 or (alone and (args.playlists or args.list or args.to is not None)):
         raise UsageError(f"{alone[0]} goes with neither a playlist nor another option.")
-    if args.to is not None and (args.list or not args.playlist):
-        raise UsageError("--to goes with the name of a playlist, and not with --list.")
+    if args.to is not None and (args.list or len(args.playlists) != 1):
+        raise UsageError("--to goes with the name of one playlist, and not with --list.")
+    if args.list and len(args.playlists) > 1:
+        raise UsageError("--list goes with the name of one playlist.")
 
 
 def _list(ctx: Context, snaps: Snapshots, name: str) -> int:
@@ -127,8 +132,8 @@ def title(args: argparse.Namespace) -> str:
     if args.theme:
         return "Undo the last change of the themes"
     if args.to is not None:
-        return f"Restore an earlier version of {args.playlist}"
-    return "" if args.list else f"Undo the last change of {args.playlist or 'a playlist'}"
+        return f"Restore an earlier version of {', '.join(args.playlists)}"
+    return "" if args.list else f"Undo the last change of {', '.join(args.playlists) or 'a playlist'}"
 
 
 def run(ctx: Context) -> int:
@@ -137,27 +142,21 @@ def run(ctx: Context) -> int:
     if ctx.args.theme:
         return _undo_theme(ctx)
     with ctx.changing():
-        return _undo_playlist(ctx)
+        return _undo_playlists(ctx)
 
 
-def _undo_playlist(ctx: Context) -> int:
-    """Undoing twice redoes (the undo itself is snapshotted)."""
-    if ctx.args.batch is not None:
-        return _bring_batch(ctx)
-    if ctx.args.tags is not None:
-        return _undo_tags(ctx)
-    if ctx.args.lyrics is not None:
-        return _undo_lyrics(ctx)
-    snaps = Snapshots(ctx.cfg.state_dir)
-    name = ctx.store.resolve(ctx.args.playlist) if ctx.args.playlist else snaps.latest_changed()
-    if name is None:
+def _named(ctx: Context, snaps: Snapshots) -> list[str]:
+    """The playlists that are meant, each once."""
+    names = list(dict.fromkeys(map(ctx.store.resolve, ctx.args.playlists)))
+    if not names and (latest := snaps.latest_changed()):
+        names = [latest]
+    if not names:
         raise UsageError("Nothing to undo yet.")
-    if ctx.args.list:
-        return _list(ctx, snaps, name)
-    if ctx.args.to is not None:
-        return _go_back(ctx, snaps, name)
-    done = undo_last(ctx.app, snaps, name, ctx.dry_run)
-    ctx.refresh([] if done.removed else [done.playlist])
+    return names
+
+
+def _told(name: str, done: Undone) -> tuple[dict[str, object], str]:
+    """`(data, message)` about what was done to `name`."""
     payload: dict[str, object] = {"playlist": done.playlist}
     if done.renamed_from:
         payload["from"] = done.renamed_from
@@ -167,14 +166,35 @@ def _undo_playlist(ctx: Context) -> int:
     else:
         message = f"Restored '{name}' ({count(done.tracks, 'song')}). Run undo again to redo."
     payload |= {"tracks": done.tracks, "removed": done.removed, "songs_back": list(done.songs)}
-    ctx.out.emit(payload, message + _songs_back(done.songs))
+    return payload, message + _songs_back(done.songs)
+
+
+def _undo_playlists(ctx: Context) -> int:
+    """Undoing twice redoes (the undo itself is snapshotted)."""
+    if ctx.args.batch is not None:
+        return _bring_batch(ctx)
+    if ctx.args.tags is not None:
+        return _undo_tags(ctx)
+    if ctx.args.lyrics is not None:
+        return _undo_lyrics(ctx)
+    snaps = Snapshots(ctx.cfg.state_dir)
+    names = _named(ctx, snaps)
+    if ctx.args.list:
+        return _list(ctx, snaps, names[0])
+    if ctx.args.to is not None:
+        return _go_back(ctx, snaps, names[0])
+    undone = undo_all(ctx.app, snaps, names, ctx.dry_run)
+    ctx.refresh([done.playlist for done in undone if not done.removed])
+    told = [_told(name, done) for name, done in zip(names, undone, strict=True)]
+    data = [payload for payload, _message in told]
+    ctx.out.emit({"undone": data} if len(data) > 1 else data[0], "\n".join(text for _data, text in told))
     return 0
 
 
 COMMAND = register(
     CommandSpec(
         "undo",
-        "Restore a playlist to before its last change",
+        "Restore playlists to before their last change",
         configure,
         run,
         locks_itself=True,

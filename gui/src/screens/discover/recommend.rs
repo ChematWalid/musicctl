@@ -1,7 +1,5 @@
 //! Songs that Tarab suggests, and what they are based on.
 
-use std::collections::BTreeSet;
-
 use cpui::{IconName, Ui};
 
 use super::found_table::{add_button, songs_table};
@@ -14,8 +12,9 @@ use crate::components::playlist_field::playlist_sources;
 use crate::components::suggestion_row::SuggestionEvent;
 use crate::state::asked::Wish;
 use crate::state::client::Playback;
+use crate::state::selection::Selection;
 use crate::state::shared::Shared;
-use crate::state::suggestions::{FIND, Suggestion, Suggestions};
+use crate::state::suggestions::{FIND, Suggestions};
 use crate::theme::{grown, size, space};
 
 #[derive(Default)]
@@ -27,9 +26,7 @@ pub struct Recommend {
     text: String,
     size: Size,
     include_known: bool,
-    selection: BTreeSet<usize>,
-    /// The songs of the last frame: the selection is about their rows.
-    shown: Vec<String>,
+    selection: Selection,
 }
 
 /// What recommendations start from.
@@ -113,7 +110,7 @@ impl Recommend {
             return;
         }
         let songs = suggestions.songs();
-        self.follow_songs(songs);
+        self.selection.recall(songs);
         if let Some(target) = add_button(ui, shared, songs.len(), self.selection.len()) {
             let chosen = |i: &usize| self.selection.is_empty() || self.selection.contains(i);
             let urls = (0..songs.len()).filter(chosen).map(|i| songs[i].url.clone()).collect();
@@ -122,6 +119,7 @@ impl Recommend {
         if let Some((i, event)) = songs_table(ui, shared, suggestions, now, &mut self.selection) {
             self.carry_out(ui, shared, suggestions, i, event);
         }
+        self.selection.remember(suggestions.songs());
     }
 
     /// Begins with what `wish` names, unless the last search is still running.
@@ -136,17 +134,6 @@ impl Recommend {
         if !shared.jobs.runs(FIND) {
             self.find(ui, shared, suggestions);
         }
-    }
-
-    /// Keeps the selection on its songs when others come or go, here or elsewhere.
-    fn follow_songs(&mut self, songs: &[Suggestion]) {
-        if songs.iter().map(|song| &song.url).eq(&self.shown) {
-            return;
-        }
-        let shown: Vec<_> = songs.iter().map(|song| song.url.clone()).collect();
-        let row = |row: &usize| shown.iter().position(|url| Some(url) == self.shown.get(*row));
-        self.selection = self.selection.iter().filter_map(row).collect();
-        self.shown = shown;
     }
 
     /// Does what was asked of the song at `i`. When it goes, nothing stays selected.

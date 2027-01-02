@@ -28,7 +28,7 @@ use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::nav::{Command, Page};
 use crate::screens::stats::on_stats;
 use crate::state::asked::Wish;
-use crate::state::browse::Browse;
+use crate::state::browse::{Browse, SongOrder};
 use crate::state::daily::Daily;
 use crate::state::library::Source;
 use crate::state::player::Player;
@@ -43,8 +43,6 @@ pub struct Tracks {
     focus_table: bool,
     /// The same for the first of the results.
     focus_results: bool,
-    /// Whether rows were selected with Ctrl or Shift: then also one gets the bar for a selection.
-    marking: bool,
     /// Whether the tracks' menu was open in the last pass.
     menu: bool,
     /// Whether the details are open.
@@ -100,11 +98,6 @@ impl Tracks {
             search.typed.clear();
             self.leave_results(ui, shared, browse);
         }
-    }
-
-    pub fn select_all(&mut self, browse: &mut Browse) {
-        browse.selection = (0..browse.shown().len()).collect();
-        self.marking = true;
     }
 
     /// Opens or closes the details of the selected song. Nothing else does: the table would become
@@ -174,12 +167,14 @@ impl Tracks {
         player: &Player,
         width: f32,
     ) -> TrackTableEvents {
+        let place = SongOrder::of(browse, shared).filter(|_| !shared.editing);
         let table = TrackTable {
             tracks: browse.tracks.value.as_deref().unwrap_or_default(),
             numbered: matches!(browse.source, Source::Playlist(_)),
             likes: Some(&shared.likes),
             lyrics: browse.source.words().is_some(),
-            sortable: browse.sortable().is_some() && !shared.editing,
+            place: place.as_ref(),
+            dragged: shared.dragged.as_ref(),
             menu_open: self.menu,
             order: Some(browse.order()),
             width,
@@ -187,7 +182,7 @@ impl Tracks {
         let key = format!("{:?}", browse.source);
         ui.key(key, |ui| {
             let covers = &mut shared.covers;
-            table.show(ui, &mut browse.selection, &mut browse.cursor, player.current(), |ui, file| {
+            table.show(ui, &mut browse.selection, player.current(), |ui, file| {
                 covers.track(ui, file, size::COVER_ROW)
             })
         })
@@ -201,18 +196,16 @@ impl Tracks {
         browse: &mut Browse,
         events: &TrackTableEvents,
     ) {
-        use_songs(ui, shared, browse, events);
-        if events.selected {
-            let input = ui.input();
-            self.marking = input.command || input.shift;
-            self.inspect(ui, shared, browse);
-        }
-        if let Some((positions, gap)) = &events.moved {
-            browse.move_to_gap(ui, shared, positions, *gap);
-        }
         self.drag_refused |= ui.input().released
             && is_over(ui, shared.dragged.as_ref(), events.response.rect())
-            && browse.sortable().is_none();
+            && browse.movable(shared).is_none();
+        use_songs(ui, shared, browse, events);
+        if events.selected {
+            self.inspect(ui, shared, browse);
+        }
+        if let Some(deed) = events.dropped.clone() {
+            shared.let_go(ui, deed);
+        }
         if let Some(key) = events.sorted {
             browse.set_order(browse.order().clicked(key));
         }
@@ -234,8 +227,7 @@ impl Tracks {
         let menu = menu_on(ui, events.spot(), || actions.menu());
         self.menu = menu.open;
         let mut action = menu.event;
-        let selected = browse.selection.len();
-        if selected > 1 || (selected == 1 && self.marking) {
+        if browse.selection.has_bar() {
             action = selection_bar(ui, &actions).or(action);
         }
         action

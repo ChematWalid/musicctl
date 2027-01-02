@@ -178,7 +178,7 @@ ops/entries.py _warn_unpinned 1
 ops/library/clearing.py clear 1
 ops/library/folders.py refuse_inside 1
 ops/likes.py _warn_synced 1
-ops/playlists.py _free_name 2
+ops/playlists.py free_name 2
 ops/playlists.py _warn_config_uses 1
 ops/playlists.py _warn_overwritten 2
 ops/playlists.py _warn_services 1
@@ -221,6 +221,7 @@ query/checker.py step 1
 query/checker.py steps 5
 query/playing.py _start 1
 query/playing.py check_options 2
+query/sources.py _files 1
 query/sources.py _from 1
 query/text.py _rows 1
 query/text.py read_tracks 2
@@ -308,8 +309,10 @@ commands/sync.py selected_sources 1
 commands/tag.py check 3
 commands/theme.py check 4
 commands/timer.py check 2
-commands/undo.py _undo_playlist 1
-commands/undo.py check 2
+commands/undo.py _named 1
+commands/undo.py check 3
+ops/move_into.py _check_target 3
+ops/undo.py _check 1
 commands/update.py check 2
 commands/wrapped.py _save 1
 commands/wrapped.py check 1
@@ -338,14 +341,14 @@ core/store.py load_required 1
 download/providers.py video_url 1
 history/everything.py to_scrobble 1
 history/scrobble.py targets 1
-ops/entries.py _indexes 1
+ops/entries.py indexes 1
 ops/entries.py sort 1
 ops/keep_day.py find_day 1
 ops/library/folders.py use 2
 ops/likes.py change 1
-ops/playlists.py _free_name 1
+ops/playlists.py free_name 1
 ops/playlists.py usable_name 2
-ops/undo.py undo_last 1
+ops/undo.py _last 1
 query/actions.py _nothing 1
 query/text.py find_tracks 1
 registry.py get 1

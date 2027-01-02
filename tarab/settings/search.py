@@ -29,6 +29,7 @@ CALLED = {
     "recommend.daily_after": "delete remove clean up space",
     "recommend.daily_trash_days": "undo restore trash",
     "folders": "download folder directory location path disk drive move storage space trash",
+    "library.add_to": "top bottom start end first last position order new songs",
     "library.liked": "likes favourites favorites hearts",
     "add_songs": "import files existing music",
     "setup": "start first guide wizard welcome programs",

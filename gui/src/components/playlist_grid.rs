@@ -1,14 +1,14 @@
 //! Playlists as cards: those for each day in a group of their own, then the others. Only the lines on
 //! screen are drawn.
 
-use cpui::{Date, Key, Rect, Response, Ui};
+use cpui::{Date, Key, Response, Ui};
 
 use super::daily_row::{DailyEvent, today_card};
-use super::drop_target::{drop_target, is_over};
+use super::drop_target::{drop_on, is_over};
 use super::playlist_card::{CardEvent, PlaylistCard};
 use crate::state::covers::Art;
 use crate::state::daily::Today;
-use crate::state::dragging::Dragged;
+use crate::state::dragging::{Deed, Dragged};
 use crate::state::library::Playlist;
 use crate::state::playlist_order::PlaylistKey;
 use crate::state::trail::Scrolled;
@@ -34,8 +34,8 @@ pub struct PlaylistGrid<'a> {
 pub enum GridEvent {
     /// Something was done to the playlist of this name.
     Card(String, CardEvent),
-    /// The dragged songs were dropped on the playlist of this name.
-    Drop(String),
+    /// What was dragged was dropped on a playlist.
+    Drop(Deed),
     /// The same to what is offered for today.
     Daily(DailyEvent),
 }
@@ -124,7 +124,11 @@ impl PlaylistGrid<'_> {
         scrolled.keep(ui, &list);
         go_to(ui, &list, &lines, done.next, wanted.filter(|_| !done.arrived));
         let under = under.filter(|_| is_over(ui, self.dragged, list.rect()));
-        under.and_then(|under| self.drop_on(ui, under)).or(asked.map(GridEvent::Daily)).or(done.event)
+        under
+            .and_then(|(playlist, area)| drop_on(ui, self.dragged, area, playlist))
+            .map(GridEvent::Drop)
+            .or(asked.map(GridEvent::Daily))
+            .or(done.event)
     }
 
     /// `wide` is its width if it has the room of two.
@@ -145,11 +149,6 @@ impl PlaylistGrid<'_> {
             ..PlaylistCard::of(playlist, self.today)
         };
         ui.key(&playlist.name, |ui| card.show(ui))
-    }
-
-    fn drop_on(&self, ui: &Ui<'_>, (playlist, area): (&Playlist, Rect)) -> Option<GridEvent> {
-        let dropped = drop_target(ui, self.dragged, area, |dragged| dragged.to(playlist));
-        dropped.then(|| GridEvent::Drop(playlist.name.clone()))
     }
 
     fn offer(&self, ui: &mut Ui<'_>) -> Option<DailyEvent> {

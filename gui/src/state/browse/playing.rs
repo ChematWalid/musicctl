@@ -6,7 +6,7 @@ use cpui::Ui;
 
 use super::Browse;
 use crate::args;
-use crate::state::picked::{Named, Picked};
+use crate::state::picked::Picked;
 use crate::state::pipeline::{pick_each, quote};
 use crate::state::shared::Shared;
 
@@ -44,9 +44,8 @@ impl Browse {
 
     /// The same for these rows. `None` without songs, which would mean all.
     pub fn pick(&self, rows: &BTreeSet<usize>) -> Option<Picked> {
-        let songs: Vec<Named> = rows.iter().filter_map(|&i| self.shown().get(i)).map(Named::from).collect();
-        let order = self.order().stage();
-        (!songs.is_empty()).then(|| Picked { source: self.source.clone(), order, songs })
+        let tracks = rows.iter().filter_map(|&i| self.shown().get(i));
+        Picked::of(&self.source, self.order().stage(), tracks)
     }
 
     /// Plays all that is shown, beginning at `row`.

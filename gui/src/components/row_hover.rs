@@ -22,7 +22,12 @@ impl RowHover {
     /// Notes a button that `row` shows. The row is not hovered while its button is: without this the
     /// button would go away under the pointer.
     pub fn note_button(&mut self, row: usize, button: &Response) {
-        self.on_button = button.hovered().then_some(row).or(self.on_button);
+        self.note(row, button.hovered());
+    }
+
+    /// The same for one that is `hovered` or not.
+    pub fn note(&mut self, row: usize, hovered: bool) {
+        self.on_button = hovered.then_some(row).or(self.on_button);
     }
 
     /// The row under the pointer in this frame, also where its buttons are.

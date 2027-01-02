@@ -148,7 +148,7 @@ def test_long_titles_that_begin_alike_stay_apart(cfg: MusicConfig, web: Download
     for link in (LINK, LINK.replace("one", "two")):
         assert add(cfg, link, "-p", "Mix") == 0
     entries = PlaylistStore(cfg).load("Mix")
-    assert [entry.label for entry in entries] == [f"Juno Reed - {LONG} I", f"Juno Reed - {LONG} II"]
+    assert [entry.label for entry in entries] == [f"Juno Reed - {LONG} II", f"Juno Reed - {LONG} I"]
     assert len({entry.filename for entry in entries}) == 2
 
 

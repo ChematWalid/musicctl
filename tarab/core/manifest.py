@@ -44,10 +44,11 @@ def pin_track(
     filename: str,
     title: str,
     duration: int,
-    position: str | int = "end",
+    position: str | int,
+    ahead_of: str = "",
 ) -> None:
     """Record a locally added track so daily spotify-sync keeps it."""
-    pin_tracks(state_dir, playlist, [(PlaylistEntry(duration, title, filename), position)])
+    pin_tracks(state_dir, playlist, [(PlaylistEntry(duration, title, filename), position)], ahead_of)
 
 
 def pin_row(entry: PlaylistEntry, position: str | int) -> dict[str, Any]:
@@ -61,13 +62,22 @@ def pin_row(entry: PlaylistEntry, position: str | int) -> dict[str, Any]:
     }
 
 
-def pin_tracks(state_dir: Path, playlist: str, pins: list[tuple[PlaylistEntry, str | int]]) -> None:
-    """Record several `(entry, position)` pins with one write; a file pinned again is replaced."""
+def pin_tracks(
+    state_dir: Path, playlist: str, pins: list[tuple[PlaylistEntry, str | int]], ahead_of: str = ""
+) -> None:
+    """
+    Record several `(entry, position)` pins with one write; a file pinned again is replaced.
+
+    A sync inserts them one after another, so of two pins at the start the later one comes first. `ahead_of` is
+    the file whose pin they are recorded before (default: they are the last).
+    """
     if not pins:
         return
     data = load_manifest(state_dir)
     new = {entry.filename: pin_row(entry, position) for entry, position in pins}
-    data[playlist] = [e for e in data.get(playlist, []) if e.get("file") not in new] + list(new.values())
+    kept = [e for e in data.get(playlist, []) if e.get("file") not in new]
+    place = next((i for i, e in enumerate(kept) if e.get("file") == ahead_of), len(kept))
+    data[playlist] = [*kept[:place], *new.values(), *kept[place:]]
     save_manifest(state_dir, data)
 
 

@@ -84,7 +84,7 @@ fn escape_the_own_playlist_and_a_place_that_takes_nothing_change_nothing() {
     assert!(!shows(&harness, "Add to Other"));
     harness.release_at(other);
     nothing_happens(&client, &mut harness);
-    for to in [own, (700.0, 30.0), row(&harness, 2)] {
+    for to in [own, (700.0, 30.0)] {
         carry(&mut harness, from, to);
         harness.release_at(to);
         nothing_happens(&client, &mut harness);
@@ -214,4 +214,60 @@ fn files_are_copied_after_a_question_and_playlists_imported() {
     harness.click(Role::Button, "Copy");
     let lines = until_called(&client, &mut harness, "import");
     assert_eq!(lines, ["import -- /music/a.mp3 /music/b.flac"]);
+}
+
+/// Shift counts when the song is let go, not when it is taken.
+#[test]
+fn shift_moves_to_another_playlist_and_one_undo_takes_both_back() {
+    let (client, mut harness) = start();
+    let moved =
+        json!({"playlist": "Mix", "into": "Other", "moved": ["Two.mp3"], "changed": ["Mix", "Other"]});
+    answer(&client, "playlist move", moved);
+    let undone = json!({"undone": [{"playlist": "Mix", "tracks": 3}, {"playlist": "Other", "tracks": 0}]});
+    answer(&client, "undo", undone);
+    harness.app.browse.selection = [1, 2].into();
+    harness.frame();
+    let (from, to) = (row(&harness, 1), target(&harness, "Other"));
+    calls(&client);
+    carry(&mut harness, from, to);
+    assert!(shows(&harness, "Add to Other") && shows(&harness, "Hold Shift to move"));
+    picture(&harness, "drag-to-playlist");
+    harness.hold_shift(true);
+    harness.frame();
+    assert!(shows(&harness, "Move to Other") && !shows(&harness, "Hold Shift"));
+    harness.release_at(to);
+    harness.hold_shift(false);
+    let lines = until_called(&client, &mut harness, "playlist move");
+    assert_eq!(lines, ["playlist move --into=Other -- Mix 2 3"]);
+    wait(&mut harness, idle);
+    assert!(shows(&harness, "Moved 2 songs from Mix to Other"));
+    assert!(harness.app.browse.selection.is_empty());
+    harness.click(Role::Button, "Undo");
+    assert_eq!(until_called(&client, &mut harness, "undo"), ["undo -- Mix Other"]);
+    wait(&mut harness, idle);
+    assert!(shows(&harness, "Undid the last change of Mix and Other"));
+}
+
+#[test]
+fn songs_of_the_library_are_only_added() {
+    let (client, mut harness) = start();
+    harness.app.browse.source = Source::Library;
+    harness.app.shared.stale = true;
+    wait(&mut harness, idle);
+    harness.hold_shift(true);
+    let (from, to) = (row(&harness, 1), target(&harness, "Other"));
+    let lines = drop_at(&client, &mut harness, from, to);
+    assert!(lines[0].ends_with(r#"| add -- "Other""#), "{lines:?}");
+}
+
+#[test]
+fn the_menu_moves_songs_to_another_playlist() {
+    let (client, mut harness) = start();
+    choose(&mut harness, 1, "Move to");
+    harness.settle();
+    assert!(harness.find(Role::MenuItem, "Mix").is_none(), "its own");
+    calls(&client);
+    harness.click(Role::MenuItem, "Other");
+    let lines = until_called(&client, &mut harness, "playlist move");
+    assert_eq!(lines, ["playlist move --into=Other -- Mix 2"]);
 }

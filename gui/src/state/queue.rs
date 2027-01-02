@@ -1,14 +1,19 @@
 //! What plays before and after this song: the list of the player, as it says. The window has no
 //! order of its own.
 
+use std::collections::BTreeSet;
+
 use cpui::Ui;
 use serde::Deserialize;
 
 use super::client::{Client, Playback, Repeat};
+use super::dragging::{Draggable, Dragged, Home};
 use super::loaded::Loaded;
 use super::message::message;
 use super::model::Model;
+use super::picked::{Named, Picked};
 use super::pipeline::move_target;
+use super::selection::{Selectable, Selected};
 use super::shared::Shared;
 use super::undo::Undo;
 use crate::args;
@@ -39,6 +44,13 @@ pub struct QueueTrack {
     pub source: String,
 }
 
+/// The one in the player stays where it is.
+impl Selectable for QueueTrack {
+    fn key(&self) -> Option<&str> {
+        (!self.current).then_some(&self.id)
+    }
+}
+
 /// Where songs are added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
@@ -55,6 +67,25 @@ pub struct Queue {
     version: Option<i64>,
     /// A change is on its way.
     changing: bool,
+}
+
+impl Draggable for Queue {
+    fn carries(&self, rows: &BTreeSet<usize>) -> Option<Dragged> {
+        let tracks = self.tracks.value.as_deref().unwrap_or_default();
+        let track = tracks.get(*rows.first()?)?;
+        let dragged = track
+            .named()
+            .map_or_else(|| Dragged::named(track.title.clone()), |song| Dragged::new(Picked::song(song)));
+        Some(dragged.from(Home::Queue(Selected::of(tracks, rows))))
+    }
+}
+
+impl QueueTrack {
+    /// It as a song of the library, if it is one.
+    pub fn named(&self) -> Option<Named> {
+        let QueueTrack { file, label, title, .. } = self;
+        Some(Named { file: file.clone()?, label: label.clone(), title: title.clone() })
+    }
 }
 
 impl Queue {
@@ -105,6 +136,15 @@ impl Queue {
         let Some(position) = place.and_then(|place| move_target(&[place + 1], gap)) else { return };
         let done = format!("Moved “{}”", self.title(id));
         self.change(ui, shared, args!["move", id, position.to_string()], Some(done));
+    }
+
+    /// Moves these `entries` into the gap before the place `gap`, if they are still there.
+    pub fn reorder(&mut self, ui: &Ui<'_>, shared: &Shared, entries: &Selected, gap: usize) {
+        let tracks = self.tracks.value.as_deref().unwrap_or_default();
+        let id = entries.rows_in(tracks).first().map(|&row| tracks[row].id.clone());
+        if let Some(id) = id {
+            self.move_to(ui, shared, &id, gap);
+        }
     }
 
     /// Takes out all that comes after this song.

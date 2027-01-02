@@ -71,7 +71,7 @@ def test_edits_during_the_downloads_stay(cfg: MusicConfig, sync: Callable[..., d
     ]
     answer = sync(MIX, during)
     assert answer["ok"], answer["error"]
-    assert files(cfg, "Mix") == ["Alpha - One.mp3", "Zeta - New.mp3", "Beta - Two.mp3"]
+    assert files(cfg, "Mix") == ["Beta - Two.mp3", "Alpha - One.mp3", "Zeta - New.mp3"]
     assert files(cfg, "Liked") == ["Alpha - One.mp3"] and files(cfg, "Gym") == ["Gamma - Three.mp3"]
 
 

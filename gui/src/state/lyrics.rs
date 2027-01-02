@@ -156,7 +156,7 @@ impl Shared {
             model.read_lyrics_again(ui, std::slice::from_ref(&song.file));
             if is_in("written") {
                 let done = format!("Wrote down the lyrics of {}", song.title);
-                model.shared.say_changed(ui, &done, "Undo", Undo::Lyrics(song.file));
+                drop(model.shared.say_changed(ui, &done, "Undo", Undo::Lyrics(song.file)));
                 return;
             }
             report(model, ui, &title, result);

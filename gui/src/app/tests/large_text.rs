@@ -54,7 +54,7 @@ fn the_end_of_a_menu_that_is_higher_than_the_window_can_be_reached() {
     let (_, mut harness) = start();
     harness.resize(size::WINDOW_MIN.0, size::WINDOW_MIN.1);
     enlarged(&mut harness, 2.0);
-    harness.secondary_click_at(harness.all(Role::Row)[1].center());
+    harness.secondary_click_at(harness.all(Role::Row)[0].center());
     harness.settle();
     let first = harness.all(Role::MenuItem)[0].rect();
     assert!(first.y >= 0.0, "{first:?}");

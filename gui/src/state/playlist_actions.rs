@@ -9,6 +9,7 @@ use super::library::Source;
 use super::lyrics_form::LyricsForms;
 use super::model::Model;
 use super::picked::Picked;
+use super::placing::Placing;
 use super::playlists::{EXPORT, Export, IMPORT, Import, MERGE, Merge, SLICE, Slice};
 use super::push::PRIVATE;
 use super::shared::Shared;
@@ -30,6 +31,7 @@ pub struct Forms {
     pub import: Import,
     pub tags: TagForm,
     pub lyrics: LyricsForms,
+    pub place: Placing,
 }
 
 impl Forms {
@@ -105,7 +107,7 @@ impl Model {
                 self.on_rule_of(ui, name, &action);
             }
             PlaylistAction::Pin(pinned) => shared.pin_playlist(ui, name, pinned),
-            PlaylistAction::Undo => shared.undo_in(ui, name.to_owned(), "Redo"),
+            PlaylistAction::Undo => shared.undo_in(ui, vec![name.to_owned()], "Redo"),
             PlaylistAction::Versions => {
                 forms.playlist = name.to_owned();
                 self.show_versions(ui, name);

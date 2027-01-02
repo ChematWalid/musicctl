@@ -415,7 +415,7 @@ def test_explain_shows_the_checked_program_and_runs_nothing(
         "       or",
         "         year < '2000'",
         "         word 'x'",
-        "   action add playlists=['into', 'New'] at='end'",
+        "   action add playlists=['into', 'New']",
     ]
     assert cli("--json", "query", "--explain", text) == 0
     sync, pipeline = json.loads(capsys.readouterr().out)["data"]["statements"]

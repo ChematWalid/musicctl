@@ -92,6 +92,7 @@ def test_push_without_auth_explains_how_to_log_in(sandbox: Path) -> None:
         "Mix",
         TrackResult(sandbox / "Tracks" / "Alpha - One.mp3", "Alpha - One", 1),
         pin=False,
+        position="end",
     )
     assert main(["-c", str(sandbox / "config.toml"), "push", "ytmusic", "Mix"]) == 1
 

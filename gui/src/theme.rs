@@ -295,14 +295,15 @@ pub fn stage(look: &Look, theme: Theme, tint: Tint) -> Stage {
     let (lights, most) = if dark { ([0.36, 0.25], [0.075, 0.05]) } else { ([0.87, 0.94], [0.065, 0.035]) };
     let [top, bottom] =
         [0, 1].map(|i| Lab::lch(lights[i], tint.stage.chroma().min(most[i]), tint.stage.hue()).color());
-    let backs = [top, top.mix(bottom, 0.5), bottom];
+    let background = top.mix(bottom, 0.5);
+    let backs = [top, background, bottom];
     let ink = |l: f32, least: f32| readable(Lab { l, ..Lab::of(top) }, &backs, least, dark);
     let foreground = ink(if dark { 0.97 } else { 0.2 }, 7.0);
     let theme = Theme {
-        background: top.mix(bottom, 0.5),
+        background,
         foreground,
         muted_foreground: ink(if dark { 0.74 } else { 0.5 }, READABLE),
-        muted: foreground.alpha(0.1),
+        muted: background.mix(foreground, 0.1),
         border: foreground.alpha(0.16),
         border_strong: foreground.alpha(0.3),
         ..theme
@@ -435,6 +436,10 @@ pub mod motion {
     pub const SUBMENU: f32 = 0.3;
     /// How long songs are held over something until it opens.
     pub const HOLD: f32 = 0.6;
+    /// How fast a list scrolls at its very edge while something is dragged, in pixels a second, and the longest time
+    /// between two frames that counts.
+    pub const DRAG_SCROLL: f32 = 900.0;
+    pub const SCROLL_STEP: f32 = 0.05;
 }
 
 /// Text sizes besides those of the [`Theme`].
@@ -672,6 +677,8 @@ pub mod size {
     pub const BAR: f32 = 4.0;
     /// The line between rows where dragged ones would go.
     pub const DROP_LINE: f32 = 2.0;
+    /// How near the edge of a list something dragged scrolls it.
+    pub const DRAG_EDGE: f32 = 56.0;
     /// Longest message and command result before they scroll.
     pub const PROBLEM_MAX: f32 = 160.0;
     pub const RESULT_MAX: f32 = 120.0;
@@ -748,6 +755,7 @@ mod tests {
                 }
             }
             let t = &stage.theme;
+            assert_readable("a song under the pointer", t.foreground, t.muted.alpha(1.0), tint);
             for back in stage.colours {
                 for text in [t.accent, t.foreground, t.muted_foreground] {
                     assert_readable("Now playing", text, back, tint);

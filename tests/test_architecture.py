@@ -454,6 +454,7 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
         "tarab/query/checker.py -> commands": "only a type, not imported when it runs",
     },
     rust_comboboxes: {
+        "gui/src/components/place_form.rs": "the songs of a playlist",
         "gui/src/components/setting_field.rs": "the values of a setting",
         "gui/src/components/smart_rule_form.rs": "genres and artists",
     },

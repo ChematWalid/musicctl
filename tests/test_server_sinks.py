@@ -27,7 +27,9 @@ def setup_playlist(sandbox: Path, extra: str) -> MusicConfig:
     cfg = load_config(path)
     store = open_app(cfg).store
     for stem in ("Alpha - One", "Beta - Two"):
-        add_track(store, "Mix", TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 1), pin=False)
+        add_track(
+            store, "Mix", TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 1), pin=False, position="end"
+        )
     return cfg
 
 
