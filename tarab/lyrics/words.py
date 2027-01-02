@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .lrc import LyricLine, stamp
+from .lrc import LyricLine, is_synced, stamp
 
 _LINE = re.compile(r"^\[(\d{1,3}):(\d{1,2}(?:\.\d{1,3})?)\](.*)$")
 _WORD = re.compile(r"<(\d{1,3}):(\d{1,2}(?:\.\d{1,3})?)>(.*?)(?=<\d{1,3}:\d|$)")
@@ -79,9 +79,13 @@ def parse_enhanced(text: str) -> list[WordLine]:
         match = _LINE.match(line.strip())
         if not match:
             continue
-        words = [Word(_ms(m.group(1), m.group(2)), m.group(3)) for m in _WORD.finditer(match.group(3))]
-        if words:
-            raw.append((_ms(match.group(1), match.group(2)), words))
+        start, rest = _ms(match.group(1), match.group(2)), match.group(3)
+        timed = list(_WORD.finditer(rest))
+        if not timed:
+            continue
+        words = [Word(_ms(m.group(1), m.group(2)), m.group(3)) for m in timed]
+        first = rest[: timed[0].start()].lstrip()
+        raw.append((start, [Word(start, first), *words] if first and not is_synced(first) else words))
     raw.sort(key=lambda item: item[0])
     return [
         WordLine(start, raw[i + 1][0] if i + 1 < len(raw) else words[-1].ms + 1000, tuple(words))

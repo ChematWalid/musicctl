@@ -27,7 +27,7 @@ pub fn track(ui: &mut Ui<'_>, art: &Art, menu: &PlayingMenu<'_>, open: bool) -> 
         name: "Now playing",
         about: &about,
         height: size::PLAYER_TRACK,
-        chosen: open,
+        chosen: false,
     };
     let pressed = area.show(ui, |ui| {
         let row = ui.row().fill().px(space::TIGHT).gap(space::MEDIUM).items_center();

@@ -378,7 +378,7 @@ def test_heads_empty_lines_repeats_and_thousandths_are_no_mistakes(cfg: MusicCon
 
 
 def test_an_edited_text_keeps_the_times_of_the_words_that_are_the_same(cfg: MusicConfig, run: Run) -> None:
-    """The first line is moved by a second, the second is another one now, and of the chorus each has its own."""
+    """The first line is moved by a second, a word of the second is another one now, and of the chorus each has its own."""
     song = mp3(cfg.tracks_dir, NAME)
     timed = ((1000, "Put it "), (3000, "Bad "), (5000, "La "), (9000, "La "))
     words_path(song).write_text(
@@ -389,12 +389,14 @@ def test_an_edited_text_keeps_the_times_of_the_words_that_are_the_same(cfg: Musi
     write(song, [LyricLine(ms, f"{word}on") for ms, word in timed], cfg.playlists_dir)
     told = run("lyrics", "read", NAME)
     assert told["text"] == "[00:01.00] Put it on\n[00:03.00] Bad on\n[00:05.00] La on\n[00:09.00] La on"
-    run("lyrics", "edit", NAME, "--text", told["text"])
-    assert run("lyrics", "read", NAME)["lines"][:3] == told["lines"][:3]
+    assert told["text_with_words"].startswith("[00:01.00] <00:01.00>Put it <00:01.50>on\n")
+    for text in (told["text"], told["text_with_words"]):
+        run("lyrics", "edit", NAME, "--text", text)
+        assert run("lyrics", "read", NAME)["lines"][:3] == told["lines"][:3]
     text = told["text"].replace("[00:01.00]", "[00:02.00]").replace("Bad", "Good")
     run("lyrics", "edit", NAME, "--text", text)
     starts = [[word["start"] for word in line["words"]] for line in run("lyrics", "read", NAME)["lines"]]
-    assert starts == [[2.0, 2.5], [3.0], [5.0, 5.5], [9.0, 9.5]]
+    assert starts == [[2.0, 2.5], [3.0, 3.5], [5.0, 5.5], [9.0, 9.5]]
 
 
 def test_a_text_without_times_comes_back_as_it_is(cfg: MusicConfig, run: Run) -> None:

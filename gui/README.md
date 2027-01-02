@@ -132,7 +132,9 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   **Write them down by listening** does that, once whisper is set up. In a terminal: `tarab lyrics fix SONG...`.
 - **Edit lyrics…**: in the menu of one song, in its details and on Now playing, which also say who the lyrics are from.
   They are one text, with a time such as `[00:21.00]` in front of each line, or without any. To set times by ear, play
-  the song in the dialog and press “Set the time of this line” (Ctrl+T) as each line begins. Ctrl+Enter saves. “Remove
+  the song in the dialog and press “Set the time of this line” (Ctrl+T) as each line begins. When the times of
+  the words are known, **Times of the words** shows them, and the button sets that of the word with the cursor; a
+  correction keeps them either way. Ctrl+Enter saves. “Remove
   lyrics” and “Write down again…”, for those that whisper wrote, are there too, and Undo takes each of them back. What
   you typed stays when you close the dialog, until the GUI closes, which asks.
 - **Discover**: songs you do not have, from what you play and like, playlists, an artist, a genre or a tag; the last

@@ -46,6 +46,38 @@ fn what_plays_closes_with_the_control_that_opened_it() {
     }
 }
 
+/// How much of `area` has the colour that lies behind a control under the pointer.
+fn lit(harness: &Harness<Gui>, area: cpui::Rect) -> f32 {
+    let shot = harness.snapshot();
+    let inside = |at: f32, len: f32| (at as usize + 2)..((at + len) as usize - 2);
+    let all: Vec<u32> = inside(area.y, area.h)
+        .flat_map(|y| inside(area.x, area.w).map(move |x| (x, y)))
+        .map(|(x, y)| shot.pixels[y * shot.width as usize + x])
+        .collect();
+    let shelf = shot.pixels[(area.y as usize - 3) * shot.width as usize + area.x as usize + 2];
+    all.iter().filter(|pixel| **pixel != shelf).count() as f32 / all.len() as f32
+}
+
+#[test]
+fn what_is_open_does_not_look_as_if_the_pointer_was_on_it() {
+    for (name, close) in [("Up next", "Close Up next"), ("Now playing", "Now playing")] {
+        let mut harness = playing();
+        harness.leave();
+        harness.settle();
+        let before = lit(&harness, harness.get(Role::Button, name).rect());
+        click(&mut harness, Role::Button, name);
+        harness.leave();
+        harness.settle();
+        picture(&harness, &format!("open-{name}"));
+        let area = harness.get(Role::Button, close).rect();
+        let open = lit(&harness, area);
+        assert!((open - before).abs() < 0.1, "{name}: {before} closed, {open} open");
+        harness.move_to((area.x + area.w / 2.0, area.y + area.h / 2.0));
+        harness.settle();
+        assert!(lit(&harness, area) > 0.8, "{name}: the pointer still lights it up");
+    }
+}
+
 #[test]
 fn its_keys_do_the_same() {
     let mut harness = playing();

@@ -31,6 +31,7 @@ pub mod likes;
 pub mod loaded;
 pub mod lyrics;
 pub mod lyrics_form;
+pub mod lyrics_times;
 pub mod message;
 pub mod missing;
 pub mod missing_disk;

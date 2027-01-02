@@ -743,6 +743,10 @@ tarab undo --lyrics "Juno Reed - Harbour.mp3"    # as it was before (again: redo
 In the GUI it is **Edit lyrics…**, in the menu of a song and on Now playing. It does not matter who the lyrics were from. What you edited is never overwritten, and what you removed stays away
 until you take it back or look for the lyrics of this one song again (`tarab lyrics fix "Harbour"`).
 
+Lyrics that light up word by word still do after a correction. **Times of the words** in the dialog shows the time of
+each word, such as `[00:12.00] <00:12.00>One <00:12.50>more`, to change them by hand or by ear. In a terminal, they are
+`text_with_words` of `tarab --json lyrics read "Harbour"`, and `tarab lyrics edit "Harbour" --text …` takes them back.
+
 ### No lyrics anywhere? Speech-to-text
 
 Install [whisper.cpp](https://github.com/ggml-org/whisper.cpp), download a

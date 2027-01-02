@@ -148,20 +148,8 @@ fn button<M: Copy + PartialEq>(
         Some(_) => with_key(&format!("{state}. Click {}", next.click), look.command),
         None => look.refusal.clone(),
     };
-    let side = ui.theme().control_height_lg;
-    let button = ui.stack().size(side, side).children(|ui| {
-        let t = ui.theme();
-        let shown = Theme { foreground: if look.on { t.accent } else { t.foreground }, ..t };
-        let button = ui.with_theme(shown, |ui| {
-            let button = ui.button(state).icon(icon).icon_only().large().ghost();
-            let button = button.disabled(present.is_none()).focusable_when_disabled(true);
-            button.tooltip(tip).response()
-        });
-        if look.on {
-            sign(ui, look.mark);
-        }
-        button
-    });
+    let button =
+        lit(ui, look.on, look.mark, |ui| super::icon_button(ui, icon, state, &tip, present.is_some()));
     let mut chosen = button.clicked().then_some(next.mode);
     if present.is_some() {
         chosen = menu(ui, &button, modes, present).or(chosen);
@@ -183,6 +171,25 @@ fn menu<M: Copy + PartialEq>(
         menu
     };
     menu_on(ui, Spot::of(button), items).event
+}
+
+/// Draws `button` as what is on, if it is: in the accent colour, with a dot and `mark`.
+pub(super) fn lit(
+    ui: &mut Ui<'_>,
+    on: bool,
+    mark: &str,
+    button: impl FnOnce(&mut Ui<'_>) -> Response,
+) -> Response {
+    let side = ui.theme().control_height_lg;
+    ui.stack().size(side, side).children(|ui| {
+        let t = ui.theme();
+        let shown = Theme { foreground: if on { t.accent } else { t.foreground }, ..t };
+        let button = ui.with_theme(shown, button);
+        if on {
+            sign(ui, mark);
+        }
+        button
+    })
 }
 
 /// A dot below the icon, as colour alone does not tell everyone that it is on, and `mark` beside it.
