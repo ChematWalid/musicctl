@@ -114,7 +114,8 @@ impl PlaylistMenu {
         }
         let pin = if self.pinned { "Unpin" } else { "Pin to the top" };
         menu.item(pin, PlaylistAction::Pin(!self.pinned)).icon(IconName::Pin).when(ready);
-        if self.sorted {
+        let by_hand = !self.smart && !self.daily;
+        if self.sorted && by_hand {
             menu.item("Save this order", PlaylistAction::SaveOrder).icon(IconName::Check).when(ready);
         }
         let rename = menu.item("Rename…", PlaylistAction::Rename).icon(IconName::Edit).when(ready);
@@ -122,8 +123,10 @@ impl PlaylistMenu {
             rename.key(Command::Rename);
         }
         menu.more("Cover", self.covers().map(&PlaylistAction::Cover)).icon(IconName::Image);
+        if by_hand {
+            menu.item("Shuffle the order", PlaylistAction::ShuffleOrder).icon(IconName::Shuffle).when(ready);
+        }
         for (text, icon, chosen) in [
-            ("Shuffle the order", IconName::Shuffle, PlaylistAction::ShuffleOrder),
             ("Add other playlists…", IconName::GitMerge, PlaylistAction::Merge),
             ("New playlist from this…", IconName::Scissors, PlaylistAction::Slice),
             ("Remove duplicates", IconName::Copy, PlaylistAction::RemoveDuplicates),
@@ -164,6 +167,19 @@ mod tests {
         let outline = PlaylistMenu::of(&list, false).menu().outline();
         for item in ["Update now, Edit rule…", "Delete rule…, Delete"] {
             assert!(outline.contains(item), "{item} in {outline}");
+        }
+    }
+
+    #[test]
+    fn the_order_changes_only_where_tarab_does_not_give_it() {
+        let own = Playlist { name: "Gym".into(), ..Playlist::default() };
+        let smart = Playlist { rule: Some("Gym".into()), kind: Kind::Smart, ..own.clone() };
+        let daily = Playlist { kind: Kind::Daily, ..own.clone() };
+        for (list, by_hand) in [(own, true), (smart, false), (daily, false)] {
+            let menu = PlaylistMenu { sorted: true, ..PlaylistMenu::of(&list, false) }.menu().outline();
+            for item in ["Save this order", "Shuffle the order"] {
+                assert_eq!(menu.contains(item), by_hand, "{item} in {menu}");
+            }
         }
     }
 

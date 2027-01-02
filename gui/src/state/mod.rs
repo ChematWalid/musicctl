@@ -66,6 +66,7 @@ pub mod server;
 pub mod set_aside;
 pub mod setting_groups;
 pub mod setup;
+pub mod several;
 pub mod shared;
 pub mod sidebar;
 pub mod sinks;

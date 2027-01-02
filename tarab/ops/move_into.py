@@ -6,11 +6,9 @@ from collections.abc import Collection
 from dataclasses import dataclass
 
 from ..core.adding import position_for_new
-from ..core.daily_names import is_daily
 from ..core.store import PlaylistStore
 from ..errors import UsageError
-from ..smart.rules import filled_by_rules, same_name
-from .entries import drop, indexes
+from .entries import check_by_hand, drop, indexes
 from .playlists import check_targets
 from .transform import insert_entries
 
@@ -34,12 +32,7 @@ def _check_target(store: PlaylistStore, name: str, into: str) -> None:
     """Raises `UsageError` for a playlist that would lose the songs again, or that they are in already."""
     if into == name:
         raise UsageError(f"The songs are in '{name}' already. To move them inside it, use --to.")
-    if same_name(into) in filled_by_rules(store.cfg):
-        raise UsageError(
-            f"'{into}' is a smart playlist: its rule chooses the songs, so none can be moved there."
-        )
-    if is_daily(into):
-        raise UsageError(f"'{into}' gets other songs every week, so none can be moved there.")
+    check_by_hand(store, into)
 
 
 def move_into(

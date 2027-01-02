@@ -21,13 +21,18 @@ fn daily(name: &str, day: Date) -> Value {
     list
 }
 
-/// The page with `lists`. The later answers are looked at first.
+/// These are the playlists from now on. The later answers are looked at first.
+pub fn are_there(client: &Fake, lists: &Value) {
+    answer(client, "list", lists.clone());
+    answer(client, "list -- ", json!([]));
+    answer(client, "list --where", json!([]));
+    answer(client, "list --playlists", lists.clone());
+}
+
+/// The page with `lists`.
 pub fn open(lists: &Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
-    answer(&client, "list", lists.clone());
-    answer(&client, "list -- ", json!([]));
-    answer(&client, "list --where", json!([]));
-    answer(&client, "list --playlists", lists.clone());
+    are_there(&client, lists);
     harness.app.page = Page::Playlists;
     harness.app.shared.stale = true;
     let count = lists.as_array().unwrap().len();

@@ -37,7 +37,7 @@ pub fn queue(titles: &[&str], current: usize) -> Value {
     titles.iter().enumerate().map(row).collect()
 }
 
-fn start_playing(more: Value) -> (Arc<Fake>, Harness<Gui>) {
+pub fn start_playing(more: Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     report(&client, &mut harness, more);
     calls(&client);
@@ -45,7 +45,7 @@ fn start_playing(more: Value) -> (Arc<Fake>, Harness<Gui>) {
 }
 
 /// Opens what plays next, with the songs of `list`.
-fn open_queue(client: &Fake, harness: &mut Harness<Gui>, list: Value) {
+pub fn open_queue(client: &Fake, harness: &mut Harness<Gui>, list: Value) {
     answer(client, "player queue", list);
     for change in ["jump", "remove", "move", "clear", "undo"] {
         answer(client, &format!("player queue {change}"), status(json!({})));

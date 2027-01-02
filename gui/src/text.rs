@@ -37,6 +37,10 @@ pub fn count(number: usize, noun: &str) -> String {
     format!("{} {noun}{}", grouped(number as u64), if number == 1 { "" } else { "s" })
 }
 
+pub fn count_playlists(number: usize) -> String {
+    count(number, "playlist")
+}
+
 pub fn count_tracks(number: usize) -> String {
     count(number, "song")
 }

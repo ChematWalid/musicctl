@@ -25,6 +25,8 @@ pub struct Card<'a> {
     pub tooltip: bool,
     /// Whether Tab stops here.
     pub tab_stop: bool,
+    /// Whether it is one of those that are selected; `None` where none can be.
+    pub selected: Option<bool>,
 }
 
 /// What is on a card.
@@ -45,6 +47,12 @@ pub struct Used<E> {
     pub event: Option<E>,
     /// With Enter, a double click or a screen reader.
     pub pressed: bool,
+    /// Clicked once.
+    pub clicked: bool,
+    /// Its check mark was used.
+    pub marked: bool,
+    /// Its menu was asked for with the pointer.
+    pub asked: bool,
     /// The pointer carries it from now on.
     pub dragged: bool,
     /// What takes the keyboard.
@@ -59,11 +67,11 @@ impl Card<'_> {
     pub fn show<F: Face>(&self, ui: &mut Ui<'_>, face: &F) -> Used<F::Event> {
         let active = ui.local("active", || false);
         let taken = ui.local("taken", || false);
-        let (mut event, mut on_button, mut cut, mut link) = (None, false, false, None);
+        let (mut event, mut on_button, mut marked, mut cut, mut link) = (None, false, false, false, None);
         let t = ui.theme();
         let card = ui.stack().w(self.width).rounded(t.radius).hover(move |style| style.bg(t.muted));
         let card = card.focus_within(move |style| style.focus_ring(&t, 1.0));
-        let card = if active { card.bg(t.muted) } else { card };
+        let card = if active || self.selected == Some(true) { card.bg(t.muted) } else { card };
         let (area, card) = card.children_with_response(|ui| {
             let area = self.area(ui, self.tab_stop || taken);
             let content = if self.wide { ui.row().gap(space::LARGE) } else { ui.column().gap(space::SMALL) };
@@ -73,6 +81,7 @@ impl Card<'_> {
                     if active {
                         (event, on_button) = face.buttons(ui);
                     }
+                    marked = self.check_mark(ui, active);
                 });
                 (cut, link) = face.words(ui);
             });
@@ -83,26 +92,46 @@ impl Card<'_> {
         }
         let menu = menu_on(ui, Spot::with_keys(&card, &area), || face.menu());
         let clicked = card.clicked();
-        if clicked || taken {
+        if clicked || marked || taken {
             ui.focus(&area);
         }
-        note(ui, "taken", taken, clicked);
+        note(ui, "taken", taken, clicked || marked);
         note(ui, "active", active, card.hovered() || area.focused() || on_button || menu.open);
         let pressed = card.double_clicked() || area.clicked() || ui.key_pressed_on(&area, Key::Enter);
         let dragged = drag_started(ui, card.hovered().then_some(0)).is_some() && !menu.open;
-        Used { event: menu.event.or(event).or(link), pressed, dragged, area }
+        let asked = card.secondary_clicked();
+        Used { event: menu.event.or(event).or(link), pressed, clicked, marked, asked, dragged, area }
+    }
+
+    /// In the corner that has nothing else, on a card that is `active` or selected. Returns whether it was used. The
+    /// keyboard has a key for it. Around the mark too, where a click on the card would select nothing else.
+    fn check_mark(&self, ui: &mut Ui<'_>, active: bool) -> bool {
+        let Some(mut now) = self.selected.filter(|chosen| active || *chosen) else { return false };
+        let t = ui.theme();
+        let side = t.font_size + 2.0 + 2.0 * space::SNUG;
+        let corner = ui.row().absolute().top(space::SNUG).right(space::SNUG).size(side, side).p(space::SNUG);
+        let (changed, corner) =
+            corner.overflow_hidden().rounded(t.radius).bg_surface().children_with_response(|ui| {
+                let mark = ui.checkbox(&mut now, "").aria_label(format_args!("Select {}", self.name));
+                mark.tab_stop(false).tooltip("Select").changed()
+            });
+        changed || corner.clicked()
     }
 
     /// What has the keyboard if it is `reachable`, and is what a screen reader finds.
     ///
     /// What takes no keys is no stop for Tab either.
     fn area(&self, ui: &mut Ui<'_>, reachable: bool) -> Response {
-        let radius = ui.theme().radius;
-        ui.column().absolute().top(0).bottom(0).left(0).right(0).children(|ui| {
+        let t = ui.theme();
+        let (radius, chosen) = (t.radius, self.selected == Some(true));
+        let whole = ui.column().absolute().top(0).bottom(0).left(0).right(0).rounded(radius);
+        let whole = if chosen { whole.border(2, t.accent) } else { whole };
+        whole.children(|ui| {
             let area = ui.canvas(Sizing::FILL, Sizing::FILL);
             let area = if reachable { area.keys(&KEYS) } else { area };
             let area = area.rounded(radius).pointer_events_none().aria_role(Role::Button);
-            area.aria_label(self.name).aria_description(&self.about).paint(|_| {})
+            let chosen = if chosen { "Selected. " } else { "" };
+            area.aria_label(self.name).aria_description(format_args!("{chosen}{}", self.about)).paint(|_| {})
         })
     }
 }

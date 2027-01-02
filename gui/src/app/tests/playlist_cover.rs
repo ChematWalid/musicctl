@@ -2,11 +2,13 @@
 
 use cpui::Rect;
 
-use super::all_playlists::open;
+use super::all_playlists::{are_there, open};
 use super::features::{answer, start_smart, until, until_called};
 use super::gallery::look_in_sizes;
 use super::home;
 use super::*;
+use crate::args;
+use crate::state::asked::PlaylistsAction;
 use crate::state::overview::View;
 use crate::theme::space;
 
@@ -195,4 +197,34 @@ fn removing_the_picture_asks_as_it_cannot_be_undone() {
     harness.click(Role::Button, "Remove the picture");
     assert_eq!(until_called(&client, &mut harness, "playlist cover"), ["playlist cover --no-image -- Mix"]);
     until(&mut harness, "Mix shows the covers of its songs");
+}
+
+/// Tarab lists them again with their pictures, and the same file is drawn again.
+#[test]
+fn several_that_are_deleted_come_back_with_their_pictures_by_one_undo() {
+    let list =
+        |name: &str| json!({"name": name, "tracks": 2, "cover": OWN, "sort_name": name.to_lowercase()});
+    let (all, left) = (json!([list("Bee"), list("Cat"), mix(Value::Null)]), json!([mix(Value::Null)]));
+    let (client, mut harness) = open(&all);
+    answer(&client, "playlist delete", json!({"deleted": ["Bee", "Cat"]}));
+    answer(&client, "undo", json!({"undone": [{"playlist": "Bee"}, {"playlist": "Cat"}]}));
+    ready(&mut harness);
+    assert!(has_own(&harness, false, size::COVER_CARD));
+    are_there(&client, &left);
+    let names = args!["Bee", "Cat"];
+    harness.app.shared.send(Box::new(|model, ui| model.on_playlists(ui, names, PlaylistsAction::Delete)));
+    assert_eq!(until_called(&client, &mut harness, "playlist delete"), ["playlist delete -- Bee Cat"]);
+    wait(&mut harness, |gui| idle(gui) && gui.shared.known_playlists().len() == 1);
+    ready(&mut harness);
+    assert!(!has_own(&harness, false, size::COVER_ROW));
+    are_there(&client, &all);
+    calls(&client);
+    harness.click(Role::Button, "Undo");
+    assert_eq!(until_called(&client, &mut harness, "undo"), ["undo -- Bee Cat"]);
+    wait(&mut harness, |gui| idle(gui) && gui.shared.known_playlists().len() == 3);
+    ready(&mut harness);
+    for name in ["Bee", "Cat"] {
+        let card = harness.get(Role::Button, name).rect();
+        assert!(pixels(&harness, card).contains(&OWN_COLOUR), "{name}");
+    }
 }

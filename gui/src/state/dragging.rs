@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use cpui::{Rect, Ui};
 
 use super::asked::SongAction;
-use super::library::{Playlist, Source};
+use super::library::Playlist;
 use super::model::Model;
 use super::picked::Picked;
 use super::placing::Placed;
@@ -113,12 +113,11 @@ impl Dragged {
 
     /// Whether it is from the playlist `name`.
     fn is_from(&self, name: &str) -> bool {
-        let source = self.picked.as_ref().map(|picked| &picked.source);
-        matches!(source, Some(Source::Playlist(source)) if source == name)
+        self.picked.as_ref().is_some_and(|picked| picked.is_from(name))
     }
 
     /// What `target`, which people call `name`, says to it. A new one has no places to choose from.
-    fn onto_playlist(&self, target: Target, name: &str) -> Says {
+    fn for_playlist(&self, target: Target, name: &str) -> Says {
         let can_leave = matches!(self.home, Some(Home::Playlist(..)));
         let moves = can_leave && self.moves;
         let verb = if moves { "Move" } else { "Add" };
@@ -144,6 +143,16 @@ impl Dragged {
     }
 }
 
+/// Playlists in a list of them: what is carried are their songs.
+impl Draggable for [&Playlist] {
+    fn carries(&self, rows: &BTreeSet<usize>) -> Option<Dragged> {
+        let chosen = rows.iter().filter_map(|&row| self.get(row)).filter(|playlist| playlist.tracks > 0);
+        let names: Vec<_> = chosen.map(|playlist| playlist.name.clone()).collect();
+        let picked = (!names.is_empty()).then(|| Picked::playlists(names))?;
+        Some(Dragged { name: format!("The songs of {}", picked.name()), ..Dragged::new(picked) })
+    }
+}
+
 impl DropTarget for Playlist {
     fn takes(&self, dragged: &Dragged, _: Option<usize>) -> Option<Says> {
         Some(if dragged.is_from(&self.name) {
@@ -151,7 +160,7 @@ impl DropTarget for Playlist {
         } else if let Some(why) = self.refusal() {
             Err(why.to_owned())
         } else {
-            dragged.onto_playlist(Target::Existing(self.name.clone()), &self.name)
+            dragged.for_playlist(Target::Existing(self.name.clone()), &self.name)
         })
     }
 }
@@ -161,7 +170,7 @@ pub struct NewPlaylist;
 
 impl DropTarget for NewPlaylist {
     fn takes(&self, dragged: &Dragged, _: Option<usize>) -> Option<Says> {
-        Some(dragged.onto_playlist(Target::New, "a new playlist"))
+        Some(dragged.for_playlist(Target::New, "a new playlist"))
     }
 }
 
@@ -230,7 +239,7 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::library::Kind;
+    use crate::state::library::{Kind, Source};
 
     fn list(name: &str, kind: Kind) -> Playlist {
         Playlist { name: name.into(), kind, ..Playlist::default() }

@@ -311,7 +311,8 @@ commands/theme.py check 4
 commands/timer.py check 2
 commands/undo.py _named 1
 commands/undo.py check 3
-ops/move_into.py _check_target 3
+ops/entries.py check_by_hand 2
+ops/move_into.py _check_target 1
 ops/undo.py _check 1
 commands/update.py check 2
 commands/wrapped.py _save 1

@@ -38,7 +38,12 @@ impl Forms {
     /// Asks how to save `playlist`, or all of them.
     fn ask_to_export(&mut self, ui: &mut Ui<'_>, playlist: Option<&str>) {
         playlist.unwrap_or_default().clone_into(&mut self.playlist);
-        self.export.all = playlist.is_none();
+        (self.export.all, self.export.several) = (playlist.is_none(), Vec::new());
+        ui.open_dialog(EXPORT);
+    }
+
+    pub(super) fn ask_to_export_several(&mut self, ui: &mut Ui<'_>, names: Vec<String>) {
+        (self.export.all, self.export.several) = (false, names);
         ui.open_dialog(EXPORT);
     }
 }
@@ -106,7 +111,7 @@ impl Model {
             PlaylistAction::Refill | PlaylistAction::EditRule | PlaylistAction::DeleteRule => {
                 self.on_rule_of(ui, name, &action);
             }
-            PlaylistAction::Pin(pinned) => shared.pin_playlist(ui, name, pinned),
+            PlaylistAction::Pin(pinned) => shared.pin_playlists(ui, &[name.to_owned()], pinned),
             PlaylistAction::Undo => shared.undo_in(ui, vec![name.to_owned()], "Redo"),
             PlaylistAction::Versions => {
                 forms.playlist = name.to_owned();
@@ -130,7 +135,7 @@ impl Model {
             PlaylistAction::Recommend => self.wish = Some(Wish::For(name.to_owned())),
             PlaylistAction::Push => shared.ask_to_push(ui, &[name.to_owned()], PRIVATE),
             PlaylistAction::Export => forms.ask_to_export(ui, Some(name)),
-            PlaylistAction::Delete => shared.delete_playlist(ui, name),
+            PlaylistAction::Delete => shared.delete_playlists(ui, vec![name.to_owned()]),
         }
     }
 

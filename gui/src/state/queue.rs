@@ -13,11 +13,12 @@ use super::message::message;
 use super::model::Model;
 use super::picked::{Named, Picked};
 use super::pipeline::move_target;
-use super::selection::{Selectable, Selected};
+use super::selection::{Selectable, Selected, Selection};
 use super::shared::Shared;
 use super::undo::Undo;
 use crate::args;
 use crate::nav::Command;
+use crate::text::count_tracks;
 
 /// A song in the player's list.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -63,6 +64,8 @@ pub enum Place {
 #[derive(Default)]
 pub struct Queue {
     pub tracks: Loaded<Vec<QueueTrack>>,
+    /// Of the rows in which they are shown, under their headings.
+    pub selection: Selection,
     /// That of `tracks`, once they are read.
     version: Option<i64>,
     /// A change is on its way.
@@ -70,13 +73,25 @@ pub struct Queue {
 }
 
 impl Draggable for Queue {
+    /// In the order in which they play.
     fn carries(&self, rows: &BTreeSet<usize>) -> Option<Dragged> {
-        let tracks = self.tracks.value.as_deref().unwrap_or_default();
-        let track = tracks.get(*rows.first()?)?;
-        let dragged = track
-            .named()
-            .map_or_else(|| Dragged::named(track.title.clone()), |song| Dragged::new(Picked::song(song)));
-        Some(dragged.from(Home::Queue(Selected::of(tracks, rows))))
+        let all = self.tracks.value.as_deref().unwrap_or_default();
+        let mut tracks: Vec<_> = rows.iter().filter_map(|&row| all.get(row)).collect();
+        tracks.sort_by_key(|track| track.turn);
+        let songs: Vec<_> = tracks.iter().filter_map(|track| track.named()).collect();
+        let name = called(&tracks)?;
+        let mut dragged = Dragged::named(name).from(Home::Queue(Selected::of(all, rows)));
+        dragged.picked = (!songs.is_empty()).then(|| Picked::listed(songs));
+        Some(dragged)
+    }
+}
+
+/// What people call these songs; `None` without any.
+fn called(tracks: &[&QueueTrack]) -> Option<String> {
+    match tracks {
+        [] => None,
+        [track] => Some(track.title.clone()),
+        tracks => Some(count_tracks(tracks.len())),
     }
 }
 
@@ -125,26 +140,36 @@ impl Queue {
         self.change(ui, shared, args!["jump", id], None);
     }
 
-    pub fn remove(&mut self, ui: &Ui<'_>, shared: &Shared, id: &str) {
-        let done = format!("Removed “{}” from Up next", self.title(id));
-        self.change(ui, shared, args!["remove", id], Some(done));
+    pub fn remove(&mut self, ui: &Ui<'_>, shared: &Shared, ids: &[String]) {
+        let done = format!("Removed {} from Up next", self.quoted(ids));
+        self.change(ui, shared, [args!["remove"], ids.to_vec()].concat(), Some(done));
     }
 
-    /// Moves the song `id` into the gap before the place `gap`, from 0.
-    pub fn move_to(&mut self, ui: &Ui<'_>, shared: &Shared, id: &str, gap: usize) {
-        let place = self.tracks.value.iter().flatten().position(|track| track.id == id);
-        let Some(position) = place.and_then(|place| move_target(&[place + 1], gap)) else { return };
-        let done = format!("Moved “{}”", self.title(id));
-        self.change(ui, shared, args!["move", id, position.to_string()], Some(done));
+    /// Moves the songs `ids` together into the gap before the place `gap`, from 0. Returns whether they were elsewhere.
+    pub fn move_to(&mut self, ui: &Ui<'_>, shared: &Shared, ids: &[String], gap: usize) -> bool {
+        let tracks = self.tracks.value.iter().flatten().zip(1..);
+        let positions: Vec<_> = tracks.filter(|(it, _)| ids.contains(&it.id)).map(|(_, at)| at).collect();
+        let Some(to) = move_target(&positions, gap) else { return false };
+        let done = format!("Moved {}", self.quoted(ids));
+        let action = [args!["move"], ids.to_vec(), args![to.to_string()]].concat();
+        self.change(ui, shared, action, Some(done));
+        true
+    }
+
+    /// Moves them to directly behind the song that plays.
+    pub fn play_next(&mut self, ui: &mut Ui<'_>, shared: &Shared, ids: &[String]) {
+        let current = self.tracks.value.iter().flatten().position(|track| track.current);
+        if current.is_some_and(|current| !self.move_to(ui, shared, ids, current + 1)) {
+            let who = if ids.len() == 1 { "It plays" } else { "They play" };
+            message(ui, format_args!("{who} next already")).key("edit");
+        }
     }
 
     /// Moves these `entries` into the gap before the place `gap`, if they are still there.
     pub fn reorder(&mut self, ui: &Ui<'_>, shared: &Shared, entries: &Selected, gap: usize) {
         let tracks = self.tracks.value.as_deref().unwrap_or_default();
-        let id = entries.rows_in(tracks).first().map(|&row| tracks[row].id.clone());
-        if let Some(id) = id {
-            self.move_to(ui, shared, &id, gap);
-        }
+        let ids: Vec<_> = entries.rows_in(tracks).into_iter().map(|row| tracks[row].id.clone()).collect();
+        self.move_to(ui, shared, &ids, gap);
     }
 
     /// Takes out all that comes after this song.
@@ -194,9 +219,13 @@ impl Queue {
         !self.changing && !self.tracks.loading && !self.tracks.is_new()
     }
 
-    fn title(&self, id: &str) -> &str {
-        let tracks = self.tracks.value.as_deref().unwrap_or_default();
-        tracks.iter().find(|track| track.id == id).map_or("", |track| &track.title)
+    /// The songs `ids` in a sentence.
+    fn quoted(&self, ids: &[String]) -> String {
+        let of = |id: &String| self.tracks.value.iter().flatten().find(|track| track.id == *id);
+        match ids {
+            [id] => format!("“{}”", of(id).map_or("", |track| &track.title)),
+            ids => count_tracks(ids.len()),
+        }
     }
 
     /// Changes the list that is shown; not while that is an old one, whose places are wrong.

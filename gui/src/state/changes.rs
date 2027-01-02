@@ -1,4 +1,4 @@
-//! Commands that change something: what they say when they are done, and undo.
+//! Commands that change something: what they say when they are done.
 
 use std::fmt::Display;
 
@@ -7,15 +7,11 @@ use serde_json::Value;
 
 use super::envelope::Envelope;
 use super::job_report::report;
-use super::library::Source;
 use super::message::{Toast, message};
 use super::model::Model;
 use super::problem::Problem;
-use super::queue::Queue;
 use super::shared::Shared;
-use super::suggestions::Suggestions;
 use super::undo::Undo;
-use crate::args;
 use crate::nav::Command;
 use crate::text::count_tracks;
 
@@ -120,6 +116,13 @@ impl Shared {
         self.edit_then(ui, playlist, args, |_| done, |_, _, _| {});
     }
 
+    /// The same for a command that changes all of these `playlists`.
+    pub(super) fn edit_all(&mut self, ui: &Ui<'_>, playlists: Vec<String>, args: Vec<String>, done: String) {
+        self.change(ui, args, move |model, ui, result| {
+            model.shared.edited(ui, playlists, &done, "Undo", result);
+        });
+    }
+
     /// `done` and `then` get the playlist's name as it was saved: Tarab changes one that no file can have.
     pub fn edit_then(
         &mut self,
@@ -169,38 +172,6 @@ impl Shared {
         });
     }
 
-    /// Restores what was changed last; for a playlist, tags, lyrics or the queue a second time, the change itself.
-    pub fn undo(&mut self, ui: &mut Ui<'_>, queue: &mut Queue, suggestions: &Suggestions) {
-        match self.undo.clone() {
-            Some(Undo::Playlists(playlists)) if !self.editing => self.undo_in(ui, playlists, "Redo"),
-            Some(Undo::Tags(file)) if !self.editing => self.undo_tags(ui, file),
-            Some(Undo::Lyrics(file)) if !self.editing => self.undo_lyrics(ui, file),
-            Some(Undo::Themes) if !self.editing => self.undo_themes(ui),
-            Some(Undo::Queue) => queue.undo(ui, self),
-            Some(Undo::Dismissed(url)) => suggestions.restore(ui, self, url),
-            _ => {}
-        }
-    }
-
-    /// Restores all of these `playlists` as they were before their last change.
-    pub fn undo_in(&mut self, ui: &mut Ui<'_>, playlists: Vec<String>, next: &'static str) {
-        let args = [args!["undo", "--"], playlists.clone()].concat();
-        self.change(ui, args, move |model, ui, result| {
-            let data = result.as_ref().map_or(&Value::Null, |envelope| &envelope.data);
-            let all = data["undone"].as_array().map_or(std::slice::from_ref(data), Vec::as_slice);
-            let name = |(i, before): (usize, &String)| {
-                let now = all.get(i).and_then(|undone| undone["playlist"].as_str());
-                now.unwrap_or(before).to_owned()
-            };
-            let restored: Vec<_> = playlists.iter().enumerate().map(name).collect();
-            let done = format!("Undid the last change of {}", restored.join(" and "));
-            if model.shared.edited(ui, restored.clone(), &done, next, result) {
-                let pairs = playlists.into_iter().zip(restored);
-                pairs.filter(|(before, now)| before != now).for_each(|pair| model.follow_name(ui, pair));
-            }
-        });
-    }
-
     /// Offers to undo a change that a job made to `playlist`.
     pub fn changed(&mut self, ui: &mut Ui<'_>, playlist: &str, done: &str) {
         self.stale = true;
@@ -210,7 +181,7 @@ impl Shared {
     /// Reports a finished change; false when it failed.
     ///
     /// The list is read again after an error too: part of the change may have been made.
-    fn edited(
+    pub(super) fn edited(
         &mut self,
         ui: &mut Ui<'_>,
         playlists: Vec<String>,
@@ -241,16 +212,6 @@ impl Shared {
                 self.error = Some(error);
                 false
             }
-        }
-    }
-}
-
-impl Model {
-    /// A playlist has the name again that it had `before`, or another one.
-    fn follow_name(&mut self, ui: &mut Ui<'_>, (before, now): (String, String)) {
-        self.shared.renamed.push((before.clone(), now.clone()));
-        if self.browse.source == Source::Playlist(before) {
-            self.open(ui, Source::Playlist(now));
         }
     }
 }

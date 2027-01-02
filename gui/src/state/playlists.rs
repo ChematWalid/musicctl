@@ -9,6 +9,7 @@ use super::client::Client;
 use super::library::Source;
 use super::model::Model;
 use super::problem::Problem;
+use super::several::called;
 use super::shared::Shared;
 use crate::args;
 
@@ -29,11 +30,13 @@ pub struct Export {
     pub format: String,
     /// All playlists, each as a file.
     pub all: bool,
+    /// Or only these, if there are some.
+    pub several: Vec<String>,
 }
 
 impl Default for Export {
     fn default() -> Self {
-        Export { format: USUAL_FORMAT.to_owned(), all: false }
+        Export { format: USUAL_FORMAT.to_owned(), all: false, several: Vec::new() }
     }
 }
 
@@ -126,18 +129,6 @@ impl Shared {
         });
     }
 
-    /// Only the playlist goes, not its songs; that can be undone.
-    pub fn delete_playlist(&mut self, ui: &Ui<'_>, name: &str) {
-        self.edit(ui, name, args!["playlist", "delete", "--", name], format!("Deleted {name}"));
-    }
-
-    /// Keeps the playlist `name` at the top of the sidebar, or no longer.
-    pub fn pin_playlist(&mut self, ui: &Ui<'_>, name: &str, pinned: bool) {
-        let (action, done) =
-            if pinned { ("pin", "is at the top now") } else { ("unpin", "is not pinned now") };
-        self.act(ui, args!["playlist", action, "--", name], format!("{name} {done}"));
-    }
-
     pub fn shuffle_playlist(&mut self, ui: &Ui<'_>, name: &str) {
         self.edit(ui, name, args!["shuffle", "--", name], format!("Shuffled {name}"));
     }
@@ -209,17 +200,21 @@ impl Shared {
         });
     }
 
-    pub fn export_all_playlists(&mut self, ui: &mut Ui<'_>, format: String) {
-        let dialog = FileDialog::open_folder().title("Export all playlists to");
+    /// Saves the playlists `names` in a folder, each as a file; none stand for all.
+    pub fn export_playlists(&mut self, ui: &mut Ui<'_>, names: Vec<String>, format: String) {
+        let what = if names.is_empty() { "all playlists".to_owned() } else { called(&names) };
+        let dialog = FileDialog::open_folder().title(format!("Export {what} to"));
         self.choose(ui, dialog, move |model, ui, folder| {
             let folder = folder[0].to_string_lossy();
-            let args = args![
-                "export",
-                "--all",
-                format!("--format={format}"),
-                format!("--output={}/", folder.trim_end_matches('/'))
-            ];
-            model.shared.act(ui, args, format!("Exported all playlists to {folder}"));
+            let mut args = args!["export"];
+            args.extend(names.is_empty().then(|| "--all".into()));
+            args.push(format!("--format={format}"));
+            args.push(format!("--output={}/", folder.trim_end_matches('/')));
+            if !names.is_empty() {
+                args.push("--".into());
+                args.extend(names);
+            }
+            model.shared.act(ui, args, format!("Exported {what} to {folder}"));
         });
     }
 }

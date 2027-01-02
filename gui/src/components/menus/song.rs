@@ -144,7 +144,7 @@ fn pages(words: Vec<Words>) -> Vec<Source> {
 }
 
 /// The playlists that songs can be added to, and the way to choose the place there.
-pub fn add_menu(playlists: &[Playlist]) -> Menu<SongAction> {
+pub fn add_menu<'a>(playlists: impl IntoIterator<Item = &'a Playlist>) -> Menu<SongAction> {
     let mut menu = target_menu(playlists).map(&SongAction::Add);
     menu.second("Choose the place…", SongAction::AddAt);
     menu

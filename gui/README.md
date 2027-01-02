@@ -64,12 +64,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **What plays** has a glow and moving bars on its cover in the sidebar and among the playlists, and “Pause” instead
   of “Play” at the top of its list, also when `tarab play` started it in a terminal. Previews and music of other
   programs mark nothing.
-- **Library and playlists**: click selects, Ctrl+click, Shift+click and Ctrl+A select more,
+- **Library and playlists**: click selects, Ctrl+click, Shift+click, Shift+arrow and Ctrl+A select more,
   double-click, Enter, or the play button on the cover plays from there on through the list, right-click
   shows everything that can be done (“Play only this” stops after the song; “Play next” and “Add to the queue”
   leave the music on). Several selected songs get
-  a bar below the list, and play alone. “Play” and “Shuffle” at the top always mean the whole list; “Shuffle” also turns the mode on. Drag a row by its
-  handle to move it: it goes to where the line is, wherever on the list you let it go. “More” has undo, earlier versions (a list with what
+  a bar below the list, and play alone. Songs in **Up next** and playlists on their page are selected in the same way, and the check mark on the cover of a playlist selects it too. Several playlists play, go to the queue or into another playlist, are pinned, pushed, exported or deleted together, and one Undo brings back all that were deleted. “Play” and “Shuffle” at the top always mean the whole list; “Shuffle” also turns the mode on. Drag a row, or all
+  that are selected, to move it in the playlist's own order: it goes to where the line is. “More” has undo, earlier versions (a list with what
   changed, and “Go back to this”), rename, a lasting shuffle, remove duplicates, add other playlists, a new
   playlist from a part, “Push or export” and delete. “+” beside Playlists creates, imports and exports all.
   A pin before the number marks a song that you added by hand, so a sync keeps it.
@@ -99,17 +99,17 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   arrows, Enter and Escape work in it. A right click on a row that is not selected selects it. Whatever is in a menu
   is also a button or a command. The menu of a smart playlist has “Update now”, “Edit rule…” and “Delete rule…”, that of a
   run under Activity “Show details”, and that of the heading of the playlists “Sort by”. “Show in folder” is `tarab reveal FILE`.
-- **Dragging**: drag a song from any list, search result, card or statistic, or all that are selected, onto a playlist in the sidebar, onto the “+” above them for a new
+- **Dragging**: drag a song from any list, search result, card or statistic, a playlist on the page of all playlists, or all that are selected, onto a playlist in the sidebar, onto the “+” above them for a new
   playlist, or onto “Up next” in the player bar. Hold them over the narrow sidebar to open it, or over “Playlists” to
-  open that page and drop them there. The song stays where it is, one that is there already is not added twice, Undo
-  takes it back and Escape cancels. Drop files from the file manager on the window to import playlists or to copy
+  open that page and drop them there. The song stays where it is, or leaves its playlist if you hold Shift when you let it go. With Ctrl you are asked for the
+  place in the playlist. One that is there already is not added twice, Undo takes it back and Escape cancels. Drop files from the file manager on the window to import playlists or to copy
   songs into the library (`tarab import FILE`); it asks first. “Add to” in the menu does the same without dragging.
 - **Likes**: the heart of a song (player bar, Now playing, lists, details, menu) puts it into the playlist of liked
   songs or takes it out; `L` does that for the song that plays. On a preview it downloads the song too. In a
   terminal: `tarab like`, `unlike`, `liked`; which playlist it is: `[library] liked`.
 - **Sorting**: click the name of a column (again: the other way round; a third time: the list's own
   order) or use “Sort”, which has all orders. It is only a view, kept for each list, and the songs play
-  in it; “Save this order” in “More” makes it that of the playlist. Songs move only in “Own order”.
+  in it; “Save this order” in “More” makes it that of the playlist. Smart and daily playlists have neither this nor “Shuffle the order”: Tarab gives them theirs. Songs move only in “Own order”.
   In a terminal: `tarab list Liked --sort artist`, `tarab playlist sort Liked artist`.
 - **Details** (tags and lyrics) of the selected song open and close with their button or `I`. **Edit tags…** there and in the menu
   of a song changes title, artist, album, year and genre in its file (`tarab tag edit FILE`); Undo takes it back.
@@ -124,8 +124,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   playlist, or by your own words (`genre:rap plays>3`, then Enter). A line above the songs says how many it hides;
   “Clear” ends it, and so does opening another list. In a terminal: `tarab list --where 'genre:rap plays>3'`.
 - **Now playing**: the cover, the next song, and beside them the lyrics or **Up next**: the list of the
-  player (mpv), also when it was started in a terminal. Double-click or Enter plays a song of it now; drag it by its
-  handle to where the line is, or Alt+U and Alt+D, to move it; Delete or the cross takes it out. The lyrics follow the song, word by word when their times are known.
+  player (mpv), also when it was started in a terminal. Double-click or Enter plays a song of it now; drag it
+  to where the line is, or Alt+U and Alt+D, to move it; Delete or the cross takes it out. Both work for several too. The lyrics follow the song, word by word when their times are known.
   Scroll to read elsewhere: they come back after 5 s, or at once with **Follow the song**.
 - **Fetch lyrics**: in the menu of one or several songs, and as a button on Now playing and in the details of a song
   that has none, or none with times. What is found shows at once, also for the song that plays. If nobody has them,
@@ -227,9 +227,10 @@ Keys (`?` or F1 lists them in the window; single letters do nothing while you ty
 | Ctrl+↑, Ctrl+↓ | Louder, quieter |
 | M, S, R, L | Mute, next shuffle mode, next repeat mode, like |
 | Enter | Play or open what is selected |
-| Ctrl+Space, Ctrl+A | Select a row or not, select all songs |
+| Ctrl+Space, Ctrl+A | Select a row or a card, or not; select all |
+| Shift+arrow | Select the next too, in a list or among the cards of playlists |
 | Escape | Clear the selection, then the filter, then the search |
-| Delete, F2 | Remove from the playlist (it asks), rename the open playlist |
+| Delete, F2 | Remove songs from the list, or delete the playlists that are selected; rename the open playlist |
 | Alt+U, Alt+D | Move the selected songs up, down |
 | Shift+F10 | The menu of what has the keyboard |
 | I, Ctrl+Z | Details of the song, undo the last change |
@@ -306,7 +307,7 @@ buttons.
 
 `client.rs` is the `Client` trait, the only way to Tarab, and `server/` the one over `tarab
 serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read,
-`reading.rs` how far Tarab is with the files of the library, `changes.rs` runs changes with undo, `changing.rs` the one that runs now and how it is cancelled, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
+`reading.rs` how far Tarab is with the files of the library, `changes.rs` runs changes, `undo.rs` takes the last one back, `changing.rs` the one that runs now and how it is cancelled, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
 the log of every place (by day, repeated runs as one, what can be done again; a job knows its entry by the id that
 `start` returns), `questions.rs` the
 dialogs, `message.rs` short messages (`components/messages.rs` draws them), `notice.rs` those of which one shows at a time, `suggestions.rs` songs to try and what is done with each, `daily.rs`
@@ -334,8 +335,10 @@ nothing: `tests/test_architecture.py` lists the places that may have one, each w
 `components/menus/` has one menu for each kind of thing, as data: the right click, the keyboard and the “…” all draw it
 (`panel.rs`, as CPUI opens such menus only with the mouse). `state/asked.rs` names what they ask for, and
 `picked.rs` and `playlist_actions.rs` do it. Every key is a line of the table in `nav/keys.rs`, which the keymap, the
-tooltips and the help read. `dragging.rs` holds the songs on the pointer, and `components/drop_target.rs` lets go of them,
-on an area or between the rows of a list (`drop_between`).
+tooltips and the help read. `state/selection.rs` is what is selected in any list: an entry only says its key (`Selectable`).
+`state/dragging.rs` is all dragging: a list says what it carries (`Draggable`), a place what it does with that, or why not
+(`DropTarget`, which offers a `Deed`), and `carry_out` does it. `components/draggable.rs` notices that a drag begins, and
+`components/drop_target.rs` that it ends on an area or between rows (`drop_between`).
 
 `components/card.rs` is what all cards share (keys, buttons on the cover, menu), and `shelf.rs` a row of them that
 scrolls sideways.

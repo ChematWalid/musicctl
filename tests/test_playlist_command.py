@@ -625,6 +625,23 @@ def test_a_smart_playlist_takes_no_songs(
     assert tree(cfg.playlists_dir) == before
 
 
+@pytest.mark.parametrize(
+    ("name", "why"), [("Loud", "smart playlist"), ("Monday Recommendation", "every week")]
+)
+def test_songs_are_not_ordered_where_tarab_orders_them(
+    cfg: MusicConfig, sandbox: Path, capsys: pytest.CaptureFixture[str], name: str, why: str
+) -> None:
+    """A rename makes the one of a day the user's."""
+    write(cfg, name, A, B)
+    cfg = extend(sandbox, '\n[smart."Loud"]\nartist = ["Alpha"]\n')
+    error = call(cfg, capsys, "playlist", "move", "--to=end", "--", name.lower(), "1", code=2)["error"]
+    assert why in error["message"] and files(cfg, name) == [A, B]
+    if name != "Loud":
+        assert cli(cfg, "playlist", "rename", name, "Kept") == 0
+        assert cli(cfg, "playlist", "move", "--to=end", "--", "Kept", "1") == 0
+        assert files(cfg, "Kept") == [B, A]
+
+
 def test_a_crash_between_the_two_playlists_loses_no_song(
     cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
