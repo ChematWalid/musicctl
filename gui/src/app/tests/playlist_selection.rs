@@ -5,6 +5,7 @@ use cpui::{Key, Shortcut};
 use super::all_playlists::{are_there, open};
 use super::dragging::{carry, target};
 use super::features::{answer, until_called};
+use super::updates::pictures;
 use super::*;
 use crate::state::overview::View;
 use crate::state::playlist_order::PlaylistKey;
@@ -93,9 +94,8 @@ fn clicks_and_keys_select_several() {
 fn shift_and_an_arrow_select_the_next_too() {
     both(|_, harness, view| {
         click(harness, view, "Bee");
-        harness.hold_shift(true);
-        harness.key(if view == View::Cards { Key::Right } else { Key::Down });
-        harness.hold_shift(false);
+        let key = if view == View::Cards { "shift-right" } else { "shift-down" };
+        harness.shortcut(Shortcut::parse(key).unwrap());
         harness.settle();
         assert_eq!(selected(harness), ["Bee", "Cat"]);
     });
@@ -247,5 +247,21 @@ fn one_that_is_not_selected_goes_alone() {
         harness.release_at(to);
         let line = until_called(client, harness, "query").pop().unwrap();
         assert_eq!(line, r#"query -- list --repeats -- "Elk" | add -- "Dog""#);
+    });
+}
+
+#[test]
+fn the_bar_fits_in_every_size() {
+    both(|_, harness, view| {
+        click(harness, view, "Ant");
+        with_ctrl(harness, view, "Cat");
+        let name = if view == View::Cards { "selected-cards" } else { "selected-table" };
+        pictures(harness, name, |harness| {
+            let end = harness.get(Role::Button, "Up next").rect().y;
+            for button in ["Play 2 playlists", "Add to…", "More", "Delete", "Clear the selection"] {
+                let place = harness.get(Role::Button, button).rect();
+                assert!(place.y > 0.0 && place.bottom() <= end, "{button}: {place:?}, the player at {end}");
+            }
+        });
     });
 }

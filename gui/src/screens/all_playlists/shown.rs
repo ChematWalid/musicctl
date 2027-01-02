@@ -68,6 +68,7 @@ pub fn playlists(
         return None;
     }
     all_or_none(ui, &all, &mut overview.selection);
+    overview.selection.held = false;
     let (locked, scrolled, dragged) = (*editing, &mut here.scrolled, dragged.as_ref());
     let shown = Shown { playlists: &all, known, covers, scrolled, player, dragged, locked, focus, width };
     let event = match overview.look.view {

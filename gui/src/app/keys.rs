@@ -53,13 +53,17 @@ impl Gui {
     /// Does what the keys ask for. Before anything is drawn: widgets no longer see what is taken here.
     ///
     /// Keys do nothing while somebody types, or a menu or a dialog is open. Space is also pressed in a menu
-    /// that the mouse opened, where nothing has the keyboard yet. In the review of the year there is nothing
+    /// that the mouse opened, where nothing has the keyboard yet. Shift and an arrow select cards while one has it. In the review of the year there is nothing
     /// to play or pause, so Space opens the next chapter. How `?` is typed depends on the layout, so the text
     /// counts too.
     pub(super) fn keys(&mut self, ui: &mut Ui<'_>) {
         let kept = begin_frame(self.shared.questions.in_front);
         let first = !kept && self.page.is_about_music();
+        let on_cards = self.page == Page::Playlists && self.overview.selection.held;
         for command in OVER_WIDGETS {
+            if on_cards && [Command::Forward, Command::Rewind].contains(&command) {
+                continue;
+            }
             let pressed = (first && take(ui, command)) || ui.action(command);
             let space = pressed && command == Command::PlayPause && ui.input().text.contains(' ');
             if !pressed || (space && (kept || self.is_held(ui))) {
