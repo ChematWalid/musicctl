@@ -269,6 +269,7 @@ commands/lyrics.py run 2
 commands/lyrics_by_hand.py _given 3
 commands/lyrics_by_hand.py _only 1
 commands/lyrics_by_hand.py remove_songs 1
+lyrics/told.py _refuse_backwards 1
 lyrics/told.py _ms 2
 lyrics/told.py _text 1
 lyrics/told.py checked 3
