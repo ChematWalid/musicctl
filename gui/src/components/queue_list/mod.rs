@@ -12,7 +12,7 @@ use cpui::{Align, IconName, TableColumn, TableResponse, TableRow, Theme, Ui};
 
 pub use self::actions::{Chosen, Direction, MoveKeys, queue_menu};
 use self::actions::{actions, queue_bar};
-use self::chosen::{choose_beside, keys, lit, settle};
+use self::chosen::{choose_beside, keys, lit, places, settle};
 use self::handles::{handle, remove_button};
 use self::pass::Pass;
 use self::rows::{NOW_ROWS, QueueOrder, Row, rows};
@@ -140,16 +140,6 @@ impl QueueList<'_> {
         }
     }
 
-    /// The places of the songs that are selected, or of the one that the keyboard is on.
-    fn chosen(rows: &[Row], selection: &Selection) -> Vec<usize> {
-        let of = |row: &usize| match rows.get(*row) {
-            Some(Row::Song(i)) => Some(*i),
-            _ => None,
-        };
-        let songs: Vec<_> = selection.iter().filter_map(of).collect();
-        if songs.is_empty() { selection.cursor.iter().filter_map(of).collect() } else { songs }
-    }
-
     fn bar(
         &self,
         ui: &mut Ui<'_>,
@@ -159,7 +149,7 @@ impl QueueList<'_> {
         if !selection.has_bar() {
             return None;
         }
-        let songs = Self::chosen(rows, selection);
+        let songs = places(rows, selection);
         let chosen = Chosen { tracks: self.tracks, songs: &songs, current };
         match queue_bar(ui, chosen, self.known)? {
             Barred::Did(event) => {
@@ -190,7 +180,7 @@ impl QueueList<'_> {
             ui.local_mut("hovered", || None, |kept| *kept = hovered);
             ui.request_repaint();
         }
-        let songs = Self::chosen(rows, selection);
+        let songs = places(rows, selection);
         let dragged = drag_started(ui, hovered).or(pass.held).and_then(|at| match rows[at] {
             Row::Song(i) => Some(QueueEvent::Dragged(i, songs.iter().copied().collect())),
             Row::Heading(_) => None,

@@ -104,16 +104,18 @@ impl Card<'_> {
     }
 
     /// In the corner that has nothing else, on a card that is `active` or selected. Returns whether it was used. The
-    /// keyboard has a key for it.
+    /// keyboard has a key for it. Around the mark too, where a click on the card would select nothing else.
     fn check_mark(&self, ui: &mut Ui<'_>, active: bool) -> bool {
         let Some(mut now) = self.selected.filter(|chosen| active || *chosen) else { return false };
         let t = ui.theme();
-        let corner =
-            ui.row().absolute().top(space::SNUG).right(space::SNUG).p(space::TIGHT).rounded(t.radius);
-        corner.bg_surface().children(|ui| {
-            let mark = ui.checkbox(&mut now, "").aria_label(format_args!("Select {}", self.name));
-            mark.tab_stop(false).tooltip("Select").changed()
-        })
+        let side = t.font_size + 2.0 + 2.0 * space::SNUG;
+        let corner = ui.row().absolute().top(space::SNUG).right(space::SNUG).size(side, side).p(space::SNUG);
+        let (changed, corner) =
+            corner.overflow_hidden().rounded(t.radius).bg_surface().children_with_response(|ui| {
+                let mark = ui.checkbox(&mut now, "").aria_label(format_args!("Select {}", self.name));
+                mark.tab_stop(false).tooltip("Select").changed()
+            });
+        changed || corner.clicked()
     }
 
     /// What has the keyboard if it is `reachable`, and is what a screen reader finds.

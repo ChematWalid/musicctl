@@ -206,6 +206,10 @@ fn the_check_mark_of_a_card_selects_it_too() {
         harness.settle();
     }
     assert_eq!(selected(&harness), ["Ant", "Cat"]);
+    let mark = harness.get(Role::CheckBox, "Select Cat").rect();
+    harness.click_at((mark.x - 4.0, mark.y - 4.0));
+    harness.settle();
+    assert_eq!(selected(&harness), ["Ant"], "beside the mark is still the mark");
     let card = harness.get(Role::Button, "Ant");
     assert!(card.node.description().is_some_and(|about| about.starts_with("Selected. ")));
 }
@@ -264,4 +268,29 @@ fn the_bar_fits_in_every_size() {
             }
         });
     });
+}
+
+#[test]
+fn push_export_and_undo_say_how_many() {
+    let (client, mut harness) = open(&lists(&NAMES));
+    click(&mut harness, View::Cards, "Ant");
+    with_shift(&mut harness, View::Cards, "Cat");
+    for (item, says) in [("Push to YouTube Music…", "Ant, Bee, Cat"), ("Export…", "Export 3 playlists")] {
+        harness.click(Role::Button, "More");
+        harness.settle();
+        harness.click(Role::MenuItem, item);
+        harness.settle();
+        assert!(shows(&harness, says), "{item}");
+        harness.key(Key::Escape);
+        harness.settle();
+        assert_eq!(selected(&harness).len(), 3, "Escape closes only the dialog");
+    }
+    let all = json!({"undone": [{"playlist": "Ant"}, {"playlist": "Bee"}, {"playlist": "Cat"}]});
+    answer(&client, "undo", all);
+    harness.key(Key::Delete);
+    until_called(&client, &mut harness, "playlist delete");
+    wait(&mut harness, idle);
+    harness.click(Role::Button, "Undo");
+    wait(&mut harness, idle);
+    assert!(shows(&harness, "Undid the last change of 3 playlists"));
 }

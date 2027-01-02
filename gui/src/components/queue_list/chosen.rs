@@ -18,6 +18,16 @@ pub fn keys<'a>(rows: &[Row], tracks: &'a [QueueTrack]) -> Vec<Option<&'a str>> 
     rows.iter().map(key).collect()
 }
 
+/// The places of the songs that are selected, or of the one that the keyboard is on.
+pub fn places(rows: &[Row], selection: &Selection) -> Vec<usize> {
+    let of = |row: &usize| match rows.get(*row) {
+        Some(Row::Song(i)) => Some(*i),
+        _ => None,
+    };
+    let songs: Vec<_> = selection.iter().filter_map(of).collect();
+    if songs.is_empty() { selection.cursor.iter().filter_map(of).collect() } else { songs }
+}
+
 /// The rows that look selected: also the song that plays while the keyboard is on it, for its menu.
 pub fn lit(selection: &Selection) -> BTreeSet<usize> {
     if selection.is_empty() {

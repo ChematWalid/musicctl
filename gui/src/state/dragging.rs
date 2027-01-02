@@ -117,7 +117,7 @@ impl Dragged {
     }
 
     /// What `target`, which people call `name`, says to it. A new one has no places to choose from.
-    fn into_playlist(&self, target: Target, name: &str) -> Says {
+    fn for_playlist(&self, target: Target, name: &str) -> Says {
         let can_leave = matches!(self.home, Some(Home::Playlist(..)));
         let moves = can_leave && self.moves;
         let verb = if moves { "Move" } else { "Add" };
@@ -160,7 +160,7 @@ impl DropTarget for Playlist {
         } else if let Some(why) = self.refusal() {
             Err(why.to_owned())
         } else {
-            dragged.into_playlist(Target::Existing(self.name.clone()), &self.name)
+            dragged.for_playlist(Target::Existing(self.name.clone()), &self.name)
         })
     }
 }
@@ -170,7 +170,7 @@ pub struct NewPlaylist;
 
 impl DropTarget for NewPlaylist {
     fn takes(&self, dragged: &Dragged, _: Option<usize>) -> Option<Says> {
-        Some(dragged.into_playlist(Target::New, "a new playlist"))
+        Some(dragged.for_playlist(Target::New, "a new playlist"))
     }
 }
 

@@ -6,10 +6,12 @@ use super::{nothing, offer, plays_note};
 use crate::components::daily_row::DailyEvent;
 use crate::components::menus::playlists::PlaylistsMenu;
 use crate::components::menus::rows::all_or_none;
+use crate::components::own_keys::are_keys_kept;
 use crate::components::playlist_card::CardEvent;
 use crate::components::playlist_grid::{GridEvent, PlaylistGrid};
 use crate::components::playlist_table::{PlaylistTable, TableEvent};
 use crate::components::selection_bar::{Barred, playlist_bar};
+use crate::nav::Command;
 use crate::state::asked::PlaylistsAction;
 use crate::state::covers::Covers;
 use crate::state::daily::{Daily, Today};
@@ -27,7 +29,7 @@ pub enum Done {
     One(String, CardEvent),
     All(Vec<String>, PlaylistsAction),
     /// The pointer carries this from now on.
-    Lifted(Option<Dragged>),
+    Lifted(Option<Box<Dragged>>),
     Drop(Deed),
     Daily(DailyEvent),
 }
@@ -75,7 +77,8 @@ pub fn playlists(
         View::Cards => shown.cards(ui, overview, (days, offer)),
         View::Table => shown.table(ui, overview),
     };
-    let asked = bar(ui, (&all, &mut overview.selection), known, locked);
+    let asked = bar(ui, (&all, &mut overview.selection), known, locked)
+        .or_else(|| deletes(ui, &overview.selection, locked).then_some(PlaylistsAction::Delete));
     plays_note(ui, overview, overview.look.order.key.needs_plays());
     let done = asked.map(GridEvent::Selected).or(event).map(|event| name(&all, overview, event));
     overview.selection.remember(&all);
@@ -121,6 +124,11 @@ fn playing(player: &Player, playlist: &Playlist) -> Option<bool> {
     player.plays(&Source::Playlist(playlist.name.clone()))
 }
 
+/// Whether the key to delete them was pressed, wherever the keyboard is on the page.
+fn deletes(ui: &Ui<'_>, selection: &Selection, locked: bool) -> bool {
+    !are_keys_kept() && ui.action(Command::Remove) && !locked && !selection.is_empty()
+}
+
 /// What can be done with several.
 fn bar(
     ui: &mut Ui<'_>,
@@ -144,7 +152,7 @@ fn bar(
 fn name(all: &[&Playlist], overview: &mut Overview, event: GridEvent) -> Done {
     match event {
         GridEvent::Card(name, event) => Done::One(name, event),
-        GridEvent::Dragged(row) => Done::Lifted(all.lift(row, &overview.selection)),
+        GridEvent::Dragged(row) => Done::Lifted(all.lift(row, &overview.selection).map(Box::new)),
         GridEvent::Drop(deed) => Done::Drop(deed),
         GridEvent::Daily(event) => Done::Daily(event),
         GridEvent::Selected(action) => {

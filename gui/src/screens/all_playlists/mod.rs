@@ -49,11 +49,12 @@ pub struct Around<'a> {
     pub width: f32,
 }
 
-/// One button stands out: that of today's playlist, if there is one.
+/// One button stands out: that for what is selected, or that of today's playlist, if there is one.
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
     let Around { overview, daily, smart, player, width } = around;
     let known = shared.playlists.value.as_ref().map(Vec::len);
-    let quiet = offer(overview, daily, shared).is_some_and(|today| today.is_open());
+    let quiet =
+        overview.selection.has_bar() || offer(overview, daily, shared).is_some_and(|today| today.is_open());
     if let Some(event) =
         top(ui, shared, (smart, overview.look.order), (known.is_some_and(|count| count > 0), quiet))
     {
@@ -80,7 +81,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
                 Some(Done::All(names, action)) => {
                     shared.later(ui, move |model, ui| model.on_playlists(ui, names, action));
                 }
-                Some(Done::Lifted(dragged)) => shared.dragged = dragged,
+                Some(Done::Lifted(dragged)) => shared.dragged = dragged.map(|it| *it),
                 Some(Done::Drop(deed)) => shared.let_go(ui, deed),
                 Some(Done::Daily(event)) => carry_out(ui, shared, daily, Some(event)),
                 None => {}

@@ -16,7 +16,6 @@ use super::playing_mark::playing_mark;
 use super::playlist_card::{CardEvent, playing_time};
 use super::row_hover::RowHover;
 use super::song_names::title_and_artists;
-use crate::nav::Command;
 use crate::state::asked::PlaylistsAction;
 use crate::state::covers::Art;
 use crate::state::dragging::{Deed, Dragged};
@@ -147,16 +146,9 @@ impl PlaylistTable<'_> {
         });
         rowing.hover.keep(ui, &table);
         scrolled.keep(ui, &table.response());
-        if self.focus {
-            ui.focus(&table.response());
-        }
         let played = rowing.played.map(|i| self.of(i, CardEvent::Play));
         let event = self.used(ui, &table, (selection, &before));
-        sorted
-            .map(TableEvent::Sorted)
-            .or(played)
-            .or(event)
-            .or_else(|| self.dragged_or_dropped(ui, &table.response()))
+        sorted.map(TableEvent::Sorted).or(played).or(event)
     }
 
     /// A row that the pointer carries away, or what it let go on one.
@@ -181,9 +173,12 @@ impl PlaylistTable<'_> {
         (selection, before): (&mut Selection, &Selection),
     ) -> Option<TableEvent> {
         let (area, menu_open) = (table.response(), ui.local("menu", || false));
+        if self.focus {
+            ui.focus(&area);
+        }
+        let moved = self.dragged_or_dropped(ui, &area);
         select_rows(ui, table, self.playlists, (selection, before), menu_open);
         let opened = table.activated().filter(|_| !is_for_menu(ui, menu_open));
-        let deletes = area.focused() && ui.action(Command::Remove) && !self.locked && !selection.is_empty();
         let row = selection.cursor;
         let asked = if selection.len() > 1 {
             let all = PlaylistsMenu::of((self.playlists, selection), self.known, self.locked);
@@ -192,8 +187,7 @@ impl PlaylistTable<'_> {
             let menu = |row: usize| PlaylistMenu::of(self.playlists[row], self.locked).menu();
             row_menu_on(ui, &area, row, menu).and_then(|event| Some(self.of(row?, CardEvent::Menu(event))))
         };
-        let deleted = deletes.then_some(TableEvent::Selected(PlaylistsAction::Delete));
-        asked.or(deleted).or_else(|| Some(self.of(opened?, CardEvent::Open)))
+        asked.or_else(|| Some(self.of(opened?, CardEvent::Open))).or(moved)
     }
 }
 

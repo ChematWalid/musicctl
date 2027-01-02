@@ -3,7 +3,7 @@
 
 mod lines;
 
-use cpui::{Date, Response, Ui};
+use cpui::{Date, Rect, Response, Ui};
 
 use self::lines::{Line, MADE, YOURS, lines, step};
 use super::card::Used;
@@ -86,6 +86,10 @@ struct Done {
     next: Option<usize>,
     /// The keyboard is on the card that they went to before.
     arrived: bool,
+    /// It is on a card.
+    held: bool,
+    /// The card, and its place, that the pointer carries something over.
+    under: Option<(usize, Rect)>,
 }
 
 impl PlaylistGrid<'_> {
@@ -103,65 +107,69 @@ impl PlaylistGrid<'_> {
         let columns = Columns::new(self.width);
         let lines = self.lines(columns.count);
         let wanted = selection.cursor.filter(|_| self.focus).or(ui.local("wanted", || None));
-        let (before, mut held) = (selection.rows.clone(), false);
-        let mut done = Done::default();
-        let (mut asked, mut under) = (None, None);
+        let before = selection.rows.clone();
+        let (mut done, mut asked) = (Done::default(), None);
         let offer = |ui: &mut Ui<'_>| asked = self.offer(ui);
         let list = draw(ui, &lines, columns, offer, |ui, i, wide| {
             let playlist = self.at(i);
             let art = art(ui, playlist);
             let wide = wide.then(|| columns.wide());
             let used = self.card(ui, (i, &*selection), (art.as_deref(), playing(playlist)), wide);
-            let asked = self.select(ui, (i, &mut *selection), &used);
-            let area = used.area;
-            held |= area.focused();
-            let event = used.event.map(|event| match event {
-                CardEvent::Selected(action) => GridEvent::Selected(action),
-                event => GridEvent::Card(playlist.name.clone(), event),
-            });
-            let event = event.or(used.dragged.then_some(GridEvent::Dragged(i)));
-            done.event = event.or(asked).or(done.event.take());
-            under = under.or(is_over(ui, self.dragged, area.rect()).then_some((playlist, area.rect())));
-            if let Some(next) = step(ui, &area, &lines, i) {
-                selection.click(next, false, ui.input().shift);
-                done.next = Some(next);
-            }
+            let area = self.used(ui, (i, &mut *selection), used, (&lines, &mut done));
             if wanted == Some(i) {
                 ui.focus(&area);
                 done.arrived = area.focused();
             }
         });
-        selection.held = held;
+        selection.held = done.held;
         if selection.rows != before {
             ui.request_repaint();
         }
         scrolled.keep(ui, &list);
         go_to(ui, &list, &lines, done.next, wanted.filter(|_| !done.arrived));
-        let under = under.filter(|_| is_over(ui, self.dragged, list.rect()));
+        let under = done.under.filter(|_| is_over(ui, self.dragged, list.rect()));
         under
-            .and_then(|(playlist, area)| drop_on(ui, self.dragged, area, playlist))
+            .and_then(|(i, area)| drop_on(ui, self.dragged, area, self.at(i)))
             .map(GridEvent::Drop)
             .or(asked.map(GridEvent::Daily))
             .or(done.event)
     }
 
-    /// The pointer and the keys select the card `i`, or ask for something of what is selected.
-    fn select(
+    /// Notes what was done to the card `i`, and returns what takes its keys.
+    fn used(
         &self,
         ui: &Ui<'_>,
         (i, selection): (usize, &mut Selection),
-        used: &Used<CardEvent>,
-    ) -> Option<GridEvent> {
-        let marks = used.area.focused() && ui.action(Command::Mark);
-        if used.marked || marks {
+        used: Used<CardEvent>,
+        (lines, done): (&[Line], &mut Done),
+    ) -> Response {
+        Self::select(ui, (i, &mut *selection), &used);
+        let Used { event, dragged, area, .. } = used;
+        let event = event.map(|event| match event {
+            CardEvent::Selected(action) => GridEvent::Selected(action),
+            event => GridEvent::Card(self.at(i).name.clone(), event),
+        });
+        let event = event.or(dragged.then_some(GridEvent::Dragged(i)));
+        done.event = event.or(done.event.take());
+        done.held |= area.focused();
+        let is_under = is_over(ui, self.dragged, area.rect());
+        done.under = done.under.or(is_under.then_some((i, area.rect())));
+        if let Some(next) = step(ui, &area, lines, i) {
+            selection.click(next, false, ui.input().shift);
+            done.next = Some(next);
+        }
+        area
+    }
+
+    /// The pointer and the keys select the card `i`.
+    fn select(ui: &Ui<'_>, (i, selection): (usize, &mut Selection), used: &Used<CardEvent>) {
+        if used.marked || (used.area.focused() && ui.action(Command::Mark)) {
             selection.toggle(i);
         } else if used.clicked {
             selection.click(i, ui.input().command, ui.input().shift);
         } else if used.asked && !selection.contains(&i) {
             selection.click(i, false, false);
         }
-        let deletes = used.area.focused() && ui.action(Command::Remove) && !self.locked;
-        (deletes && !selection.is_empty()).then_some(GridEvent::Selected(PlaylistsAction::Delete))
     }
 
     /// `wide` is its width if it has the room of two.
